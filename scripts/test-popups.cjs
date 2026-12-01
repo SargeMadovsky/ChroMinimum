@@ -1,9 +1,10 @@
 // Popup and "open aside" acceptance with a disposable profile and a loopback
 // fixture: a clicked window.open with a size gets its own window with
-// window.opener/postMessage/window.close; middle, Ctrl and Shift clicks open a
-// new window; plain target=_blank and unsized window.open reuse the page;
-// popups without a gesture stay blocked. Clicks are CDP input events inside
-// the page, not desktop input. Usage: <exe> <new-output-dir>
+// window.opener/postMessage/window.close; middle click and Ctrl+click open a
+// hidden background tab of the same window (D051), Shift+click a new window;
+// plain target=_blank and unsized window.open reuse the page; popups without
+// a gesture stay blocked. Clicks are CDP input events inside the page, not
+// desktop input. Usage: <exe> <new-output-dir>
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const http = require('node:http');
 const {spawn} = require('node:child_process');
@@ -125,21 +126,42 @@ async function main() {
       shellBlocked: count('popup_blocked_without_gesture')});
     assert(opened && (await pages()).length === 1, 'a popup without a gesture must stay blocked');
 
-    // 3. Middle click, Ctrl+click on target=_blank and Shift+click open a new window; this page stays.
-    for (const [name, id, button, modifiers, background, url] of [
-      ['middle_click', 'aside', 'middle', 0, true, '/aside'],
-      ['ctrl_click_blank', 'blank', 'left', 2, true, '/blank'],
-      ['shift_click', 'aside', 'left', 8, false, '/aside'],
+    // 3. Middle click and Ctrl+click open a background tab of this window
+    // (D051): hidden, no new window; this page stays visible. Closing the tab
+    // keeps the window.
+    for (const [name, id, button, modifiers, url] of [
+      ['middle_click_tab', 'aside', 'middle', 0, '/aside'],
+      ['ctrl_click_blank_tab', 'blank', 'left', 2, '/blank'],
     ]) {
-      const requested = count(`aside_window_requested; background=${background}`), behind = count('aside_window_behind_opener');
+      const created = count('tab_created; background=true'), windows = count('aside_window_requested'), closed = count('tab_closed');
       await click(id, button, modifiers);
-      await page(`${base}${url}`);
-      await delay(500);
-      record(name, {pages: (await pages()).map(p => p.url), behind: count('aside_window_behind_opener') - behind});
+      const target = await page(`${base}${url}`);
+      await until(`${name} tab event`, async () => count('tab_created; background=true') > created);
+      const tab = await connect(target.webSocketDebuggerUrl);
+      await until(`${name} loaded`, async () => await tab.evaluate("document.readyState==='complete'").catch(() => false));
+      const visibility = await tab.evaluate('document.visibilityState');
+      tab.close();
+      record(name, {pages: (await pages()).map(p => p.url), visibility, mainVisibility: await main.evaluate('document.visibilityState'),
+        windows: count('aside_window_requested') - windows});
       assert.equal(await main.evaluate('location.href'), `${base}/`, `${name}: the current page must stay`);
-      assert.equal(count(`aside_window_requested; background=${background}`), requested + 1);
-      assert.equal(count('aside_window_behind_opener') - behind, background ? 1 : 0);
+      assert.equal(results[name].windows, 0, `${name}: no new window`);
+      assert.equal(visibility, 'hidden', `${name}: a background tab is hidden`);
+      assert.equal(results[name].mainVisibility, 'visible', `${name}: the active tab stays visible`);
       await closePage(`${base}${url}`);
+      await until(`${name} tab closed`, async () => count('tab_closed') > closed);
+      assert.equal(await main.evaluate('location.href'), `${base}/`, `${name}: the window stays after the tab closes`);
+    }
+    // Shift+click still opens a new window.
+    {
+      const requested = count('aside_window_requested; background=false'), behind = count('aside_window_behind_opener');
+      await click('aside', 'left', 8);
+      await page(`${base}/aside`);
+      await delay(500);
+      record('shift_click', {pages: (await pages()).map(p => p.url), behind: count('aside_window_behind_opener') - behind});
+      assert.equal(await main.evaluate('location.href'), `${base}/`, 'shift_click: the current page must stay');
+      assert.equal(count('aside_window_requested; background=false'), requested + 1);
+      assert.equal(count('aside_window_behind_opener') - behind, 0);
+      await closePage(`${base}/aside`);
     }
 
     // 4. Plain target=_blank and an unsized window.open still reuse the page (D036).

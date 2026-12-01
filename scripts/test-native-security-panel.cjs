@@ -124,6 +124,8 @@ async function main() {
 
           }
 
+          // Local and internal pages show no lock (hidden indicator), so there is nothing to open.
+          if(expected==='Local') { assert(!segment?.includes('CM_SSL_OPEN'),`${name}: hidden indicator opened PageInfo`); cases.push({name,expected,states,indicator_hidden:true}); return; }
           assert(segment?.includes('CM_SSL_OPEN'),`${name}: native PageInfo did not open`);
 
           const internal=expected==='Local';

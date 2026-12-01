@@ -67,45 +67,32 @@ fn classify(secure: bool, cert_error: bool, certificate: bool, mixed: bool) -> S
     }
 }
 
-// Shape and color both carry state; theme events repaint the small native image.
-pub fn paint(button: &LabelButton, state: State) {
-    use sys::cef_color_id_t::*;
-    let color = match state {
-        State::Secure => 0xff16813d,
-        State::CertificateError | State::LoadError => 0xffd32f2f,
-        State::Warning | State::Http => 0xffb26a00,
-        _ => button.theme_color(CEF_ColorPrimaryForeground as i32),
+macro_rules! lock {
+    ($name:literal) => {
+        (
+            include_bytes!(concat!("../assets/icons/lock-", $name, ".png")).as_slice(),
+            include_bytes!(concat!("../assets/icons/lock-", $name, "@2x.png")).as_slice(),
+        )
     };
-    let mut pixels = Vec::with_capacity(24 * 24 * 4);
-    for y in 0_i32..24 {
-        for x in 0_i32..24 {
-            let ink = if state == State::Secure {
-                ((6..18).contains(&x) && (10..21).contains(&y))
-                    || ((x == 7 || x == 16) && (5..11).contains(&y))
-                    || ((8..16).contains(&x) && (y == 3 || y == 4))
-            } else {
-                let ring = (x - 12).pow(2) + (y - 12).pow(2);
-                (70..100).contains(&ring)
-                    || ((11..14).contains(&x) && ((6..14).contains(&y) || y == 17))
-            };
-            pixels.extend_from_slice(&[
-                (color >> 16) as u8,
-                (color >> 8) as u8,
-                color as u8,
-                if ink { 255 } else { 0 },
-            ]);
-        }
-    }
-    if let Some(mut image) = image_create()
-        && image.add_bitmap(
-            1.0,
-            24,
-            24,
-            ColorType::RGBA_8888,
-            AlphaType::POSTMULTIPLIED,
-            Some(&pixels),
-        ) != 0
+}
+
+// Shape and colour both carry state. The locks are drawn as SVG
+// (assets/icons/lock-*.svg) and rasterised at 1x/2x by
+// scripts/render-svg-icons.cjs; internal pages show no lock.
+pub fn paint(button: &LabelButton, state: State) {
+    let png = match state {
+        State::Secure => Some(lock!("secure")),
+        State::CertificateError | State::LoadError => Some(lock!("error")),
+        State::Warning => Some(lock!("warning")),
+        State::Http => Some(lock!("open")),
+        State::Unknown | State::Local => None,
+    };
+    button.set_visible(png.is_some() as i32);
+    if let Some((one, two)) = png
+        && let Some(mut image) = image_create()
+        && image.add_png(1.0, Some(one)) != 0
     {
+        image.add_png(2.0, Some(two));
         button.set_image(ButtonState::NORMAL, Some(&mut image));
     }
     let text = CefString::from(state.text());

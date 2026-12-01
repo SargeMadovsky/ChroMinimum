@@ -10,6 +10,7 @@ mod external_protocol;
 mod page_indicators;
 mod security_panel;
 mod settings_page;
+mod tabs;
 mod tabs_prototype;
 mod toolbar_style;
 mod window_state;
@@ -48,7 +49,7 @@ static RUNTIME_CEF_VERSION: OnceLock<String> = OnceLock::new();
 static BROWSER_COUNT: AtomicUsize = AtomicUsize::new(0);
 static EXTERNAL_ADDRESS_PROBED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
-const NAVIGATION_TOOLBAR_ID: i32 = 2001;
+pub(crate) const NAVIGATION_TOOLBAR_ID: i32 = 2001;
 // Shared with the optional 0005 CEF patch. Stock CEF ignores this view ID.
 const DOWNLOAD_ANCHOR_VIEW_ID: i32 = 0x434d4401;
 
@@ -124,7 +125,8 @@ fn save_window_size(width: i32, height: i32, maximized: bool) {
 #[derive(Default)]
 struct Navigation {
     downloads: Option<LabelButton>,
-    active_downloads: std::collections::BTreeSet<u32>,
+    /// In-progress downloads: id -> (received, total bytes; total <= 0 if unknown).
+    active_downloads: std::collections::BTreeMap<u32, (i64, i64)>,
     browser: Option<Browser>,
     address: Option<Textfield>,
     security_indicator: Option<LabelButton>,
@@ -152,6 +154,22 @@ struct Navigation {
     /// Zoom percent the indicator shows; None while it is hidden.
     zoom_shown: Option<i32>,
     zoom_observer: Option<Registration>,
+    /// Tabs of this window (D051); `browser` is the active one.
+    tabs: Vec<tabs::Tab>,
+    tab_strip: Option<Panel>,
+    /// First tab shown when the strip scrolls, the strip width the tabs
+    /// were fitted to, and whether the next rebuild scrolls to the active tab.
+    tab_scroll: usize,
+    tab_strip_width: i32,
+    tab_reveal: bool,
+    pending_tabs: std::collections::VecDeque<tabs::Pending>,
+    /// Only normal browser windows have tabs (not settings or popups).
+    tabs_enabled: bool,
+    /// Set while the downloads button runs Chrome's command: with an empty
+    /// history patch 0015 loads the list in the active tab, which is then
+    /// moved to a tab of its own (D051).
+    downloads_as_tab: bool,
+    fullscreen: bool,
 }
 type Nav = UiRef<RefCell<Navigation>>;
 
@@ -217,7 +235,7 @@ enum HttpFallback {
 
 fn navigate(nav: &Nav, text: &str) {
     if settings_page::is_settings_address(text) {
-        show_settings_window();
+        show_settings_window(Some(nav));
         return;
     }
     let Some(typed) = address_input::resolve(text, |text| {
@@ -267,8 +285,10 @@ wrap_button_delegate! {
                         if let Some(host) = browser.host() {
                             let id = unsafe { sys::cef_id_for_command_id_name(c"IDC_SHOW_DOWNLOADS".as_ptr()) };
                             if id >= 0 && host.can_execute_chrome_command(id) != 0 {
+                                let as_tab = self.nav.borrow().tabs_enabled;
+                                self.nav.borrow_mut().downloads_as_tab = as_tab;
                                 host.execute_chrome_command(id, WindowOpenDisposition::CURRENT_TAB);
-                            } else { navigate(&self.nav, "chrome://downloads/"); }
+                            } else if !tabs::show_page(&self.nav, DOWNLOADS_URL) { navigate(&self.nav, DOWNLOADS_URL); }
                         }
                     },
                     _ if loading => browser.stop_load(),
@@ -309,6 +329,14 @@ wrap_textfield_delegate! {
             if let Some(field) = field { field.clear_selection(); }
         }
         fn preferred_size(&self, _view: Option<&mut View>) -> Size { Size { width: 400, height: 32 } }
+        fn on_theme_changed(&self, view: Option<&mut View>) {
+            // The theme restores the field's own border; the frame around
+            // [lock][field] (AddressFrame) replaces it.
+            if let Some(view) = view {
+                view.set_insets(Some(&ADDRESS_INSETS));
+                view.set_background_color(toolbar_base(view, 3));
+            }
+        }
     }
     impl TextfieldDelegate {
         fn on_key_event(&self, field: Option<&mut Textfield>, event: Option<&KeyEvent>) -> i32 {
@@ -359,6 +387,44 @@ wrap_panel_delegate! {
     impl PanelDelegate {}
 }
 
+/// The background of the ancestor `depth` levels up (the toolbar panel).
+pub(crate) fn toolbar_base(view: &View, depth: usize) -> u32 {
+    let mut v = view.parent_view();
+    for _ in 1..depth { v = v.and_then(|p| p.parent_view()); }
+    v.map_or(0xff1f1f1f, |p| p.background_color())
+}
+
+/// A 1px frame colour that reads on both dark and light toolbars.
+fn frame_border(base: u32) -> u32 {
+    let [_, r, g, b] = base.to_be_bytes();
+    let luma = (r as u32 * 299 + g as u32 * 587 + b as u32 * 114) / 1000;
+    let (target, k) = if luma < 128 { (255u32, 70u32) } else { (0, 60) };
+    let mix = |c: u8| ((c as u32 * (255 - k) + target * k) / 255) as u8;
+    u32::from_be_bytes([0xff, mix(r), mix(g), mix(b)])
+}
+
+const ADDRESS_INSETS: Insets = Insets { top: 4, left: 2, bottom: 4, right: 6 };
+
+wrap_panel_delegate! {
+    // The address field's frame (outer: 1px border colour) or its body
+    // (inner: the field background), recoloured with the theme.
+    struct AddressFrame { outer: bool }
+    impl ViewDelegate {
+        fn on_window_changed(&self, view: Option<&mut View>, added: i32) {
+            if added != 0 { self.on_theme_changed(view); }
+        }
+        fn on_theme_changed(&self, view: Option<&mut View>) {
+            // Colours come from the toolbar itself: theme colour ids differ
+            // between engine versions (the 154 bindings run on 158).
+            let Some(view) = view else { return };
+            let depth = if self.outer { 1 } else { 2 };
+            let base = toolbar_base(view, depth);
+            view.set_background_color(if self.outer { frame_border(base) } else { base });
+        }
+    }
+    impl PanelDelegate {}
+}
+
 fn show_address(nav: &Nav, url: &str) {
     let shown = address_input::display(url).to_owned();
     let (field, previous) = {
@@ -393,6 +459,31 @@ fn show_security(nav: &Nav, security: connection_security::State) {
         connection_security::paint(&button, security);
     }
     smoke_event(&format!("connection_security={security:?}"));
+}
+
+/// Points the toolbar and the window title at the active tab (D051).
+fn show_active_tab(nav: &Nav) {
+    let Some(mut browser) = nav.borrow().browser.clone() else { return };
+    let url = browser.main_frame().map(|f| CefString::from(&f.url()).to_string()).unwrap_or_default();
+    let title = {
+        let mut state = nav.borrow_mut();
+        state.security_failed = false;
+        state.security_pending = false;
+        state.http_fallback = HttpFallback::Idle;
+        state.tabs.iter().find(|t| t.browser.identifier() == browser.identifier())
+            .map(|t| t.title.clone()).unwrap_or_default()
+    };
+    show_address(nav, &url);
+    let (loading, back, forward) = (browser.is_loading(), browser.can_go_back(), browser.can_go_forward());
+    LoadObserver::new(nav.clone()).on_loading_state_change(Some(&mut browser), loading, back, forward);
+    page_indicators::refresh_zoom(nav);
+    let muted = browser.host().is_some_and(|h| h.is_audio_muted() != 0);
+    let mute = nav.borrow().mute_indicator.clone();
+    if let Some(mute) = mute { mute.set_visible(muted.into()); }
+    if let Some(window) = browser_view_get_for_browser(Some(&mut browser)).and_then(|v| v.window()) {
+        let title = (!title.is_empty()).then_some(title.as_str());
+        window.set_title(Some(&CefString::from(application_title(title).as_str())));
+    }
 }
 
 fn refresh_security(nav: &Nav, browser: Option<&Browser>) {
@@ -465,16 +556,36 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     }));
     connection_security::paint(&security_indicator, connection_security::State::Unknown);
     let mut security_view = View::from(&security_indicator);
-    panel.add_child_view(Some(&mut security_view));
     let mut delegate = AddressInput::new(nav.clone());
     let field = textfield_create(Some(&mut delegate))?;
     field.set_placeholder_text(Some(&CefString::from(
         "Введите адрес сайта и нажмите Enter",
     )));
     field.set_font_list(Some(&CefString::from("Segoe UI, 14px")));
+    // The lock sits inside the address field's frame (Maxthon-style, without
+    // an engine patch): the field loses its own border, and two panels draw
+    // a 1px frame and the field background around [lock][field].
+    field.set_insets(Some(&ADDRESS_INSETS));
+    let mut frame_delegate = AddressFrame::new(true);
+    let frame = panel_create(Some(&mut frame_delegate))?;
+    frame.set_to_fill_layout();
+    frame.set_insets(Some(&Insets { top: 1, left: 1, bottom: 1, right: 1 }));
+    let mut inner_delegate = AddressFrame::new(false);
+    let inner = panel_create(Some(&mut inner_delegate))?;
+    let inner_layout = inner.set_to_box_layout(Some(&BoxLayoutSettings {
+        horizontal: 1,
+        cross_axis_alignment: AxisAlignment::CENTER,
+        ..Default::default()
+    }))?;
+    inner.add_child_view(Some(&mut security_view));
     let mut view = View::from(&field);
-    panel.add_child_view(Some(&mut view));
-    layout.set_flex_for_view(Some(&mut view), 1);
+    inner.add_child_view(Some(&mut view));
+    inner_layout.set_flex_for_view(Some(&mut view), 1);
+    let mut inner_view = View::from(&inner);
+    frame.add_child_view(Some(&mut inner_view));
+    let mut frame_view = View::from(&frame);
+    panel.add_child_view(Some(&mut frame_view));
+    layout.set_flex_for_view(Some(&mut frame_view), 1);
     page_indicators::add_to_toolbar(nav, &panel)?;
     let mut download_delegate = NavigationButton::new(nav.clone(), 4);
     let download_button =
@@ -487,6 +598,11 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
         height: 32,
     }));
     toolbar_style::configure(&download_button, toolbar_style::Icon::Download);
+    download_button.set_font_list(Some(&CefString::from("Segoe UI, Bold 9px")));
+    download_button.set_horizontal_alignment(HorizontalAlignment::CENTER);
+    // Shown from the first download of the session on; Ctrl+J and the menu
+    // open the list before that.
+    download_button.set_visible(0);
     let mut view = View::from(&download_button);
     panel.add_child_view(Some(&mut view));
     let mut delegate = BrowserMenuButton::new(nav.clone());
@@ -617,7 +733,7 @@ fn run_menu_command(nav: &Nav, id: i32) {
         return;
     }
     if id == MENU_SETTINGS {
-        show_settings_window();
+        show_settings_window(Some(nav));
         smoke_event(&format!("menu_command; id={id}"));
         return;
     }
@@ -1354,8 +1470,34 @@ const SETTINGS_WINDOW_SIZE: Size = Size {
     height: 680,
 };
 
-/// The single settings window (D046); asking again brings it to the front.
-fn show_settings_window() {
+const DOWNLOADS_URL: &str = "chrome://downloads/";
+
+wrap_task! {
+    struct ShowDownloadsTab { nav: Nav }
+    impl Task {
+        fn execute(&self) { tabs::show_page(&self.nav, DOWNLOADS_URL); }
+    }
+}
+
+/// The single settings page (D046): a tab of the asking window when it has
+/// tabs (D051), else its own window; asking again brings it to the front.
+fn show_settings_window(nav: Option<&Nav>) {
+    // Engines with patch 0019 hold the shell settings as a section of
+    // chrome://settings (D052): a tab of this window, else its own window.
+    if settings_page::engine_has_section(cef_version()) {
+        if nav.is_some_and(|n| tabs::show_page(n, settings_page::SECTION_URL)) {
+            smoke_event("settings_section_tab");
+        } else {
+            smoke_event("settings_section_window");
+            let mut task = OpenAside::new(settings_page::SECTION_URL.to_owned(), None, false);
+            post_task(ThreadId::UI, Some(&mut task));
+        }
+        return;
+    }
+    if tabs::activate_settings() {
+        smoke_event("settings_tab_activated");
+        return;
+    }
     if let Some(mut browser) = settings_page::browser() {
         if let Some(window) =
             browser_view_get_for_browser(Some(&mut browser)).and_then(|v| v.window())
@@ -1369,6 +1511,9 @@ fn show_settings_window() {
         return;
     }
     if !settings_page::begin_open() {
+        return;
+    }
+    if nav.is_some_and(tabs::open_settings) {
         return;
     }
     let nav = UiRef::new(RefCell::new(Navigation {
@@ -1552,6 +1697,13 @@ wrap_window_delegate! {
         fn can_resize(&self, _window: Option<&mut Window>) -> i32 { 1 }
         fn can_maximize(&self, _window: Option<&mut Window>) -> i32 { 1 }
         fn can_minimize(&self, _window: Option<&mut Window>) -> i32 { 1 }
+        // The tab strip is the title bar, with its own caption buttons (D055).
+        fn is_frameless(&self, _window: Option<&mut Window>) -> i32 {
+            (!self.nav.borrow().settings && !tabs_prototype::enabled()).into()
+        }
+        fn on_window_bounds_changed(&self, window: Option<&mut Window>, _new_bounds: Option<&Rect>) {
+            if let Some(window) = window { tabs::window_state_changed(window); }
+        }
         fn on_window_fullscreen_transition(&self, window: Option<&mut Window>, is_completed: i32) {
             // Match cefclient: macOS notifies at the beginning and completion;
             // other platforms notify once after the synchronous transition.
@@ -1559,6 +1711,8 @@ wrap_window_delegate! {
             if !should_change { return; }
             let Some(window) = window else { return };
             let fullscreen = window.is_fullscreen() != 0;
+            self.nav.borrow_mut().fullscreen = fullscreen;
+            tabs::rebuild(&self.nav);
             if let Some(toolbar) = window.view_for_id(NAVIGATION_TOOLBAR_ID) {
                 toolbar.set_visible((!fullscreen).into());
                 window.layout();
@@ -1592,6 +1746,12 @@ wrap_window_delegate! {
             set_window_icons(window);
             if window.window_icon().is_some() && window.window_app_icon().is_some() { smoke_event("window_icons_set"); }
             let settings = self.nav.borrow().settings;
+            if !settings && !tabs_prototype::enabled() && let Some(strip) = tabs::strip(&self.nav) {
+                let mut strip = View::from(&strip);
+                window.add_child_view_at(Some(&mut strip), 0);
+                self.nav.borrow_mut().tabs_enabled = true;
+                tabs::rebuild(&self.nav);
+            }
             if !settings { window.set_accelerator(1001, 76, 0, 1, 0, 1); }
             window.set_accelerator(1002, 116, 0, 0, 0, 1);
             if !settings { window.set_accelerator(1003, 74, 0, 1, 0, 1); }
@@ -1616,6 +1776,15 @@ wrap_window_delegate! {
             }
         }
         fn can_close(&self, _window: Option<&mut Window>) -> i32 {
+            // Every tab gets its beforeunload; the window closes once all agree.
+            let tabs: Vec<Browser> = self.nav.borrow().tabs.iter().map(|t| t.browser.clone()).collect();
+            if tabs.len() > 1 {
+                let mut all = 1;
+                for tab in tabs {
+                    if let Some(host) = tab.host() { all &= host.try_close_browser(); }
+                }
+                return all;
+            }
             let page = self.page.borrow().clone();
             page.and_then(|p| p.browser()).and_then(|b| b.host())
                 .map(|host| host.try_close_browser()).unwrap_or(1)
@@ -1652,6 +1821,15 @@ wrap_window_delegate! {
             let mut nav = self.nav.borrow_mut();
             nav.security_indicator = None; nav.address = None; nav.back = None; nav.forward = None; nav.reload = None; nav.menu = None;
             nav.downloads = None;
+            nav.tab_strip = None;
+        }
+        fn on_key_event(&self, _window: Option<&mut Window>, event: Option<&KeyEvent>) -> i32 {
+            // Patch 0020: a wheel over the tab strip arrives as private key
+            // code 0x434d with the wheel delta in native_key_code.
+            match event {
+                Some(e) if e.windows_key_code == tabs::WHEEL_KEY_CODE => tabs::wheel(&self.nav, e.native_key_code).into(),
+                _ => 0,
+            }
         }
         fn on_accelerator(&self, _window: Option<&mut Window>, command_id: i32) -> i32 {
             if tabs_prototype::enabled() && let Some(window) = _window.as_deref() {
@@ -1663,7 +1841,7 @@ wrap_window_delegate! {
                 }
             }
             if command_id == 1003 {
-                navigate(&self.nav, "chrome://downloads/");
+                if !tabs::show_page(&self.nav, DOWNLOADS_URL) { navigate(&self.nav, DOWNLOADS_URL); }
                 return 1;
             }
             if command_id == 1001 {
@@ -1688,7 +1866,7 @@ wrap_client! {
         fn life_span_handler(&self) -> Option<LifeSpanHandler> { Some(Lifetime::new(self.smoke, self.nav.clone())) }
         fn load_handler(&self) -> Option<LoadHandler> { Some(LoadObserver::new(self.nav.clone())) }
         fn download_handler(&self) -> Option<DownloadHandler> { Some(DownloadAppearance::new(self.nav.clone())) }
-        fn command_handler(&self) -> Option<CommandHandler> { Some(SinglePageCommands::new()) }
+        fn command_handler(&self) -> Option<CommandHandler> { Some(SinglePageCommands::new(self.nav.clone())) }
         fn display_handler(&self) -> Option<DisplayHandler> { Some(PageTitle::new(self.nav.clone())) }
         fn request_handler(&self) -> Option<RequestHandler> { Some(SinglePageLinks::new(self.nav.clone())) }
     }
@@ -1698,29 +1876,61 @@ wrap_download_handler! {
     struct DownloadAppearance { nav: Nav }
     impl DownloadHandler {
         // Match CEF's default; Chromium's own policy checks remain in control.
-        fn can_download(&self, _browser: Option<&mut Browser>, _url: Option<&CefString>, _request_method: Option<&CefString>) -> i32 { 1 }
+        fn can_download(&self, _browser: Option<&mut Browser>, _url: Option<&CefString>, _request_method: Option<&CefString>) -> i32 {
+            reveal_downloads(&self.nav);
+            1
+        }
         // Default OnBeforeDownload=false retains Chrome's handling and dialog.
         fn on_download_updated(&self, _browser: Option<&mut Browser>, item: Option<&mut DownloadItem>, _callback: Option<&mut DownloadItemCallback>) {
             let Some(item) = item else { return };
-            let (button, hidden, changed) = {
+            let (button, hidden, changed, badge) = {
                 let mut state = self.nav.borrow_mut();
                 let was_hidden = !state.active_downloads.is_empty();
                 if item.is_in_progress() != 0 {
-                    state.active_downloads.insert(item.id());
+                    state.active_downloads.insert(item.id(), (item.received_bytes(), item.total_bytes()));
                 } else {
                     state.active_downloads.remove(&item.id());
                 }
                 let hidden = !state.active_downloads.is_empty();
-                (state.downloads.clone(), hidden, hidden != was_hidden)
+                (state.downloads.clone(), hidden, hidden != was_hidden, download_badge(&state.active_downloads))
             };
+            reveal_downloads(&self.nav);
+            let Some(button) = button else { return };
             if changed {
-                if let Some(button) = button {
-                    let icon = if hidden { toolbar_style::Icon::DownloadHidden } else { toolbar_style::Icon::Download };
-                    toolbar_style::apply(&button, icon, button.has_focus() != 0);
-                }
+                let icon = if hidden { toolbar_style::Icon::DownloadHidden } else { toolbar_style::Icon::Download };
+                toolbar_style::apply(&button, icon, button.has_focus() != 0);
                 smoke_event(if hidden { "download_glyph_hidden" } else { "download_glyph_restored" });
             }
+            let (text, tooltip) = badge;
+            if CefString::from(&button.text()).to_string() != text {
+                button.set_text(Some(&CefString::from(text.as_str())));
+                button.set_tooltip_text(Some(&CefString::from(tooltip.as_str())));
+                smoke_event(&format!("download_badge; text={text}"));
+            }
         }
+    }
+}
+
+/// Shows the downloads button once a download has begun in this session.
+fn reveal_downloads(nav: &Nav) {
+    let button = nav.borrow().downloads.clone();
+    if let Some(button) = button.filter(|b| b.is_visible() == 0) {
+        button.set_visible(1);
+        if let Some(parent) = button.parent_view().and_then(|p| p.as_panel()) { parent.layout(); }
+        smoke_event("downloads_button_shown");
+    }
+}
+
+/// Text in the ring's centre: the percent of a single download of known
+/// size, otherwise the number of downloads; with the matching tooltip.
+fn download_badge(active: &std::collections::BTreeMap<u32, (i64, i64)>) -> (String, String) {
+    match active.values().collect::<Vec<_>>().as_slice() {
+        [] => (String::new(), "Загрузки (Ctrl+J)".into()),
+        [(received, total)] if *total > 0 => {
+            let percent = (received * 100 / total).clamp(0, 99);
+            (percent.to_string(), format!("Загрузка: {percent}% (Ctrl+J)"))
+        }
+        all => (all.len().to_string(), format!("Загружается файлов: {} (Ctrl+J)", all.len())),
     }
 }
 
@@ -1728,9 +1938,11 @@ wrap_display_handler! {
     struct PageTitle { nav: Nav }
     impl DisplayHandler {
         fn on_loading_progress_change(&self, browser: Option<&mut Browser>, _progress: f64) {
+            if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
             refresh_security(&self.nav, browser.as_deref());
         }
         fn on_address_change(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, url: Option<&CefString>) {
+            if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
             if frame.is_some_and(|f| f.is_main() != 0) {
                 // Pinned CEF emits this after commit, including same-document
                 // navigation where it intentionally omits OnLoadStart.
@@ -1742,6 +1954,10 @@ wrap_display_handler! {
             }
         }
         fn on_title_change(&self, browser: Option<&mut Browser>, title: Option<&CefString>) {
+            if let Some(tab) = browser.as_deref() {
+                tabs::set_title(&self.nav, tab, &title.map(CefString::to_string).unwrap_or_default());
+                if !tabs::is_active(&self.nav, Some(tab)) { return; }
+            }
             if let Some(view) = browser_view_get_for_browser(browser)
                 && let Some(window) = view.window() {
                     let title = title.map(CefString::to_string).unwrap_or_default();
@@ -1771,6 +1987,10 @@ wrap_display_handler! {
                         && let Some(command) = title.strip_prefix("ChroMinimum test address ") {
                         let mut task = AddressProbe::new(self.nav.clone(), command.to_owned());
                         post_task(ThreadId::UI, Some(&mut task));
+                    }
+                    if title_changed && SMOKE_LOG.get().is_some() && std::env::args().any(|a| a == "--test-tabs")
+                        && let Some(command) = title.strip_prefix("ChroMinimum test tabs ") {
+                        tabs::probe(&self.nav, command.split('#').next().unwrap_or_default());
                     }
                     if title_changed && SMOKE_LOG.get().is_some() && std::env::args().any(|a| a == "--test-menu")
                         && let Some(command) = title.strip_prefix("ChroMinimum test menu ") {
@@ -1867,7 +2087,7 @@ wrap_task! {
         fn execute(&self) {
             if self.action == 1 {
                 let button = self.nav.borrow().downloads.clone();
-                if button.is_some_and(|b| b.id() == DOWNLOAD_ANCHOR_VIEW_ID && b.is_drawn() != 0 && b.image(ButtonState::NORMAL).is_some()) {
+                if button.is_some_and(|b| b.id() == DOWNLOAD_ANCHOR_VIEW_ID && b.is_drawn() != 0) {
                     smoke_event("downloads_button_drawn");
                     NavigationButton::new(self.nav.clone(), 4).on_button_pressed(None);
                     smoke_event("downloads_button_pressed");
@@ -2035,9 +2255,10 @@ fn opens_another_page(command_id: i32) -> bool {
 }
 
 wrap_command_handler! {
-    struct SinglePageCommands;
+    struct SinglePageCommands { nav: Nav }
     impl CommandHandler {
         fn on_chrome_command(&self, _browser: Option<&mut Browser>, id: i32, disposition: WindowOpenDisposition) -> i32 {
+            if tabs::chrome_command(&self.nav, id) { return 1; }
             (opens_another_page(id) || disposition == WindowOpenDisposition::NEW_FOREGROUND_TAB
                 || disposition == WindowOpenDisposition::NEW_BACKGROUND_TAB
                 || disposition == WindowOpenDisposition::NEW_WINDOW).into()
@@ -2199,8 +2420,9 @@ wrap_request_handler! {
                 return 1;
             }
             let target = request.as_ref().map(|r| CefString::from(&r.url()).to_string()).unwrap_or_default();
-            let settings = self.nav.borrow().settings;
-            // Only the settings window shows chrominimum:// (D046); a typed
+            let settings = self.nav.borrow().settings
+                || _browser.as_deref().is_some_and(|b| settings_page::is_settings_browser(b.identifier()));
+            // Only the settings window or tab shows chrominimum:// (D046); a typed
             // address is redirected there by navigate().
             if !settings && settings_page::is_internal(&target) {
                 smoke_event("settings_navigation_blocked");
@@ -2210,13 +2432,22 @@ wrap_request_handler! {
             // from an engine page opens a normal window instead.
             if settings && is_web_url(&target) {
                 if _frame.as_ref().is_some_and(|f| f.is_main() != 0) {
-                    let mut task = OpenAside::new(target, None, false);
-                    post_task(ThreadId::UI, Some(&mut task));
+                    if !tabs::open(&self.nav, &target, false) {
+                        let mut task = OpenAside::new(target, None, false);
+                        post_task(ThreadId::UI, Some(&mut task));
+                    }
                     smoke_event("settings_web_link_moved");
                 }
                 return 1;
             }
-            if _frame.as_ref().is_some_and(|f| f.is_main() != 0) {
+            if _frame.as_ref().is_some_and(|f| f.is_main() != 0) && tabs::is_active(&self.nav, _browser.as_deref())
+                && std::mem::take(&mut self.nav.borrow_mut().downloads_as_tab) && target.starts_with(DOWNLOADS_URL) {
+                let mut task = ShowDownloadsTab::new(self.nav.clone());
+                post_task(ThreadId::UI, Some(&mut task));
+                smoke_event("downloads_moved_to_tab");
+                return 1;
+            }
+            if _frame.as_ref().is_some_and(|f| f.is_main() != 0) && tabs::is_active(&self.nav, _browser.as_deref()) {
                 let mut state = self.nav.borrow_mut();
                 state.security_failed = false;
                 state.security_pending = true;
@@ -2233,7 +2464,11 @@ wrap_request_handler! {
         fn on_open_urlfrom_tab(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, target_url: Option<&CefString>, target_disposition: WindowOpenDisposition, user_gesture: i32) -> i32 {
             // Only web pages go aside; chrome:// pages (downloads) keep the page.
             if user_gesture != 0 && opens_aside(target_disposition) && target_url.is_some_and(|u| is_web_url(&u.to_string())) {
-                queue_aside_window(browser, target_url, target_disposition);
+                if target_disposition == WindowOpenDisposition::NEW_WINDOW
+                    || !tabs::open(&self.nav, &target_url.map(CefString::to_string).unwrap_or_default(),
+                        target_disposition == WindowOpenDisposition::NEW_BACKGROUND_TAB) {
+                    queue_aside_window(browser, target_url, target_disposition);
+                }
             } else {
                 queue_web_link(browser, frame, target_url, user_gesture);
             }
@@ -2248,6 +2483,7 @@ wrap_life_span_handler! {
         fn on_after_created(&self, browser: Option<&mut Browser>) {
             BROWSER_COUNT.fetch_add(1, Ordering::Relaxed);
             let browser = browser.cloned();
+            if let Some(tab) = browser.as_ref() && tabs::created(&self.nav, tab) { return; }
             self.nav.borrow_mut().browser = browser.clone();
             if self.nav.borrow().settings && let Some(browser) = browser.as_ref() {
                 settings_page::opened(browser);
@@ -2282,8 +2518,17 @@ wrap_life_span_handler! {
         }
         fn on_before_close(&self, _browser: Option<&mut Browser>) {
             smoke_event("browser_closed");
-            if let Some(closed) = _browser.map(|b| b.identifier()) {
+            if let Some(closed) = _browser.as_deref().map(|b| b.identifier()) {
                 POPUP_BOUNDS.with_borrow_mut(|pending| pending.retain(|(id, _, _)| *id != closed));
+            }
+            if !self.nav.borrow().settings
+                && _browser.as_deref().is_some_and(|b| settings_page::is_settings_browser(b.identifier())) {
+                tabs::settings_closed();
+            }
+            let tabs_remain = _browser.as_deref().is_some_and(|b| tabs::closed(&self.nav, b));
+            if tabs_remain {
+                if BROWSER_COUNT.fetch_sub(1, Ordering::Relaxed) == 1 { quit_message_loop(); }
+                return;
             }
             page_indicators::closed(&self.nav);
             self.nav.borrow_mut().browser = None;
@@ -2332,7 +2577,9 @@ wrap_life_span_handler! {
             }
             // NEW_FOREGROUND_TAB here is a plain target=_blank click.
             if opens_aside(target_disposition) && target_disposition != WindowOpenDisposition::NEW_FOREGROUND_TAB && is_web_url(&target) {
-                queue_aside_window(browser, target_url, target_disposition);
+                if target_disposition == WindowOpenDisposition::NEW_WINDOW || !tabs::open(&self.nav, &target, true) {
+                    queue_aside_window(browser, target_url, target_disposition);
+                }
             } else {
                 queue_web_link(browser, frame, target_url, user_gesture);
             }
@@ -2345,6 +2592,7 @@ wrap_load_handler! {
     struct LoadObserver { nav: Nav }
     impl LoadHandler {
         fn on_load_start(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, _transition: TransitionType) {
+            if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
             if frame.is_some_and(|f| f.is_main() != 0) {
                 self.nav.borrow_mut().security_pending = false;
                 refresh_security(&self.nav, browser.as_deref());
@@ -2352,6 +2600,7 @@ wrap_load_handler! {
         }
 
         fn on_loading_state_change(&self, browser: Option<&mut Browser>, loading: i32, back: i32, forward: i32) {
+            if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
             let (back_button, forward_button, reload_button) = {
                 let mut state = self.nav.borrow_mut();
                 state.loading = loading != 0;
@@ -2388,6 +2637,7 @@ wrap_load_handler! {
             }
         }
         fn on_load_end(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, status: i32) {
+            if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
             if let Some(frame) = frame.as_ref() && frame.is_main() != 0 {
                 refresh_security(&self.nav, browser.as_deref());
                 page_indicators::page_changed(&self.nav);
@@ -2420,6 +2670,7 @@ wrap_load_handler! {
             &self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, code: Errorcode,
             _text: Option<&CefString>, url: Option<&CefString>,
         ) {
+            if !tabs::is_active(&self.nav, _browser.as_deref()) { return; }
             if frame.is_some_and(|f| f.is_main() != 0) {
                 #[cfg(target_os = "windows")]
                 core_updates::healthy(); // A network/TLS failure is not a failed engine startup.
@@ -2471,5 +2722,25 @@ wrap_task! {
         fn execute(&self) {
             if let Some(host) = self.browser.host() { host.close_browser(0); }
         }
+    }
+}
+
+#[cfg(test)]
+mod download_badge_tests {
+    use super::download_badge;
+    use std::collections::BTreeMap;
+    #[test]
+    fn percent_for_one_sized_download_else_count() {
+        let mut a = BTreeMap::new();
+        assert_eq!(download_badge(&a).0, "");
+        a.insert(1, (250, 1000));
+        assert_eq!(download_badge(&a).0, "25");
+        a.insert(1, (1000, 1000));
+        assert_eq!(download_badge(&a).0, "99", "100 only once complete (the badge then clears)");
+        a.insert(1, (5, -1));
+        assert_eq!(download_badge(&a).0, "1", "unknown size shows the count");
+        a.insert(2, (1, 10));
+        a.insert(3, (1, 10));
+        assert_eq!(download_badge(&a).0, "3");
     }
 }

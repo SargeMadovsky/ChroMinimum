@@ -165,16 +165,16 @@ async function main() {
       record(`page_${id}`, list);
       assert.equal(list.length, 1, `${url} must not open a window`);
     }
-    // "Settings" opens the separate settings window and leaves this page.
+    // "Settings" opens the shell section of chrome://settings (D052) and leaves this page.
     const before = await main.evaluate('location.href');
     assert.equal(await menu('run:32'), 'menu_command; id=32');
-    const settings = await until('settings window', async () => (await pages()).find(p => p.url === 'chrominimum://settings/'));
+    const settings = await until('settings tab', async () => (await pages()).find(p => p.url === 'chrome://settings/chrominimum'));
     record('page_32', (await pages()).map(p => p.url));
     assert.equal(await main.evaluate('location.href'), before, 'Settings must not replace the page');
     const window = await connect(settings.webSocketDebuggerUrl);
     await window.call('Page.close').catch(() => {});
     window.close();
-    await until('settings closed', async () => log().includes('settings_window_closed'));
+    await until('settings closed', async () => !(await pages()).some(p => p.url.startsWith('chrome://settings/chrominimum')));
     await main.call('Page.navigate', {url: base});
     await until('fixture again', async () => await main.evaluate(`location.href===${JSON.stringify(base)}&&document.readyState==='complete'`).catch(() => false));
     const save = (await until('save enabled', async () => { const i = (await items())['22']; return i.enabled && i; }, 5000).catch(() => null)) || (await items())['22'];

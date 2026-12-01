@@ -12,8 +12,8 @@ disabled foreground и contrast-guaranteed accent. Четыре изображе
 состояний. IDs и размеры кнопки загрузок не меняются, кольцо0014 сохраняется.
 
 Новых зависимостей браузера, процессов, таймеров, сети и IPC нет. Маски3456байт
-получены из существующих PNG; `scripts/generate-toolbar-masks.py` воспроизводит
-их с Pillow (только developer command). Маски включены в source package allowlist.
+с 2026-11-27 (D053) рендерятся из `assets/icons/*.svg` движком браузера:
+`scripts/render-svg-icons.cjs --alpha 24` даёт 24px (1x) и 48px (2x); Pillow не нужен. Маски включены в source package allowlist.
 По несколько bitmap на кнопку в UI создаются при конфигурации/смене темы/фокуса,
 без работы на mousemove: состояние выбирает CEF. Отдельные CPU/RAM/startup замеры
 не выполнялись; потенциальные временные allocations при focus/theme учитываются.

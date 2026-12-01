@@ -37,3 +37,7 @@ HTML/PDF/relaunch, branding, hash/migration/sandbox/uninstall и сохране�
 Релизный набор собирается локально. Публикация/Authenticode и оценка условий
 распространения не выполнены. Source materials не являются утверждением о полном
 license compliance или bit-identical rebuild.
+
+## CEF 158
+
+`scripts/brand-webui-logo.py --chromium-src DIR --input-dir DIR --output-dir NEW_DIR` меняет логотип cr-toolbar на всех WebUI-страницах: ресурс 52272 (тёмная тема, SVG из `assets/chrominimum.svg`) и 15304 (светлая тема, PNG 32/64 px). Проверяет тип старого ресурса и что изменился ровно один id; пишет `branding.json` с SHA. Новые PAK требуют ACL `*S-1-15-2-1:(RX)`.

@@ -1,4 +1,5 @@
 // Chromium download WebUI integration on disposable loopback fixtures and TEMP profiles.
+// The full list opens as a tab of the window (D051); the native bubble stays.
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
@@ -48,7 +49,26 @@ async function main() {
     socket=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
     await new Promise((r,j)=>{socket.onopen=r;socket.onerror=j;});
     let serial=0;const pending=new Map();
-    socket.onmessage=e=>{const m=JSON.parse(e.data);const p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p.reject(Error(JSON.stringify(m.error))):p.resolve(m.result);}};
+    const onmessage=e=>{const m=JSON.parse(e.data);const p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p.reject(Error(JSON.stringify(m.error))):p.resolve(m.result);}};
+    socket.onmessage=onmessage;
+    const mainSocket=socket;
+    const pageTargets=async()=>(await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter(p=>p.type==='page');
+    // CDP commands go to the downloads tab until toMain() closes it.
+    async function toDownloads(){
+      let target;
+      for(let i=0;i<200 && !(target=(await pageTargets()).find(p=>p.url==='chrome://downloads/'));i++){requireRunning(state);await delay(100);}
+      assert(target,'Downloads did not open as a tab');
+      if(socket===mainSocket){socket=new WebSocket(target.webSocketDebuggerUrl);await new Promise((r,j)=>{socket.onopen=r;socket.onerror=j;});socket.onmessage=onmessage;}
+      await waitUrl('chrome://downloads/');
+      const all=await pageTargets();
+      assert.equal(all.length,2,'Downloads must be one tab beside the site');
+      assert(all.some(p=>p.url.startsWith(base)),'The site stays in its tab');
+    }
+    async function toMain(){
+      await call('Page.close').catch(()=>{});socket.close();socket=mainSocket;
+      for(let i=0;i<100 && (await pageTargets()).length>1;i++)await delay(100);
+      for(let i=0;i<100 && await evaluate('document.visibilityState')!=='visible';i++)await delay(100);
+    }
     const call=(method,params={})=>new Promise((resolve,reject)=>{const id=++serial;const t=setTimeout(()=>{pending.delete(id);reject(Error(`CDP timeout ${method}`));},60000);pending.set(id,{resolve:v=>{clearTimeout(t);resolve(v);},reject:e=>{clearTimeout(t);reject(e);}});socket.send(JSON.stringify({id,method,params}));});
     closeOwnPage=()=>call('Page.close');
     const evaluate=async(expression,userGesture=false)=>{
@@ -124,16 +144,20 @@ async function main() {
       assert(!cefLog().includes('CM_DOWNLOAD_EMPTY_HISTORY_CURRENT_TAB'),'Button replaced the site despite download history');
       // The native panel and full history are separate UI. Ctrl+J opens WebUI.
       await evaluate('document.title="ChroMinimum test downloads shortcut"');
-      await waitUrl('chrome://downloads/');
+      await toDownloads();
     } else {
+      // Without a download in this session the button is hidden (D054);
+      // Ctrl+J still opens the list.
       await evaluate('document.title="ChroMinimum test downloads button"');
       await delay(1000);
+      assert(!log().includes('downloads_button_drawn'),'Downloads button shown before any download');
+      await evaluate('document.title="ChroMinimum test downloads shortcut"');
       const emptyTargets=await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
       fs.writeFileSync(path.join(output,'empty-history-targets.json'),JSON.stringify(emptyTargets,null,2));
-      assert.equal(emptyTargets.filter(p=>p.type==='page').length,1,'Empty download history opened an extra page');
-      await waitUrl('chrome://downloads/');
+      await toDownloads();
+      assert((await pageTargets()).some(x=>x.url.startsWith(base)),'Empty history must not replace the site');
     }
-    assert(log().includes('downloads_button_drawn'));assert(log().includes('downloads_button_pressed'));
+    if(mode!=='links'){assert(log().includes('downloads_button_drawn'));assert(log().includes('downloads_button_pressed'));assert(log().includes('downloads_button_shown'));}
     const itemExpression=`(()=>{const i=document.querySelector('downloads-manager')?.shadowRoot?.querySelector('downloads-item');const d=i?.data;return d?{id:d.id,state:d.state,percent:d.percent,fileName:d.fileName,filePath:d.filePath}:null})()`;
     let item=null, downloadBytes=null;
     if(mode!=='links') {
@@ -165,17 +189,19 @@ async function main() {
       fs.writeFileSync(path.join(output,'glyph-events.json'),JSON.stringify(events,null,2));
       assert(events.includes('download_glyph_hidden'),'Glyph did not hide during download');
       assert.equal(events.at(-1),'download_glyph_restored','Glyph did not return after download ended');
+      // The ring's centre shows the percent (one sized file), then clears.
+      const badges=log().split(/\r?\n/).filter(l=>l.startsWith('download_badge; text=')).map(l=>l.slice(21));
+      fs.writeFileSync(path.join(output,'badge-events.json'),JSON.stringify(badges,null,2));
+      assert(badges.some(b=>/^\d+$/.test(b)),'No percent in the ring centre');
+      assert.equal(badges.at(-1),'','Badge remained after download ended');
     }
     fs.writeFileSync(path.join(output,'download-state.json'),JSON.stringify({mode,item,downloadBytes,bubbleGeometry,resizeGeometry},null,2));
-    await call('Page.navigate',{url:base+'/'});await waitUrl(base+'/');await delay(200);
+    await toMain();await waitUrl(base+'/');await delay(200);
+    await evaluate('document.title="ChroMinimum test downloads reset"');await delay(100);
     await evaluate('document.title="ChroMinimum test downloads shortcut"');
-    await waitUrl('chrome://downloads/');assert(log().includes('downloads_shortcut_handled'));
-    const targetsAfter=await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-    fs.writeFileSync(path.join(output,'targets-after.json'),JSON.stringify(targetsAfter,null,2));
-    assert.equal(targetsAfter.filter(p=>p.type==='page').length,1,'Downloads created a second page');
-    const history=await call('Page.getNavigationHistory');
-    const back=history.entries[history.currentIndex-1];assert(back);
-    await call('Page.navigateToHistoryEntry',{entryId:back.id});await waitUrl(base+'/');
+    await toDownloads();assert(log().includes('downloads_shortcut_handled'));
+    fs.writeFileSync(path.join(output,'targets-after.json'),JSON.stringify(await pageTargets(),null,2));
+    await toMain();await waitUrl(base+'/');
     await call('Page.close');socket.close();
     const code=await waitForExit(state,45000);assert.equal(code,0);assert(log().includes('shutdown_complete'));
     fs.writeFileSync(path.join(output,'result.json'),JSON.stringify({links:checks,mode,item,download_bytes:downloadBytes,button:true,shortcut:true,back:true,native_bubble:nativeBubble,bubbleGeometry,resizeGeometry,flight_suppressed:nativeBubble?cefLog().includes('CM_DOWNLOAD_FLIGHT_SUPPRESSED'):null,exit_code:code,shutdown_complete:true},null,2));
