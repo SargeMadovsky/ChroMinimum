@@ -1,0 +1,264 @@
+diff --git a/cef/libcef/browser/chrome/chrome_browser_delegate.cc b/cef/libcef/browser/chrome/chrome_browser_delegate.cc
+index d1a4f47..44a6ddc 100644
+--- a/cef/libcef/browser/chrome/chrome_browser_delegate.cc
++++ b/cef/libcef/browser/chrome/chrome_browser_delegate.cc
+@@ -13,6 +13,7 @@
+ #include "cef/libcef/browser/chrome/browser_util.h"
+ #include "cef/libcef/browser/chrome/chrome_browser_context.h"
+ #include "cef/libcef/browser/chrome/chrome_browser_host_impl.h"
++#include "cef/libcef/browser/chrome/views/browser_platform_delegate_chrome_views.h"
+ #include "cef/libcef/browser/chrome/views/chrome_browser_view.h"
+ #include "cef/libcef/browser/chrome/views/chrome_child_window.h"
+ #include "cef/libcef/browser/devtools/devtools_window_runner.h"
+@@ -262,6 +263,18 @@ void ChromeBrowserDelegate::SetAsDelegate(content::WebContents* web_contents,
+   // Expect runtime style to match.
+   CHECK(platform_delegate->IsChromeStyle());
+ 
++  // ChroMinimum tabs: later tabs of a views-hosted window share its
++  // CefBrowserView without rebinding it.
++  if (create_params_.browser_view && platform_delegate->IsViewsHosted()) {
++    auto* view_impl =
++        static_cast<CefBrowserViewImpl*>(create_params_.browser_view.get());
++    if (view_impl->GetBrowser()) {
++      static_cast<CefBrowserPlatformDelegateChromeViews*>(
++          platform_delegate.get())
++          ->set_secondary_tab(true);
++    }
++  }
++
+   auto browser_info = CefBrowserInfoManager::GetInstance()->CreateBrowserInfo(
+       is_devtools_popup, platform_delegate->GetBrowserConfig(),
+       create_params_.extra_info);
+diff --git a/cef/libcef/browser/chrome/views/browser_platform_delegate_chrome_views.cc b/cef/libcef/browser/chrome/views/browser_platform_delegate_chrome_views.cc
+index 7057fcf..16cde3e 100644
+--- a/cef/libcef/browser/chrome/views/browser_platform_delegate_chrome_views.cc
++++ b/cef/libcef/browser/chrome/views/browser_platform_delegate_chrome_views.cc
+@@ -5,6 +5,9 @@
+ #include "cef/libcef/browser/chrome/views/browser_platform_delegate_chrome_views.h"
+ 
+ #include "cef/include/views/cef_window.h"
++#include "cef/libcef/browser/chrome/chrome_browser_host_impl.h"
++#include "cef/libcef/browser/chrome/views/chrome_browser_view.h"
++#include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "cef/libcef/browser/views/window_impl.h"
+ #include "cef/libcef/common/api_version_util.h"
+ #include "chrome/browser/devtools/devtools_window.h"
+@@ -33,12 +36,72 @@ void CefBrowserPlatformDelegateChromeViews::WebContentsCreated(
+     content::WebContents* web_contents,
+     bool owned) {
+   CefBrowserPlatformDelegateChrome::WebContentsCreated(web_contents, owned);
+-  browser_view_->WebContentsCreated(web_contents);
++  if (!secondary_tab_) {
++    browser_view_->WebContentsCreated(web_contents);
++  }
++}
++
++void CefBrowserPlatformDelegateChromeViews::PromoteToPrimary(
++    CefBrowserHostBase* browser) {
++  secondary_tab_ = false;
++  if (browser_view_) {
++    browser_view_->BrowserCreated(browser, base::RepeatingClosure());
++  }
++}
++
++bool CefBrowserPlatformDelegateChromeViews::HandOverBrowserView(
++    content::WebContents* closing) {
++  if (secondary_tab_ || handed_over_ || !browser_view_ ||
++      !browser_view_->root_view()) {
++    return handed_over_;
++  }
++  auto* chrome_view = browser_view_->chrome_browser_view();
++  if (!chrome_view || !chrome_view->GetWidget() ||
++      chrome_view->GetWidget()->IsClosed()) {
++    return false;
++  }
++  auto* chrome_browser = chrome_view->browser();
++  if (!chrome_browser) {
++    return false;
++  }
++  auto* model = chrome_browser->tab_strip_model();
++  if (!model || model->closing_all()) {
++    return false;
++  }
++  // Prefer the tab Chrome activated after the close.
++  content::WebContents* target = model->GetActiveWebContents();
++  if (target == closing) {
++    target = nullptr;
++  }
++  for (int i = 0; !target && i < model->count(); ++i) {
++    if (model->GetWebContentsAt(i) != closing) {
++      target = model->GetWebContentsAt(i);
++    }
++  }
++  if (!target) {
++    return false;
++  }
++  auto host = ChromeBrowserHostImpl::GetBrowserForContents(target);
++  if (!host || !host->platform_delegate()) {
++    return false;
++  }
++  auto* delegate = static_cast<CefBrowserPlatformDelegateChromeViews*>(
++      host->platform_delegate());
++  if (!delegate->IsViewsHosted() || delegate->browser_view() !=
++                                        browser_view_.get()) {
++    return false;
++  }
++  delegate->PromoteToPrimary(host.get());
++  handed_over_ = true;
++  return true;
+ }
+ 
+ void CefBrowserPlatformDelegateChromeViews::WebContentsDestroyed(
+     content::WebContents* web_contents) {
+   CefBrowserPlatformDelegateChrome::WebContentsDestroyed(web_contents);
++  if (secondary_tab_ || HandOverBrowserView(web_contents)) {
++    return;
++  }
+   // |browser_view_| may be destroyed before this callback arrives.
+   if (browser_view_) {
+     browser_view_->WebContentsDestroyed(web_contents);
+@@ -48,10 +111,16 @@ void CefBrowserPlatformDelegateChromeViews::WebContentsDestroyed(
+ void CefBrowserPlatformDelegateChromeViews::BrowserCreated(
+     CefBrowserHostBase* browser) {
+   CefBrowserPlatformDelegateChrome::BrowserCreated(browser);
+-  browser_view_->BrowserCreated(browser, base::RepeatingClosure());
++  if (!secondary_tab_) {
++    browser_view_->BrowserCreated(browser, base::RepeatingClosure());
++  }
+ }
+ 
+ void CefBrowserPlatformDelegateChromeViews::NotifyBrowserCreated() {
++  if (secondary_tab_) {
++    // The client learns about tabs from CefLifeSpanHandler::OnAfterCreated.
++    return;
++  }
+   if (auto delegate = browser_view_->delegate()) {
+     delegate->OnBrowserCreated(browser_view_.get(), browser_.get());
+ 
+@@ -80,6 +149,9 @@ void CefBrowserPlatformDelegateChromeViews::NotifyBrowserCreated() {
+ }
+ 
+ void CefBrowserPlatformDelegateChromeViews::NotifyBrowserDestroyed() {
++  if (secondary_tab_ || handed_over_) {
++    return;
++  }
+   // |browser_view_| may be destroyed before this callback arrives.
+   if (browser_view_ && browser_view_->delegate()) {
+     browser_view_->delegate()->OnBrowserDestroyed(browser_view_.get(),
+@@ -91,7 +163,7 @@ void CefBrowserPlatformDelegateChromeViews::BrowserDestroyed(
+     CefBrowserHostBase* browser) {
+   CefBrowserPlatformDelegateChrome::BrowserDestroyed(browser);
+   // |browser_view_| may be destroyed before this callback arrives.
+-  if (browser_view_) {
++  if (browser_view_ && !secondary_tab_ && !handed_over_) {
+     browser_view_->BrowserDestroyed(browser);
+   }
+   browser_view_ = nullptr;
+diff --git a/cef/libcef/browser/chrome/views/browser_platform_delegate_chrome_views.h b/cef/libcef/browser/chrome/views/browser_platform_delegate_chrome_views.h
+index 5341988..6057d93 100644
+--- a/cef/libcef/browser/chrome/views/browser_platform_delegate_chrome_views.h
++++ b/cef/libcef/browser/chrome/views/browser_platform_delegate_chrome_views.h
+@@ -39,8 +39,23 @@ class CefBrowserPlatformDelegateChromeViews
+ 
+   CefBrowserViewImpl* browser_view() const { return browser_view_.get(); }
+ 
++  // ChroMinimum tabs: a tab added to a Browser whose CefBrowserView already
++  // shows another tab. It must not rebind the CefBrowserView or replace the
++  // visible WebContents; Chrome's BrowserView shows the active tab itself.
++  void set_secondary_tab(bool secondary) { secondary_tab_ = secondary; }
++  bool secondary_tab() const { return secondary_tab_; }
++  // Rebinds the CefBrowserView to |browser| when the bound tab closes while
++  // other tabs remain in the window.
++  void PromoteToPrimary(CefBrowserHostBase* browser);
++
+  private:
+   CefWindowImpl* GetWindowImpl() const;
++  // Hands the CefBrowserView to another live tab of the same window.
++  bool HandOverBrowserView(content::WebContents* closing);
++
++  bool secondary_tab_ = false;
++  // The CefBrowserView now belongs to another tab of this window.
++  bool handed_over_ = false;
+ 
+   // Holding a weak reference here because we want the CefBrowserViewImpl to be
+   // destroyed first if all references are released by the client.
+diff --git a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+--- a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
++++ b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+@@ -20,11 +20,21 @@
+ #include "chrome/browser/ui/browser_commands.h"
+ #include "chrome/browser/ui/browser_tabstrip.h"
+ #include "chrome/browser/ui/browser_window.h"
++#include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+ #include "chrome/browser/ui/navigator/browser_navigator.h"
++#include "chrome/browser/ui/tabs/tab_enums.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/views/frame/contents_web_view.h"
+ #include "chrome/browser/ui/views/frame/multi_contents_view.h"
+ #include "chrome/common/pref_names.h"
++#include "content/public/browser/navigation_controller.h"
++#include "content/public/browser/web_contents.h"
++#include "url/url_constants.h"
++
++namespace {
++// ChroMinimum private command: open about:blank as a tab of this window.
++constexpr int kChroMinimumNewBlankTab = 0x434d5304;
++}  // namespace
+ 
+ // static
+ CefRefPtr<ChromeBrowserHostImpl> ChromeBrowserHostImpl::Create(
+@@ -162,6 +172,13 @@ void ChromeBrowserHostImpl::OnSetFocus(cef_focus_source_t source) {
+     return;
+   }
+ 
++  // ChroMinimum tabs: a navigation in a background tab must not select it.
++  if (source == FOCUS_SOURCE_NAVIGATION && browser_ &&
++      browser_->tab_strip_model()->GetActiveWebContents() !=
++          GetWebContents()) {
++    return;
++  }
++
+   if (platform_delegate_) {
+     platform_delegate_->SetFocus(true);
+   }
+@@ -313,6 +330,9 @@ void ChromeBrowserHostImpl::DragSourceEndedAt(int x,
+ }
+ 
+ bool ChromeBrowserHostImpl::CanExecuteChromeCommand(int command_id) {
++  if (command_id == kChroMinimumNewBlankTab) {
++    return CEF_CURRENTLY_ON_UIT() && browser_;
++  }
+   // Verify that this method is being called on the UI thread.
+   if (!CEF_CURRENTLY_ON_UIT()) {
+     DCHECK(false) << "called on invalid thread";
+@@ -336,6 +356,30 @@ void ChromeBrowserHostImpl::ExecuteChromeCommand(
+     return;
+   }
+ 
++  // ChroMinimum: a blank tab without the New Tab Page and its network use.
++  if (command_id == kChroMinimumNewBlankTab) {
++    // Insert into this window's own TabStripModel. chrome::AddTabAt would go
++    // through Navigate, which moves tabs of a TYPE_POPUP Browser (every
++    // views-hosted CEF window) into a separate tabbed Browser without CEF
++    // client.
++    if (browser_) {
++      const bool foreground = disposition != CEF_WOD_NEW_BACKGROUND_TAB;
++      content::WebContents::CreateParams create_params(browser_->GetProfile());
++      create_params.initially_hidden = !foreground;
++      auto contents = content::WebContents::Create(create_params);
++      browser_->GetFeatures().OnWebContentsCreated(browser_, contents.get());
++      content::WebContents* raw_contents = contents.get();
++      browser_->tab_strip_model()->AddWebContents(
++          std::move(contents), /*index=*/TabStripModel::kNoTab,
++          ui::PAGE_TRANSITION_TYPED,
++          foreground ? AddTabTypes::ADD_ACTIVE : AddTabTypes::ADD_NONE);
++      raw_contents->GetController().LoadURL(
++          GURL(url::kAboutBlankURL), content::Referrer(),
++          ui::PAGE_TRANSITION_TYPED, std::string());
++    }
++    return;
++  }
++
+   if (browser_) {
+     chrome::ExecuteCommandWithDisposition(
+         browser_, command_id, static_cast<WindowOpenDisposition>(disposition));

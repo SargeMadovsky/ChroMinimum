@@ -1,6 +1,5 @@
 // Settings page acceptance (D046) with a disposable profile and a loopback
-// fixture: the separate settings window from the menu and from a typed
-// address, the page state and CSP, the login prewarm switch against a
+// fixture: the settings tab (D051) from the menu and from a typed address, the page state and CSP, the login prewarm switch against a
 // smoke-only registry key (the real HKCU Run key is compared before and
 // after), the browser-process checks on the API, web pages kept away from
 // chrominimum://, and the engine page links. The launcher path is fake: the
@@ -71,7 +70,7 @@ async function main() {
   const realBefore = reg('query', REAL_RUN, '/v', PREWARM);
   const parentExisted = reg('query', PARENT).status === 0;
   reg('delete', TEST_KEY, '/f');
-  const child = spawn(exe, ['--smoke-test', '--test-cdp', '--test-menu', '--test-address-input', `--url=${base}`], {env, stdio: 'ignore'});
+  const child = spawn(exe, ['--smoke-test', '--test-cdp', '--test-menu', '--test-address-input', '--test-tabs', `--url=${base}`], {env, stdio: 'ignore'});
   const state = observeChild(child);
   const portFile = path.join(data, 'profile-smoke', 'DevToolsActivePort');
   const log = () => fs.existsSync(path.join(data, 'smoke.log')) ? fs.readFileSync(path.join(data, 'smoke.log'), 'utf8').split(/\r?\n/) : [];
@@ -87,6 +86,8 @@ async function main() {
     };
     main = await connect((await until('page', async () => (await pages()).find(p => p.url === base))).webSocketDebuggerUrl);
     await until('fixture ready', async () => await main.evaluate("document.readyState==='complete'"));
+    // Input and title hooks before the first frame can be lost (as in test-tabs).
+    await delay(500);
     let n = 0;
     const title = async (prefix, command) => main.evaluate(`document.title=${JSON.stringify(`${prefix}${command}#${++n}`)}`);
     const menu = async command => {
@@ -94,6 +95,12 @@ async function main() {
       await title('ChroMinimum test menu ', command);
       await until(`menu ${command}`, async () => count('menu_') > before, 5000);
       return log().filter(l => l.startsWith('menu_')).at(-1);
+    };
+    // Shell hooks read the active tab's title; this switches tabs like a strip click.
+    const activateTab = async (page, index) => {
+      const before = count('tab_activated');
+      await page.evaluate(`document.title=${JSON.stringify(`ChroMinimum test tabs activate:${index}#${++n}`)}`);
+      await until(`tab ${index} active`, async () => count('tab_activated') > before, 5000);
     };
     const settingsTargets = async () => (await pages()).filter(p => p.url.startsWith('chrominimum:'));
     const openSettings = async () => {
@@ -103,13 +110,13 @@ async function main() {
       return {target, page};
     };
     const closeSettings = async () => {
-      const before = count('settings_window_closed');
+      const before = count('settings_tab_closed');
       await settings.page.call('Page.close').catch(() => {});
       settings.page.close();
-      await until('settings closed', async () => count('settings_window_closed') > before && (await settingsTargets()).length === 0);
+      await until('settings closed', async () => count('settings_tab_closed') > before && (await settingsTargets()).length === 0);
     };
 
-    // 1. The menu item has no prewarm check any more and opens a separate window.
+    // 1. The menu item has no prewarm check any more and opens a settings tab.
     const items = Object.fromEntries((await menu('items')).replace(/^menu_items; /, '').split('|').map(s => {
       const [id, enabled, checked, ...label] = s.split(':'); return [id, {enabled: enabled === '1', checked: checked === '1', label: label.join(':')}];
     }));
@@ -121,8 +128,13 @@ async function main() {
     settings = await openSettings();
     const all = (await pages()).map(p => p.url);
     record('pages_after_menu', all);
-    assert.equal(all.length, 2, 'settings open in a second window');
-    assert(all.includes(base), 'the browser window keeps its page');
+    record('settings_tab', {opened: count('settings_tab_opened'), windows: count('settings_window_opened'),
+      main: await main.evaluate('document.visibilityState'), settings: await settings.page.evaluate('document.visibilityState')});
+    assert.equal(all.length, 2, 'settings open as a second page');
+    assert(all.includes(base), 'the browser tab keeps its page');
+    assert.equal(results.settings_tab.opened, 1, 'settings open as a tab');
+    assert.equal(results.settings_tab.windows, 0, 'no settings window');
+    assert.deepEqual([results.settings_tab.main, results.settings_tab.settings], ['hidden', 'visible']);
 
     // 2. Rendered state, CSP, theme.
     const view = await settings.page.evaluate(`({
@@ -199,11 +211,13 @@ async function main() {
     record('updates', {before: label, after, statuses: log().filter(l => l.startsWith('core_update_status')).slice(-3)});
     assert(after, 'the settings page shows the update status change');
 
-    // 6. Only one settings window; the menu brings it to the front.
-    const activated = count('settings_window_activated');
+    // 6. Only one settings tab; the menu of another tab brings it to the front.
+    await activateTab(settings.page, 0);
+    const activated = count('settings_tab_activated');
     await menu('run:32');
-    await until('activated', async () => count('settings_window_activated') > activated);
-    assert.equal((await settingsTargets()).length, 1, 'one settings window');
+    await until('activated', async () => count('settings_tab_activated') > activated);
+    assert.equal((await settingsTargets()).length, 1, 'one settings tab');
+    await until('settings visible', async () => await settings.page.evaluate('document.visibilityState') === 'visible');
 
     // 7. Web content cannot reach chrominimum://: navigation, frames, fetch.
     const blocked = count('settings_navigation_blocked');
@@ -231,12 +245,12 @@ async function main() {
     // Chromium refuses these first (DISPLAY_ISOLATED); OnBeforeBrowse is the
     // second line and may not see them, so its events are only recorded.
 
-    // 8. A web link opened in the settings window goes to a normal window.
+    // 8. A web link opened in the settings tab goes to a normal tab.
     const moved = count('settings_web_link_moved');
     await settings.page.evaluate(`location.href = '${base}?aside'`);
-    const aside = await until('aside window', async () => (await pages()).find(p => p.url === `${base}?aside`), 10000).catch(() => null);
+    const aside = await until('aside tab', async () => (await pages()).find(p => p.url === `${base}?aside`), 10000).catch(() => null);
     record('web_link', {moved: count('settings_web_link_moved') - moved, aside: !!aside, settingsUrl: await settings.page.evaluate('location.href')});
-    assert(aside, 'a web link opens a normal window');
+    assert(aside, 'a web link opens a normal tab');
     assert.equal(await settings.page.evaluate('location.href'), SETTINGS);
     if (aside) { const w = await connect(aside.webSocketDebuggerUrl); await w.call('Page.close').catch(() => {}); w.close(); }
     await until('aside closed', async () => !(await pages()).some(p => p.url === `${base}?aside`), 10000);
@@ -270,15 +284,15 @@ async function main() {
       assert(r.back, `${key}: Back returns to settings`);
     }
 
-    // 10. A typed address opens the settings window too.
+    // 10. A typed address opens the settings tab too.
     await closeSettings();
-    const opened = count('settings_window_opened');
+    const opened = count('settings_tab_opened');
     await title('ChroMinimum test address ', `type:chrominimum://settings`);
     await delay(200);
     await title('ChroMinimum test address ', 'enter');
     settings = await openSettings();
-    record('typed', {opened: count('settings_window_opened') - opened, mainUrl: await main.evaluate('location.href')});
-    assert.equal(await main.evaluate('location.href'), base, 'the browser window stays on its page');
+    record('typed', {opened: count('settings_tab_opened') - opened, mainUrl: await main.evaluate('location.href')});
+    assert.equal(await main.evaluate('location.href'), base, 'the browser tab stays on its page');
     await closeSettings();
     settings = null;
   } finally {

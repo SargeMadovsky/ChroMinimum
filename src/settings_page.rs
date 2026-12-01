@@ -19,6 +19,10 @@ pub const HOST: &str = "settings";
 pub const URL: &str = "chrominimum://settings/";
 /// The serialized origin of the page, as a request initiator.
 const ORIGIN: &str = "chrominimum://settings";
+/// The shell section inside the engine's settings (D052, patch 0019).
+pub const SECTION_URL: &str = "chrome://settings/chrominimum";
+/// The engine's settings page origin: the only other caller of the API.
+const ENGINE_SETTINGS: &str = "chrome://settings";
 
 const PAGE: &[u8] = include_bytes!("settings_page/index.html");
 const STYLE: &[u8] = include_bytes!("settings_page/settings.css");
@@ -86,8 +90,15 @@ pub fn route(method: &str, url: &str) -> Route {
 /// main frame, and that frame currently showing this page.
 /// The initiator, not the frame's URL: CefFrame::GetURL may still hold the
 /// previous address while the new page's first requests arrive.
+/// chrome://settings is the engine's own privileged page (it changes every
+/// engine setting); web pages cannot claim its origin as initiator.
+/// CEF 158 candidates carry patch 0019; CEF 154 builds do not.
+pub fn engine_has_section(cef_version: &str) -> bool {
+    cef_version.split('.').next().and_then(|m| m.parse::<u32>().ok()).is_some_and(|m| m >= 158)
+}
+
 pub fn api_allowed(settings_browser: bool, main_frame: bool, initiator: &str) -> bool {
-    settings_browser && main_frame && initiator == ORIGIN
+    main_frame && (initiator == ENGINE_SETTINGS || (settings_browser && initiator == ORIGIN))
 }
 
 /// Any address of this scheme. Only the settings window may load one.
@@ -173,6 +184,10 @@ enum Slot {
     Open(Browser),
 }
 
+/// The browser that last asked the API from the engine's settings section,
+/// for state change events (IO thread writes, UI thread reads).
+static SECTION: Mutex<Option<Browser>> = Mutex::new(None);
+
 thread_local! { static WINDOW: RefCell<Slot> = const { RefCell::new(Slot::Closed) }; }
 
 /// UI thread. Returns false while a settings window exists or is being made.
@@ -214,6 +229,16 @@ pub fn is_settings_browser(id: i32) -> bool {
 /// UI thread: tell an open settings page that shell state changed. An event,
 /// not polling; the page then asks for the state again.
 pub fn notify_state() {
+    let section = SECTION.lock().unwrap().clone();
+    if let Some(frame) = section.and_then(|b| b.main_frame())
+        && CefString::from(&frame.url()).to_string().starts_with(SECTION_URL)
+    {
+        frame.execute_java_script(
+            Some(&CefString::from("document.dispatchEvent(new Event('chrominimum-state'))")),
+            Some(&CefString::from(SECTION_URL)),
+            0,
+        );
+    }
     let Some(frame) = browser().and_then(|b| b.main_frame()) else {
         return;
     };
@@ -234,10 +259,19 @@ pub fn register_scheme(registrar: Option<&mut SchemeRegistrar>) {
     let Some(registrar) = registrar else { return };
     // Standard and secure like chrome://; no CORS, so web pages cannot fetch
     // it, and display-isolated, so they cannot link or frame it either.
-    let options = o::CEF_SCHEME_OPTION_STANDARD as i32
+    let mut options = o::CEF_SCHEME_OPTION_STANDARD as i32
         | o::CEF_SCHEME_OPTION_SECURE as i32
-        | o::CEF_SCHEME_OPTION_DISPLAY_ISOLATED as i32
         | o::CEF_SCHEME_OPTION_FETCH_ENABLED as i32;
+    if engine_has_section(super::cef_version()) {
+        // chrome://settings asks the API cross-origin (D052): Blink would
+        // refuse a display-isolated scheme to it. Only that origin gets
+        // through: api_allowed and Access-Control-Allow-Origin; navigation to
+        // this scheme stays limited to the settings browser (on_before_browse)
+        // and assets are served only to it.
+        options |= o::CEF_SCHEME_OPTION_CORS_ENABLED as i32;
+    } else {
+        options |= o::CEF_SCHEME_OPTION_DISPLAY_ISOLATED as i32;
+    }
     registrar.add_custom_scheme(Some(&CefString::from(SCHEME)), options);
 }
 
@@ -327,6 +361,8 @@ struct Reply {
     status: i32,
     mime: &'static str,
     asset: bool,
+    /// Access-Control-Allow-Origin for an allowed engine settings call.
+    cors: bool,
     /// An allowed API call, run once in Open.
     pending: Option<Call>,
     body: Vec<u8>,
@@ -345,7 +381,7 @@ fn handler(
     let request = request?;
     let method = CefString::from(&request.method()).to_string();
     let url = CefString::from(&request.url()).to_string();
-    let settings = browser.is_some_and(|b| is_settings_browser(b.identifier()));
+    let settings = browser.as_deref().is_some_and(|b| is_settings_browser(b.identifier()));
     let mut reply = Reply {
         status: 404,
         mime: "text/plain",
@@ -364,9 +400,14 @@ fn handler(
         Route::Api(call) => {
             let main = frame.is_some_and(|f| f.is_main() != 0);
             if api_allowed(settings, main, initiator) {
+                let cors = initiator == ENGINE_SETTINGS;
+                if cors {
+                    *SECTION.lock().unwrap() = browser.map(|b| b.clone());
+                }
                 reply = Reply {
                     status: 200,
                     mime: "application/json",
+                    cors,
                     pending: Some(call),
                     ..Default::default()
                 };
@@ -428,6 +469,7 @@ wrap_resource_handler! {
             response.set_charset(Some(&CefString::from("utf-8")));
             let mut headers = vec![("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")];
             if reply.asset { headers.push(("Content-Security-Policy", CSP)); }
+            if reply.cors { headers.push(("Access-Control-Allow-Origin", ENGINE_SETTINGS)); }
             for (name, value) in headers {
                 response.set_header_by_name(Some(&CefString::from(name)), Some(&CefString::from(value)), 1);
             }
@@ -506,7 +548,14 @@ mod tests {
         assert!(api_allowed(true, true, ORIGIN));
         assert!(!api_allowed(false, true, ORIGIN));
         assert!(!api_allowed(true, false, ORIGIN));
-        assert!(!api_allowed(true, true, "chrome://settings"));
+        // The engine settings section (D052): any browser, main frame only.
+        assert!(api_allowed(false, true, "chrome://settings"));
+        assert!(!api_allowed(false, false, "chrome://settings"));
+        assert!(!api_allowed(false, true, "chrome://settings/"));
+        assert!(!api_allowed(false, true, "chrome://downloads"));
+        assert!(engine_has_section("158.0.3+g8c29be2+chromium-158.0.8127.18"));
+        assert!(!engine_has_section("154.0.1+gabc"));
+        assert!(!engine_has_section("unknown"));
         assert!(!api_allowed(true, true, "https://example.com"));
         assert!(!api_allowed(true, true, "chrominimum://settingsx"));
         assert!(!api_allowed(true, true, URL));
