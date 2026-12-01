@@ -390,7 +390,9 @@ wrap_panel_delegate! {
 /// The background of the ancestor `depth` levels up (the toolbar panel).
 pub(crate) fn toolbar_base(view: &View, depth: usize) -> u32 {
     let mut v = view.parent_view();
-    for _ in 1..depth { v = v.and_then(|p| p.parent_view()); }
+    for _ in 1..depth {
+        v = v.and_then(|p| p.parent_view());
+    }
     v.map_or(0xff1f1f1f, |p| p.background_color())
 }
 
@@ -403,7 +405,12 @@ fn frame_border(base: u32) -> u32 {
     u32::from_be_bytes([0xff, mix(r), mix(g), mix(b)])
 }
 
-const ADDRESS_INSETS: Insets = Insets { top: 4, left: 2, bottom: 4, right: 6 };
+const ADDRESS_INSETS: Insets = Insets {
+    top: 4,
+    left: 2,
+    bottom: 4,
+    right: 6,
+};
 
 wrap_panel_delegate! {
     // The address field's frame (outer: 1px border colour) or its body
@@ -463,24 +470,45 @@ fn show_security(nav: &Nav, security: connection_security::State) {
 
 /// Points the toolbar and the window title at the active tab (D051).
 fn show_active_tab(nav: &Nav) {
-    let Some(mut browser) = nav.borrow().browser.clone() else { return };
-    let url = browser.main_frame().map(|f| CefString::from(&f.url()).to_string()).unwrap_or_default();
+    let Some(mut browser) = nav.borrow().browser.clone() else {
+        return;
+    };
+    let url = browser
+        .main_frame()
+        .map(|f| CefString::from(&f.url()).to_string())
+        .unwrap_or_default();
     let title = {
         let mut state = nav.borrow_mut();
         state.security_failed = false;
         state.security_pending = false;
         state.http_fallback = HttpFallback::Idle;
-        state.tabs.iter().find(|t| t.browser.identifier() == browser.identifier())
-            .map(|t| t.title.clone()).unwrap_or_default()
+        state
+            .tabs
+            .iter()
+            .find(|t| t.browser.identifier() == browser.identifier())
+            .map(|t| t.title.clone())
+            .unwrap_or_default()
     };
     show_address(nav, &url);
-    let (loading, back, forward) = (browser.is_loading(), browser.can_go_back(), browser.can_go_forward());
-    LoadObserver::new(nav.clone()).on_loading_state_change(Some(&mut browser), loading, back, forward);
+    let (loading, back, forward) = (
+        browser.is_loading(),
+        browser.can_go_back(),
+        browser.can_go_forward(),
+    );
+    LoadObserver::new(nav.clone()).on_loading_state_change(
+        Some(&mut browser),
+        loading,
+        back,
+        forward,
+    );
     page_indicators::refresh_zoom(nav);
     let muted = browser.host().is_some_and(|h| h.is_audio_muted() != 0);
     let mute = nav.borrow().mute_indicator.clone();
-    if let Some(mute) = mute { mute.set_visible(muted.into()); }
-    if let Some(window) = browser_view_get_for_browser(Some(&mut browser)).and_then(|v| v.window()) {
+    if let Some(mute) = mute {
+        mute.set_visible(muted.into());
+    }
+    if let Some(window) = browser_view_get_for_browser(Some(&mut browser)).and_then(|v| v.window())
+    {
         let title = (!title.is_empty()).then_some(title.as_str());
         window.set_title(Some(&CefString::from(application_title(title).as_str())));
     }
@@ -569,7 +597,12 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     let mut frame_delegate = AddressFrame::new(true);
     let frame = panel_create(Some(&mut frame_delegate))?;
     frame.set_to_fill_layout();
-    frame.set_insets(Some(&Insets { top: 1, left: 1, bottom: 1, right: 1 }));
+    frame.set_insets(Some(&Insets {
+        top: 1,
+        left: 1,
+        bottom: 1,
+        right: 1,
+    }));
     let mut inner_delegate = AddressFrame::new(false);
     let inner = panel_create(Some(&mut inner_delegate))?;
     let inner_layout = inner.set_to_box_layout(Some(&BoxLayoutSettings {
@@ -1916,7 +1949,9 @@ fn reveal_downloads(nav: &Nav) {
     let button = nav.borrow().downloads.clone();
     if let Some(button) = button.filter(|b| b.is_visible() == 0) {
         button.set_visible(1);
-        if let Some(parent) = button.parent_view().and_then(|p| p.as_panel()) { parent.layout(); }
+        if let Some(parent) = button.parent_view().and_then(|p| p.as_panel()) {
+            parent.layout();
+        }
         smoke_event("downloads_button_shown");
     }
 }
@@ -1928,9 +1963,15 @@ fn download_badge(active: &std::collections::BTreeMap<u32, (i64, i64)>) -> (Stri
         [] => (String::new(), "Загрузки (Ctrl+J)".into()),
         [(received, total)] if *total > 0 => {
             let percent = (received * 100 / total).clamp(0, 99);
-            (percent.to_string(), format!("Загрузка: {percent}% (Ctrl+J)"))
+            (
+                percent.to_string(),
+                format!("Загрузка: {percent}% (Ctrl+J)"),
+            )
         }
-        all => (all.len().to_string(), format!("Загружается файлов: {} (Ctrl+J)", all.len())),
+        all => (
+            all.len().to_string(),
+            format!("Загружается файлов: {} (Ctrl+J)", all.len()),
+        ),
     }
 }
 
@@ -2736,7 +2777,11 @@ mod download_badge_tests {
         a.insert(1, (250, 1000));
         assert_eq!(download_badge(&a).0, "25");
         a.insert(1, (1000, 1000));
-        assert_eq!(download_badge(&a).0, "99", "100 only once complete (the badge then clears)");
+        assert_eq!(
+            download_badge(&a).0,
+            "99",
+            "100 only once complete (the badge then clears)"
+        );
         a.insert(1, (5, -1));
         assert_eq!(download_badge(&a).0, "1", "unknown size shows the count");
         a.insert(2, (1, 10));

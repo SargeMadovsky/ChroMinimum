@@ -3,8 +3,10 @@
 // Samples the whole process tree (Win32_Process: PrivatePageCount = private
 // bytes; CPU = kernel+user time). Disposable profiles, loopback fixtures only.
 // cm-tabs: ChroMinimum with the measurement-only tab prototype (D047): pages
-// opened aside become hidden BrowserViews in the opener's window.
-// Usage: node measure-extra-pages.cjs <mode cm|cm-tabs|tabs|windows> <exe> <new-output-dir> [--runs N]
+// opened aside become hidden windows of a group.
+// cm-hosted: ChroMinimum with hosted tabs (D051, CEF 158 patch 0018): pages
+// opened aside become real Chrome tabs inside the same BrowserView.
+// Usage: node measure-extra-pages.cjs <mode cm|cm-tabs|cm-hosted|tabs|windows> <exe> <new-output-dir> [--runs N]
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const http = require('node:http');
 const {spawn, spawnSync} = require('node:child_process');
@@ -98,8 +100,10 @@ async function trial(mode, exe, output, run) {
   if (cm) {
     env.CHROMINIMUM_DATA_DIR = data;
     // --test-address-input only lifts the 30 s smoke watchdog to 600 s;
-    // --test-tabs-prototype does that too.
-    args = ['--smoke-test', '--test-cdp', mode === 'cm-tabs' ? '--test-tabs-prototype' : '--test-address-input', `--url=${urls.s}/`];
+    // --test-tabs-prototype does that too. cm-hosted adds --test-tabs for
+    // strip-delegate switching/closing.
+    args = ['--smoke-test', '--test-cdp', mode === 'cm-tabs' ? '--test-tabs-prototype' : '--test-address-input',
+      ...(mode === 'cm-hosted' ? ['--test-tabs'] : []), `--url=${urls.s}/`];
     portFile = path.join(data, 'profile-smoke', 'DevToolsActivePort');
   } else {
     args = [`--user-data-dir=${data}`, '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', '--no-first-run',
@@ -125,6 +129,7 @@ async function trial(mode, exe, output, run) {
     await until('home ready', async () => await main.evaluate("document.readyState==='complete'&&!!document.getElementById('s1')").catch(() => false));
     await delay(500);
     const middleClick = async id => {
+      await main.call('Page.bringToFront');
       await main.evaluate("if (!window.__l) { window.__l = 1; window.__downs = 0; addEventListener('mousedown', () => window.__downs++, true); } true");
       const box = await main.evaluate(`(()=>{const r=document.getElementById('${id}').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
       const ev = {x: box[0], y: box[1], button: 'middle', clickCount: 1};
@@ -186,7 +191,18 @@ async function trial(mode, exe, output, run) {
       console.log(mode, run, 'cpu', JSON.stringify(r));
       return r;
     };
-    const tabbed = mode === 'tabs' || mode === 'cm-tabs';
+    const tabbed = mode === 'tabs' || mode === 'cm-tabs' || mode === 'cm-hosted';
+    const smokeLog = () => {
+      const p = path.join(data, 'smoke.log');
+      return fs.existsSync(p) ? fs.readFileSync(p, 'utf8').split(/\r?\n/) : [];
+    };
+    const logCount = prefix => smokeLog().filter(l => l.startsWith(prefix)).length;
+    let probeSeq = 0;
+    const tabsProbe = async (activeCdp, command, wait = true) => {
+      const before = wait ? logCount('tabs_probe') : 0;
+      await activeCdp.evaluate(`document.title=${JSON.stringify(`ChroMinimum test tabs ${command}#${++probeSeq}`)}`);
+      if (wait) await until(`tabs_probe ${command}`, async () => logCount('tabs_probe') > before, 5000);
+    };
     result.cpu = [await cpuWindow(tabbed ? 'anim background tab' : 'anim window behind opener (partly covered)')];
     const winOf = async targetId => (await browserCdp.call('Browser.getWindowForTarget', {targetId}));
     try {
@@ -204,52 +220,71 @@ async function trial(mode, exe, output, run) {
         result.cpu.push(await cpuWindow('anim window minimized'));
         await browserCdp.call('Browser.setWindowBounds', {windowId: aw.windowId, bounds: {windowState: 'normal'}});
       }
-      // Prototype tabs switch by Ctrl+Shift+Tab: home -> the last tab (anim).
+      // Prototype tabs switch by Ctrl+Shift+Tab; hosted tabs via strip button delegate (index 5 = anim).
       if (mode === 'cm-tabs') await key(main, 'Tab', 'Tab', 9, CTRL | SHIFT);
-      else await anim.call('Page.bringToFront');
+      else if (mode === 'cm-hosted') {
+        // Ensure the browser window is not occluded by desktop windows before visibility checks.
+        await main.call('Page.bringToFront');
+        await tabsProbe(main, 'activate:5');
+        await until('anim visible', async () => await anim.evaluate('document.visibilityState') === 'visible', 5000);
+      } else await anim.call('Page.bringToFront');
       await delay(2000);
       result.cpu.push(await cpuWindow(tabbed ? 'anim tab in front' : 'anim window in front'));
     } catch (e) { result.cpu_error = String(e.message || e); console.log(mode, run, 'cpu step failed', result.cpu_error); }
-    if (mode === 'cm-tabs') {
-      // Switch latency: key sent -> visibilitychange (visible) -> next frame
-      // in the shown page. anim is in front; Ctrl+Tab wraps to home.
+    let hostedActive = 'anim';
+    if (mode === 'cm-tabs' || mode === 'cm-hosted') {
+      // Switch latency: trigger sent -> visibilitychange (visible) -> next frame
+      // in the shown page. anim is in front; alternates home <-> anim.
       const probe = `(()=>{window.__sw=[];document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;
         const v=performance.timeOrigin+performance.now();requestAnimationFrame(()=>window.__sw.push([v,performance.timeOrigin+performance.now()]));});return true})()`;
       await main.evaluate(probe); await anim.evaluate(probe);
       result.switches = [];
       try { for (let i = 0; i < 10; i++) {
-        const [from, to, mods] = i % 2 === 0 ? [anim, main, CTRL] : [main, anim, CTRL | SHIFT];
+        const [from, to, mods, idx] = i % 2 === 0 ? [anim, main, CTRL, 0] : [main, anim, CTRL | SHIFT, 5];
         const n = (await to.evaluate('window.__sw.length'));
         const sent = Date.now();
-        await key(from, 'Tab', 'Tab', 9, mods);
+        if (mode === 'cm-hosted') { await tabsProbe(from, `activate:${idx}`, false); hostedActive = i % 2 === 0 ? 'home' : 'anim'; }
+        else await key(from, 'Tab', 'Tab', 9, mods);
         const got = await until('switch', async () => { const sw = await to.evaluate('window.__sw'); return sw.length > n && sw.at(-1); }, 5000);
         result.switches.push({to: i % 2 === 0 ? 'home' : 'anim', visible_ms: +(got[0] - sent).toFixed(1), frame_ms: +(got[1] - sent).toFixed(1)});
         await delay(500);
       } } catch (e) { result.switch_error = String(e.message || e); }
       console.log(mode, run, 'switches', JSON.stringify(result.switches), result.switch_error || '');
     }
-    anim.close();
-    if (mode === 'cm-tabs' && result.switches.length) {
-      // Ctrl+W closes the visible tab.
-      for (let n = (await pages()).length; n > 1; n--) {
-        let visible;
-        for (const p of await pages()) {
-          const c = await connect(p.webSocketDebuggerUrl);
-          if (await c.evaluate('document.visibilityState').catch(() => '') === 'visible') { visible = c; break; }
-          c.close();
-        }
-        assert(visible, 'no visible tab');
-        await key(visible, 'w', 'KeyW', 87, CTRL);
-        visible.close();
-        await until(`tab closed (${n - 1} left)`, async () => (await pages()).length === n - 1, 10000);
+    if (mode === 'cm-hosted') {
+      if (hostedActive !== 'home') {
+        await tabsProbe(anim, 'activate:0');
+        await until('home active', async () => logCount('tab_activated') > 0, 5000);
+      }
+      anim.close();
+      for (let idx = (await pages()).length - 1; idx >= 1; idx--) {
+        await tabsProbe(main, `close:${idx}`);
+        await until(`tab ${idx} closed`, async () => (await pages()).length === idx, 10000);
       }
     } else {
-      await main.call('Page.bringToFront').catch(() => {});
-      for (const p of await pages()) if (p.url !== `${urls.s}/`) await browserCdp.call('Target.closeTarget', {targetId: p.id}).catch(() => {});
+      anim.close();
+      if (mode === 'cm-tabs' && result.switches.length) {
+        // Ctrl+W closes the visible tab.
+        for (let n = (await pages()).length; n > 1; n--) {
+          let visible;
+          for (const p of await pages()) {
+            const c = await connect(p.webSocketDebuggerUrl);
+            if (await c.evaluate('document.visibilityState').catch(() => '') === 'visible') { visible = c; break; }
+            c.close();
+          }
+          assert(visible, 'no visible tab');
+          await key(visible, 'w', 'KeyW', 87, CTRL);
+          visible.close();
+          await until(`tab closed (${n - 1} left)`, async () => (await pages()).length === n - 1, 10000);
+        }
+      } else {
+        await main.call('Page.bringToFront').catch(() => {});
+        for (const p of await pages()) if (p.url !== `${urls.s}/`) await browserCdp.call('Target.closeTarget', {targetId: p.id}).catch(() => {});
+      }
     }
     await until('others closed', async () => (await pages()).length === 1);
     await step('back to 1 page (others closed)');
-    if (mode === 'cm-tabs') {
+    if (mode === 'cm-tabs' || mode === 'cm-hosted') {
       // Does a page-side close (Target.closeTarget ~ window.close) of one
       // background tab take the whole window with it?
       const {target: extra, cdp: c} = await openAside('s1', `${urls.s}/a1`);
@@ -285,7 +320,7 @@ async function main() {
   const args = process.argv.slice(2);
   const ri = args.indexOf('--runs'), runs = ri >= 0 ? Number(args[ri + 1]) : 3;
   const [mode, exe, output] = args.filter((a, i) => !a.startsWith('--') && !(ri >= 0 && i === ri + 1));
-  assert(['cm', 'cm-tabs', 'tabs', 'windows'].includes(mode) && exe && output, 'Usage: <cm|cm-tabs|tabs|windows> <exe> <new-output-dir> [--runs N]');
+  assert(['cm', 'cm-tabs', 'cm-hosted', 'tabs', 'windows'].includes(mode) && exe && output, 'Usage: <cm|cm-tabs|cm-hosted|tabs|windows> <exe> <new-output-dir> [--runs N]');
   fs.mkdirSync(output, {recursive: true});
   const all = [];
   for (let r = 1; r <= runs; r++) all.push(await trial(mode, path.resolve(exe), path.resolve(output), r));

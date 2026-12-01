@@ -80,11 +80,18 @@ async function main() {
       return last('tabs_probe');
     };
     const middle = async id => {
+      await main.call('Page.bringToFront');
+      await main.evaluate("if (!window.__l) { window.__l = 1; window.__downs = 0; addEventListener('mousedown', () => window.__downs++, true); } true");
       const box = await main.evaluate(`(()=>{const r=document.getElementById('${id}').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
       const e = {x: box[0], y: box[1], button: 'middle', clickCount: 1};
-      await main.call('Input.dispatchMouseEvent', {type: 'mouseMoved', x: e.x, y: e.y});
-      await main.call('Input.dispatchMouseEvent', {type: 'mousePressed', ...e});
-      await main.call('Input.dispatchMouseEvent', {type: 'mouseReleased', ...e});
+      const before = await main.evaluate('window.__downs');
+      for (let a = 0; a < 5; a++) {
+        await main.call('Input.dispatchMouseEvent', {type: 'mouseMoved', x: e.x, y: e.y});
+        await main.call('Input.dispatchMouseEvent', {type: 'mousePressed', ...e});
+        await main.call('Input.dispatchMouseEvent', {type: 'mouseReleased', ...e});
+        for (let t = 0; t < 10; t++) { if (await main.evaluate('window.__downs') > before) return; await delay(100); }
+      }
+      throw Error(`middle click ${id} not delivered`);
     };
     for (const id of ['one', 'two']) {
       const c = count('tab_created');

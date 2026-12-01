@@ -105,7 +105,9 @@ pub fn apply(button: &LabelButton, icon: Icon, focused: bool) {
             button.set_image(state, None);
             continue;
         };
-        let Some(mut image) = image_create() else { continue };
+        let Some(mut image) = image_create() else {
+            continue;
+        };
         for (scale, size, mask) in [(1.0, 24, one), (2.0, 48, two)] {
             image.add_bitmap(
                 scale,

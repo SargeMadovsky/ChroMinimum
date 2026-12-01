@@ -110,6 +110,8 @@ async function main() {
     assert.equal(zoomed['12'].label, 'Сбросить масштаб (110%)');
 
     // 3. Chrome shortcuts reach the browser when the page leaves them unhandled.
+    await main.call('Page.bringToFront');
+    await until('page focused before shortcuts', async () => await main.evaluate('document.hasFocus()'), 3000).catch(() => false);
     const key = async (target, key, code, keyCode, modifiers = 2) => {
       for (const type of ['rawKeyDown', 'keyUp']) await target.call('Input.dispatchKeyEvent', {type, modifiers, key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode})
         .catch(e => { throw Error(`${e.message} ${key} ${type} at ${Date.now() - started}ms; ${log().filter(l => l.startsWith('menu_')).at(-1)}`); });

@@ -69,22 +69,26 @@ async function main() {
     assert(ready, 'Fullscreen fixture did not finish loading');
     await call('Page.bringToFront');
     const measure=()=>evaluate('({width:innerWidth,height:innerHeight,screenWidth:screen.width,screenHeight:screen.height,fullscreen:!!document.fullscreenElement,error:globalThis.fullscreenError||null})');
+    const smokePath=path.join(output,'smoke.log');
+    const hiddenCount=()=>fs.existsSync(smokePath)?(fs.readFileSync(smokePath,'utf8').match(/^fullscreen_toolbar_hidden$/gm)||[]).length:0;
     const normal=await measure(), cycles=[];
     for(let cycle=0;cycle<2;cycle++) {
+      await call('Page.bringToFront');
       await evaluate('document.getElementById("movie").requestFullscreen().catch(e=>{globalThis.fullscreenError=e.name}); true');
       let full;
-      for(let i=0;i<40;i++) {full=await measure();if(full.fullscreen && Math.abs(full.height-full.screenHeight)<=2) break; await delay(50);}
+      for(let i=0;i<80;i++) {full=await measure();if(full.fullscreen && Math.abs(full.height-full.screenHeight)<=2 && hiddenCount()>cycle) break; await delay(50);}
       cycles.push({fullscreen:full});
       if(cycle===0) {
-        await evaluate('document.exitFullscreen().catch(e=>{globalThis.fullscreenError=e.name}); true');
+        cycles[cycle].exit_result=await evaluate('document.exitFullscreen().then(()=>"resolved",e=>"rejected:"+e.name)');
         cycles[cycle].exit_method='document.exitFullscreen';
       } else {
+        await call('Page.bringToFront');
         await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27,nativeVirtualKeyCode:27});
         await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27,nativeVirtualKeyCode:27});
         cycles[cycle].exit_method='Escape';
       }
       let restored;
-      for(let i=0;i<40;i++) {restored=await measure();if(!restored.fullscreen && restored.height===normal.height) break;await delay(50);}
+      for(let i=0;i<80;i++) {restored=await measure();if(!restored.fullscreen && restored.height===normal.height) break;await delay(50);}
       cycles[cycle].restored=restored;
     }
     await closeOwnPage();

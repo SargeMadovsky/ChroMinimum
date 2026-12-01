@@ -139,6 +139,8 @@ async function main() {
     await until('ratio reset', async () => near(await ratio(), 1), 5000);
 
     // 3. Zoom outside our menu reaches the indicator through the zoom preference.
+    await main.call('Page.bringToFront');
+    await until('page focused before shortcuts', async () => await main.evaluate('document.hasFocus()'), 3000).catch(() => false);
     const key = async (key, code, keyCode) => {
       for (const type of ['rawKeyDown', 'keyUp']) await main.call('Input.dispatchKeyEvent', {type, modifiers: 2, key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode});
     };

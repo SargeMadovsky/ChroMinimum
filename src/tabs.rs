@@ -53,8 +53,15 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
     let (first, pending) = {
         let mut state = nav.borrow_mut();
         let first = state.browser.is_none();
-        state.tabs.push(Tab { browser: browser.clone(), title: String::new() });
-        let pending = if first { None } else { state.pending_tabs.pop_front() };
+        state.tabs.push(Tab {
+            browser: browser.clone(),
+            title: String::new(),
+        });
+        let pending = if first {
+            None
+        } else {
+            state.pending_tabs.pop_front()
+        };
         (first, pending)
     };
     if first {
@@ -74,7 +81,10 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
     {
         frame.load_url(Some(&CefString::from(url.as_str())));
     }
-    smoke_event(&format!("tab_created; background={background}; count={}", nav.borrow().tabs.len()));
+    smoke_event(&format!(
+        "tab_created; background={background}; count={}",
+        nav.borrow().tabs.len()
+    ));
     rebuild(nav);
     if !background {
         // OnAfterCreated runs inside Chrome's tab insertion: focusing the
@@ -153,13 +163,27 @@ pub fn set_title(nav: &Nav, browser: &Browser, title: &str) {
 /// Opens `url` in a new tab of this window. False when the window has no
 /// tabs (settings, popups); the caller then keeps its previous behaviour.
 pub fn open(nav: &Nav, url: &str, background: bool) -> bool {
-    request(nav, Pending { url: url.to_owned(), background, settings: false })
+    request(
+        nav,
+        Pending {
+            url: url.to_owned(),
+            background,
+            settings: false,
+        },
+    )
 }
 
 /// Opens the settings page as a foreground tab. The caller holds
 /// settings_page::begin_open; it is released here on false.
 pub fn open_settings(nav: &Nav) -> bool {
-    let opened = request(nav, Pending { url: "about:blank".to_owned(), background: false, settings: true });
+    let opened = request(
+        nav,
+        Pending {
+            url: "about:blank".to_owned(),
+            background: false,
+            settings: true,
+        },
+    );
     if !opened {
         crate::settings_page::open_failed();
     }
@@ -168,7 +192,10 @@ pub fn open_settings(nav: &Nav) -> bool {
 
 /// Brings an open settings tab to the front (its window, then the tab).
 pub fn activate_settings() -> bool {
-    let (Some(nav), Some(browser)) = (SETTINGS_WINDOW.with_borrow(Clone::clone), crate::settings_page::browser()) else {
+    let (Some(nav), Some(browser)) = (
+        SETTINGS_WINDOW.with_borrow(Clone::clone),
+        crate::settings_page::browser(),
+    ) else {
         return false;
     };
     let strip = nav.borrow().tab_strip.clone();
@@ -194,9 +221,15 @@ pub fn show_page(nav: &Nav, url: &str) -> bool {
     if !nav.borrow().tabs_enabled {
         return false;
     }
-    let tabs: Vec<Browser> = nav.borrow().tabs.iter().map(|t| t.browser.clone()).collect();
+    let tabs: Vec<Browser> = nav
+        .borrow()
+        .tabs
+        .iter()
+        .map(|t| t.browser.clone())
+        .collect();
     let existing = tabs.into_iter().find(|b| {
-        b.main_frame().is_some_and(|f| CefString::from(&f.url()).to_string().starts_with(url))
+        b.main_frame()
+            .is_some_and(|f| CefString::from(&f.url()).to_string().starts_with(url))
     });
     match existing {
         Some(tab) => {
@@ -410,12 +443,19 @@ const DRAG_FREE: i32 = 64;
 /// Returns (first shown, how many, title width, arrows needed). Tabs shrink
 /// down to MIN_LABEL; beyond that a window of tabs scrolls, kept around the
 /// active one when `reveal` is set.
-pub(crate) fn fit(count: usize, available: i32, scroll: usize, active: Option<usize>, reveal: bool) -> (usize, usize, i32, bool) {
+pub(crate) fn fit(
+    count: usize,
+    available: i32,
+    scroll: usize,
+    active: Option<usize>,
+    reveal: bool,
+) -> (usize, usize, i32, bool) {
     if count == 0 {
         return (0, 0, MAX_LABEL, false);
     }
     let unit = MIN_LABEL + CLOSE_W + GAP_W;
-    let per = |space: i32, n: usize| (space / n as i32 - CLOSE_W - GAP_W).clamp(MIN_LABEL, MAX_LABEL);
+    let per =
+        |space: i32, n: usize| (space / n as i32 - CLOSE_W - GAP_W).clamp(MIN_LABEL, MAX_LABEL);
     if count as i32 * unit <= available {
         return (0, count, per(available, count), false);
     }
@@ -454,7 +494,10 @@ const CLOSE_ID: i32 = 2005;
 /// Strip height above the tabs left free for dragging the window.
 const DRAG_GAP: i32 = 12;
 const TAB_HEIGHT: i32 = 30;
-const CAPTION_SIZE: Size = Size { width: 46, height: TAB_HEIGHT + DRAG_GAP };
+const CAPTION_SIZE: Size = Size {
+    width: 46,
+    height: TAB_HEIGHT + DRAG_GAP,
+};
 
 fn caption_icon(id: i32, window: Option<&Window>) -> Icon {
     match id {
@@ -515,17 +558,32 @@ pub fn strip(nav: &Nav) -> Option<Panel> {
     tabs.set_to_box_layout(Some(&BoxLayoutSettings {
         horizontal: 1,
         between_child_spacing: 0,
-        inside_border_insets: Insets { top: DRAG_GAP, left: 8, bottom: 0, right: 8 },
+        inside_border_insets: Insets {
+            top: DRAG_GAP,
+            left: 8,
+            bottom: 0,
+            right: 8,
+        },
         cross_axis_alignment: AxisAlignment::END,
         ..Default::default()
     }))?;
     let mut tabs_view = View::from(&tabs);
-    tabs_view.set_size(Some(&Size { width: 0, height: TAB_HEIGHT + DRAG_GAP }));
+    tabs_view.set_size(Some(&Size {
+        width: 0,
+        height: TAB_HEIGHT + DRAG_GAP,
+    }));
     outer.add_child_view(Some(&mut tabs_view));
     outer_layout.set_flex_for_view(Some(&mut tabs_view), 1);
-    for (id, name) in [(MINIMIZE_ID, "Свернуть"), (MAXIMIZE_ID, "Развернуть"), (CLOSE_ID, "Закрыть")] {
+    for (id, name) in [
+        (MINIMIZE_ID, "Свернуть"),
+        (MAXIMIZE_ID, "Развернуть"),
+        (CLOSE_ID, "Закрыть"),
+    ] {
         let mut delegate = CaptionButton::new(id);
-        let Some(button) = label_button_create(Some(&mut delegate), Some(&CefString::from(""))) else { continue };
+        let Some(button) = label_button_create(Some(&mut delegate), Some(&CefString::from("")))
+        else {
+            continue;
+        };
         let name = CefString::from(name);
         button.set_tooltip_text(Some(&name));
         button.set_accessible_name(Some(&name));
@@ -546,10 +604,14 @@ pub fn strip(nav: &Nav) -> Option<Panel> {
 
 /// The strip is draggable except over the tabs and the caption buttons.
 fn update_drag(nav: &Nav) {
-    let Some(tabs) = nav.borrow().tab_strip.clone() else { return };
+    let Some(tabs) = nav.borrow().tab_strip.clone() else {
+        return;
+    };
     let tabs = View::from(&tabs);
     let Some(window) = tabs.window() else { return };
-    let Some(outer) = tabs.parent_view() else { return };
+    let Some(outer) = tabs.parent_view() else {
+        return;
+    };
     if outer.is_visible() == 0 {
         window.set_draggable_regions(Some(&[]));
         return;
@@ -558,7 +620,15 @@ fn update_drag(nav: &Nav) {
         let mut p = Point { x: 0, y: 0 };
         v.convert_point_to_window(Some(&mut p));
         let b = v.bounds();
-        DraggableRegion { bounds: Rect { x: p.x, y: p.y, width: b.width, height: b.height }, draggable }
+        DraggableRegion {
+            bounds: Rect {
+                x: p.x,
+                y: p.y,
+                width: b.width,
+                height: b.height,
+            },
+            draggable,
+        }
     };
     let mut regions = vec![rect(&outer, 1)];
     if let Some(panel) = tabs.as_panel() {
@@ -601,8 +671,11 @@ pub fn rebuild(nav: &Nav) {
     let (panel, tabs, active, fullscreen, scroll, reveal) = {
         let mut state = nav.borrow_mut();
         let reveal = std::mem::take(&mut state.tab_reveal);
-        let tabs: Vec<(i32, String)> =
-            state.tabs.iter().map(|t| (t.browser.identifier(), t.title.clone())).collect();
+        let tabs: Vec<(i32, String)> = state
+            .tabs
+            .iter()
+            .map(|t| (t.browser.identifier(), t.title.clone()))
+            .collect();
         (
             state.tab_strip.clone(),
             tabs,
@@ -615,14 +688,19 @@ pub fn rebuild(nav: &Nav) {
     let Some(panel) = panel else { return };
     let strip = View::from(&panel);
     let window = strip.window();
-    let toolbar = window.as_ref().and_then(|w| w.view_for_id(crate::NAVIGATION_TOOLBAR_ID));
+    let toolbar = window
+        .as_ref()
+        .and_then(|w| w.view_for_id(crate::NAVIGATION_TOOLBAR_ID));
     // The toolbar view itself may be unpainted (its panels are); then the
     // window's background shows behind it.
-    let base = [toolbar.map(|t| t.background_color()), window.as_ref().map(|w| View::from(w).background_color())]
-        .into_iter()
-        .flatten()
-        .find(|c| c >> 24 == 0xff)
-        .unwrap_or(0xff1f1f1f);
+    let base = [
+        toolbar.map(|t| t.background_color()),
+        window.as_ref().map(|w| View::from(w).background_color()),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|c| c >> 24 == 0xff)
+    .unwrap_or(0xff1f1f1f);
     let outer = strip.parent_view();
     // CEF panels paint an opaque theme background; colour both levels.
     strip.set_background_color(strip_color(base));
@@ -645,15 +723,24 @@ pub fn rebuild(nav: &Nav) {
     // even when the tabs overflow.
     let available = width - 3 * CAPTION_SIZE.width - 16 - DRAG_FREE;
     let active_index = tabs.iter().position(|(id, _)| Some(*id) == active);
-    let (first, shown, label_width, arrows) = fit(tabs.len(), available, scroll, active_index, reveal);
+    let (first, shown, label_width, arrows) =
+        fit(tabs.len(), available, scroll, active_index, reveal);
     nav.borrow_mut().tab_scroll = first;
     let arrow = |text: &str, delta: i32, enabled: bool| {
         let mut delegate = ScrollButton::new(nav.clone(), delta);
-        if let Some(button) = label_button_create(Some(&mut delegate), Some(&CefString::from(text))) {
-            let name = CefString::from(if delta < 0 { "Прокрутить вкладки влево" } else { "Прокрутить вкладки вправо" });
+        if let Some(button) = label_button_create(Some(&mut delegate), Some(&CefString::from(text)))
+        {
+            let name = CefString::from(if delta < 0 {
+                "Прокрутить вкладки влево"
+            } else {
+                "Прокрутить вкладки вправо"
+            });
             button.set_tooltip_text(Some(&name));
             button.set_accessible_name(Some(&name));
-            let size = Size { width: ARROW_W, height: TAB_HEIGHT };
+            let size = Size {
+                width: ARROW_W,
+                height: TAB_HEIGHT,
+            };
             button.set_minimum_size(Some(&size));
             button.set_maximum_size(Some(&size));
             button.set_horizontal_alignment(HorizontalAlignment::CENTER);
@@ -667,15 +754,29 @@ pub fn rebuild(nav: &Nav) {
         arrow("‹", -1, first > 0);
     }
     for (id, title) in &tabs[first..first + shown] {
-        let background = if Some(*id) == active { base } else { strip_color(base) };
+        let background = if Some(*id) == active {
+            base
+        } else {
+            strip_color(base)
+        };
         let mut delegate = TabButton::new(nav.clone(), *id, false);
-        let Some(button) = label_button_create(Some(&mut delegate), Some(&CefString::from(label(title).as_str()))) else {
+        let Some(button) = label_button_create(
+            Some(&mut delegate),
+            Some(&CefString::from(label(title).as_str())),
+        ) else {
             continue;
         };
-        let full = CefString::from(if title.is_empty() { BLANK_TITLE } else { title.as_str() });
+        let full = CefString::from(if title.is_empty() {
+            BLANK_TITLE
+        } else {
+            title.as_str()
+        });
         button.set_tooltip_text(Some(&full));
         button.set_accessible_name(Some(&full));
-        let size = Size { width: label_width, height: TAB_HEIGHT };
+        let size = Size {
+            width: label_width,
+            height: TAB_HEIGHT,
+        };
         button.set_minimum_size(Some(&size));
         button.set_maximum_size(Some(&size));
         let mut view = View::from(&button);
@@ -683,11 +784,16 @@ pub fn rebuild(nav: &Nav) {
         panel.add_child_view(Some(&mut view));
         view.set_background_color(background);
         let mut close_delegate = TabButton::new(nav.clone(), *id, true);
-        if let Some(close) = label_button_create(Some(&mut close_delegate), Some(&CefString::from(""))) {
+        if let Some(close) =
+            label_button_create(Some(&mut close_delegate), Some(&CefString::from("")))
+        {
             let name = CefString::from("Закрыть вкладку");
             close.set_tooltip_text(Some(&name));
             close.set_accessible_name(Some(&name));
-            let size = Size { width: CLOSE_W, height: TAB_HEIGHT };
+            let size = Size {
+                width: CLOSE_W,
+                height: TAB_HEIGHT,
+            };
             close.set_minimum_size(Some(&size));
             close.set_maximum_size(Some(&size));
             toolbar_style::apply(&close, Icon::CloseTab, false);
@@ -698,7 +804,10 @@ pub fn rebuild(nav: &Nav) {
         // A gap between tabs shows the darker strip.
         if let Some(gap) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) {
             let mut gap = View::from(&gap);
-            gap.set_size(Some(&Size { width: GAP_W, height: TAB_HEIGHT }));
+            gap.set_size(Some(&Size {
+                width: GAP_W,
+                height: TAB_HEIGHT,
+            }));
             panel.add_child_view(Some(&mut gap));
             gap.set_background_color(strip_color(base));
         }
@@ -722,10 +831,22 @@ pub fn probe(nav: &Nav, command: &str) {
     let index: usize = index.parse().unwrap_or(0);
     let (id, strip) = {
         let state = nav.borrow();
-        let active = state.browser.as_ref().and_then(|b| state.tabs.iter().position(|t| same(&t.browser, b)));
-        (state.tabs.get(index).map(|t| t.browser.identifier()),
-         format!("count={}; active={active:?}; strip_visible={}", state.tabs.len(),
-            state.tab_strip.as_ref().and_then(|p| View::from(p).parent_view()).is_some_and(|v| v.is_visible() != 0)))
+        let active = state
+            .browser
+            .as_ref()
+            .and_then(|b| state.tabs.iter().position(|t| same(&t.browser, b)));
+        (
+            state.tabs.get(index).map(|t| t.browser.identifier()),
+            format!(
+                "count={}; active={active:?}; strip_visible={}",
+                state.tabs.len(),
+                state
+                    .tab_strip
+                    .as_ref()
+                    .and_then(|p| View::from(p).parent_view())
+                    .is_some_and(|v| v.is_visible() != 0)
+            ),
+        )
     };
     match (action, id) {
         ("activate", Some(id)) => TabButton::new(nav.clone(), id, false).on_button_pressed(None),

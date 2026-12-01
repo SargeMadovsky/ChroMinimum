@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "status": "local_candidate_not_released",
+  "cef_version": "158.0.3+g8c29be2+chromium-158.0.8127.18",
+  "cef_commit": "8c29be240971eebee960ac92114d3efccb5780ff",
+  "chromium_commit": "6449d9f9a6a906edff724b7b220199b3fde4615c",
+  "args_file": "patches/chromium/cef158/args.gn",
+  "args_sha256": "f12a57a5fe17e568b98bc80409428da62291918f07f9612b336cadaaf44762a9",
+  "patches_in_order": [
+    {
+      "patch": "patches/chromium/cef158/0001-no-startup-listaccounts.patch",
+      "sha256": "19a095ef4caf77b928775239c9564bf29701f391d1e5819c72ab011a73f99298"
+    },
+    {
+      "patch": "patches/chromium/cef158/0002-deterministic-midl-name-hash.patch",
+      "sha256": "3ab2a3684779caa61f6be2f9aab790ff4535ba4befd4b8e86596ffc643d3b682"
+    },
+    {
+      "patch": "patches/chromium/cef158/0003-instance-tracer-untrace-reentrancy.patch",
+      "sha256": "95242e30d4b58880665957e7f617f84cfdb96d5c7485e73360b9d79758d984cb"
+    },
+    {
+      "patch": "patches/chromium/cef158/0004-windows-platform-aac.patch",
+      "sha256": "4efc0abc7200c7e5f46e00f639adfd07a235b5f73eb33166403e68cfc36c4ea6"
+    },
+    {
+      "patch": "patches/chromium/cef158/0005-windows-aac-adts-input.patch",
+      "sha256": "a8c871b59e75684b1dbb93fca8cd671e594e6c9bd0109f1fae6c93f4aa55e085"
+    },
+    {
+      "patch": "patches/chromium/cef158/0006-platform-codecs-only-gn.patch",
+      "sha256": "844fa5c2646dae0c55394412deb47b76f8bdbd64d6cef243026fdfab718d6a8a"
+    },
+    {
+      "patch": "patches/chromium/cef158/0007-angle-cross-drive-depfile.patch",
+      "sha256": "f605b2d3b6976114041488af5f4a67d4a154ff2454a22e6018d7d6a31d4be54a"
+    },
+    {
+      "patch": "patches/chromium/cef158/0008-windows-aac-demux-sample-format.patch",
+      "sha256": "c2d418dfe14ea4eacaf968c2d083704da65eb0a5cf0a4a6c34047cce44e0cde1"
+    },
+    {
+      "patch": "patches/chromium/cef158/0009-ffmpeg-adts-demux-only.patch",
+      "sha256": "1ff35df0b97cc849125a6b16bda1824afe84925b3e1a861e116e009456436245"
+    },
+    {
+      "patch": "patches/chromium/cef158/0010-async-audio-file-reader-prototype.patch",
+      "sha256": "990cc9f30e5ee2bf994a1ea7aad7838a13044a6d2b76e16cd9ea8a5f1439fb6f"
+    },
+    {
+      "patch": "patches/chromium/cef158/0011-webaudio-platform-aac-prototype.patch",
+      "sha256": "041deba9361baac9c4266873b47e8c8f398140c7efb72f0cbd5ebe7f2483c9a5"
+    },
+    {
+      "patch": "patches/chromium/cef158/0012-cef-native-external-protocols.patch",
+      "sha256": "7eea6041b57828e1e35bc86d5a2225926d4983b5482e76910ea74783af9e179b"
+    },
+    {
+      "patch": "patches/chromium/cef158/0013-cef-explicit-numeric-protocol.patch",
+      "sha256": "232372c8085bd7303ce205121df596f9a46bc4896b7e9723a068ffa9c5ef4737"
+    },
+    {
+      "patch": "patches/chromium/cef158/0005-download-bubble-anchor.patch",
+      "sha256": "1ddf9a0bcf66ce049b1743b98fc13d4ad6aaa899ce4d3757e53b7c1381aabc47"
+    },
+    {
+      "patch": "patches/chromium/cef158/0014-download-progress-ring.patch",
+      "sha256": "26c9221d915581c108da98f1edaeb94049c9f736879a0920b951cf26a2777281"
+    },
+    {
+      "patch": "patches/chromium/cef158/0015-download-history-current-tab.patch",
+      "sha256": "608ed2b066fa6ce21f2a38f754d5ea94a72ffab1ac793fca9b8bfafe82a4f85c"
+    },
+    {
+      "patch": "patches/chromium/cef158/0016-native-security-page.patch",
+      "sha256": "db581a1a5f4ce84948659b0f15e56ccc726fce491c220f114d5e653b022fa208"
+    },
+    {
+      "patch": "patches/chromium/cef158/0017-certificate-viewer-ui-disposition.patch",
+      "sha256": "7bb11bd97777b4071ded8b2ddd24e5e3031e48ffcdbc2ce4aa514926f82bb771"
+    },
+    {
+      "patch": "patches/chromium/cef158/0018-views-hosted-tabs.patch",
+      "sha256": "49e842e358e398cda21cba5acfbc24b773be8dcda1fb07d23e984538dd85ebd6"
+    },
+    {
+      "patch": "patches/chromium/cef158/0019-shell-settings-section.patch",
+      "sha256": "9134c5c567f7002c6bcc4d1fdc3b7b1f35adc5e76f10dd13605a051bde5734b8"
+    },
+    {
+      "patch": "patches/chromium/cef158/0020-views-tab-strip-wheel.patch",
+      "sha256": "3fff8ed27c294574d5473a7bea70ff99780f94bc9d821921c5923d0623a7d3ec"
+    }
+  ],
+  "webui_branding": {
+    "script": "scripts/brand-webui-logo.py",
+    "resources": {
+      "resources.pak": 52272,
+      "chrome_100_percent.pak": 15304,
+      "chrome_200_percent.pak": 15304
+    }
+  },
+  "shell_cargo_features": ["windows-platform-codecs"],
+  "build_targets": ["libcef", "bootstrap", "bootstrapc"],
+  "local_candidate_pins": {
+    "name": "cm158-tabs",
+    "files": {
+      "libcef.dll": "1c06336f9a2ff9b1275fd9f9403debee4e55e4324f9a6ecb36388e7a0f24e947",
+      "chrominimum.dll": "468812b6680a4910855af12b2b921813a63eddd2027c23b4b4b0ad9366c64da3",
+      "chrominimum.exe": "4a559ce8b73b0d482752e1343601fb1bf2d17ec1cd6d2bc6b7be411d1f41207f",
+      "resources.pak": "43559048702124df30a1657ca1827b1e687cbb847147e771f61b63fd85de98e0"
+    }
+  },
+  "notes": [
+    "Applies on top of a CEF 158.0.3 tree with upstream CEF patches already applied.",
+    "Not yet wired into release installer or signed updater channel (D048, D051-D056).",
+    "Owner manual acceptance, tab memory/switch measurements, and extensions checks remain pending."
+  ]
+}
