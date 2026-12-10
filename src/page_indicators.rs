@@ -7,7 +7,7 @@
 //! audible", so zoom follows Chrome's per-site zoom preference (menu,
 //! shortcuts and Ctrl+wheel all write it) plus navigation; mute changes only
 //! through our own commands and stays on for the window until turned off.
-use crate::{Nav, smoke_event, toolbar_style, zoom_percent};
+use crate::{Nav, smoke_event, theme, toolbar_style, zoom_percent};
 use cef::*;
 
 /// Menu check item "Без звука".
@@ -17,10 +17,24 @@ const ZOOM_PREFERENCE: &str = "partition.per_host_zoom_levels";
 
 wrap_button_delegate! {
     struct ZoomIndicator { nav: Nav }
-    impl ViewDelegate {}
+    impl ViewDelegate {
+        fn on_theme_changed(&self, view: Option<&mut View>) {
+            if let Some(button) = view.and_then(|v| v.as_button()).and_then(|b| b.as_label_button()) {
+                style_zoom_button(&button);
+            }
+        }
+    }
     impl ButtonDelegate {
         fn on_button_pressed(&self, _button: Option<&mut Button>) { reset_zoom(&self.nav); }
     }
+}
+
+fn style_zoom_button(zoom: &LabelButton) {
+    let pal = theme::palette_for_view(&View::from(zoom));
+    zoom.set_text_color(ButtonState::NORMAL, pal.fg_secondary);
+    zoom.set_text_color(ButtonState::HOVERED, pal.fg_primary);
+    zoom.set_text_color(ButtonState::PRESSED, pal.fg_primary);
+    zoom.set_text_color(ButtonState::DISABLED, pal.fg_disabled);
 }
 
 wrap_button_delegate! {
@@ -53,15 +67,17 @@ fn host(nav: &Nav) -> Option<BrowserHost> {
 pub fn add_to_toolbar(nav: &Nav, panel: &Panel) -> Option<()> {
     let mut delegate = ZoomIndicator::new(nav.clone());
     let zoom = label_button_create(Some(&mut delegate), Some(&CefString::from("100%")))?;
-    zoom.set_focusable(1);
+    zoom.set_font_list(Some(&CefString::from("Segoe UI, 12px")));
+    zoom.set_focusable(0);
     zoom.set_ink_drop_enabled(1);
     zoom.set_minimum_size(Some(&Size {
         width: 36,
-        height: 32,
+        height: 30,
     }));
     zoom.set_visible(0);
     let mut view = View::from(&zoom);
     panel.add_child_view(Some(&mut view));
+    style_zoom_button(&zoom);
 
     let mut delegate = MuteIndicator::new(nav.clone());
     let mute = label_button_create(Some(&mut delegate), Some(&CefString::from("")))?;
@@ -69,8 +85,8 @@ pub fn add_to_toolbar(nav: &Nav, panel: &Panel) -> Option<()> {
     mute.set_tooltip_text(Some(&text));
     mute.set_accessible_name(Some(&text));
     mute.set_minimum_size(Some(&Size {
-        width: 36,
-        height: 32,
+        width: 32,
+        height: 30,
     }));
     toolbar_style::configure(&mute, toolbar_style::Icon::Muted);
     mute.set_visible(0);
@@ -160,6 +176,9 @@ pub fn refresh_zoom(nav: &Nav) {
         button.set_accessible_name(Some(&text));
     }
     button.set_visible(percent.is_some().into());
+    if let Some(parent) = View::from(&button).parent_view().and_then(|v| v.as_panel()) {
+        parent.layout();
+    }
     smoke_event(&format!(
         "zoom_indicator; percent={}",
         percent.map_or("hidden".to_owned(), |p| p.to_string())
@@ -182,6 +201,9 @@ pub fn set_muted(nav: &Nav, muted: bool) {
     let button = nav.borrow().mute_indicator.clone();
     if let Some(button) = button {
         button.set_visible(muted.into());
+        if let Some(parent) = View::from(&button).parent_view().and_then(|v| v.as_panel()) {
+            parent.layout();
+        }
     }
     smoke_event(&format!("audio_muted; muted={muted}"));
 }

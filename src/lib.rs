@@ -7,11 +7,13 @@ mod mac;
 mod address_input;
 mod connection_security;
 mod external_protocol;
+mod nav_history;
 mod page_indicators;
 mod security_panel;
 mod settings_page;
 mod tabs;
 mod tabs_prototype;
+mod theme;
 mod toolbar_style;
 mod window_state;
 
@@ -50,6 +52,7 @@ static BROWSER_COUNT: AtomicUsize = AtomicUsize::new(0);
 static EXTERNAL_ADDRESS_PROBED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 pub(crate) const NAVIGATION_TOOLBAR_ID: i32 = 2001;
+pub(crate) const TOOLBAR_DIVIDER_ID: i32 = 2006;
 // Shared with the optional 0005 CEF patch. Stock CEF ignores this view ID.
 const DOWNLOAD_ANCHOR_VIEW_ID: i32 = 0x434d4401;
 
@@ -79,8 +82,8 @@ fn application_title(page_title: Option<&str>) -> String {
     }
 }
 
-fn show_about_window() {
-    let mut delegate = AboutWindow::new();
+fn show_about_window(nav: Nav) {
+    let mut delegate = AboutWindow::new(nav);
     let _ = window_create_top_level(Some(&mut delegate));
 }
 
@@ -129,6 +132,7 @@ struct Navigation {
     active_downloads: std::collections::BTreeMap<u32, (i64, i64)>,
     browser: Option<Browser>,
     address: Option<Textfield>,
+    address_frame: Option<Panel>,
     security_indicator: Option<LabelButton>,
     security: connection_security::State,
     security_failed: bool,
@@ -137,6 +141,8 @@ struct Navigation {
     forward: Option<LabelButton>,
     reload: Option<LabelButton>,
     menu: Option<MenuButton>,
+    pending_history_steps: Option<(i32, i32)>,
+    suppress_nav_click: Option<nav_history::Direction>,
     loading: bool,
     title: String,
     exercise_navigation: bool,
@@ -233,7 +239,26 @@ enum HttpFallback {
     Due(String),
 }
 
+fn js_string_literal(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for ch in value.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\u{2028}' => out.push_str("\\u2028"),
+            '\u{2029}' => out.push_str("\\u2029"),
+            _ => out.push(ch),
+        }
+    }
+    out.push('"');
+    out
+}
+
 fn navigate(nav: &Nav, text: &str) {
+    nav_history::clear_pending_steps(nav);
     if settings_page::is_settings_address(text) {
         show_settings_window(Some(nav));
         return;
@@ -253,7 +278,19 @@ fn navigate(nav: &Nav, text: &str) {
     };
     if let Some(browser) = browser {
         if let Some(frame) = browser.main_frame() {
-            frame.load_url(Some(&CefString::from(url.as_str())));
+            let current = CefString::from(&frame.url()).to_string();
+            if current == "about:blank"
+                && (url.starts_with("http://") || url.starts_with("https://"))
+            {
+                let script = format!("window.location.replace({});", js_string_literal(&url));
+                frame.execute_java_script(
+                    Some(&CefString::from(script.as_str())),
+                    Some(&CefString::from("")),
+                    0,
+                );
+            } else {
+                frame.load_url(Some(&CefString::from(url.as_str())));
+            }
         }
         if let Some(host) = browser.host() {
             host.set_focus(1);
@@ -273,14 +310,34 @@ wrap_button_delegate! {
     }
     impl ButtonDelegate {
         fn on_button_pressed(&self, _button: Option<&mut Button>) {
-            let (browser, loading) = { let nav = self.nav.borrow(); (nav.browser.clone(), nav.loading) };
+            let expected = match self.action {
+                1 => Some(nav_history::Direction::Back),
+                2 => Some(nav_history::Direction::Forward),
+                _ => None,
+            };
+            if let Some(dir) = expected
+                && self.nav.borrow_mut().suppress_nav_click.take() == Some(dir)
+            {
+                return;
+            }
+            let (browser, loading) = {
+                let mut nav = self.nav.borrow_mut();
+                nav.pending_history_steps = None;
+                (nav.browser.clone(), nav.loading)
+            };
             if let Some(browser) = browser {
                 // Clear mouse-click focus before opening any download bubble,
                 // so its focus is not stolen after it has been displayed.
                 if let Some(host) = browser.host() { host.set_focus(1); }
                 match self.action {
-                    1 => browser.go_back(),
-                    2 => browser.go_forward(),
+                    1 => match nav_history::nearest_delta(Some(&browser), nav_history::Direction::Back) {
+                        Some(delta) => nav_history::go_to_delta(&self.nav, delta),
+                        None => browser.go_back(),
+                    },
+                    2 => match nav_history::nearest_delta(Some(&browser), nav_history::Direction::Forward) {
+                        Some(delta) => nav_history::go_to_delta(&self.nav, delta),
+                        None => browser.go_forward(),
+                    },
                     4 => {
                         if let Some(host) = browser.host() {
                             let id = unsafe { sys::cef_id_for_command_id_name(c"IDC_SHOW_DOWNLOADS".as_ptr()) };
@@ -317,24 +374,34 @@ wrap_textfield_delegate! {
     struct AddressInput { nav: Nav }
     impl ViewDelegate {
         fn on_focus(&self, _view: Option<&mut View>) {
+            recolor_address_frame(&self.nav, true);
             // A focusing mouse press places the caret after OnFocus; select
             // once that event has been handled, as Chrome's omnibox does.
             let mut task = SelectAddress::new(self.nav.clone());
             post_task(ThreadId::UI, Some(&mut task));
         }
         fn on_blur(&self, _view: Option<&mut View>) {
+            recolor_address_frame(&self.nav, false);
             // A kept selection would turn the next focusing click into a
-            // text drag, which moves the caret on release.
+            // text drag, which moves the caret on release; scroll to 0 so
+            // the start of a long address stays visible when unfocused.
             let field = self.nav.borrow().address.clone();
-            if let Some(field) = field { field.clear_selection(); }
+            if let Some(field) = field {
+                field.select_range(Some(&Range { from: 0, to: 0 }));
+            }
         }
-        fn preferred_size(&self, _view: Option<&mut View>) -> Size { Size { width: 400, height: 32 } }
+        fn preferred_size(&self, _view: Option<&mut View>) -> Size {
+            Size {
+                width: 400,
+                height: theme::FIELD_HEIGHT,
+            }
+        }
         fn on_theme_changed(&self, view: Option<&mut View>) {
             // The theme restores the field's own border; the frame around
-            // [lock][field] (AddressFrame) replaces it.
+            // [lock][field][indicators] (AddressFrame) replaces it.
             if let Some(view) = view {
                 view.set_insets(Some(&ADDRESS_INSETS));
-                view.set_background_color(toolbar_base(view, 3));
+                view.set_background_color(theme::palette(toolbar_base(view, 3)).bg_field);
             }
         }
     }
@@ -382,7 +449,29 @@ wrap_task! {
 wrap_panel_delegate! {
     struct ToolbarPanel {}
     impl ViewDelegate {
-        fn preferred_size(&self, _view: Option<&mut View>) -> Size { Size { width: 600, height: 44 } }
+        fn preferred_size(&self, _view: Option<&mut View>) -> Size {
+            Size {
+                width: 600,
+                height: theme::TOOLBAR_HEIGHT,
+            }
+        }
+    }
+    impl PanelDelegate {}
+}
+
+wrap_panel_delegate! {
+    struct ToolbarDivider {}
+    impl ViewDelegate {
+        fn preferred_size(&self, _view: Option<&mut View>) -> Size { Size { width: 1, height: 1 } }
+        fn minimum_size(&self, _view: Option<&mut View>) -> Size { Size { width: 1, height: 1 } }
+        fn on_window_changed(&self, view: Option<&mut View>, added: i32) {
+            if added != 0 { self.on_theme_changed(view); }
+        }
+        fn on_theme_changed(&self, view: Option<&mut View>) {
+            if let Some(view) = view {
+                view.set_background_color(theme::palette(toolbar_base(view, 1)).border_subtle);
+            }
+        }
     }
     impl PanelDelegate {}
 }
@@ -393,40 +482,50 @@ pub(crate) fn toolbar_base(view: &View, depth: usize) -> u32 {
     for _ in 1..depth {
         v = v.and_then(|p| p.parent_view());
     }
-    v.map_or(0xff1f1f1f, |p| p.background_color())
-}
-
-/// A 1px frame colour that reads on both dark and light toolbars.
-fn frame_border(base: u32) -> u32 {
-    let [_, r, g, b] = base.to_be_bytes();
-    let luma = (r as u32 * 299 + g as u32 * 587 + b as u32 * 114) / 1000;
-    let (target, k) = if luma < 128 { (255u32, 70u32) } else { (0, 60) };
-    let mix = |c: u8| ((c as u32 * (255 - k) + target * k) / 255) as u8;
-    u32::from_be_bytes([0xff, mix(r), mix(g), mix(b)])
+    v.map_or(0xff20_2124, |p| p.background_color())
 }
 
 const ADDRESS_INSETS: Insets = Insets {
     top: 4,
-    left: 2,
+    left: 6,
     bottom: 4,
     right: 6,
 };
 
+fn recolor_address_frame(nav: &Nav, focused: bool) {
+    let Some(frame) = nav.borrow().address_frame.clone() else {
+        return;
+    };
+    let view = View::from(&frame);
+    let pal = theme::palette(toolbar_base(&view, 1));
+    view.set_background_color(if focused {
+        pal.accent
+    } else {
+        pal.border_subtle
+    });
+}
+
 wrap_panel_delegate! {
     // The address field's frame (outer: 1px border colour) or its body
     // (inner: the field background), recoloured with the theme.
-    struct AddressFrame { outer: bool }
+    struct AddressFrame { nav: Nav, outer: bool }
     impl ViewDelegate {
         fn on_window_changed(&self, view: Option<&mut View>, added: i32) {
             if added != 0 { self.on_theme_changed(view); }
         }
         fn on_theme_changed(&self, view: Option<&mut View>) {
-            // Colours come from the toolbar itself: theme colour ids differ
-            // between engine versions (the 154 bindings run on 158).
+            // Colours come from our design palette using the toolbar's light/dark polarity.
             let Some(view) = view else { return };
-            let depth = if self.outer { 1 } else { 2 };
-            let base = toolbar_base(view, depth);
-            view.set_background_color(if self.outer { frame_border(base) } else { base });
+            if self.outer {
+                let focused = self.nav.borrow().address.as_ref().is_some_and(|f| f.has_focus() != 0);
+                if focused {
+                    recolor_address_frame(&self.nav, true);
+                } else {
+                    view.set_background_color(theme::palette(toolbar_base(view, 1)).border_subtle);
+                }
+            } else {
+                view.set_background_color(theme::palette(toolbar_base(view, 2)).bg_field);
+            }
         }
     }
     impl PanelDelegate {}
@@ -447,6 +546,9 @@ fn show_address(nav: &Nav, url: &str) {
         field.set_text(Some(&CefString::from(shown.as_str())));
         if focused {
             field.select_all(0);
+        } else {
+            // Keep the scheme and host visible for long URLs instead of scrolling to the end.
+            field.select_range(Some(&Range { from: 0, to: 0 }));
         }
     } else {
         smoke_event("address_edit_preserved");
@@ -469,6 +571,77 @@ fn show_security(nav: &Nav, security: connection_security::State) {
 }
 
 /// Points the toolbar and the window title at the active tab (D051).
+fn can_reload_url(url: &str) -> bool {
+    !url.is_empty() && url != "about:blank"
+}
+
+fn can_reload(browser: Option<&Browser>, loading: bool) -> bool {
+    loading
+        || browser
+            .and_then(|b| b.main_frame())
+            .is_some_and(|f| can_reload_url(&CefString::from(&f.url()).to_string()))
+}
+
+fn nav_prefers_dark(nav: &Nav, browser: Option<&Browser>) -> bool {
+    if let Some(view) = browser
+        .cloned()
+        .and_then(|mut b| browser_view_get_for_browser(Some(&mut b)))
+        && let Some(window) = view.window()
+    {
+        if let Some(toolbar) = window.view_for_id(NAVIGATION_TOOLBAR_ID)
+            && toolbar.background_color() >> 24 == 0xff
+        {
+            return theme::is_dark_color(toolbar.background_color());
+        }
+        let win_bg = View::from(&window).background_color();
+        if win_bg >> 24 == 0xff {
+            return theme::is_dark_color(win_bg);
+        }
+    }
+    if let Some(strip) = nav.borrow().tab_strip.as_ref() {
+        return theme::palette_for_view(&View::from(strip)).is_dark;
+    }
+    theme::system_prefers_dark()
+}
+
+fn sync_blank_canvas(nav: &Nav, browser: Option<&Browser>) {
+    if nav.borrow().settings {
+        return;
+    }
+    let frame = browser.and_then(|b| b.main_frame());
+    let is_blank = frame
+        .as_ref()
+        .map(|f| CefString::from(&f.url()).to_string())
+        .is_some_and(|u| u.is_empty() || u == "about:blank");
+    let is_dark = nav_prefers_dark(nav, browser);
+    let canvas = if is_blank {
+        theme::blank_canvas_color(is_dark)
+    } else {
+        0xffff_ffff
+    };
+    if let Some(view) = browser
+        .cloned()
+        .and_then(|mut b| browser_view_get_for_browser(Some(&mut b)))
+    {
+        View::from(&view).set_background_color(canvas);
+    }
+    if is_blank && let Some(frame) = frame {
+        let (bg, scheme) = if is_dark {
+            ("#202124", "dark")
+        } else {
+            ("#ffffff", "light")
+        };
+        let script = format!(
+            "if (!document.body || document.body.childNodes.length === 0) {{ document.documentElement.style.backgroundColor = '{bg}'; document.documentElement.style.colorScheme = '{scheme}'; }}"
+        );
+        frame.execute_java_script(
+            Some(&CefString::from(script.as_str())),
+            Some(&CefString::from("")),
+            0,
+        );
+    }
+}
+
 fn show_active_tab(nav: &Nav) {
     let Some(mut browser) = nav.borrow().browser.clone() else {
         return;
@@ -479,6 +652,7 @@ fn show_active_tab(nav: &Nav) {
         .unwrap_or_default();
     let title = {
         let mut state = nav.borrow_mut();
+        state.pending_history_steps = None;
         state.security_failed = false;
         state.security_pending = false;
         state.http_fallback = HttpFallback::Idle;
@@ -490,6 +664,7 @@ fn show_active_tab(nav: &Nav) {
             .unwrap_or_default()
     };
     show_address(nav, &url);
+    sync_blank_canvas(nav, Some(&browser));
     let (loading, back, forward) = (
         browser.is_loading(),
         browser.can_go_back(),
@@ -539,9 +714,9 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     let panel = panel_create(Some(&mut delegate))?;
     let layout = panel.set_to_box_layout(Some(&BoxLayoutSettings {
         horizontal: 1,
-        between_child_spacing: 6,
+        between_child_spacing: 4,
         inside_border_horizontal_spacing: 8,
-        inside_border_vertical_spacing: 6,
+        inside_border_vertical_spacing: 4,
         cross_axis_alignment: AxisAlignment::CENTER,
         ..Default::default()
     }))?;
@@ -556,8 +731,8 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
         button.set_accessible_name(Some(&CefString::from(label)));
         button.set_tooltip_text(Some(&CefString::from(label)));
         button.set_minimum_size(Some(&Size {
-            width: 36,
-            height: 32,
+            width: theme::TOOLBAR_BUTTON,
+            height: theme::TOOLBAR_BUTTON,
         }));
         toolbar_style::configure(&button, icon);
         let mut view = View::from(&button);
@@ -566,6 +741,7 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     }
     buttons[0].set_enabled(0);
     buttons[1].set_enabled(0);
+    buttons[2].set_enabled(0);
     if nav.borrow().settings {
         let mut state = nav.borrow_mut();
         state.back = Some(buttons.remove(0));
@@ -577,10 +753,11 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     let security_indicator =
         label_button_create(Some(&mut security_delegate), Some(&CefString::from("")))?;
     security_indicator.set_id(security_panel::ANCHOR_VIEW_ID);
-    security_indicator.set_focusable(1);
+    security_indicator.set_focusable(0);
+    security_indicator.set_ink_drop_enabled(1);
     security_indicator.set_minimum_size(Some(&Size {
-        width: 28,
-        height: 32,
+        width: 32,
+        height: 30,
     }));
     connection_security::paint(&security_indicator, connection_security::State::Unknown);
     let mut security_view = View::from(&security_indicator);
@@ -594,7 +771,7 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     // an engine patch): the field loses its own border, and two panels draw
     // a 1px frame and the field background around [lock][field].
     field.set_insets(Some(&ADDRESS_INSETS));
-    let mut frame_delegate = AddressFrame::new(true);
+    let mut frame_delegate = AddressFrame::new(nav.clone(), true);
     let frame = panel_create(Some(&mut frame_delegate))?;
     frame.set_to_fill_layout();
     frame.set_insets(Some(&Insets {
@@ -603,7 +780,7 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
         bottom: 1,
         right: 1,
     }));
-    let mut inner_delegate = AddressFrame::new(false);
+    let mut inner_delegate = AddressFrame::new(nav.clone(), false);
     let inner = panel_create(Some(&mut inner_delegate))?;
     let inner_layout = inner.set_to_box_layout(Some(&BoxLayoutSettings {
         horizontal: 1,
@@ -614,12 +791,12 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     let mut view = View::from(&field);
     inner.add_child_view(Some(&mut view));
     inner_layout.set_flex_for_view(Some(&mut view), 1);
+    page_indicators::add_to_toolbar(nav, &inner)?;
     let mut inner_view = View::from(&inner);
     frame.add_child_view(Some(&mut inner_view));
     let mut frame_view = View::from(&frame);
     panel.add_child_view(Some(&mut frame_view));
     layout.set_flex_for_view(Some(&mut frame_view), 1);
-    page_indicators::add_to_toolbar(nav, &panel)?;
     let mut download_delegate = NavigationButton::new(nav.clone(), 4);
     let download_button =
         label_button_create(Some(&mut download_delegate), Some(&CefString::from("")))?;
@@ -627,8 +804,8 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     download_button.set_id(DOWNLOAD_ANCHOR_VIEW_ID);
     download_button.set_tooltip_text(Some(&CefString::from("Загрузки (Ctrl+J)")));
     download_button.set_minimum_size(Some(&Size {
-        width: 36,
-        height: 32,
+        width: theme::TOOLBAR_BUTTON,
+        height: theme::TOOLBAR_BUTTON,
     }));
     toolbar_style::configure(&download_button, toolbar_style::Icon::Download);
     download_button.set_font_list(Some(&CefString::from("Segoe UI, Bold 9px")));
@@ -643,8 +820,8 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     menu_button.set_accessible_name(Some(&CefString::from("Меню")));
     menu_button.set_tooltip_text(Some(&CefString::from("Меню")));
     menu_button.set_minimum_size(Some(&Size {
-        width: 36,
-        height: 32,
+        width: theme::TOOLBAR_BUTTON,
+        height: theme::TOOLBAR_BUTTON,
     }));
     toolbar_style::configure(&LabelButton::from(&menu_button), toolbar_style::Icon::Menu);
     let mut view = View::from(&menu_button);
@@ -654,6 +831,7 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     state.forward = Some(buttons.remove(0));
     state.reload = Some(buttons.remove(0));
     state.address = Some(field);
+    state.address_frame = Some(frame);
     state.security_indicator = Some(security_indicator);
     state.downloads = Some(download_button);
     state.menu = Some(menu_button);
@@ -802,7 +980,7 @@ wrap_menu_model_delegate! {
                 #[cfg(target_os = "windows")]
                 core_updates::check();
             } else if command_id == MENU_ABOUT {
-                show_about_window();
+                show_about_window(self.nav.clone());
             } else {
                 run_menu_command(&self.nav, command_id);
             }
@@ -827,17 +1005,40 @@ wrap_menu_button_delegate! {
             let mut delegate = BrowserMenuModel::new(self.nav.clone());
             let Some(mut model) = menu_model_create(Some(&mut delegate)) else { return };
             fill_browser_menu(&model, &self.nav);
-            button.show_menu(Some(&mut model), point, MenuAnchorPosition::TOPLEFT);
+            let bounds = button.bounds_in_screen();
+            let anchor = if bounds.width > 0 && bounds.height > 0 {
+                Point {
+                    x: bounds.x + bounds.width,
+                    y: bounds.y + bounds.height,
+                }
+            } else {
+                point.cloned().unwrap_or(Point { x: 0, y: 0 })
+            };
+            button.show_menu(Some(&mut model), Some(&anchor), MenuAnchorPosition::TOPRIGHT);
         }
     }
 }
 
 wrap_button_delegate! {
-    struct AboutTextButton { url: Option<&'static str> }
+    struct AboutTextButton { nav: Nav, url: Option<&'static str> }
     impl ViewDelegate {}
     impl ButtonDelegate {
         fn on_button_pressed(&self, _button: Option<&mut Button>) {
-            if let Some(url) = self.url { open_window(url, false); }
+            if let Some(url) = self.url {
+                if tabs::open(&self.nav, url, false) {
+                    let window = self
+                        .nav
+                        .borrow()
+                        .tab_strip
+                        .as_ref()
+                        .and_then(|s| View::from(s).window());
+                    if let Some(window) = window {
+                        window.activate();
+                    }
+                } else {
+                    open_window(url, false);
+                }
+            }
         }
     }
 }
@@ -846,20 +1047,38 @@ wrap_panel_delegate! {
     struct AboutPanel {}
     impl ViewDelegate {
         fn preferred_size(&self, _view: Option<&mut View>) -> Size {
-            Size { width: 460, height: 300 }
+            Size { width: 440, height: 240 }
+        }
+        fn on_theme_changed(&self, view: Option<&mut View>) {
+            if let Some(view) = view {
+                let base = view
+                    .window()
+                    .map(|w| View::from(&w).background_color())
+                    .unwrap_or(0xff20_2124);
+                view.set_background_color(theme::palette(base).bg_toolbar);
+            }
         }
     }
     impl PanelDelegate {}
 }
 
+wrap_panel_delegate! {
+    struct AboutDivider {}
+    impl ViewDelegate {
+        fn preferred_size(&self, _view: Option<&mut View>) -> Size { Size { width: 1, height: 1 } }
+        fn minimum_size(&self, _view: Option<&mut View>) -> Size { Size { width: 1, height: 1 } }
+    }
+    impl PanelDelegate {}
+}
+
 wrap_window_delegate! {
-    struct AboutWindow {}
+    struct AboutWindow { nav: Nav }
     impl ViewDelegate {
         fn preferred_size(&self, _view: Option<&mut View>) -> Size {
-            Size { width: 500, height: 340 }
+            Size { width: 440, height: 260 }
         }
         fn minimum_size(&self, _view: Option<&mut View>) -> Size {
-            Size { width: 500, height: 340 }
+            Size { width: 440, height: 260 }
         }
     }
     impl PanelDelegate {}
@@ -870,6 +1089,7 @@ wrap_window_delegate! {
         fn can_minimize(&self, _window: Option<&mut Window>) -> i32 { 0 }
         fn on_window_created(&self, window: Option<&mut Window>) {
             let Some(window) = window else { return };
+            let pal = theme::palette(View::from(&*window).background_color());
             let Some(_window_layout) = window.set_to_box_layout(Some(&BoxLayoutSettings {
                 horizontal: 0,
                 cross_axis_alignment: AxisAlignment::STRETCH,
@@ -879,26 +1099,44 @@ wrap_window_delegate! {
             let Some(panel) = panel_create(Some(&mut panel_delegate)) else { return };
             let Some(layout) = panel.set_to_box_layout(Some(&BoxLayoutSettings {
                 horizontal: 0,
-                between_child_spacing: 12,
+                between_child_spacing: 8,
                 inside_border_horizontal_spacing: 24,
                 inside_border_vertical_spacing: 24,
-                cross_axis_alignment: AxisAlignment::CENTER,
+                cross_axis_alignment: AxisAlignment::STRETCH,
                 ..Default::default()
             })) else { return };
-            for (text, url) in [
-                (format!("ChroMinimum v.{}", env!("CARGO_PKG_VERSION")), None),
-                (format!("CEF v.{}", cef_version()), None),
-                ("Дата сборки: 22.10.2026".to_owned(), None),
-                ("https://chrominimum.download".to_owned(), Some("https://chrominimum.download")),
-                ("GitHub: SargeMadovsky/ChroMinimum".to_owned(), Some("https://github.com/SargeMadovsky/ChroMinimum")),
-            ] {
-                let mut button_delegate = AboutTextButton::new(url);
+            let rows = [
+                (format!("ChroMinimum v.{}", env!("CARGO_PKG_VERSION")), None, "Segoe UI, Bold 16px", true),
+                (format!("CEF v.{}", cef_version()), None, "Segoe UI, 12px", false),
+                ("Минималистичная оболочка на Rust и CEF Views".to_owned(), None, "Segoe UI, 12px", false),
+                (String::new(), None, "", false),
+                ("https://chrominimum.download".to_owned(), Some("https://chrominimum.download"), "Segoe UI, 13px", false),
+                ("GitHub: SargeMadovsky/ChroMinimum".to_owned(), Some("https://github.com/SargeMadovsky/ChroMinimum"), "Segoe UI, 13px", false),
+            ];
+            for (text, url, font, is_title) in rows {
+                if text.is_empty() {
+                    let mut div_delegate = AboutDivider::new();
+                    if let Some(div) = panel_create(Some(&mut div_delegate)) {
+                        let mut div_view = View::from(&div);
+                        panel.add_child_view(Some(&mut div_view));
+                        div_view.set_background_color(pal.border_subtle);
+                    }
+                    continue;
+                }
+                let mut button_delegate = AboutTextButton::new(self.nav.clone(), url);
                 let Some(button) = label_button_create(
                     Some(&mut button_delegate),
                     Some(&CefString::from(text.as_str())),
                 ) else { return };
-                if url.is_none() { button.set_enabled(0); }
-                if text.starts_with("ChroMinimum") && let Some(mut image) = image_create() {
+                button.set_font_list(Some(&CefString::from(font)));
+                button.set_horizontal_alignment(HorizontalAlignment::LEFT);
+                button.set_focusable(0);
+                if url.is_none() {
+                    button.set_enabled(0);
+                } else {
+                    button.set_ink_drop_enabled(1);
+                }
+                if is_title && let Some(mut image) = image_create() {
                     image.add_png(1.0, Some(include_bytes!("../assets/chrominimum-32.png")));
                     button.set_image(ButtonState::NORMAL, Some(&mut image));
                     button.set_image(ButtonState::DISABLED, Some(&mut image));
@@ -906,12 +1144,25 @@ wrap_window_delegate! {
                 button.set_accessible_name(Some(&CefString::from(text.as_str())));
                 let mut view = View::from(&button);
                 panel.add_child_view(Some(&mut view));
+                view.set_background_color(pal.bg_toolbar);
+                let color = if url.is_some() {
+                    pal.accent
+                } else if is_title {
+                    pal.fg_primary
+                } else {
+                    pal.fg_secondary
+                };
+                button.set_text_color(ButtonState::NORMAL, color);
+                button.set_text_color(ButtonState::DISABLED, color);
+                button.set_text_color(ButtonState::HOVERED, pal.fg_primary);
+                button.set_text_color(ButtonState::PRESSED, pal.fg_primary);
             }
             let mut panel_view = View::from(&panel);
             window.add_child_view(Some(&mut panel_view));
+            panel_view.set_background_color(pal.bg_toolbar);
             let _ = layout;
             window.set_title(Some(&CefString::from("О программе — ChroMinimum")));
-            window.center_window(Some(&Size { width: 500, height: 340 }));
+            window.center_window(Some(&Size { width: 440, height: 260 }));
             window.show();
             window.layout();
             // Center the actual outer frame, including native decorations.
@@ -1482,12 +1733,16 @@ fn open_window_from(url: &str, smoke: bool, opener: Option<Window>, background: 
         state.start_blank = url == "about:blank";
     }
     let mut client = BrowserClient::new(smoke, nav.clone());
-    let mut delegate = PageDelegate::new(false);
+    let mut delegate = PageDelegate::new(nav.clone(), false);
     let mut view = browser_view_create(
         Some(&mut client),
         Some(&CefString::from(url)),
         Some(&BrowserSettings {
-            background_color: 0xFFFFFFFF,
+            background_color: if url == "about:blank" {
+                theme::blank_canvas_color(theme::system_prefers_dark())
+            } else {
+                0xFFFFFFFF
+            },
             ..Default::default()
         }),
         None,
@@ -1554,7 +1809,7 @@ fn show_settings_window(nav: Option<&Nav>) {
         ..Default::default()
     }));
     let mut client = BrowserClient::new(SMOKE_LOG.get().is_some(), nav.clone());
-    let mut delegate = PageDelegate::new(false);
+    let mut delegate = PageDelegate::new(nav.clone(), false);
     // Blank first: the page loads from OnAfterCreated, once the scheme
     // handler knows this browser's identifier.
     let view = browser_view_create(
@@ -1577,12 +1832,27 @@ fn show_settings_window(nav: Option<&Nav>) {
 }
 
 wrap_browser_view_delegate! {
-    struct PageDelegate { popup: bool }
+    struct PageDelegate { nav: Nav, popup: bool }
     impl ViewDelegate {
         fn on_theme_changed(&self, view: Option<&mut View>) {
-            // The transparent document canvas shows this Views layer. Keep the
-            // fallback white even when Windows gives the browser a dark theme.
-            if let Some(view) = view { view.set_background_color(0xFFFFFFFF); }
+            // Keep popups and real pages on a white fallback canvas; only
+            // browser about:blank adapts to the dark/light shell theme.
+            let Some(view) = view else { return };
+            if self.popup {
+                view.set_background_color(0xFFFFFFFF);
+                return;
+            }
+            let browser = view.as_browser_view().and_then(|bv| bv.browser());
+            if let Some(browser) = browser.as_ref() {
+                sync_blank_canvas(&self.nav, Some(browser));
+            } else {
+                let blank = self.nav.borrow().start_blank;
+                view.set_background_color(if blank {
+                    theme::blank_canvas_color(nav_prefers_dark(&self.nav, None))
+                } else {
+                    0xFFFFFFFF
+                });
+            }
         }
         fn on_window_changed(&self, view: Option<&mut View>, added: i32) {
             // Chrome creates the popup's location bar only after the
@@ -1617,7 +1887,7 @@ wrap_browser_view_delegate! {
             if self.popup { ChromeToolbarType::LOCATION } else { ChromeToolbarType::NONE }
         }
         fn delegate_for_popup_browser_view(&self, _view: Option<&mut BrowserView>, _settings: Option<&BrowserSettings>, _client: Option<&mut Client>, is_devtools: i32) -> Option<BrowserViewDelegate> {
-            (is_devtools == 0).then(|| PageDelegate::new(true))
+            (is_devtools == 0).then(|| PageDelegate::new(self.nav.clone(), true))
         }
         fn on_popup_browser_view_created(&self, view: Option<&mut BrowserView>, popup: Option<&mut BrowserView>, is_devtools: i32) -> i32 {
             let Some(popup) = popup.filter(|_| is_devtools == 0) else { return 0 };
@@ -1748,6 +2018,9 @@ wrap_window_delegate! {
             tabs::rebuild(&self.nav);
             if let Some(toolbar) = window.view_for_id(NAVIGATION_TOOLBAR_ID) {
                 toolbar.set_visible((!fullscreen).into());
+                if let Some(divider) = window.view_for_id(TOOLBAR_DIVIDER_ID) {
+                    divider.set_visible((!fullscreen).into());
+                }
                 window.layout();
                 smoke_event(if fullscreen { "fullscreen_toolbar_hidden" } else { "fullscreen_toolbar_restored" });
             }
@@ -1770,6 +2043,12 @@ wrap_window_delegate! {
                 let mut toolbar = View::from(&toolbar);
                 toolbar.set_id(NAVIGATION_TOOLBAR_ID);
                 window.add_child_view_at(Some(&mut toolbar), 0);
+                let mut divider_delegate = ToolbarDivider::new();
+                if let Some(divider) = panel_create(Some(&mut divider_delegate)) {
+                    let mut divider = View::from(&divider);
+                    divider.set_id(TOOLBAR_DIVIDER_ID);
+                    window.add_child_view_at(Some(&mut divider), 1);
+                }
                 smoke_event("toolbar_created");
                 startup_mark("toolbar_created");
             } else {
@@ -1796,6 +2075,7 @@ wrap_window_delegate! {
             startup_mark("window_show_call");
             if !matches!(tab, tabs_prototype::Adopt::Background) { window.show(); }
             if let tabs_prototype::Adopt::Foreground(opener) = &tab { opener.hide(); }
+            nav_history::attach_window(window, &self.nav);
             startup_mark("window_shown");
             window.layout();
             let address = { let nav = self.nav.borrow(); nav.address.clone().filter(|_| nav.start_blank) };
@@ -1848,11 +2128,14 @@ wrap_window_delegate! {
                 save_window_size(bounds.width, bounds.height, maximized);
             }
         }
-        fn on_window_destroyed(&self, _window: Option<&mut Window>) {
+        fn on_window_destroyed(&self, window: Option<&mut Window>) {
+            if let Some(window) = window.as_deref() {
+                nav_history::detach_window(window);
+            }
             self.page.borrow_mut().take();
-            if tabs_prototype::enabled() && let Some(window) = _window.as_deref() { tabs_prototype::release(window); }
+            if tabs_prototype::enabled() && let Some(window) = window.as_deref() { tabs_prototype::release(window); }
             let mut nav = self.nav.borrow_mut();
-            nav.security_indicator = None; nav.address = None; nav.back = None; nav.forward = None; nav.reload = None; nav.menu = None;
+            nav.security_indicator = None; nav.address = None; nav.address_frame = None; nav.back = None; nav.forward = None; nav.reload = None; nav.menu = None;
             nav.downloads = None;
             nav.tab_strip = None;
         }
@@ -1988,11 +2271,47 @@ wrap_display_handler! {
                 // Pinned CEF emits this after commit, including same-document
                 // navigation where it intentionally omits OnLoadStart.
                 self.nav.borrow_mut().security_pending = false;
-                show_address(&self.nav, &url.map(CefString::to_string).unwrap_or_default());
+                let committed = url.map(CefString::to_string).unwrap_or_default();
+                show_address(&self.nav, &committed);
+                let (reload, loading) = {
+                    let state = self.nav.borrow();
+                    (state.reload.clone(), state.loading)
+                };
+                if let Some(button) = reload {
+                    button.set_enabled((loading || can_reload_url(&committed)).into());
+                }
                 refresh_security(&self.nav, browser.as_deref());
+                sync_blank_canvas(&self.nav, browser.as_deref());
+                nav_history::continue_pending_steps(&self.nav, browser.as_deref(), &committed);
                 page_indicators::page_changed(&self.nav);
                 smoke_event("connection_security_address_committed");
             }
+        }
+        fn on_favicon_urlchange(&self, browser: Option<&mut Browser>, icon_urls: Option<&mut CefStringList>) {
+            let Some(browser) = browser.as_deref() else { return };
+            let list: *mut sys::_cef_string_list_t = icon_urls.map(Into::into).unwrap_or(std::ptr::null_mut());
+            let mut chosen = None;
+            if !list.is_null() {
+                let count = unsafe { sys::cef_string_list_size(list) };
+                for index in 0..count {
+                    let mut value = unsafe { std::mem::zeroed() };
+                    if unsafe { sys::cef_string_list_value(list, index, &mut value) } > 0 {
+                        let url = CefString::from(std::ptr::from_ref(&value)).to_string();
+                        if let Some(dtor) = value.dtor {
+                            unsafe { dtor(value.str_); }
+                        }
+                        if url.starts_with("https://")
+                            || url.starts_with("http://")
+                            || url.starts_with("data:")
+                            || url.starts_with("chrome://")
+                        {
+                            chosen = Some(url);
+                            break;
+                        }
+                    }
+                }
+            }
+            tabs::set_favicon_url(&self.nav, browser, chosen.as_deref());
         }
         fn on_title_change(&self, browser: Option<&mut Browser>, title: Option<&CefString>) {
             if let Some(tab) = browser.as_deref() {
@@ -2635,10 +2954,17 @@ wrap_load_handler! {
     struct LoadObserver { nav: Nav }
     impl LoadHandler {
         fn on_load_start(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, _transition: TransitionType) {
+            if frame.as_ref().is_some_and(|f| {
+                f.is_main() != 0 && CefString::from(&f.url()).to_string() == "about:blank"
+            }) && let Some(tab) = browser.as_deref()
+            {
+                tabs::set_favicon_url(&self.nav, tab, None);
+            }
             if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
             if frame.is_some_and(|f| f.is_main() != 0) {
                 self.nav.borrow_mut().security_pending = false;
                 refresh_security(&self.nav, browser.as_deref());
+                sync_blank_canvas(&self.nav, browser.as_deref());
             }
         }
 
@@ -2665,9 +2991,12 @@ wrap_load_handler! {
                     post_task(ThreadId::UI, Some(&mut task));
                 }
             }
-            if let Some(button) = back_button { button.set_enabled(back); }
-            if let Some(button) = forward_button { button.set_enabled(forward); }
+            let has_back = back != 0 && nav_history::has_entries(browser.as_deref(), nav_history::Direction::Back);
+            let has_forward = forward != 0 && nav_history::has_entries(browser.as_deref(), nav_history::Direction::Forward);
+            if let Some(button) = back_button { button.set_enabled(has_back.into()); }
+            if let Some(button) = forward_button { button.set_enabled(has_forward.into()); }
             if let Some(button) = reload_button {
+                button.set_enabled(can_reload(browser.as_deref(), loading != 0).into());
                 let (label, icon) = if loading != 0 {
                     ("Остановить", toolbar_style::Icon::Stop)
                 } else {
@@ -2683,6 +3012,7 @@ wrap_load_handler! {
             if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
             if let Some(frame) = frame.as_ref() && frame.is_main() != 0 {
                 refresh_security(&self.nav, browser.as_deref());
+                sync_blank_canvas(&self.nav, browser.as_deref());
                 page_indicators::page_changed(&self.nav);
                 smoke_event(&format!("main_frame_url={}", CefString::from(&frame.url())));
             }
@@ -2789,5 +3119,21 @@ mod download_badge_tests {
         a.insert(2, (1, 10));
         a.insert(3, (1, 10));
         assert_eq!(download_badge(&a).0, "3");
+    }
+
+    #[test]
+    fn reload_disabled_only_on_blank_urls() {
+        assert!(!super::can_reload_url(""));
+        assert!(!super::can_reload_url("about:blank"));
+        assert!(super::can_reload_url("https://example.com/"));
+        assert!(super::can_reload_url("chrome://settings/chrominimum"));
+    }
+
+    #[test]
+    fn js_string_literal_escapes_quotes_and_newlines() {
+        assert_eq!(
+            super::js_string_literal("https://ex.test/\"a\"\\b\nc"),
+            "\"https://ex.test/\\\"a\\\"\\\\b\\nc\""
+        );
     }
 }

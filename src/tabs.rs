@@ -7,7 +7,7 @@
 //! Every tab shares the window's client and `Navigation`; `Navigation::browser`
 //! is the active tab and the toolbar follows only it. No timers, no polling.
 use crate::toolbar_style::{self, Icon};
-use crate::{Nav, smoke_event};
+use crate::{Nav, smoke_event, theme};
 use cef::*;
 
 /// View id of the strip inside the window.
@@ -19,6 +19,8 @@ const BLANK_TITLE: &str = "Новая вкладка";
 pub struct Tab {
     pub browser: Browser,
     pub title: String,
+    pub favicon_url: Option<String>,
+    pub favicon: Option<Image>,
 }
 
 /// Request for the next tab this window creates.
@@ -56,6 +58,8 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
         state.tabs.push(Tab {
             browser: browser.clone(),
             title: String::new(),
+            favicon_url: None,
+            favicon: None,
         });
         let pending = if first {
             None
@@ -157,6 +161,163 @@ pub fn set_title(nav: &Nav, browser: &Browser, title: &str) {
     };
     if changed {
         rebuild(nav);
+    }
+}
+
+pub(crate) fn scale_rgba_bilinear(
+    src: &[u8],
+    sw: usize,
+    sh: usize,
+    dw: usize,
+    dh: usize,
+) -> Vec<u8> {
+    if sw == 0 || sh == 0 || dw == 0 || dh == 0 || src.len() < sw * sh * 4 {
+        return Vec::new();
+    }
+    if sw == dw && sh == dh {
+        return src[..sw * sh * 4].to_vec();
+    }
+    let mut dst = vec![0u8; dw * dh * 4];
+    let scale_x = sw as f32 / dw as f32;
+    let scale_y = sh as f32 / dh as f32;
+    for dy in 0..dh {
+        let gy = ((dy as f32 + 0.5) * scale_y - 0.5).clamp(0.0, (sh - 1) as f32);
+        let y0 = gy.floor() as usize;
+        let y1 = (y0 + 1).min(sh - 1);
+        let fy = gy - y0 as f32;
+        for dx in 0..dw {
+            let gx = ((dx as f32 + 0.5) * scale_x - 0.5).clamp(0.0, (sw - 1) as f32);
+            let x0 = gx.floor() as usize;
+            let x1 = (x0 + 1).min(sw - 1);
+            let fx = gx - x0 as f32;
+            let i00 = (y0 * sw + x0) * 4;
+            let i10 = (y0 * sw + x1) * 4;
+            let i01 = (y1 * sw + x0) * 4;
+            let i11 = (y1 * sw + x1) * 4;
+            let out = (dy * dw + dx) * 4;
+            for c in 0..4 {
+                let top = src[i00 + c] as f32 * (1.0 - fx) + src[i10 + c] as f32 * fx;
+                let bot = src[i01 + c] as f32 * (1.0 - fx) + src[i11 + c] as f32 * fx;
+                dst[out + c] = (top * (1.0 - fy) + bot * fy).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    dst
+}
+
+fn normalize_favicon(raw: &Image) -> Option<Image> {
+    let out = image_create()?;
+    let mut added = false;
+    for (scale, target) in [(1.0f32, 16usize), (2.0f32, 32usize)] {
+        let mut pw = 0;
+        let mut ph = 0;
+        let bin = raw
+            .as_bitmap(
+                scale,
+                ColorType::RGBA_8888,
+                AlphaType::POSTMULTIPLIED,
+                Some(&mut pw),
+                Some(&mut ph),
+            )
+            .or_else(|| {
+                raw.as_bitmap(
+                    1.0,
+                    ColorType::RGBA_8888,
+                    AlphaType::POSTMULTIPLIED,
+                    Some(&mut pw),
+                    Some(&mut ph),
+                )
+            });
+        let Some(bin) = bin else { continue };
+        if pw <= 0 || ph <= 0 {
+            continue;
+        }
+        let mut buf = vec![0u8; bin.size()];
+        let read = bin.data(Some(&mut buf), 0);
+        buf.truncate(read);
+        let scaled = scale_rgba_bilinear(&buf, pw as usize, ph as usize, target, target);
+        if scaled.len() == target * target * 4
+            && out.add_bitmap(
+                scale,
+                target as i32,
+                target as i32,
+                ColorType::RGBA_8888,
+                AlphaType::POSTMULTIPLIED,
+                Some(&scaled),
+            ) != 0
+        {
+            added = true;
+        }
+    }
+    added.then_some(out)
+}
+
+wrap_download_image_callback! {
+    struct FaviconDownload { nav: Nav, tab_id: i32, url: String }
+    impl DownloadImageCallback {
+        fn on_download_image_finished(
+            &self,
+            _image_url: Option<&CefString>,
+            _http_status_code: ::std::os::raw::c_int,
+            image: Option<&mut Image>,
+        ) {
+            let Some(raw) = image else { return };
+            let Some(icon) = normalize_favicon(raw) else { return };
+            let updated = {
+                let mut state = self.nav.borrow_mut();
+                match state
+                    .tabs
+                    .iter_mut()
+                    .find(|t| t.browser.identifier() == self.tab_id)
+                {
+                    Some(tab) if tab.favicon_url.as_deref() == Some(self.url.as_str()) => {
+                        tab.favicon = Some(icon);
+                        true
+                    }
+                    _ => false,
+                }
+            };
+            if updated {
+                rebuild(&self.nav);
+            }
+        }
+    }
+}
+
+pub fn set_favicon_url(nav: &Nav, browser: &Browser, url: Option<&str>) {
+    let tab_id = browser.identifier();
+    let (cleared, fetch_url) = {
+        let mut state = nav.borrow_mut();
+        let Some(tab) = state.tabs.iter_mut().find(|t| same(&t.browser, browser)) else {
+            return;
+        };
+        match url {
+            None => {
+                let had = tab.favicon_url.is_some() || tab.favicon.is_some();
+                tab.favicon_url = None;
+                tab.favicon = None;
+                (had, None)
+            }
+            Some(url) if tab.favicon_url.as_deref() == Some(url) => (false, None),
+            Some(url) => {
+                let had = tab.favicon.take().is_some();
+                tab.favicon_url = Some(url.to_owned());
+                (had, Some(url.to_owned()))
+            }
+        }
+    };
+    if cleared {
+        rebuild(nav);
+    }
+    if let (Some(url), Some(host)) = (fetch_url, browser.host()) {
+        let mut callback = FaviconDownload::new(nav.clone(), tab_id, url.clone());
+        host.download_image(
+            Some(&CefString::from(url.as_str())),
+            1,
+            32,
+            0,
+            Some(&mut callback),
+        );
     }
 }
 
@@ -431,12 +592,24 @@ wrap_button_delegate! {
     }
 }
 
-/// Tab geometry (DIP): title, close button, gap; scroll arrows.
-const CLOSE_W: i32 = 26;
-const GAP_W: i32 = 2;
+wrap_button_delegate! {
+    struct NewTabButton { nav: Nav }
+    impl ViewDelegate {}
+    impl ButtonDelegate {
+        fn on_button_pressed(&self, _button: Option<&mut Button>) {
+            let mut task = TabAction::new(self.nav.clone(), 1, 0);
+            post_task(ThreadId::UI, Some(&mut task));
+        }
+    }
+}
+
+/// Tab geometry (DIP): title, close button, gap; scroll arrows and new-tab button.
+const CLOSE_W: i32 = 24;
+const GAP_W: i32 = 4;
 const MIN_LABEL: i32 = 56;
 const MAX_LABEL: i32 = 220;
 const ARROW_W: i32 = 24;
+const NEW_TAB_W: i32 = 36;
 const DRAG_FREE: i32 = 64;
 
 /// Which tabs fit in `available` DIP and how wide their titles are.
@@ -492,11 +665,11 @@ const MINIMIZE_ID: i32 = 2003;
 const MAXIMIZE_ID: i32 = 2004;
 const CLOSE_ID: i32 = 2005;
 /// Strip height above the tabs left free for dragging the window.
-const DRAG_GAP: i32 = 12;
-const TAB_HEIGHT: i32 = 30;
+const DRAG_GAP: i32 = theme::STRIP_DRAG_GAP;
+const TAB_HEIGHT: i32 = theme::TAB_HEIGHT;
 const CAPTION_SIZE: Size = Size {
-    width: 46,
-    height: TAB_HEIGHT + DRAG_GAP,
+    width: theme::CAPTION_WIDTH,
+    height: theme::STRIP_HEIGHT,
 };
 
 fn caption_icon(id: i32, window: Option<&Window>) -> Icon {
@@ -588,7 +761,7 @@ pub fn strip(nav: &Nav) -> Option<Panel> {
         button.set_tooltip_text(Some(&name));
         button.set_accessible_name(Some(&name));
         button.set_focusable(0);
-        button.set_ink_drop_enabled(1);
+        button.set_ink_drop_enabled(0);
         button.set_horizontal_alignment(HorizontalAlignment::CENTER);
         button.set_minimum_size(Some(&CAPTION_SIZE));
         button.set_maximum_size(Some(&CAPTION_SIZE));
@@ -646,16 +819,6 @@ fn update_drag(nav: &Nav) {
     window.set_draggable_regions(Some(&regions));
 }
 
-/// The strip sits darker than the toolbar; the active tab takes the
-/// toolbar colour so it joins the toolbar below it (D055).
-fn strip_color(base: u32) -> u32 {
-    let [a, r, g, b] = base.to_be_bytes();
-    let luma = (r as u32 * 299 + g as u32 * 587 + b as u32 * 114) / 1000;
-    let k = if luma < 128 { 120 } else { 40 };
-    let mix = |c: u8| (c as u32 * (255 - k) / 255) as u8;
-    u32::from_be_bytes([a, mix(r), mix(g), mix(b)])
-}
-
 fn label(title: &str) -> String {
     let title = if title.is_empty() { BLANK_TITLE } else { title };
     let mut text: String = title.chars().take(24).collect();
@@ -671,10 +834,10 @@ pub fn rebuild(nav: &Nav) {
     let (panel, tabs, active, fullscreen, scroll, reveal) = {
         let mut state = nav.borrow_mut();
         let reveal = std::mem::take(&mut state.tab_reveal);
-        let tabs: Vec<(i32, String)> = state
+        let tabs: Vec<(i32, String, Option<Image>)> = state
             .tabs
             .iter()
-            .map(|t| (t.browser.identifier(), t.title.clone()))
+            .map(|t| (t.browser.identifier(), t.title.clone(), t.favicon.clone()))
             .collect();
         (
             state.tab_strip.clone(),
@@ -700,16 +863,21 @@ pub fn rebuild(nav: &Nav) {
     .into_iter()
     .flatten()
     .find(|c| c >> 24 == 0xff)
-    .unwrap_or(0xff1f1f1f);
+    .unwrap_or(0xff20_2124);
+    let pal = theme::palette(base);
     let outer = strip.parent_view();
     // CEF panels paint an opaque theme background; colour both levels.
-    strip.set_background_color(strip_color(base));
+    strip.set_background_color(pal.bg_strip);
     if let Some(outer) = &outer {
-        outer.set_background_color(strip_color(base));
+        outer.set_background_color(pal.bg_strip);
     }
     for id in [MINIMIZE_ID, MAXIMIZE_ID, CLOSE_ID] {
         if let Some(button) = window.as_ref().and_then(|w| w.view_for_id(id)) {
-            button.set_background_color(strip_color(base));
+            button.set_background_color(pal.bg_strip);
+            if let Some(label_btn) = button.as_button().and_then(|b| b.as_label_button()) {
+                let icon = caption_icon(id, window.as_ref());
+                toolbar_style::apply_with_palette(&label_btn, icon, false, &pal);
+            }
         }
     }
     panel.remove_all_child_views();
@@ -721,15 +889,14 @@ pub fn rebuild(nav: &Nav) {
     };
     // DRAG_FREE stays empty right of the tabs: a place to grab the window
     // even when the tabs overflow.
-    let available = width - 3 * CAPTION_SIZE.width - 16 - DRAG_FREE;
-    let active_index = tabs.iter().position(|(id, _)| Some(*id) == active);
+    let available = width - 3 * CAPTION_SIZE.width - 16 - DRAG_FREE - NEW_TAB_W;
+    let active_index = tabs.iter().position(|(id, _, _)| Some(*id) == active);
     let (first, shown, label_width, arrows) =
         fit(tabs.len(), available, scroll, active_index, reveal);
     nav.borrow_mut().tab_scroll = first;
-    let arrow = |text: &str, delta: i32, enabled: bool| {
+    let arrow = |icon: Icon, delta: i32, enabled: bool| {
         let mut delegate = ScrollButton::new(nav.clone(), delta);
-        if let Some(button) = label_button_create(Some(&mut delegate), Some(&CefString::from(text)))
-        {
+        if let Some(button) = label_button_create(Some(&mut delegate), Some(&CefString::from(""))) {
             let name = CefString::from(if delta < 0 {
                 "Прокрутить вкладки влево"
             } else {
@@ -744,21 +911,54 @@ pub fn rebuild(nav: &Nav) {
             button.set_minimum_size(Some(&size));
             button.set_maximum_size(Some(&size));
             button.set_horizontal_alignment(HorizontalAlignment::CENTER);
-            button.set_enabled(enabled.into());
             let mut view = View::from(&button);
             panel.add_child_view(Some(&mut view));
-            view.set_background_color(strip_color(base));
+            view.set_background_color(pal.bg_strip);
+            button.set_focusable(0);
+            button.set_ink_drop_enabled(0);
+            toolbar_style::apply_with_palette(&button, icon, false, &pal);
+            button.set_enabled(enabled.into());
         }
     };
     if arrows {
-        arrow("‹", -1, first > 0);
+        arrow(Icon::ScrollLeft, -1, first > 0);
     }
-    for (id, title) in &tabs[first..first + shown] {
-        let background = if Some(*id) == active {
-            base
+    let row_height = TAB_HEIGHT - 2;
+    for (id, title, favicon) in &tabs[first..first + shown] {
+        let is_active = Some(*id) == active;
+        let background = if is_active {
+            pal.bg_toolbar
         } else {
-            strip_color(base)
+            pal.bg_strip
         };
+        let Some(tab_panel) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) else {
+            continue;
+        };
+        tab_panel.set_to_box_layout(Some(&BoxLayoutSettings {
+            horizontal: 0,
+            between_child_spacing: 0,
+            cross_axis_alignment: AxisAlignment::STRETCH,
+            ..Default::default()
+        }));
+        if let Some(bar) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) {
+            let mut bar_view = View::from(&bar);
+            bar_view.set_size(Some(&Size {
+                width: label_width + CLOSE_W,
+                height: 2,
+            }));
+            tab_panel.add_child_view(Some(&mut bar_view));
+            bar_view.set_background_color(if is_active { pal.accent } else { pal.bg_strip });
+        }
+        let Some(row) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) else {
+            continue;
+        };
+        row.set_to_box_layout(Some(&BoxLayoutSettings {
+            horizontal: 1,
+            between_child_spacing: 0,
+            cross_axis_alignment: AxisAlignment::CENTER,
+            ..Default::default()
+        }));
+
         let mut delegate = TabButton::new(nav.clone(), *id, false);
         let Some(button) = label_button_create(
             Some(&mut delegate),
@@ -773,16 +973,45 @@ pub fn rebuild(nav: &Nav) {
         });
         button.set_tooltip_text(Some(&full));
         button.set_accessible_name(Some(&full));
+        button.set_font_list(Some(&CefString::from("Segoe UI, 12px")));
+        button.set_horizontal_alignment(HorizontalAlignment::LEFT);
+        button.set_insets(Some(&Insets {
+            top: 0,
+            left: 8,
+            bottom: 0,
+            right: 4,
+        }));
+        button.set_focusable(0);
+        button.set_ink_drop_enabled(0);
         let size = Size {
             width: label_width,
-            height: TAB_HEIGHT,
+            height: row_height,
         };
         button.set_minimum_size(Some(&size));
         button.set_maximum_size(Some(&size));
         let mut view = View::from(&button);
         // Adding applies the theme, which resets the background: set it after.
-        panel.add_child_view(Some(&mut view));
+        row.add_child_view(Some(&mut view));
         view.set_background_color(background);
+        button.set_text_color(
+            ButtonState::NORMAL,
+            if is_active {
+                pal.fg_primary
+            } else {
+                pal.fg_secondary
+            },
+        );
+        button.set_text_color(ButtonState::HOVERED, pal.fg_primary);
+        button.set_text_color(ButtonState::PRESSED, pal.fg_primary);
+        if let Some(mut icon) = favicon.clone() {
+            for state in [
+                ButtonState::NORMAL,
+                ButtonState::HOVERED,
+                ButtonState::PRESSED,
+            ] {
+                button.set_image(state, Some(&mut icon));
+            }
+        }
         let mut close_delegate = TabButton::new(nav.clone(), *id, true);
         if let Some(close) =
             label_button_create(Some(&mut close_delegate), Some(&CefString::from("")))
@@ -792,15 +1021,24 @@ pub fn rebuild(nav: &Nav) {
             close.set_accessible_name(Some(&name));
             let size = Size {
                 width: CLOSE_W,
-                height: TAB_HEIGHT,
+                height: row_height,
             };
             close.set_minimum_size(Some(&size));
             close.set_maximum_size(Some(&size));
-            toolbar_style::apply(&close, Icon::CloseTab, false);
+            close.set_focusable(0);
+            close.set_ink_drop_enabled(0);
             let mut view = View::from(&close);
-            panel.add_child_view(Some(&mut view));
+            row.add_child_view(Some(&mut view));
             view.set_background_color(background);
+            toolbar_style::apply_with_palette(&close, Icon::CloseTab, false, &pal);
         }
+        let mut row_view = View::from(&row);
+        tab_panel.add_child_view(Some(&mut row_view));
+        row_view.set_background_color(background);
+        let mut tab_view = View::from(&tab_panel);
+        panel.add_child_view(Some(&mut tab_view));
+        tab_view.set_background_color(background);
+
         // A gap between tabs shows the darker strip.
         if let Some(gap) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) {
             let mut gap = View::from(&gap);
@@ -809,11 +1047,33 @@ pub fn rebuild(nav: &Nav) {
                 height: TAB_HEIGHT,
             }));
             panel.add_child_view(Some(&mut gap));
-            gap.set_background_color(strip_color(base));
+            gap.set_background_color(pal.bg_strip);
         }
     }
     if arrows {
-        arrow("›", 1, first + shown < tabs.len());
+        arrow(Icon::ScrollRight, 1, first + shown < tabs.len());
+    }
+    let mut new_tab_delegate = NewTabButton::new(nav.clone());
+    if let Some(new_tab) =
+        label_button_create(Some(&mut new_tab_delegate), Some(&CefString::from("")))
+    {
+        let name = CefString::from("Новая вкладка (Ctrl+T)");
+        new_tab.set_tooltip_text(Some(&name));
+        new_tab.set_accessible_name(Some(&name));
+        let size = Size {
+            width: NEW_TAB_W,
+            height: TAB_HEIGHT,
+        };
+        new_tab.set_minimum_size(Some(&size));
+        new_tab.set_maximum_size(Some(&size));
+        new_tab.set_horizontal_alignment(HorizontalAlignment::CENTER);
+        new_tab.set_insets(Some(&Insets::default()));
+        let mut view = View::from(&new_tab);
+        panel.add_child_view(Some(&mut view));
+        view.set_background_color(pal.bg_strip);
+        new_tab.set_focusable(0);
+        new_tab.set_ink_drop_enabled(0);
+        toolbar_style::apply_with_palette(&new_tab, Icon::NewTab, false, &pal);
     }
     if let Some(outer) = &outer {
         outer.set_visible((!fullscreen).into());
@@ -883,5 +1143,21 @@ mod fit_tests {
         assert_eq!(fit(30, 1000, 3, Some(25), false).0, 3);
         // Scroll never passes the last full window.
         assert_eq!(fit(30, 1000, 29, None, false).0, 30 - 11);
+    }
+
+    #[test]
+    fn bilinear_scaler_handles_identity_downsample_and_guards() {
+        let empty: [u8; 0] = [];
+        assert!(super::scale_rgba_bilinear(&empty, 0, 0, 16, 16).is_empty());
+        let two_by_two = [
+            0, 0, 0, 255, 200, 0, 0, 255, //
+            0, 200, 0, 255, 200, 200, 0, 255,
+        ];
+        assert_eq!(
+            super::scale_rgba_bilinear(&two_by_two, 2, 2, 2, 2),
+            two_by_two
+        );
+        let down = super::scale_rgba_bilinear(&two_by_two, 2, 2, 1, 1);
+        assert_eq!(down, vec![100, 100, 0, 255]);
     }
 }

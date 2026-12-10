@@ -1,4 +1,5 @@
-//! Event-driven native button images using the current CEF theme palette.
+//! Event-driven native button images using the ChroMinimum design palette.
+use crate::theme::{self, CAPTION_WIDTH, Palette, STRIP_HEIGHT, TOOLBAR_BUTTON};
 use cef::*;
 
 #[derive(Clone, Copy)]
@@ -21,6 +22,11 @@ pub enum Icon {
     CloseWindow,
     /// A tab's close button.
     CloseTab,
+    /// Open a new tab (`+`) in the tab strip.
+    NewTab,
+    /// Scroll the tab strip left or right.
+    ScrollLeft,
+    ScrollRight,
 }
 
 /// Coverage masks rendered from assets/icons/*.svg by
@@ -51,25 +57,91 @@ fn masks(icon: Icon) -> Option<Masks> {
         Icon::Restore => masks!("win-restore"),
         Icon::CloseWindow => masks!("win-close"),
         Icon::CloseTab => masks!("tab-close"),
+        Icon::NewTab => masks!("tab-add"),
+        Icon::ScrollLeft => masks!("chevron-left"),
+        Icon::ScrollRight => masks!("chevron-right"),
     })
 }
 
-fn tinted(mask: &[u8], color: u32) -> Vec<u8> {
-    let mut pixels = Vec::with_capacity(mask.len() * 4);
-    for alpha in mask.iter().copied() {
-        pixels.extend_from_slice(&[
-            (color >> 16) as u8,
-            (color >> 8) as u8,
-            color as u8,
-            (u32::from(alpha) * (color >> 24) / 255) as u8,
-        ]);
+struct Surface {
+    width: usize,
+    height: usize,
+    inset: f32,
+    radius: f32,
+}
+
+fn surface(icon: Icon) -> Surface {
+    match icon {
+        Icon::Minimize | Icon::Maximize | Icon::Restore | Icon::CloseWindow => Surface {
+            width: CAPTION_WIDTH as usize,
+            height: STRIP_HEIGHT as usize,
+            inset: 0.0,
+            radius: 0.0,
+        },
+        Icon::CloseTab => Surface {
+            width: 24,
+            height: 24,
+            inset: 2.0,
+            radius: 5.0,
+        },
+        Icon::ScrollLeft | Icon::ScrollRight => Surface {
+            width: 24,
+            height: 28,
+            inset: 1.0,
+            radius: 5.0,
+        },
+        Icon::NewTab => Surface {
+            width: 36,
+            height: 32,
+            inset: 2.0,
+            radius: 6.0,
+        },
+        _ => Surface {
+            width: TOOLBAR_BUTTON as usize,
+            height: TOOLBAR_BUTTON as usize,
+            inset: 2.0,
+            radius: 6.0,
+        },
     }
-    pixels
+}
+
+fn state_colors(icon: Icon, focused: bool, pal: &Palette) -> [(ButtonState, Option<u32>, u32); 4] {
+    let normal_fg = match icon {
+        Icon::CloseTab | Icon::NewTab | Icon::ScrollLeft | Icon::ScrollRight => {
+            if focused {
+                pal.accent
+            } else {
+                pal.fg_secondary
+            }
+        }
+        _ => {
+            if focused {
+                pal.accent
+            } else {
+                pal.fg_primary
+            }
+        }
+    };
+    let (hover_bg, hover_fg, press_bg, press_fg) = match icon {
+        Icon::CloseWindow => (
+            pal.danger_hover,
+            pal.danger_fg,
+            pal.danger_pressed,
+            pal.danger_fg,
+        ),
+        _ => (pal.bg_hover, pal.fg_primary, pal.bg_pressed, pal.fg_primary),
+    };
+    [
+        (ButtonState::NORMAL, None, normal_fg),
+        (ButtonState::HOVERED, Some(hover_bg), hover_fg),
+        (ButtonState::PRESSED, Some(press_bg), press_fg),
+        (ButtonState::DISABLED, None, pal.fg_disabled),
+    ]
 }
 
 pub fn configure(button: &LabelButton, icon: Icon) {
-    button.set_focusable(1);
-    button.set_ink_drop_enabled(1);
+    button.set_focusable(0);
+    button.set_ink_drop_enabled(0);
     apply(button, icon, false);
 }
 
@@ -83,24 +155,16 @@ pub fn apply_view(view: Option<&mut View>, icon: Icon, focused: bool) {
 }
 
 pub fn apply(button: &LabelButton, icon: Icon, focused: bool) {
-    use sys::cef_color_id_t::*;
-    let foreground = button.theme_color(CEF_ColorPrimaryForeground as i32);
-    let disabled = button.theme_color(CEF_ColorDisabledForeground as i32);
-    let accent =
-        button.theme_color(CEF_ColorAccentWithGuaranteedContrastAtopPrimaryBackground as i32);
-    for (state, color) in [
-        (
-            ButtonState::NORMAL,
-            if focused { accent } else { foreground },
-        ),
-        (ButtonState::HOVERED, accent),
-        (ButtonState::PRESSED, accent),
-        (ButtonState::DISABLED, disabled),
-    ] {
-        // CEF owns the hover/press background and keyboard focus border.
-        // The bitmap contains only the glyph, avoiding nested square outlines.
-        // The badge text (download percent or count) uses the glyph's colour.
-        button.set_text_color(state, color);
+    let pal = theme::palette_for_view(&View::from(button));
+    apply_with_palette(button, icon, focused, &pal);
+}
+
+pub fn apply_with_palette(button: &LabelButton, icon: Icon, focused: bool, pal: &Palette) {
+    let geom = surface(icon);
+    for (state, bg, fg) in state_colors(icon, focused, pal) {
+        // The bitmap owns both the rounded hover/press pill and the glyph;
+        // CEF's square ink-drop and mouse FocusRing stay disabled.
+        button.set_text_color(state, fg);
         let Some((one, two)) = masks(icon) else {
             button.set_image(state, None);
             continue;
@@ -108,14 +172,27 @@ pub fn apply(button: &LabelButton, icon: Icon, focused: bool) {
         let Some(mut image) = image_create() else {
             continue;
         };
-        for (scale, size, mask) in [(1.0, 24, one), (2.0, 48, two)] {
+        for (scale, factor, mask, glyph_size) in [(1.0f32, 1usize, one, 24usize), (2.0, 2, two, 48)]
+        {
+            let w = geom.width * factor;
+            let h = geom.height * factor;
+            let bitmap = theme::compose_button_bitmap(
+                w,
+                h,
+                geom.inset * factor as f32,
+                geom.radius * factor as f32,
+                bg,
+                mask,
+                glyph_size,
+                fg,
+            );
             image.add_bitmap(
                 scale,
-                size,
-                size,
+                w as i32,
+                h as i32,
                 ColorType::RGBA_8888,
                 AlphaType::POSTMULTIPLIED,
-                Some(&tinted(mask, color)),
+                Some(&bitmap),
             );
         }
         button.set_image(state, Some(&mut image));
