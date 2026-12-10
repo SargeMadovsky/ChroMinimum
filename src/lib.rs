@@ -2168,8 +2168,10 @@ wrap_task! {
                     let has_states = |b: &LabelButton| [ButtonState::NORMAL, ButtonState::HOVERED, ButtonState::PRESSED, ButtonState::DISABLED]
                         .into_iter().all(|state| b.image(state).is_some());
                     let downloads = self.nav.borrow().downloads.clone();
-                    let icons_drawn = [Some(back.clone()), Some(forward.clone()), reload, downloads].into_iter()
-                        .all(|button| button.is_some_and(|b| b.is_drawn() != 0 && has_states(&b)));
+                    let icons_drawn = [Some(back.clone()), Some(forward.clone()), reload].into_iter()
+                        .all(|button| button.is_some_and(|b| b.is_drawn() != 0 && has_states(&b)))
+                        // Hidden until the first download in the session (D054), but still configured.
+                        && downloads.is_some_and(|b| b.is_visible() == 0 && has_states(&b));
                     let menu_drawn = menu.is_some_and(|b| b.is_drawn() != 0 && has_states(&LabelButton::from(&b)));
                     let drawn = field.is_drawn() != 0 && back.is_drawn() != 0 && forward.is_drawn() != 0
                         && bounds.width > 100 && bounds.height >= 24 && icons_drawn && menu_drawn;

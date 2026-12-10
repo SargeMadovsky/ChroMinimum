@@ -97,11 +97,12 @@ def run_browser(command, target, work, local_appdata, locale, relaunch=None, req
         assert 'fixture_javascript_ok' in evidence
     assert 'main_frame_error;' not in evidence
     if relaunch:
-        assert 'app_relaunch_received' in evidence
-        assert evidence.count('browser_created') == 2
-        assert evidence.count('toolbar_created') == 2
-        assert evidence.count('main_frame_loaded;') >= 2
-        assert f'main_frame_url={relaunch.resolve().as_uri()}' in evidence, 'Second window did not load the requested document'
+        lines = evidence.splitlines()
+        assert 'app_relaunch_received' in lines
+        assert lines.count('browser_created') == 2
+        assert lines.count('toolbar_created') == 2
+        assert sum(line.startswith('main_frame_loaded;') for line in lines) >= 2
+        assert f'main_frame_url={relaunch.resolve().as_uri()}' in lines, 'Second window did not load the requested document'
     assert 'FATAL:' not in (data / 'cef.log').read_text(encoding='utf-8', errors='replace')
     return dict(exit_code=process.returncode, seconds=round(time.monotonic() - start, 3),
                 profile_in_localappdata=(data / 'profile-smoke').is_dir(), relaunch_checked=bool(relaunch),
@@ -118,8 +119,11 @@ def main():
     p.add_argument('--require-platform-aac', action='store_true')
     a = p.parse_args()
     if a.previous_installer:
-        assert a.previous_installer.name == 'ChroMinimum-0.0.1-alpha.8-test-setup-x64.exe'
-    assert a.installer.name == 'ChroMinimum-0.0.1-alpha.9-test-setup-x64.exe', 'Only the current TestInstall build is accepted'
+        assert a.previous_installer.name in {
+            'ChroMinimum-0.0.1-alpha.8-test-setup-x64.exe',
+            'ChroMinimum-0.0.1-alpha.9-test-setup-x64.exe',
+        }
+    assert a.installer.name == 'ChroMinimum-0.0.1-alpha.10-test-setup-x64.exe', 'Only the current TestInstall build is accepted'
     assert read_values(fr'Software\{KEY}\Capabilities') is None, 'Existing test registration must not be overwritten'
     assert read_values(fr'Software\Classes\{KEY}.HTML') is None
     assert read_values(r'Software\Classes\Applications\chrominimum-installer-test.exe') is None

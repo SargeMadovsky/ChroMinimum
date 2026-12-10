@@ -31,7 +31,13 @@ def main():
         if components.digest(runtime / name) != expected:
             raise ValueError(f'Runtime differs from reviewed installer baseline: {name}')
     output = a.output.resolve()
-    files = {f'core/seed/{name}': runtime / name for name in components.RUNTIME}
+    # CEF 158 dropped dxil.dll and vk_swiftshader_icd.json; keep the rest mandatory.
+    optional_runtime = {'dxil.dll', 'vk_swiftshader_icd.json'}
+    files = {
+        f'core/seed/{name}': runtime / name
+        for name in components.RUNTIME
+        if name not in optional_runtime or (runtime / name).exists()
+    }
     for locale in components.LOCALES:
         files.update({f'core/seed/{name}': runtime / name for name in components.locale_names(locale)})
     files['chrominimum.exe'] = a.launcher.resolve(strict=True)
