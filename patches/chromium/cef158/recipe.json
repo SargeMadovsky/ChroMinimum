@@ -90,6 +90,38 @@
     {
       "patch": "patches/chromium/cef158/0020-views-tab-strip-wheel.patch",
       "sha256": "3fff8ed27c294574d5473a7bea70ff99780f94bc9d821921c5923d0623a7d3ec"
+    },
+    {
+      "patch": "patches/chromium/cef158/0021-hide-inapplicable-settings.patch",
+      "sha256": "8a3cf31b0a22510eb32d128ae71d74f80ed677f99c9a8e26cfa81dec01d56194"
+    },
+    {
+      "patch": "patches/chromium/cef158/0022-shell-settings-startup.patch",
+      "sha256": "5c8fe4b053d21de27a1e948bd72e48bd311ebd81cba3705cf71806a4e15fb8a0"
+    },
+    {
+      "patch": "patches/chromium/cef158/0023-shell-settings-search.patch",
+      "sha256": "b3ca508994050989d58531606eda9dff324431dd4c90bffe45f8c32a8ea4cb59"
+    },
+    {
+      "patch": "patches/chromium/cef158/0024-shell-settings-default-browser.patch",
+      "sha256": "8eba1d5dfe709a4d188cd99bb710cdba28e2776017e331b2b1892fa5116a8f7c"
+    },
+    {
+      "patch": "patches/chromium/cef158/0025-shell-settings-language.patch",
+      "sha256": "05b958c4bfdc5718b14c8596c9e541d77b47b11e4df6ace2506464ab3feff1c3"
+    },
+    {
+      "patch": "patches/chromium/cef158/0026-shell-settings-new-tab-position.patch",
+      "sha256": "572a66ffeb3fea0dac4a220dd5fe3dec27bcd43ce4264d65eaeb1870307ffc41"
+    },
+    {
+      "patch": "patches/chromium/cef158/0027-shell-settings-reset.patch",
+      "sha256": "35884fda02669c1ecbd29183d8db23c1b664b60b52bff7dd72452fa078fa6c8f"
+    },
+    {
+      "patch": "patches/chromium/cef158/0028-shell-settings-remove-core-updates.patch",
+      "sha256": "0a761a69b06befac20af573d5b6055bde136839bf71c48600ef1f0c00868a3a3"
     }
   ],
   "webui_branding": {
@@ -106,9 +138,9 @@
     "name": "cm158-tabs",
     "files": {
       "libcef.dll": "1c06336f9a2ff9b1275fd9f9403debee4e55e4324f9a6ecb36388e7a0f24e947",
-      "chrominimum.dll": "468812b6680a4910855af12b2b921813a63eddd2027c23b4b4b0ad9366c64da3",
+      "chrominimum.dll": "ae5651dc2e149d9fa5f3354d5383dbf8263286cce7f332e72b1beda7eb0f603f",
       "chrominimum.exe": "4a559ce8b73b0d482752e1343601fb1bf2d17ec1cd6d2bc6b7be411d1f41207f",
-      "resources.pak": "43559048702124df30a1657ca1827b1e687cbb847147e771f61b63fd85de98e0"
+      "resources.pak": "848efd27884bda4e6462a497c4095e1b4923fa73239f8d3e8f091694b7106f7b"
     }
   },
   "notes": [

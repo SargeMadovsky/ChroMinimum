@@ -10,38 +10,112 @@ pub struct Typed {
     pub http_fallback: Option<String>,
 }
 
-pub fn resolve(text: &str, external: impl FnOnce(&str) -> bool) -> Option<Typed> {
-    let text = text.trim();
-    if text.is_empty() {
-        return None;
+#[derive(Debug, PartialEq, Eq)]
+pub enum Resolution {
+    Navigate(Typed),
+    SelectSearchEngine,
+}
+
+fn exact(url: String) -> Typed {
+    Typed {
+        url,
+        http_fallback: None,
     }
-    let exact = |url: String| {
-        Some(Typed {
-            url,
-            http_fallback: None,
-        })
-    };
+}
+
+fn resolve_explicit_or_host(text: &str, external: impl FnOnce(&str) -> bool) -> Option<Typed> {
     if let Some(url) = file_url(text) {
-        return exact(url);
+        return Some(exact(url));
     }
-    let hierarchical = crate::external_protocol::scheme(text)
-        .is_some_and(|s| s.len() > 1 && text[s.len() + 1..].starts_with("//"));
+    let has_whitespace = text.chars().any(char::is_whitespace);
+    let hierarchical = !has_whitespace
+        && crate::external_protocol::scheme(text)
+            .is_some_and(|s| s.len() > 1 && text[s.len() + 1..].starts_with("//"));
     if hierarchical
-        || text
-            .get(..6)
-            .is_some_and(|p| p.eq_ignore_ascii_case("about:"))
-        || external(text)
+        || (!has_whitespace
+            && (text
+                .get(..6)
+                .is_some_and(|p| p.eq_ignore_ascii_case("about:"))
+                || external(text)))
     {
-        return exact(text.to_owned());
+        return Some(exact(text.to_owned()));
+    }
+    if has_whitespace || !looks_like_url(text) {
+        return None;
     }
     if is_local_host(&host_of(text)) {
         // Routers, NAS and dev servers usually have no HTTPS listener.
-        exact(format!("http://{text}"))
+        Some(exact(format!("http://{text}")))
     } else {
         Some(Typed {
             url: format!("https://{text}"),
             http_fallback: Some(format!("http://{text}")),
         })
+    }
+}
+
+pub fn resolve_url(text: &str, external: impl FnOnce(&str) -> bool) -> Option<Typed> {
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    resolve_explicit_or_host(text, external)
+}
+
+fn search_resolution(query: &str, search: &crate::search::SearchConfig) -> Resolution {
+    match search.default_query_url(query) {
+        Some(url) => Resolution::Navigate(exact(url)),
+        None => Resolution::SelectSearchEngine,
+    }
+}
+
+pub fn resolve(
+    text: &str,
+    external: impl FnOnce(&str) -> bool,
+    search: &crate::search::SearchConfig,
+) -> Option<Resolution> {
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    if let Some(query) = text.strip_prefix('?') {
+        let query = query.trim();
+        if query.is_empty() {
+            return None;
+        }
+        return Some(search_resolution(query, search));
+    }
+    let has_whitespace = text.chars().any(char::is_whitespace);
+    if !has_whitespace {
+        if let Some(url) = file_url(text) {
+            return Some(Resolution::Navigate(exact(url)));
+        }
+        let hierarchical = crate::external_protocol::scheme(text)
+            .is_some_and(|s| s.len() > 1 && text[s.len() + 1..].starts_with("//"));
+        if hierarchical
+            || text
+                .get(..6)
+                .is_some_and(|p| p.eq_ignore_ascii_case("about:"))
+            || external(text)
+        {
+            return Some(Resolution::Navigate(exact(text.to_owned())));
+        }
+    } else if let Some(url) = file_url(text) {
+        return Some(Resolution::Navigate(exact(url)));
+    }
+    if let Some(url) = search.alias_query_url(text) {
+        return Some(Resolution::Navigate(exact(url)));
+    }
+    if has_whitespace || !looks_like_url(text) {
+        return Some(search_resolution(text, search));
+    }
+    if is_local_host(&host_of(text)) {
+        Some(Resolution::Navigate(exact(format!("http://{text}"))))
+    } else {
+        Some(Resolution::Navigate(Typed {
+            url: format!("https://{text}"),
+            http_fallback: Some(format!("http://{text}")),
+        }))
     }
 }
 
@@ -96,6 +170,46 @@ fn file_url(text: &str) -> Option<String> {
         }
     }
     Some(url)
+}
+
+fn looks_like_url(text: &str) -> bool {
+    let authority = text.split(['/', '?', '#', '\\']).next().unwrap_or_default();
+    if authority.is_empty() {
+        return false;
+    }
+    let host_port = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host);
+    if let Some(after_bracket) = host_port.strip_prefix('[') {
+        let Some((inside, rest)) = after_bracket.split_once(']') else {
+            return false;
+        };
+        if inside.parse::<IpAddr>().is_err() {
+            return false;
+        }
+        return rest.is_empty()
+            || rest
+                .strip_prefix(':')
+                .is_some_and(|p| !p.is_empty() && p.parse::<u16>().is_ok());
+    }
+    let (host, has_valid_port) = match host_port.split_once(':') {
+        Some((host, port)) => {
+            if host.is_empty() || port.is_empty() || port.parse::<u16>().is_err() {
+                return false;
+            }
+            (host, true)
+        }
+        None => (host_port, false),
+    };
+    let clean_host = host.trim_end_matches('.');
+    if clean_host.is_empty() {
+        return false;
+    }
+    let is_localhost = clean_host.eq_ignore_ascii_case("localhost");
+    let has_dot =
+        clean_host.contains('.') && !clean_host.starts_with('.') && !clean_host.contains("..");
+    let has_slash = text.contains('/');
+    is_localhost || has_valid_port || has_slash || has_dot
 }
 
 fn host_of(text: &str) -> String {
@@ -155,10 +269,14 @@ mod tests {
     use super::*;
 
     fn url(text: &str) -> (String, Option<String>) {
-        let typed = resolve(text, |t| {
-            crate::external_protocol::address_is_external(t, |_| false)
-        })
-        .unwrap();
+        let Resolution::Navigate(typed) = resolve(
+            text,
+            |t| crate::external_protocol::address_is_external(t, |_| false),
+            &crate::search::SearchConfig::default(),
+        )
+        .unwrap() else {
+            panic!("expected navigation for {text}");
+        };
         (typed.url, typed.http_fallback)
     }
 
@@ -206,7 +324,7 @@ mod tests {
             "[::1]:8080/x",
             "[fd00::1]",
             "[fe80::1]",
-            "router",
+            "router/",
             "nas:5000",
             "printer.local",
             "Router.LAN.",
@@ -250,7 +368,82 @@ mod tests {
             url("localhost:3000/?next=http://x").0,
             "http://localhost:3000/?next=http://x"
         );
-        assert_eq!(resolve("   ", |_| false), None);
+        assert_eq!(
+            resolve("   ", |_| false, &crate::search::SearchConfig::default()),
+            None
+        );
+    }
+
+    #[test]
+    fn non_url_queries_respect_default_and_aliases() {
+        let none_cfg = crate::search::SearchConfig::default();
+        for query in [
+            "router",
+            "погода",
+            "c:",
+            "std::vec",
+            "rust lang",
+            "? localhost",
+        ] {
+            assert_eq!(
+                resolve(query, |_| false, &none_cfg),
+                Some(Resolution::SelectSearchEngine),
+                "{query}"
+            );
+            assert_eq!(resolve_url(query, |_| false), None, "{query}");
+        }
+        assert_eq!(resolve("?", |_| false, &none_cfg), None);
+
+        assert_eq!(
+            resolve("g rust", |_| false, &none_cfg),
+            Some(Resolution::Navigate(Typed {
+                url: "https://www.google.com/search?q=rust".to_owned(),
+                http_fallback: None,
+            }))
+        );
+        assert_eq!(
+            resolve("y погода", |_| false, &none_cfg),
+            Some(Resolution::Navigate(Typed {
+                url: "https://yandex.ru/search/?text=%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D0%B0"
+                    .to_owned(),
+                http_fallback: None,
+            }))
+        );
+        assert_eq!(
+            resolve("ddg privacy", |_| false, &none_cfg),
+            Some(Resolution::Navigate(Typed {
+                url: "https://duckduckgo.com/?q=privacy".to_owned(),
+                http_fallback: None,
+            }))
+        );
+        assert_eq!(
+            resolve("b news", |_| false, &none_cfg),
+            Some(Resolution::Navigate(Typed {
+                url: "https://www.bing.com/search?q=news".to_owned(),
+                http_fallback: None,
+            }))
+        );
+
+        let ddg_cfg = crate::search::SearchConfig {
+            default_id: Some("duckduckgo".to_owned()),
+            ..Default::default()
+        };
+        assert_eq!(
+            resolve("погода", |_| false, &ddg_cfg),
+            Some(Resolution::Navigate(Typed {
+                url: "https://duckduckgo.com/?q=%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D0%B0".to_owned(),
+                http_fallback: None,
+            }))
+        );
+        assert_eq!(
+            resolve("? localhost", |_| false, &ddg_cfg),
+            Some(Resolution::Navigate(Typed {
+                url: "https://duckduckgo.com/?q=localhost".to_owned(),
+                http_fallback: None,
+            }))
+        );
+        assert_eq!(url("router/"), ("http://router/".to_owned(), None));
+        assert_eq!(url("http://router"), ("http://router".to_owned(), None));
     }
 
     #[test]
@@ -269,8 +462,9 @@ mod tests {
         ] {
             assert_eq!(url(text), (expected.to_owned(), None), "{text}");
         }
-        assert!(
-            !url("c:").0.starts_with("file:"),
+        assert_eq!(
+            resolve_url("c:", |_| false),
+            None,
             "a bare drive letter is not a path"
         );
     }

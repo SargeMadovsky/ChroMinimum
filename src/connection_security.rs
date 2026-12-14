@@ -16,17 +16,34 @@ pub enum State {
 impl State {
     pub fn text(self) -> &'static str {
         match self {
-            Self::Unknown => "Состояние соединения ещё не подтверждено",
-            Self::Secure => {
-                "Защищённое соединение: сертификат проверен Chromium. Это не гарантия безопасности сайта"
-            }
-            Self::Http => "Незащищённое соединение HTTP",
-            Self::Local => "Локальная или внутренняя страница: сертификат сайта не применяется",
-            Self::Warning => {
-                "Предупреждение: небезопасное содержимое или непроверенное TLS-соединение"
-            }
-            Self::CertificateError => "Ошибка сертификата: защищённое соединение не подтверждено",
-            Self::LoadError => "Ошибка загрузки: состояние соединения не подтверждено",
+            Self::Unknown => crate::i18n::t(
+                "Состояние соединения ещё не подтверждено",
+                "Connection status has not been confirmed yet",
+            ),
+            Self::Secure => crate::i18n::t(
+                "Защищённое соединение: сертификат проверен Chromium. Это не гарантия безопасности сайта",
+                "Secure connection: certificate verified by Chromium. This does not guarantee site safety",
+            ),
+            Self::Http => crate::i18n::t(
+                "Незащищённое соединение HTTP",
+                "Unencrypted HTTP connection",
+            ),
+            Self::Local => crate::i18n::t(
+                "Локальная или внутренняя страница: сертификат сайта не применяется",
+                "Local or internal page: site certificates do not apply",
+            ),
+            Self::Warning => crate::i18n::t(
+                "Предупреждение: небезопасное содержимое или непроверенное TLS-соединение",
+                "Warning: insecure content or unverified TLS connection",
+            ),
+            Self::CertificateError => crate::i18n::t(
+                "Ошибка сертификата: защищённое соединение не подтверждено",
+                "Certificate error: secure connection could not be verified",
+            ),
+            Self::LoadError => crate::i18n::t(
+                "Ошибка загрузки: состояние соединения не подтверждено",
+                "Load error: connection status could not be verified",
+            ),
         }
     }
 }
@@ -80,6 +97,9 @@ macro_rules! lock {
 // (assets/icons/lock-*.svg) and rasterised at 1x/2x by
 // scripts/render-svg-icons.cjs; internal pages show no lock.
 pub fn paint(button: &LabelButton, state: State) {
+    let view = View::from(button);
+    let pal = crate::theme::palette_for_view(&view);
+    view.set_background_color(pal.bg_field);
     let png = match state {
         State::Secure => Some(lock!("secure")),
         State::CertificateError | State::LoadError => Some(lock!("error")),

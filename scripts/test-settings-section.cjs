@@ -83,11 +83,11 @@ async function main() {
     const view = async () => section.evaluate(`(()=>{${DEEP}const p=deep('settings-chrominimum-page');const r=p?.shadowRoot;
       const menu=deep('settings-menu')?.shadowRoot?.querySelector('#menu');const first=menu?.querySelector('a.cr-nav-menu-item:not([hidden])');
       return {visible:document.visibilityState,version:r?.querySelector('#version')?.textContent??'',
-        updates:r?.querySelector('#updatesLabel')?.textContent??'',prewarm:!!r?.querySelector('#prewarm'),
+        updatesCheckAbsent:!r?.querySelector('#updatesCheck'),prewarm:!!r?.querySelector('#prewarm'),
         prewarmDisabled:r?.querySelector('#prewarm')?.disabled,firstMenu:first?.id,selected:first?.hasAttribute('selected'),
         logo:first?.querySelector('img')?.complete&&first.querySelector('img').naturalWidth}})()`);
     let lastView;
-    const shown = await until('section rendered', async () => { const v = lastView = await view().catch(e => String(e)); return v.version && v.updates && v.updates !== '…' && v; }).catch(e => { throw Error(`${e.message}: ${JSON.stringify(lastView)}`); });
+    const shown = await until('section rendered', async () => { const v = lastView = await view().catch(e => String(e)); return v.version && v.updatesCheckAbsent && v; }).catch(e => { throw Error(`${e.message}: ${JSON.stringify(lastView)}`); });
     record('section', {...shown, tabEvents: count('settings_section_tab'), main: await main.evaluate('document.visibilityState')});
     assert.equal(shown.visible, 'visible');
     assert.equal(shown.firstMenu, 'chrominimum', 'the shell section is the first menu item');
@@ -121,6 +121,97 @@ async function main() {
     await delay(500);
     record('web_call', {result: web, refusedLogged: count('settings_api_refused') - refused});
     assert.match(web, /^error|^status 403/);
+
+    // 5. Sidebar menu hides inapplicable Chrome/Google/AI sections (D057).
+    const menuItems = await section.evaluate(`(()=>{${DEEP}
+      const menu=deep('settings-menu')?.shadowRoot?.querySelector('#menu');
+      return Array.from(menu?.querySelectorAll('a.cr-nav-menu-item')??[]).map(a=>({id:a.id,hidden:a.hidden}));
+    })()`);
+    const byId = Object.fromEntries(menuItems.map(i => [i.id, i.hidden]));
+    for (const id of ['chrominimum', 'autofill', 'privacy', 'performance', 'appearance', 'languages', 'downloads', 'accessibility', 'system', 'reset', 'extensionsLink']) {
+      assert.equal(byId[id], false, `menu item ${id} should be visible`);
+    }
+    for (const id of ['people', 'ai', 'search', 'defaultBrowser', 'onStartup', 'about-menu']) {
+      assert.equal(byId[id], true, `menu item ${id} should be hidden`);
+    }
+    record('menu_visibility', byId);
+
+    // 6. Bare chrome://settings/ resolves to ChroMinimum without errors.
+    await section.call('Page.navigate', {url: 'chrome://settings/'});
+    const rootShown = await until('bare chrome://settings/', async () => {
+      const v = await view().catch(() => null);
+      return v && v.version && v.selected ? v : false;
+    });
+    record('bare_root', {selected: rootShown.selected, firstMenu: rootShown.firstMenu});
+
+    // 7. Inapplicable and Google/AI controls inside kept sections are hidden.
+    const checkPage = async (url, label, expr) => {
+      await section.call('Page.navigate', {url});
+      const res = await until(label, async () => {
+        const v = await section.evaluate(`(()=>{${DEEP}${expr}})()`).catch(() => null);
+        return v || false;
+      });
+      record(label, res);
+      return res;
+    };
+
+    const appearance = await checkPage('chrome://settings/appearance', 'appearance', `
+      const p=deep('settings-appearance-page')?.shadowRoot;
+      if(!p||!p.querySelector('#defaultFontSize'))return null;
+      return {
+        toolbarHidden: p.querySelector('#toolbarRow')?.hidden===true,
+        tabStripHidden: p.querySelector('#tabStripPosition')?.closest('.cr-row')?.hidden===true,
+        fontVisible: p.querySelector('#defaultFontSize')?.hidden===false,
+        zoomVisible: p.querySelector('#zoomLevel')?.closest('.cr-row')?.hidden===false,
+      };
+    `);
+    assert.deepEqual(appearance, {toolbarHidden: true, tabStripHidden: true, fontVisible: true, zoomVisible: true});
+
+    const system = await checkPage('chrome://settings/system', 'system', `
+      const p=deep('settings-system-page')?.shadowRoot;
+      if(!p||!p.querySelector('#hardwareAcceleration'))return null;
+      return {
+        bgHidden: p.querySelector('settings-toggle-button[pref-key="background_mode.enabled"]')?.hidden===true,
+        hwVisible: p.querySelector('#hardwareAcceleration')?.hidden===false,
+        proxyVisible: p.querySelector('#proxy')?.hidden===false,
+      };
+    `);
+    assert.deepEqual(system, {bgHidden: true, hwVisible: true, proxyVisible: true});
+
+    const autofill = await checkPage('chrome://settings/autofill', 'autofill', `
+      const p=deep('settings-autofill-page')?.shadowRoot;
+      if(!p||!p.querySelector('#passwordManagerButton'))return null;
+      return {
+        walletHidden: p.querySelector('#googleWalletButton')?.hidden===true,
+        accountHidden: p.querySelector('#googleAccountButton')?.hidden===true,
+        passwordsVisible: p.querySelector('#passwordManagerButton')?.hidden===false,
+      };
+    `);
+    assert.deepEqual(autofill, {walletHidden: true, accountHidden: true, passwordsVisible: true});
+
+    const languages = await checkPage('chrome://settings/languages', 'languages', `
+      const idx=deep('settings-languages-page-index')?.shadowRoot;
+      const lp=idx?.querySelector('#languages')?.shadowRoot;
+      if(!idx||!lp||!lp.querySelector('#addLanguages'))return null;
+      return {
+        translateHidden: idx.querySelector('#translate')?.hidden===true,
+        languagesVisible: idx.querySelector('#languages')?.hidden===false,
+        uiLangHidden: lp.querySelector('#uiLanguageItem')?.closest('cr-checkbox')?.hidden ?? lp.querySelector('#uiLanguageItem')?.hidden ?? true,
+      };
+    `);
+    assert.equal(languages.translateHidden, true);
+    assert.equal(languages.languagesVisible, true);
+
+    const performance = await checkPage('chrome://settings/performance', 'performance', `
+      const p=deep('settings-performance-page')?.shadowRoot;
+      if(!p||!p.querySelector('#exceptionList'))return null;
+      return {
+        interventionHidden: p.querySelector('#performanceInterventionToggleButton')?.hidden===true,
+        discardRingHidden: p.querySelector('#discardRingTreatmentToggleButton')?.hidden===true,
+        exceptionsVisible: p.querySelector('#exceptionList')?.hidden===false,
+      };
+    `);
+    assert.deepEqual(performance, {interventionHidden: true, discardRingHidden: true, exceptionsVisible: true});
   } finally {
     for (const s of sockets) { try { await s.call('Page.close'); } catch {} s.close(); }
     try { await waitForExit(state, 20000); } catch { child.kill(); }

@@ -1,0 +1,488 @@
+diff --git a/chrome/browser/resources/settings/a11y_page/a11y_page.html.ts b/chrome/browser/resources/settings/a11y_page/a11y_page.html.ts
+index b0acc86..f555143 100644
+--- a/chrome/browser/resources/settings/a11y_page/a11y_page.html.ts
++++ b/chrome/browser/resources/settings/a11y_page/a11y_page.html.ts
+@@ -82,7 +82,7 @@ export function getHtml(this: SettingsA11yPageElement) {
+ </if>
+         <settings-toggle-button
+             class="hr"
+-            ?hidden="${!this.hasScreenReader_}"
++            hidden
+             pref-key="settings.a11y.enable_accessibility_image_labels"
+             @change="${this.onA11yImageLabelsChange_}"
+             label="$i18n{accessibleImageLabelsTitle}"
+@@ -132,7 +132,7 @@ export function getHtml(this: SettingsA11yPageElement) {
+             sub-label="$i18n{toastAlertLevelDescription}">
+         </settings-toggle-button>
+ </if>
+-        <cr-link-row class="hr" label="$i18n{moreFeaturesLink}"
++        <cr-link-row class="hr" hidden label="$i18n{moreFeaturesLink}"
+             @click="${this.onMoreFeaturesLinkClick_}"
+             sub-label="$i18n{a11yWebStore}"
+             button-aria-description="$i18n{opensInNewTab}"
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+index b2aaf8d..f7c895a 100644
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -49,7 +49,7 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       </div>
+ </if>
+     </div>
+-    <div id="toolbarRow" class="settings-row">
++    <div id="toolbarRow" class="settings-row" hidden>
+       <cr-link-row id="customizeToolbar" label="$i18n{customizeToolbar}"
+           @click="${this.onCustomizeToolbarClick_}" external>
+       </cr-link-row>
+@@ -161,7 +161,7 @@ export function getHtml(this: SettingsAppearancePageElement) {
+ </if>
+ 
+ 
+-    <div class="cr-row">
++    <div class="cr-row" hidden>
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{tabStripPosition}
+       </div>
+@@ -171,8 +171,7 @@ export function getHtml(this: SettingsAppearancePageElement) {
+               this.onTabStripPositionSettingsControlChange_}">
+       </settings-dropdown-menu>
+     </div>
+-    <div class="list-frame indented-toggles"
+-        ?hidden="${!this.verticalTabsEnabledPref_?.value}">
++    <div class="list-frame indented-toggles" hidden>
+       ${this.showVerticalTabsExpandOnHoverSetting_() ? html`
+         <settings-toggle-button id="showVerticalTabsExpandOnHover"
+             pref-key="vertical_tabs.expand_on_hover"
+@@ -189,8 +188,7 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       ` : ''}
+     </div>
+     ${this.tabStripUnificationEnabled_ ? html`
+-      <div class="list-frame indented-toggles"
+-          ?hidden="${!!this.verticalTabsEnabledPref_?.value}">
++      <div class="list-frame indented-toggles" hidden>
+         <settings-toggle-button id="tabScrollAutoShowOnOverflow"
+             pref-key="tab_scroll_buttons.pinned_to_tabstrip"
+             label="$i18n{tabScrollAutoShowOnOverflow}"
+@@ -200,13 +198,13 @@ export function getHtml(this: SettingsAppearancePageElement) {
+     ` : ''}
+ 
+     ${this.showOrganizerPanelEnabled_ ? html`
+-      <settings-toggle-button id="showOrganizerPanelButton"
++      <settings-toggle-button id="showOrganizerPanelButton" hidden
+           pref-key="tab_search.pinned_to_tabstrip"
+           label="$i18n{showTabSearchButton}"
+           @change="${this.onShowOrganizerPanelButtonChange_}">
+       </settings-toggle-button>
+     ` : html`
+-      <settings-toggle-button id="showTabSearchButton" class="hr"
++      <settings-toggle-button id="showTabSearchButton" class="hr" hidden
+           pref-key="tab_search.pinned_to_tabstrip"
+           label="$i18n{showTabSearchButton}"
+           @change="${this.onShowTabSearchButtonChange_}">
+@@ -214,25 +212,23 @@ export function getHtml(this: SettingsAppearancePageElement) {
+     `}
+ 
+ 
+-    <settings-toggle-button class="hr" id="showSavedTabGroups"
++    <settings-toggle-button class="hr" id="showSavedTabGroups" hidden
+         pref-key="bookmark_bar.show_tab_groups"
+-        label="$i18n{showTabGroupsInBookmarksBar}"
+-        ?hidden="${this.showOrganizerPanelEnabled_}">
++        label="$i18n{showTabGroupsInBookmarksBar}">
+     </settings-toggle-button>
+ 
+-    <settings-toggle-button class="hr" id="autoPinNewTabGroups"
+-        pref-key="auto_pin_new_tab_groups" label="$i18n{autoPinNewTabGroups}"
+-        ?hidden="${this.showOrganizerPanelEnabled_}">
++    <settings-toggle-button class="hr" id="autoPinNewTabGroups" hidden
++        pref-key="auto_pin_new_tab_groups" label="$i18n{autoPinNewTabGroups}">
+     </settings-toggle-button>
+ 
+     ${this.showCtrlTabMru_ ? html`
+-      <settings-toggle-button class="hr" id="ctrlTabMru"
++      <settings-toggle-button class="hr" id="ctrlTabMru" hidden
+           pref-key="browser.ctrl_tab_mru" label="$i18n{ctrlTabMru}">
+       </settings-toggle-button>
+     ` : ''}
+ 
+-    <div class="cr-row">$i18n{sidePanelPosition}</div>
+-    <div class="list-frame indented-rows">
++    <div class="cr-row" hidden>$i18n{sidePanelPosition}</div>
++    <div class="list-frame indented-rows" hidden>
+       ${this.configurableSidePanels_.map(item => html`
+         <div class="cr-row continuation">
+           <div class="flex cr-padded-text" aria-hidden="true">
+@@ -338,7 +334,7 @@ export function getHtml(this: SettingsAppearancePageElement) {
+     </settings-toggle-button>
+ </if>
+   </div>
+-  <settings-toggle-button class="hr" id="splitViewDragAndDrop"
++  <settings-toggle-button class="hr" id="splitViewDragAndDrop" hidden
+       pref-key="browser.split_view_drag_and_drop_enabled"
+       label="${this.i18n(
+           this.splitViewHorizontalEnabled_ ?
+diff --git a/chrome/browser/resources/settings/autofill_page/autofill_page.html.ts b/chrome/browser/resources/settings/autofill_page/autofill_page.html.ts
+index 2f5ab2a..023d6c3 100644
+--- a/chrome/browser/resources/settings/autofill_page/autofill_page.html.ts
++++ b/chrome/browser/resources/settings/autofill_page/autofill_page.html.ts
+@@ -10,7 +10,7 @@ export function getHtml(this: SettingsAutofillPageElement) {
+   return html`<!--_html_template_start_-->
+ <h1 id="title">$i18n{autofillPageTitle}</h1>
+ <div id="subtitle" class="secondary">$i18n{yourSavedInfoPageDescription}</div>
+-<settings-account-card></settings-account-card>
++<settings-account-card hidden></settings-account-card>
+ 
+ <h2 id="autofillPageTitle" class="section-header">
+   $i18n{autofillPageTitle}
+@@ -50,7 +50,7 @@ export function getHtml(this: SettingsAutofillPageElement) {
+     </category-reference-card>
+   ` : ''}
+   ${this.showSuggestionsFromGeminiSettings_ ? html`
+-    <div id="suggestionsFromGeminiCard">
++    <div id="suggestionsFromGeminiCard" hidden>
+       <cr-link-row id="suggestionsFromGeminiLinkRow"
+           label="$i18n{autofillPersonalContextSettingsTitle}"
+           @click="${this.onSuggestionsFromGeminiClick_}">
+@@ -74,11 +74,11 @@ export function getHtml(this: SettingsAutofillPageElement) {
+         @click="${this.onPasswordManagerRelatedServiceClick_}"
+         start-icon="cr20:password-manager" external>
+     </cr-link-row>
+-    <cr-link-row id="googleWalletButton" label="$i18n{googleWalletTitle}"
++    <cr-link-row id="googleWalletButton" hidden label="$i18n{googleWalletTitle}"
+         @click="${this.onGoogleWalletRelatedServiceClick_}"
+         start-icon="settings20:wallet" external>
+     </cr-link-row>
+-    <cr-link-row id="googleAccountButton" label="$i18n{googleAccount}"
++    <cr-link-row id="googleAccountButton" hidden label="$i18n{googleAccount}"
+         @click="${this.onGoogleAccountRelatedServiceClick_}"
+         start-icon="settings20:google" external>
+     </cr-link-row>
+diff --git a/chrome/browser/resources/settings/autofill_page/autofill_page_index.html.ts b/chrome/browser/resources/settings/autofill_page/autofill_page_index.html.ts
+index 702cfb6..e538c1f 100644
+--- a/chrome/browser/resources/settings/autofill_page/autofill_page_index.html.ts
++++ b/chrome/browser/resources/settings/autofill_page/autofill_page_index.html.ts
+@@ -50,7 +50,7 @@ export function getHtml(this: SettingsAutofillPageIndexElement) {
+ 
+   ${this.showSuggestionsFromGeminiSettings_ ? html`
+     <settings-suggestions-from-gemini-page slot="view"
+-        id="suggestionsFromGemini" data-parent-view-id="parent"
++        id="suggestionsFromGemini" hidden data-parent-view-id="parent"
+         route-path="${this.routes_.SUGGESTIONS_FROM_GEMINI.path}">
+     </settings-suggestions-from-gemini-page>
+   ` : ''}
+diff --git a/chrome/browser/resources/settings/languages_page/languages_page.html.ts b/chrome/browser/resources/settings/languages_page/languages_page.html.ts
+index fbe92ce..a2b49a7 100644
+--- a/chrome/browser/resources/settings/languages_page/languages_page.html.ts
++++ b/chrome/browser/resources/settings/languages_page/languages_page.html.ts
+@@ -30,14 +30,11 @@ export function getHtml(this: SettingsLanguagesPageElement) {
+           <div title="${item.language.nativeDisplayName}" role="none">
+             ${this.formatIndex_(index)}. ${item.language.displayName}
+           </div>
+-          <div class="target-info secondary">
++          <div class="target-info secondary" hidden>
+             $i18n{translateTargetLabel}
+           </div>
+ <if expr="is_win">
+-          <div class="explain-selected"
+-              ?hidden="${!this.isProspectiveUiLanguage_(
+-                  item.language.code,
+-                  this.prospectiveUILanguage_)}">
++          <div class="explain-selected" hidden>
+             $i18n{isDisplayedInThisLanguage}
+           </div>
+ </if> <!-- is_win -->
+@@ -45,7 +42,7 @@ export function getHtml(this: SettingsLanguagesPageElement) {
+ <if expr="is_win">
+         ${this.isRestartRequired_(
+             item.language.code, this.prospectiveUILanguage_) ? html`
+-          <cr-button id="restartButton" @click="${this.onRestartClick_}">
++          <cr-button id="restartButton" hidden @click="${this.onRestartClick_}">
+             $i18n{restart}
+           </cr-button>
+         ` : ''}
+@@ -64,7 +61,7 @@ export function getHtml(this: SettingsLanguagesPageElement) {
+         class="${this.isWindows_() ? 'complex' : ''}"
+         @close="${this.onMenuClose_}">
+ <if expr="is_win">
+-      <cr-checkbox id="uiLanguageItem"
++      <cr-checkbox id="uiLanguageItem" hidden
+           class="dropdown-item"
+           ?checked="${this.isProspectiveUiLanguage_(
+               this.detailLanguage_?.language.code ?? '',
+diff --git a/chrome/browser/resources/settings/languages_page/languages_page_index.html.ts b/chrome/browser/resources/settings/languages_page/languages_page_index.html.ts
+index d3ae95e..84a2b25 100644
+--- a/chrome/browser/resources/settings/languages_page/languages_page_index.html.ts
++++ b/chrome/browser/resources/settings/languages_page/languages_page_index.html.ts
+@@ -17,7 +17,7 @@ export function getHtml(this: SettingsLanguagesPageIndexElement) {
+   <settings-spell-check-page slot="view" id="spellCheck">
+   </settings-spell-check-page>
+ 
+-  <settings-translate-page slot="view" id="translate">
++  <settings-translate-page slot="view" id="translate" hidden>
+   </settings-translate-page>
+ 
+ <if expr="not is_macosx">
+diff --git a/chrome/browser/resources/settings/languages_page/languages_page_index.ts b/chrome/browser/resources/settings/languages_page/languages_page_index.ts
+index 6240ce8..ea1e5ff 100644
+--- a/chrome/browser/resources/settings/languages_page/languages_page_index.ts
++++ b/chrome/browser/resources/settings/languages_page/languages_page_index.ts
+@@ -56,7 +56,7 @@ export class SettingsLanguagesPageIndexElement extends
+ 
+   private showDefaultViews_() {
+     this.$.viewManager.switchViews(
+-        ['languages', 'spellCheck', 'translate'], 'no-animation',
++        ['languages', 'spellCheck'], 'no-animation',
+         'no-animation');
+   }
+ 
+diff --git a/chrome/browser/resources/settings/page_visibility.ts b/chrome/browser/resources/settings/page_visibility.ts
+index feff9bd..ec57411 100644
+--- a/chrome/browser/resources/settings/page_visibility.ts
++++ b/chrome/browser/resources/settings/page_visibility.ts
+@@ -9,6 +9,7 @@ import {loadTimeData} from './i18n_setup.js';
+  */
+ export interface PageVisibility {
+   a11y?: boolean;
++  about?: boolean;
+   ai?: boolean;
+   appearance?: boolean|AppearancePageVisibility;
+   autofill?: boolean;
+@@ -22,6 +23,7 @@ export interface PageVisibility {
+   privacy?: boolean|PrivacyPageVisibility;
+   reset?: boolean;
+   safetyHub?: boolean;
++  search?: boolean;
+   system?: boolean;
+   yourSavedInfo?: boolean;
+ }
+@@ -44,7 +46,27 @@ export interface PrivacyPageVisibility {
+ 
+ function createPageVisibility(): PageVisibility|undefined {
+   if (!loadTimeData.getBoolean('isGuest')) {
+-    return undefined;
++    // ChroMinimum (D057): hide inapplicable Chrome/Google/AI sections and UI controls.
++    return {
++      about: false,
++      ai: false,
++      appearance: {
++        bookmarksBar: false,
++        homeButton: false,
++        hoverCard: false,
++        pageZoom: true,
++        setTheme: false,
++        sidePanel: false,
++      },
++      defaultBrowser: false,
++      onStartup: false,
++      people: false,
++      privacy: {
++        networkPrediction: true,
++        searchPrediction: false,
++      },
++      search: false,
++    };
+   }
+ 
+   // <if expr="not is_chromeos">
+diff --git a/chrome/browser/resources/settings/performance_page/performance_page.html.ts b/chrome/browser/resources/settings/performance_page/performance_page.html.ts
+index dc4a07f..29470c3 100644
+--- a/chrome/browser/resources/settings/performance_page/performance_page.html.ts
++++ b/chrome/browser/resources/settings/performance_page/performance_page.html.ts
+@@ -10,14 +10,14 @@ export function getHtml(this: PerformancePageElement) {
+     ?show-send-feedback-button="${this.showSendFeedbackButton_()}"
+     @send-feedback="${this.onSendFeedback_}"
+     page-title="$i18n{generalPageTitle}">
+-  <settings-toggle-button id="performanceInterventionToggleButton"
++  <settings-toggle-button id="performanceInterventionToggleButton" hidden
+       @change="${this.onPerformanceInterventionToggleButtonChange_}"
+       pref-key="performance_tuning.intervention_notification.enabled"
+       label="$i18n{performanceInterventionEnabledLabel}"
+       sub-label-with-link="$i18n{performanceInterventionEnabledDescription}"
+       @sub-label-link-clicked="${this.onPerformanceInterventionSubLabelLinkClicked_}">
+   </settings-toggle-button>
+-  <settings-toggle-button id="discardRingTreatmentToggleButton"
++  <settings-toggle-button id="discardRingTreatmentToggleButton" hidden
+       @change="${this.onDiscardRingChange_}"
+       pref-key="performance_tuning.discard_ring_treatment.enabled"
+       label="$i18n{discardRingTreatmentEnabledLabel}"
+@@ -25,7 +25,7 @@ export function getHtml(this: PerformancePageElement) {
+             $i18n{discardRingTreatmentEnabledDescriptionWithLearnLink}"
+       @sub-label-link-clicked="${this.onDiscardRingTreatmentSubLabelLinkClicked_}">
+   </settings-toggle-button>
+-  <cr-link-row
++  <cr-link-row hidden
+       label="$i18n{tabHoverPreviewCardLinkTitle}"
+       sub-label="$i18n{tabHoverPreviewCardLinkSubtitle}"
+       @click="${this.onTabHoverPreviewCardLinkClick_}" external>
+diff --git a/chrome/browser/resources/settings/route.ts b/chrome/browser/resources/settings/route.ts
+index 96136dd..b2c7b7d 100644
+--- a/chrome/browser/resources/settings/route.ts
++++ b/chrome/browser/resources/settings/route.ts
+@@ -143,21 +143,25 @@ function createRoutes(): SettingsRoutes {
+   // Root page.
+   r.BASIC = new Route('/');
+ 
+-  r.ABOUT = r.BASIC.createSection(
+-      '/help', 'about', loadTimeData.getString('aboutPageTitle'));
++  const visibility = pageVisibility || {};
++
++  if (visibility.about !== false) {
++    r.ABOUT = r.BASIC.createSection(
++        '/help', 'about', loadTimeData.getString('aboutPageTitle'));
++  }
+ 
+   // ChroMinimum shell settings (D052).
+   r.CHROMINIMUM = r.BASIC.createSection('/chrominimum', 'chrominimum', 'ChroMinimum');
+ 
+   // Search page.
+-  r.SEARCH = r.BASIC.createSection(
+-      '/search', 'search', loadTimeData.getString('searchPageTitle'));
+-  if (!loadTimeData.getBoolean('searchSettingsUpdate')) {
+-    r.SEARCH_ENGINES = r.SEARCH.createChild('/searchEngines');
++  if (visibility.search !== false) {
++    r.SEARCH = r.BASIC.createSection(
++        '/search', 'search', loadTimeData.getString('searchPageTitle'));
++    if (!loadTimeData.getBoolean('searchSettingsUpdate')) {
++      r.SEARCH_ENGINES = r.SEARCH.createChild('/searchEngines');
++    }
+   }
+ 
+-  const visibility = pageVisibility || {};
+-
+   if (visibility.people !== false) {
+     r.PEOPLE = r.BASIC.createSection(
+         '/people', 'people', loadTimeData.getString('peoplePageTitle'));
+@@ -344,7 +348,7 @@ export let routes: SettingsRoutes = Router.getInstance().getRoutes();
+ // Returns the "effective" route when at chrome://settings/.
+ export function getTopLevelRoute(): Route {
+   if (!loadTimeData.getBoolean('isGuest')) {
+-    return routes.PEOPLE;
++    return routes.CHROMINIMUM;
+   }
+ 
+   let guestTopLevelRoute = routes.SEARCH;
+diff --git a/chrome/browser/resources/settings/router.ts b/chrome/browser/resources/settings/router.ts
+index 31fafe3..715bbb3 100644
+--- a/chrome/browser/resources/settings/router.ts
++++ b/chrome/browser/resources/settings/router.ts
+@@ -318,7 +318,7 @@ export class Router {
+           'settingsAltPageTitle', this.currentRoute.parent.title);
+     } else if (
+         !this.currentRoute.isSubpage() &&
+-        !this.routes_.ABOUT.contains(this.currentRoute)) {
++        !this.routes_.ABOUT?.contains(this.currentRoute)) {
+       document.title = loadTimeData.getString('settings');
+     }
+   }
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.html b/chrome/browser/resources/settings/settings_main/settings_main.html
+index 60032e6..b1c1af3 100644
+--- a/chrome/browser/resources/settings/settings_main/settings_main.html
++++ b/chrome/browser/resources/settings/settings_main/settings_main.html
+@@ -76,12 +76,14 @@ ${this.showResetProfileBanner_ ? html`
+     </div>
+   ` : '')}
+ 
+-  <div slot="view" id="search">
+-    ${cache(this.renderPlugin_(this.routes_.SEARCH) ? html`
+-      <settings-search-page-index ?in-search-mode="${this.inSearchMode_}">
+-      </settings-search-page-index>
+-    ` : '')}
+-  </div>
++  ${cache(this.showPage_(this.pageVisibility_?.search) ? html`
++    <div slot="view" id="search">
++      ${cache(this.renderPlugin_(this.routes_.SEARCH) ? html`
++        <settings-search-page-index ?in-search-mode="${this.inSearchMode_}">
++        </settings-search-page-index>
++      ` : '')}
++    </div>
++  ` : '')}
+ 
+ <if expr="not is_chromeos">
+   ${cache(this.showPage_(this.pageVisibility_?.defaultBrowser) ? html`
+@@ -152,10 +154,12 @@ ${this.showResetProfileBanner_ ? html`
+     </div>
+   ` : '')}
+ 
+-  <div slot="view" id="about">
+-    ${cache(this.renderPlugin_(this.routes_.ABOUT) ? html`
+-      <settings-about-page role="main" class="cr-centered-card-container">
+-      </settings-about-page>
+-    ` : '')}
+-  </div>
++  ${cache(this.showPage_(this.pageVisibility_?.about) ? html`
++    <div slot="view" id="about">
++      ${cache(this.renderPlugin_(this.routes_.ABOUT) ? html`
++        <settings-about-page role="main" class="cr-centered-card-container">
++        </settings-about-page>
++      ` : '')}
++    </div>
++  ` : '')}
+ </cr-view-manager>
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.html b/chrome/browser/resources/settings/settings_menu/settings_menu.html
+index 41ea2e1..d6392b2 100644
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.html
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.html
+@@ -59,7 +59,8 @@
+           <span class="menu-label">$i18n{appearancePageTitle}</span>
+           <cr-ripple></cr-ripple>
+         </a>
+-        <a role="menuitem" id="search" href="/search" class="cr-nav-menu-item">
++        <a role="menuitem" id="search" href="/search" class="cr-nav-menu-item"
++            ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.search)}">
+           <cr-icon icon="settings:search"></cr-icon>
+           <span class="menu-label">$i18n{searchPageTitle}</span>
+           <cr-ripple></cr-ripple>
+@@ -130,6 +131,7 @@
+           <cr-ripple></cr-ripple>
+         </a>
+         <a role="menuitem" id="about-menu" href="/help"
++            ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.about)}"
+             class="cr-nav-menu-item">
+           <cr-icon icon="cr:chrome-product"></cr-icon>
+           <span class="menu-label">$i18n{aboutPageTitle}</span>
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.ts b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
+index 931eefe..18dd272 100644
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.ts
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
+@@ -25,6 +25,7 @@ import type {MetricsBrowserProxy} from '../metrics_browser_proxy.js';
+ import {AutofillSettingsReferrer, MetricsBrowserProxyImpl} from '../metrics_browser_proxy.js';
+ import {pageVisibility} from '../page_visibility.js';
+ import type {PageVisibility} from '../page_visibility.js';
++import {getTopLevelRoute, routes} from '../route.js';
+ import type {Route} from '../router.js';
+ import {RouteObserverMixinLit, Router} from '../router.js';
+ 
+@@ -105,13 +106,15 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
+   }
+ 
+   override currentRouteChanged(newRoute: Route) {
++    const effectiveRoute =
++        newRoute === routes.BASIC ? getTopLevelRoute() : newRoute;
+     // Focus the initially selected path.
+     const anchors = this.shadowRoot.querySelectorAll('a');
+     for (let i = 0; i < anchors.length; ++i) {
+       // Purposefully grabbing the 'href' attribute and not the property.
+       const pathname = anchors[i].getAttribute('href')!;
+       const anchorRoute = Router.getInstance().getRouteForPath(pathname);
+-      if (anchorRoute && anchorRoute.contains(newRoute)) {
++      if (anchorRoute && anchorRoute.contains(effectiveRoute)) {
+         this.setSelectedPath_(pathname);
+         return;
+       }
+diff --git a/chrome/browser/resources/settings/system_page/system_page.html.ts b/chrome/browser/resources/settings/system_page/system_page.html.ts
+index 55d344c..1b32bf0 100644
+--- a/chrome/browser/resources/settings/system_page/system_page.html.ts
++++ b/chrome/browser/resources/settings/system_page/system_page.html.ts
+@@ -13,11 +13,11 @@ export function getHtml(this: SettingsSystemPageElement) {
+ <settings-section page-title="$i18n{systemPageTitle}"
+     class="cr-centered-card-container">
+ <if expr="not is_macosx">
+-  <settings-toggle-button
++  <settings-toggle-button hidden
+       pref-key="background_mode.enabled"
+       label="$i18n{backgroundAppsLabel}">
+   </settings-toggle-button>
+-  <div class="hr"></div>
++  <div class="hr" hidden></div>
+ </if>
+   <settings-toggle-button id="hardwareAcceleration"
+       pref-key="hardware_acceleration_mode.enabled"

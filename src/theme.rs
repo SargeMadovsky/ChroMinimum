@@ -5,9 +5,10 @@ use cef::*;
 /// Compact ~77 px top chrome on a strict 4 px grid.
 pub const STRIP_DRAG_GAP: i32 = 4;
 pub const TAB_HEIGHT: i32 = 32;
+pub const INACTIVE_TAB_HEIGHT: i32 = 28;
 pub const STRIP_HEIGHT: i32 = STRIP_DRAG_GAP + TAB_HEIGHT;
 pub const TOOLBAR_HEIGHT: i32 = 40;
-pub const FIELD_HEIGHT: i32 = 30;
+pub const FIELD_HEIGHT: i32 = 29;
 pub const TOOLBAR_BUTTON: i32 = 32;
 pub const CAPTION_WIDTH: i32 = 46;
 
@@ -15,11 +16,14 @@ pub const CAPTION_WIDTH: i32 = 46;
 pub struct Palette {
     pub is_dark: bool,
     pub bg_strip: u32,
+    pub bg_tab_inactive: u32,
     pub bg_toolbar: u32,
     pub bg_field: u32,
     pub bg_hover: u32,
     pub bg_pressed: u32,
     pub border_subtle: u32,
+    pub bevel_highlight: u32,
+    pub bevel_inset: u32,
     pub fg_primary: u32,
     pub fg_secondary: u32,
     pub fg_disabled: u32,
@@ -120,8 +124,21 @@ pub fn system_prefers_dark() -> bool {
     }
 }
 
+pub fn preferred_dark() -> bool {
+    if let Some(ctx) = request_context_get_global_context() {
+        let mode = ctx.chrome_color_scheme_mode();
+        if mode == ColorVariant::DARK {
+            return true;
+        }
+        if mode == ColorVariant::LIGHT {
+            return false;
+        }
+    }
+    system_prefers_dark()
+}
+
 pub fn blank_canvas_color(is_dark: bool) -> u32 {
-    if is_dark { 0xff20_2124 } else { 0xffff_ffff }
+    if is_dark { 0xff27_2725 } else { 0xffff_ffff }
 }
 
 /// Keeps the user's system accent legible on dark toolbars and light fields.
@@ -137,21 +154,23 @@ pub fn tune_accent(raw_argb: u32, is_dark: bool) -> u32 {
 
 pub fn palette(base_argb: u32) -> Palette {
     let dark = is_dark_color(base_argb);
-    let opaque_base = (base_argb >> 24 == 0xff).then_some(base_argb);
     let raw_accent = windows_accent_color().unwrap_or(if dark { 0xff3b_82f6 } else { 0xff00_63b1 });
     let accent = tune_accent(raw_accent, dark);
     if dark {
         Palette {
             is_dark: true,
-            bg_strip: 0xff14_1518,
-            bg_toolbar: opaque_base.unwrap_or(0xff20_2124),
-            bg_field: 0xff16_181c,
-            bg_hover: 0xff2d_3036,
-            bg_pressed: 0xff38_3c44,
-            border_subtle: 0xff32_353c,
-            fg_primary: 0xfff1_f3f5,
-            fg_secondary: 0xff9c_a3af,
-            fg_disabled: 0xff5a_606b,
+            bg_strip: 0xff16_1514,
+            bg_tab_inactive: 0xff20_1f1d,
+            bg_toolbar: 0xff27_2725,
+            bg_field: 0xff1a_1917,
+            bg_hover: 0xff32_302d,
+            bg_pressed: 0xff3d_3a36,
+            border_subtle: 0xff36_3330,
+            bevel_highlight: 0xff44_403b,
+            bevel_inset: 0xff11_100f,
+            fg_primary: 0xfff2_efe9,
+            fg_secondary: 0xffa3_9d94,
+            fg_disabled: 0xff60_5c56,
             accent,
             danger_hover: 0xffc4_2b1c,
             danger_pressed: 0xffa8_2417,
@@ -160,15 +179,18 @@ pub fn palette(base_argb: u32) -> Palette {
     } else {
         Palette {
             is_dark: false,
-            bg_strip: 0xffe6_e8ec,
-            bg_toolbar: opaque_base.unwrap_or(0xfff7_f8fa),
-            bg_field: 0xffff_ffff,
-            bg_hover: 0xffe4_e7ed,
-            bg_pressed: 0xffd7_dbe3,
-            border_subtle: 0xffd0_d5dd,
-            fg_primary: 0xff18_1a1f,
-            fg_secondary: 0xff5c_6370,
-            fg_disabled: 0xffa0_a6b1,
+            bg_strip: 0xffe3_e0d8,
+            bg_tab_inactive: 0xffec_eae3,
+            bg_toolbar: 0xfff6_f5f1,
+            bg_field: 0xffff_fffd,
+            bg_hover: 0xffe2_dfd7,
+            bg_pressed: 0xffd4_d0c7,
+            border_subtle: 0xffcc_c7bd,
+            bevel_highlight: 0xffff_fffa,
+            bevel_inset: 0xffd5_d0c6,
+            fg_primary: 0xff1c_1a17,
+            fg_secondary: 0xff5f_5b53,
+            fg_disabled: 0xff9f_9a90,
             accent,
             danger_hover: 0xffc4_2b1c,
             danger_pressed: 0xffa8_2417,
@@ -197,16 +219,20 @@ pub fn palette_for_view(view: &View) -> Palette {
                 .map(|w| View::from(&w).background_color())
                 .filter(|c| c >> 24 == 0xff)
         })
-        .unwrap_or(0xff20_2124);
+        .unwrap_or(0xff27_2725);
     palette(resolved)
 }
 
-fn rounded_box_coverage(px: f32, py: f32, width: f32, height: f32, inset: f32, radius: f32) -> f32 {
+fn rounded_box_sdf(
+    px: f32,
+    py: f32,
+    width: f32,
+    height: f32,
+    inset: f32,
+    radius: f32,
+) -> Option<f32> {
     if width <= 2.0 * inset || height <= 2.0 * inset {
-        return 0.0;
-    }
-    if inset <= 0.0 && radius <= 0.0 {
-        return 1.0;
+        return None;
     }
     let cx = width * 0.5;
     let cy = height * 0.5;
@@ -216,12 +242,12 @@ fn rounded_box_coverage(px: f32, py: f32, width: f32, height: f32, inset: f32, r
     let dy = (py - cy).abs() - hy;
     let out = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt();
     let inside = dx.max(dy).min(0.0);
-    let dist = out + inside - radius;
-    (0.5 - dist).clamp(0.0, 1.0)
+    Some(out + inside - radius)
 }
 
-/// Composites an anti-aliased rounded hover/press pill and a centered glyph mask
-/// into an `RGBA_8888` `POSTMULTIPLIED` pixel buffer for `cef::Image::add_bitmap`.
+/// Composites an anti-aliased rounded hover/press pill (with optional 1 px
+/// inner chamfer border) and a centered glyph mask into an `RGBA_8888`
+/// `POSTMULTIPLIED` pixel buffer for `cef::Image::add_bitmap`.
 #[allow(clippy::too_many_arguments)]
 pub fn compose_button_bitmap(
     width: usize,
@@ -229,6 +255,7 @@ pub fn compose_button_bitmap(
     pill_inset: f32,
     pill_radius: f32,
     bg_argb: Option<u32>,
+    pill_border: Option<(u32, f32)>,
     glyph_mask: &[u8],
     glyph_size: usize,
     glyph_argb: u32,
@@ -246,6 +273,16 @@ pub fn compose_button_bitmap(
         ),
         None => (0.0, 0.0, 0.0, 0.0),
     };
+    let (br_r, br_g, br_b, br_a, stroke_px) = match pill_border.filter(|_| pill_radius > 0.0) {
+        Some((c, stroke)) if stroke > 0.0 => (
+            ((c >> 16) & 0xff) as f32,
+            ((c >> 8) & 0xff) as f32,
+            (c & 0xff) as f32,
+            ((c >> 24) & 0xff) as f32 / 255.0,
+            stroke,
+        ),
+        _ => (0.0, 0.0, 0.0, 0.0, 0.0),
+    };
     let fg_r = ((glyph_argb >> 16) & 0xff) as f32;
     let fg_g = ((glyph_argb >> 8) & 0xff) as f32;
     let fg_b = (glyph_argb & 0xff) as f32;
@@ -253,19 +290,37 @@ pub fn compose_button_bitmap(
 
     for y in 0..height {
         for x in 0..width {
-            let mut dst_a = if bg_argb.is_some() {
-                bg_a * rounded_box_coverage(
+            let (mut dst_pr, mut dst_pg, mut dst_pb, mut dst_a) = if bg_argb.is_some() {
+                if pill_inset <= 0.0 && pill_radius <= 0.0 {
+                    (bg_r * bg_a, bg_g * bg_a, bg_b * bg_a, bg_a)
+                } else if let Some(dist) = rounded_box_sdf(
                     x as f32 + 0.5,
                     y as f32 + 0.5,
                     width as f32,
                     height as f32,
                     pill_inset,
                     pill_radius,
-                )
+                ) {
+                    let pill_cov = (0.5 - dist).clamp(0.0, 1.0);
+                    let border_t = if stroke_px > 0.0 {
+                        (dist + stroke_px + 0.5).clamp(0.0, 1.0)
+                    } else {
+                        0.0
+                    };
+                    let fill_a = bg_a * pill_cov * (1.0 - border_t);
+                    let border_a = br_a * pill_cov * border_t;
+                    (
+                        bg_r * fill_a + br_r * border_a,
+                        bg_g * fill_a + br_g * border_a,
+                        bg_b * fill_a + br_b * border_a,
+                        fill_a + border_a,
+                    )
+                } else {
+                    (0.0, 0.0, 0.0, 0.0)
+                }
             } else {
-                0.0
+                (0.0, 0.0, 0.0, 0.0)
             };
-            let (mut dst_pr, mut dst_pg, mut dst_pb) = (bg_r * dst_a, bg_g * dst_a, bg_b * dst_a);
 
             if x >= ox && x < ox + glyph_size && y >= oy && y < oy + glyph_size {
                 let mask_idx = (y - oy) * glyph_size + (x - ox);
@@ -297,15 +352,21 @@ mod tests {
 
     #[test]
     fn dark_and_light_palettes_have_distinct_surfaces_and_contrast() {
-        let dark = palette(0xff20_2124);
-        let light = palette(0xfff7_f8fa);
+        let dark = palette(0xff27_2725);
+        let light = palette(0xfff6_f5f1);
         assert!(dark.is_dark);
         assert!(!light.is_dark);
-        assert!(luma(dark.bg_strip) < luma(dark.bg_toolbar));
+        assert!(luma(dark.bg_strip) < luma(dark.bg_tab_inactive));
+        assert!(luma(dark.bg_tab_inactive) < luma(dark.bg_toolbar));
         assert!(luma(dark.bg_field) < luma(dark.bg_toolbar));
+        assert!(luma(dark.bevel_highlight) > luma(dark.bg_tab_inactive));
+        assert!(luma(dark.bevel_inset) < luma(dark.bg_field));
         assert!(luma(dark.fg_primary) > 200);
-        assert!(luma(light.bg_strip) < luma(light.bg_toolbar));
+        assert!(luma(light.bg_strip) < luma(light.bg_tab_inactive));
+        assert!(luma(light.bg_tab_inactive) < luma(light.bg_toolbar));
         assert!(luma(light.bg_field) > luma(light.bg_toolbar));
+        assert!(luma(light.bevel_highlight) >= luma(light.bg_toolbar));
+        assert!(luma(light.bevel_inset) < luma(light.bg_tab_inactive));
         assert!(luma(light.fg_primary) < 40);
     }
 
@@ -318,22 +379,46 @@ mod tests {
     }
 
     #[test]
-    fn compose_button_bitmap_draws_rounded_pill_and_glyph() {
+    fn compose_button_bitmap_draws_rounded_pill_bevel_and_glyph() {
         let mask = [255u8; 4];
-        let pill =
-            compose_button_bitmap(16, 16, 2.0, 4.0, Some(0xff30_3030), &mask, 2, 0xffff_ffff);
+        let pill = compose_button_bitmap(
+            16,
+            16,
+            2.0,
+            4.0,
+            Some(0xff30_3030),
+            Some((0xffff_8040, 1.0)),
+            &mask,
+            2,
+            0xffff_ffff,
+        );
         assert_eq!(pill[3], 0, "outer corner must stay transparent");
+        let top_edge = (2 * 16 + 8) * 4;
+        assert!(
+            pill[top_edge] > 200 && pill[top_edge + 2] < 100,
+            "top perimeter pixel should render bevel highlight: {:?}",
+            &pill[top_edge..top_edge + 4]
+        );
         let center = (8 * 16 + 8) * 4;
         assert_eq!(&pill[center..center + 4], &[255, 255, 255, 255]);
 
-        let full =
-            compose_button_bitmap(16, 16, 0.0, 0.0, Some(0xffc4_2b1c), &mask, 2, 0xffff_ffff);
+        let full = compose_button_bitmap(
+            16,
+            16,
+            0.0,
+            0.0,
+            Some(0xffc4_2b1c),
+            Some((0xffff_ffff, 1.0)),
+            &mask,
+            2,
+            0xffff_ffff,
+        );
         assert_eq!(full[3], 255, "caption button hover must be full-bleed");
     }
 
     #[test]
     fn blank_canvas_follows_theme_polarity() {
-        assert_eq!(super::blank_canvas_color(true), 0xff20_2124);
+        assert_eq!(super::blank_canvas_color(true), 0xff27_2725);
         assert_eq!(super::blank_canvas_color(false), 0xffff_ffff);
     }
 }

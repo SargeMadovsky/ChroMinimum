@@ -87,10 +87,11 @@ async function main() {
     const waitRatio = async (what, test) => until(what, async () => { const r = await ratio(); return test(r) ? r : 0; }, 5000)
       .catch(async e => { throw Error(`${e.message}: ratio=${await ratio()} innerWidth=${await main.evaluate('innerWidth')} reset=${(await items())['12'].label}`); });
 
-    // 1. Menu contents: zoom, find, print, save, open, Chrome pages, updates, about.
+    // 1. Menu contents: zoom, find, print, save, open, Chrome pages, about (no core updates D065).
     const initial = await items();
     record('items', initial);
-    for (const id of ['10', '11', '12', '20', '21', '22', '23', '30', '31', '32', '1', '2']) assert(initial[id], `menu item ${id} missing`);
+    for (const id of ['10', '11', '12', '20', '21', '22', '23', '30', '31', '32', '2']) assert(initial[id], `menu item ${id} missing`);
+    assert(!initial['1'], 'core updates menu item must be absent (D065)');
     assert(!initial['3'], 'the login prewarm switch lives on the settings page (D046)');
     for (const id of ['10', '11', '20', '21', '23']) assert(initial[id].enabled, `menu item ${id} disabled on a web page`);
     assert.equal(initial['12'].label, 'Сбросить масштаб (100%)');

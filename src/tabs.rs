@@ -14,13 +14,53 @@ use cef::*;
 pub const TAB_STRIP_ID: i32 = 2002;
 /// Private command of patch 0018: open about:blank as a tab of this window.
 const NEW_BLANK_TAB: i32 = 0x434d5304;
-const BLANK_TITLE: &str = "Новая вкладка";
+
+fn blank_title() -> &'static str {
+    crate::i18n::t("Новая вкладка", "New tab")
+}
+
+static NEXT_DEFERRED_ID: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+
+fn next_deferred_id() -> i32 {
+    NEXT_DEFERRED_ID.fetch_sub(1, std::sync::atomic::Ordering::Relaxed)
+}
+
+#[derive(Clone)]
+pub enum TabKind {
+    Live(Browser),
+    Deferred { url: String },
+}
 
 pub struct Tab {
-    pub browser: Browser,
+    pub id: i32,
+    pub kind: TabKind,
     pub title: String,
     pub favicon_url: Option<String>,
     pub favicon: Option<Image>,
+    pub pinned: bool,
+}
+
+impl Tab {
+    pub fn browser(&self) -> Option<&Browser> {
+        match &self.kind {
+            TabKind::Live(browser) => Some(browser),
+            TabKind::Deferred { .. } => None,
+        }
+    }
+
+    pub fn matches_browser(&self, other: &Browser) -> bool {
+        self.browser().is_some_and(|b| same(b, other))
+    }
+
+    pub fn url(&self) -> String {
+        match &self.kind {
+            TabKind::Live(browser) => browser
+                .main_frame()
+                .map(|f| CefString::from(&f.url()).to_string())
+                .unwrap_or_default(),
+            TabKind::Deferred { url } => url.clone(),
+        }
+    }
 }
 
 /// Request for the next tab this window creates.
@@ -29,11 +69,71 @@ pub struct Pending {
     pub background: bool,
     /// The settings page (D046) becomes this tab.
     pub settings: bool,
+    /// Replaces a lazy deferred tab in-place once created.
+    pub replace_id: Option<i32>,
+    /// Inserts the new tab immediately after this tab id (clamped outside pinned).
+    pub insert_after_id: Option<i32>,
+}
+
+/// Screen hit-test metadata for one rendered tab slot in the strip.
+pub struct TabSlot {
+    pub id: i32,
+    pub pinned: bool,
+    pub tab_view: View,
+    pub close_view: Option<View>,
+}
+
+/// Result of hit-testing a cursor point against rendered tab slots.
+pub struct TabHit {
+    pub id: i32,
+    pub on_close: bool,
+    pub bounds: Rect,
 }
 
 thread_local! {
     /// The window holding the settings tab, while there is one.
     static SETTINGS_WINDOW: std::cell::RefCell<Option<Nav>> = const { std::cell::RefCell::new(None) };
+    /// Open tabbed windows in creation order so external links reuse the newest one.
+    static TABBED_WINDOWS: std::cell::RefCell<Vec<Nav>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+pub fn register_window(nav: &Nav) {
+    TABBED_WINDOWS.with_borrow_mut(|windows| {
+        if !windows.iter().any(|w| crate::UiRef::ptr_eq(w, nav)) {
+            windows.push(nav.clone());
+        }
+    });
+}
+
+pub fn window_closing(nav: &Nav) {
+    TABBED_WINDOWS.with_borrow_mut(|windows| windows.retain(|w| !crate::UiRef::ptr_eq(w, nav)));
+}
+
+pub fn open_in_existing_window(url: &str) -> bool {
+    let candidate = TABBED_WINDOWS.with_borrow(|windows| {
+        windows.iter().rev().find_map(|nav| {
+            let state = nav.borrow();
+            if !state.tabs_enabled || state.tabs.is_empty() {
+                return None;
+            }
+            let window = state
+                .tab_strip
+                .as_ref()
+                .and_then(|p| View::from(p).window())?;
+            Some((nav.clone(), window))
+        })
+    });
+    let Some((nav, window)) = candidate else {
+        return false;
+    };
+    if !open(&nav, url, false) {
+        return false;
+    }
+    if window.is_minimized() != 0 {
+        window.restore();
+    }
+    window.activate();
+    true
 }
 
 fn same(a: &Browser, b: &Browser) -> bool {
@@ -52,23 +152,102 @@ pub fn is_active(nav: &Nav, browser: Option<&Browser>) -> bool {
 /// Called first in OnAfterCreated. Returns true for a further tab of a
 /// window that already has one; the caller then skips per-window setup.
 pub fn created(nav: &Nav, browser: &Browser) -> bool {
-    let (first, pending) = {
+    let (first, pending, seeded) = {
         let mut state = nav.borrow_mut();
         let first = state.browser.is_none();
-        state.tabs.push(Tab {
-            browser: browser.clone(),
-            title: String::new(),
-            favicon_url: None,
-            favicon: None,
-        });
-        let pending = if first {
-            None
+        if first {
+            let before = std::mem::take(&mut state.pending_session_before);
+            let after = std::mem::take(&mut state.pending_session_after);
+            let active_pinned = std::mem::take(&mut state.pending_session_active_pinned);
+            let has_deferred = !before.is_empty() || !after.is_empty();
+            for saved in before {
+                let title = if saved.title.is_empty() {
+                    crate::startup::fallback_title(&saved.url)
+                } else {
+                    saved.title
+                };
+                state.tabs.push(Tab {
+                    id: next_deferred_id(),
+                    kind: TabKind::Deferred { url: saved.url },
+                    title,
+                    favicon_url: None,
+                    favicon: None,
+                    pinned: saved.pinned,
+                });
+            }
+            state.tabs.push(Tab {
+                id: browser.identifier(),
+                kind: TabKind::Live(browser.clone()),
+                title: String::new(),
+                favicon_url: None,
+                favicon: None,
+                pinned: active_pinned,
+            });
+            for saved in after {
+                let title = if saved.title.is_empty() {
+                    crate::startup::fallback_title(&saved.url)
+                } else {
+                    saved.title
+                };
+                state.tabs.push(Tab {
+                    id: next_deferred_id(),
+                    kind: TabKind::Deferred { url: saved.url },
+                    title,
+                    favicon_url: None,
+                    favicon: None,
+                    pinned: saved.pinned,
+                });
+            }
+            // Keep pinned tabs stably grouped before unpinned tabs.
+            state.tabs.sort_by_key(|t| !t.pinned);
+            if has_deferred {
+                state.tab_reveal = true;
+            }
+            (true, None, has_deferred)
         } else {
-            state.pending_tabs.pop_front()
-        };
-        (first, pending)
+            state.closing_session = None;
+            let pending = state.pending_tabs.pop_front();
+            let replaced = pending
+                .as_ref()
+                .and_then(|p| p.replace_id)
+                .and_then(|deferred_id| state.tabs.iter_mut().find(|t| t.id == deferred_id));
+            if let Some(slot) = replaced {
+                slot.id = browser.identifier();
+                slot.kind = TabKind::Live(browser.clone());
+                slot.favicon_url = None;
+                slot.favicon = None;
+            } else {
+                let new_tab = Tab {
+                    id: browser.identifier(),
+                    kind: TabKind::Live(browser.clone()),
+                    title: String::new(),
+                    favicon_url: None,
+                    favicon: None,
+                    pinned: false,
+                };
+                let pinned_flags: Vec<bool> = state.tabs.iter().map(|t| t.pinned).collect();
+                let after_pos = pending
+                    .as_ref()
+                    .and_then(|p| p.insert_after_id)
+                    .and_then(|after_id| state.tabs.iter().position(|t| t.id == after_id));
+                let insert_at = compute_insert_index(&pinned_flags, after_pos);
+                if insert_at < state.tabs.len() {
+                    state.tabs.insert(insert_at, new_tab);
+                } else {
+                    state.tabs.push(new_tab);
+                }
+            }
+            (false, pending, false)
+        }
     };
     if first {
+        if nav.borrow().tabs_enabled {
+            register_window(nav);
+        }
+        if seeded {
+            let mut task = TabAction::new(nav.clone(), 9, 0);
+            post_task(ThreadId::UI, Some(&mut task));
+        }
         return false;
     }
     let background = pending.as_ref().is_none_or(|p| p.background);
@@ -103,7 +282,7 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
 pub fn closed(nav: &Nav, browser: &Browser) -> bool {
     let next = {
         let mut state = nav.borrow_mut();
-        let Some(index) = state.tabs.iter().position(|t| same(&t.browser, browser)) else {
+        let Some(index) = state.tabs.iter().position(|t| t.matches_browser(browser)) else {
             return !state.tabs.is_empty();
         };
         state.tabs.remove(index);
@@ -112,11 +291,11 @@ pub fn closed(nav: &Nav, browser: &Browser) -> bool {
         }
         let was_active = state.browser.as_ref().is_some_and(|b| same(b, browser));
         // Chrome's neighbour: the tab that took this place, else the last.
-        was_active.then(|| state.tabs[index.min(state.tabs.len() - 1)].browser.clone())
+        was_active.then(|| state.tabs[index.min(state.tabs.len() - 1)].id)
     };
     smoke_event(&format!("tab_closed; count={}", nav.borrow().tabs.len()));
     match next {
-        Some(next) => activate(nav, &next),
+        Some(next_id) => activate_id(nav, next_id),
         None => rebuild(nav),
     }
     true
@@ -148,10 +327,47 @@ pub fn activate(nav: &Nav, browser: &Browser) {
     smoke_event(&format!("tab_activated; id={}", browser.identifier()));
 }
 
+fn materialize_deferred(nav: &Nav, id: i32, url: String) {
+    if nav
+        .borrow()
+        .pending_tabs
+        .iter()
+        .any(|p| p.replace_id == Some(id))
+    {
+        return;
+    }
+    let _ = request(
+        nav,
+        Pending {
+            url,
+            background: false,
+            settings: false,
+            replace_id: Some(id),
+            insert_after_id: None,
+        },
+    );
+}
+
+pub fn activate_id(nav: &Nav, id: i32) {
+    let kind = {
+        let state = nav.borrow();
+        state
+            .tabs
+            .iter()
+            .find(|t| t.id == id)
+            .map(|t| t.kind.clone())
+    };
+    match kind {
+        Some(TabKind::Live(browser)) => activate(nav, &browser),
+        Some(TabKind::Deferred { url }) => materialize_deferred(nav, id, url),
+        None => {}
+    }
+}
+
 pub fn set_title(nav: &Nav, browser: &Browser, title: &str) {
     let changed = {
         let mut state = nav.borrow_mut();
-        match state.tabs.iter_mut().find(|t| same(&t.browser, browser)) {
+        match state.tabs.iter_mut().find(|t| t.matches_browser(browser)) {
             Some(tab) if tab.title != title => {
                 tab.title = title.to_owned();
                 true
@@ -268,7 +484,7 @@ wrap_download_image_callback! {
                 match state
                     .tabs
                     .iter_mut()
-                    .find(|t| t.browser.identifier() == self.tab_id)
+                    .find(|t| t.id == self.tab_id)
                 {
                     Some(tab) if tab.favicon_url.as_deref() == Some(self.url.as_str()) => {
                         tab.favicon = Some(icon);
@@ -288,7 +504,7 @@ pub fn set_favicon_url(nav: &Nav, browser: &Browser, url: Option<&str>) {
     let tab_id = browser.identifier();
     let (cleared, fetch_url) = {
         let mut state = nav.borrow_mut();
-        let Some(tab) = state.tabs.iter_mut().find(|t| same(&t.browser, browser)) else {
+        let Some(tab) = state.tabs.iter_mut().find(|t| t.matches_browser(browser)) else {
             return;
         };
         match url {
@@ -321,15 +537,51 @@ pub fn set_favicon_url(nav: &Nav, browser: &Browser, url: Option<&str>) {
     }
 }
 
+pub(crate) fn compute_insert_index(
+    pinned_flags: &[bool],
+    insert_after_pos: Option<usize>,
+) -> usize {
+    let pinned_count = pinned_flags.iter().filter(|&&p| p).count();
+    match insert_after_pos {
+        Some(idx) => (idx + 1).max(pinned_count).min(pinned_flags.len()),
+        None => pinned_flags.len(),
+    }
+}
+
+fn default_insert_after_id(nav: &Nav) -> Option<i32> {
+    if crate::startup::new_tab_position() == crate::startup::NewTabPosition::AfterActive {
+        nav.borrow().browser.as_ref().map(|b| b.identifier())
+    } else {
+        None
+    }
+}
+
 /// Opens `url` in a new tab of this window. False when the window has no
 /// tabs (settings, popups); the caller then keeps its previous behaviour.
 pub fn open(nav: &Nav, url: &str, background: bool) -> bool {
+    let insert_after_id = default_insert_after_id(nav);
     request(
         nav,
         Pending {
             url: url.to_owned(),
             background,
             settings: false,
+            replace_id: None,
+            insert_after_id,
+        },
+    )
+}
+
+/// Opens `url` in a new tab immediately after `after_id` (always in the unpinned group).
+pub fn open_after(nav: &Nav, after_id: i32, url: &str, background: bool) -> bool {
+    request(
+        nav,
+        Pending {
+            url: url.to_owned(),
+            background,
+            settings: false,
+            replace_id: None,
+            insert_after_id: Some(after_id),
         },
     )
 }
@@ -337,12 +589,15 @@ pub fn open(nav: &Nav, url: &str, background: bool) -> bool {
 /// Opens the settings page as a foreground tab. The caller holds
 /// settings_page::begin_open; it is released here on false.
 pub fn open_settings(nav: &Nav) -> bool {
+    let insert_after_id = default_insert_after_id(nav);
     let opened = request(
         nav,
         Pending {
             url: "about:blank".to_owned(),
             background: false,
             settings: true,
+            replace_id: None,
+            insert_after_id,
         },
     );
     if !opened {
@@ -386,7 +641,7 @@ pub fn show_page(nav: &Nav, url: &str) -> bool {
         .borrow()
         .tabs
         .iter()
-        .map(|t| t.browser.clone())
+        .filter_map(|t| t.browser().cloned())
         .collect();
     let existing = tabs.into_iter().find(|b| {
         b.main_frame()
@@ -435,6 +690,84 @@ pub fn close(browser: &Browser) {
     }
 }
 
+pub fn close_id(nav: &Nav, id: i32) {
+    enum ClosePlan {
+        DeferredRemoved(usize),
+        ReuseLive { browser: Browser, url: String },
+        CloseLive(Browser),
+    }
+    let plan = {
+        let mut state = nav.borrow_mut();
+        let Some(index) = state.tabs.iter().position(|t| t.id == id) else {
+            return;
+        };
+        match state.tabs[index].kind.clone() {
+            TabKind::Deferred { .. } => {
+                state.tabs.remove(index);
+                state.closing_session = None;
+                ClosePlan::DeferredRemoved(state.tabs.len())
+            }
+            TabKind::Live(browser) => {
+                let other_live = state
+                    .tabs
+                    .iter()
+                    .enumerate()
+                    .any(|(i, t)| i != index && matches!(t.kind, TabKind::Live(_)));
+                if !other_live && state.tabs.len() > 1 {
+                    let raw_neighbor = if index + 1 < state.tabs.len() {
+                        index + 1
+                    } else {
+                        index - 1
+                    };
+                    let (url, title, pinned) = match &state.tabs[raw_neighbor].kind {
+                        TabKind::Deferred { url } => (
+                            url.clone(),
+                            state.tabs[raw_neighbor].title.clone(),
+                            state.tabs[raw_neighbor].pinned,
+                        ),
+                        TabKind::Live(_) => unreachable!(),
+                    };
+                    state.tabs.remove(index);
+                    let neighbor = if raw_neighbor > index {
+                        raw_neighbor - 1
+                    } else {
+                        raw_neighbor
+                    };
+                    state.tabs[neighbor] = Tab {
+                        id: browser.identifier(),
+                        kind: TabKind::Live(browser.clone()),
+                        title,
+                        favicon_url: None,
+                        favicon: None,
+                        pinned,
+                    };
+                    state.browser = Some(browser.clone());
+                    state.tab_reveal = true;
+                    state.closing_session = None;
+                    ClosePlan::ReuseLive { browser, url }
+                } else {
+                    ClosePlan::CloseLive(browser)
+                }
+            }
+        }
+    };
+    match plan {
+        ClosePlan::DeferredRemoved(count) => {
+            smoke_event(&format!("tab_closed; count={count}"));
+            rebuild(nav);
+        }
+        ClosePlan::ReuseLive { browser, url } => {
+            if let Some(frame) = browser.main_frame() {
+                frame.load_url(Some(&CefString::from(url.as_str())));
+            }
+            crate::show_active_tab(nav);
+            rebuild(nav);
+            smoke_event(&format!("tab_closed; count={}", nav.borrow().tabs.len()));
+        }
+        ClosePlan::CloseLive(browser) => close(&browser),
+    }
+}
+
 pub enum Select {
     Next,
     Previous,
@@ -444,7 +777,8 @@ pub enum Select {
 
 pub fn select(nav: &Nav, which: Select) {
     let target = {
-        let state = nav.borrow();
+        let mut state = nav.borrow_mut();
+        state.closing_session = None;
         let count = state.tabs.len();
         if count < 2 {
             return;
@@ -452,7 +786,7 @@ pub fn select(nav: &Nav, which: Select) {
         let current = state
             .browser
             .as_ref()
-            .and_then(|b| state.tabs.iter().position(|t| same(&t.browser, b)))
+            .and_then(|b| state.tabs.iter().position(|t| t.matches_browser(b)))
             .unwrap_or(0);
         let index = match which {
             Select::Next => (current + 1) % count,
@@ -461,9 +795,9 @@ pub fn select(nav: &Nav, which: Select) {
             Select::Index(_) => return,
             Select::Last => count - 1,
         };
-        state.tabs[index].browser.clone()
+        state.tabs[index].id
     };
-    activate(nav, &target);
+    activate_id(nav, target);
 }
 
 fn command(name: &std::ffi::CStr) -> i32 {
@@ -508,35 +842,890 @@ wrap_task! {
             match self.action {
                 1 => { open(&self.nav, "about:blank", false); }
                 2 => {
-                    let active = self.nav.borrow().browser.clone();
-                    if let Some(active) = active { close(&active); }
+                    let active = self.nav.borrow().browser.as_ref().map(|b| b.identifier());
+                    if let Some(id) = active {
+                        close_id(&self.nav, id);
+                    }
                 }
                 3 => select(&self.nav, Select::Next),
                 4 => select(&self.nav, Select::Previous),
                 5 => select(&self.nav, Select::Last),
-                9 => rebuild(&self.nav),
-                10 => {
-                    let count = self.nav.borrow().tabs.len();
-                    {
-                        let mut state = self.nav.borrow_mut();
-                        let next = state.tab_scroll as i32 + self.index;
-                        state.tab_scroll = next.clamp(0, count.saturating_sub(1) as i32) as usize;
-                    }
+                9 => {
                     rebuild(&self.nav);
+                    crate::sync_active_blank_canvas(&self.nav);
                 }
-                7 | 8 => {
-                    let tab = self.nav.borrow().tabs.iter()
-                        .find(|t| t.browser.identifier() == self.index).map(|t| t.browser.clone());
-                    match (tab, self.action) {
-                        (Some(tab), 7) => activate(&self.nav, &tab),
-                        (Some(tab), _) => close(&tab),
-                        _ => {}
+                10 => scroll_step(&self.nav, self.index),
+                11 => {
+                    let strip = self.nav.borrow().tab_strip.clone();
+                    if let Some(window) = strip.and_then(|p| View::from(&p).window()) {
+                        window.close();
                     }
                 }
+                7 => {
+                    self.nav.borrow_mut().closing_session = None;
+                    activate_id(&self.nav, self.index);
+                }
+                8 => close_id(&self.nav, self.index),
                 _ => select(&self.nav, Select::Index(self.index as usize)),
             }
         }
     }
+}
+
+/// Tab context menu command ids.
+pub const CTX_NEW_TAB_RIGHT: i32 = 1;
+pub const CTX_RELOAD: i32 = 2;
+pub const CTX_DUPLICATE: i32 = 3;
+pub const CTX_PIN_TOGGLE: i32 = 4;
+pub const CTX_MUTE_TOGGLE: i32 = 5;
+pub const CTX_CLOSE: i32 = 6;
+pub const CTX_CLOSE_OTHERS: i32 = 7;
+pub const CTX_CLOSE_RIGHT: i32 = 8;
+
+/// First visible non-whitespace character of the tab title (falling back to URL/blank), uppercased.
+pub(crate) fn pinned_monogram(title: &str, url: Option<&str>) -> String {
+    let fallback = url.map(crate::startup::fallback_title).unwrap_or_default();
+    let source = if !title.trim().is_empty() {
+        title.trim()
+    } else if !fallback.trim().is_empty() {
+        fallback.trim()
+    } else {
+        blank_title()
+    };
+    let ch = source
+        .chars()
+        .find(|c| c.is_alphanumeric())
+        .or_else(|| {
+            source
+                .chars()
+                .find(|c| !c.is_whitespace() && !c.is_control())
+        })
+        .unwrap_or_else(|| if crate::i18n::is_en() { 'N' } else { 'Н' });
+    ch.to_uppercase().collect()
+}
+
+/// Computes destination index when pinning (`pin=true`) or unpinning (`pin=false`) `from`.
+pub(crate) fn compute_pin_destination(pinned_flags: &[bool], from: usize, pin: bool) -> usize {
+    if from >= pinned_flags.len() {
+        return from;
+    }
+    let pinned_count = pinned_flags.iter().filter(|&&p| p).count();
+    if pin {
+        if pinned_flags[from] {
+            from
+        } else {
+            pinned_count
+        }
+    } else if pinned_flags[from] {
+        pinned_count.saturating_sub(1)
+    } else {
+        from
+    }
+}
+
+/// Clamps `target` so a tab stays within its pinned or unpinned group.
+pub(crate) fn clamp_group_target(pinned_flags: &[bool], from: usize, target: usize) -> usize {
+    if pinned_flags.is_empty() || from >= pinned_flags.len() {
+        return 0;
+    }
+    let pinned_count = pinned_flags.iter().filter(|&&p| p).count();
+    if pinned_flags[from] {
+        target.min(pinned_count.saturating_sub(1))
+    } else {
+        target.clamp(pinned_count, pinned_flags.len() - 1)
+    }
+}
+
+/// Picks destination slot index inside `slot_ranges` (each `(x, width)`) using
+/// the dragged tab's current center `dragged_center_x` and edge hysteresis so
+/// swaps happen around half a tab width from any grab point without oscillation.
+pub(crate) fn compute_drop_slot(
+    slot_ranges: &[(i32, i32)],
+    current_slot: usize,
+    dragged_center_x: i32,
+) -> usize {
+    if slot_ranges.is_empty() {
+        return 0;
+    }
+    let cur = current_slot.min(slot_ranges.len() - 1);
+    let mut best = cur;
+    for (i, &(x, w)) in slot_ranges.iter().enumerate() {
+        let hyst = (w / 10).clamp(2, 6);
+        if i < cur && dragged_center_x <= x + w - hyst {
+            best = i;
+            break;
+        }
+        if i > cur && dragged_center_x >= x + hyst {
+            best = i;
+        }
+    }
+    best
+}
+
+pub fn scroll_step(nav: &Nav, delta: i32) {
+    let count = nav.borrow().tabs.len();
+    {
+        let mut state = nav.borrow_mut();
+        let next = state.tab_scroll as i32 + delta;
+        state.tab_scroll = next.clamp(0, count.saturating_sub(1) as i32) as usize;
+    }
+    rebuild(nav);
+}
+
+pub fn index_of(nav: &Nav, id: i32) -> Option<usize> {
+    nav.borrow().tabs.iter().position(|t| t.id == id)
+}
+
+pub fn can_drag_tab(nav: &Nav, id: i32) -> bool {
+    let state = nav.borrow();
+    let Some(tab) = state.tabs.iter().find(|t| t.id == id) else {
+        return false;
+    };
+    state.tabs.iter().filter(|t| t.pinned == tab.pinned).count() >= 2
+}
+
+pub fn set_pinned(nav: &Nav, id: i32, pinned: bool) {
+    let dest = {
+        let mut state = nav.borrow_mut();
+        let Some(from) = state.tabs.iter().position(|t| t.id == id) else {
+            return;
+        };
+        if state.tabs[from].pinned == pinned {
+            return;
+        }
+        let flags: Vec<bool> = state.tabs.iter().map(|t| t.pinned).collect();
+        let dest = compute_pin_destination(&flags, from, pinned);
+        let mut tab = state.tabs.remove(from);
+        tab.pinned = pinned;
+        state.tabs.insert(dest, tab);
+        state.closing_session = None;
+        state.tab_reveal = true;
+        dest
+    };
+    smoke_event(&format!(
+        "tab_pinned; id={id}; pinned={pinned}; index={dest}"
+    ));
+    rebuild(nav);
+}
+
+pub fn toggle_pinned(nav: &Nav, id: i32) {
+    let currently_pinned = nav
+        .borrow()
+        .tabs
+        .iter()
+        .find(|t| t.id == id)
+        .map(|t| t.pinned);
+    if let Some(pinned) = currently_pinned {
+        set_pinned(nav, id, !pinned);
+    }
+}
+
+pub fn move_tab(nav: &Nav, id: i32, target_index: usize) -> bool {
+    let moved = {
+        let mut state = nav.borrow_mut();
+        let Some(from) = state.tabs.iter().position(|t| t.id == id) else {
+            return false;
+        };
+        let flags: Vec<bool> = state.tabs.iter().map(|t| t.pinned).collect();
+        let to = clamp_group_target(&flags, from, target_index);
+        if from == to {
+            return false;
+        }
+        let tab = state.tabs.remove(from);
+        state.tabs.insert(to, tab);
+        state.closing_session = None;
+        Some((from, to))
+    };
+    let Some((from, to)) = moved else {
+        return false;
+    };
+    smoke_event(&format!("tab_moved; id={id}; from={from}; to={to}"));
+    rebuild(nav);
+    true
+}
+
+pub fn move_tab_by_cursor(nav: &Nav, id: i32, cursor_x_dip: i32, grab_offset_x: i32) -> bool {
+    let target_index = {
+        let state = nav.borrow();
+        let Some(dragged) = state.tabs.iter().find(|t| t.id == id) else {
+            return false;
+        };
+        let group_slots: Vec<(i32, (i32, i32))> = state
+            .tab_slots
+            .iter()
+            .filter(|s| s.pinned == dragged.pinned)
+            .map(|s| {
+                let b = s.tab_view.bounds_in_screen();
+                (s.id, (b.x, b.width))
+            })
+            .collect();
+        let Some(cur_slot) = group_slots.iter().position(|(sid, _)| *sid == id) else {
+            return false;
+        };
+        let cur_width = group_slots[cur_slot].1.1;
+        let dragged_center_x = cursor_x_dip - grab_offset_x + cur_width / 2;
+        let ranges: Vec<(i32, i32)> = group_slots.iter().map(|(_, r)| *r).collect();
+        let dest_slot = compute_drop_slot(&ranges, cur_slot, dragged_center_x);
+        if dest_slot == cur_slot {
+            return false;
+        }
+        let target_id = group_slots[dest_slot].0;
+        state.tabs.iter().position(|t| t.id == target_id)
+    };
+    let Some(target_index) = target_index else {
+        return false;
+    };
+    move_tab(nav, id, target_index)
+}
+
+fn palette_for_window(window: Option<&Window>) -> theme::Palette {
+    let toolbar = window.and_then(|w| w.view_for_id(crate::NAVIGATION_TOOLBAR_ID));
+    let base = [
+        toolbar.map(|t| t.background_color()),
+        window.map(|w| View::from(w).background_color()),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|c| c >> 24 == 0xff)
+    .unwrap_or(0xff27_2725);
+    theme::palette(base)
+}
+
+fn destroy_drag_overlay(nav: &Nav) {
+    let (overlay, size) = {
+        let mut state = nav.borrow_mut();
+        state.drag_overlay_size = (0, 0);
+        (state.drag_overlay.take(), (0, 0))
+    };
+    let _ = size;
+    if let Some(overlay) = overlay
+        && overlay.is_valid() != 0
+    {
+        overlay.destroy();
+    }
+}
+
+fn build_drag_ghost(
+    nav: &Nav,
+    id: i32,
+    width: i32,
+    height: i32,
+    pal: &theme::Palette,
+) -> Option<View> {
+    let (pinned, title, favicon, url, is_active) = {
+        let state = nav.borrow();
+        let tab = state.tabs.iter().find(|t| t.id == id)?;
+        let url = if tab.pinned && tab.favicon.is_none() {
+            tab.url()
+        } else {
+            String::new()
+        };
+        let is_active = state.browser.as_ref().map(|b| b.identifier()) == Some(id);
+        (
+            tab.pinned,
+            tab.title.clone(),
+            tab.favicon.clone(),
+            url,
+            is_active,
+        )
+    };
+    let bg = if is_active {
+        pal.bg_toolbar
+    } else {
+        pal.bg_hover
+    };
+    let tab_panel = panel_create(Some(&mut StripPanel::new(nav.clone(), false)))?;
+    tab_panel.set_to_box_layout(Some(&BoxLayoutSettings {
+        horizontal: 0,
+        between_child_spacing: 0,
+        cross_axis_alignment: AxisAlignment::STRETCH,
+        ..Default::default()
+    }));
+    let top_h = 2;
+    let row_h = (height - top_h).max(1);
+    add_tab_edge(nav, &tab_panel, width, top_h, pal.accent);
+    if pinned {
+        let text = if favicon.is_some() {
+            String::new()
+        } else {
+            pinned_monogram(&title, Some(url.as_str()))
+        };
+        let mut delegate = TabButton::new(nav.clone(), id, false);
+        let button =
+            label_button_create(Some(&mut delegate), Some(&CefString::from(text.as_str())))?;
+        button.set_font_list(Some(&CefString::from("Segoe UI, 12px")));
+        button.set_horizontal_alignment(HorizontalAlignment::CENTER);
+        button.set_insets(Some(&Insets::default()));
+        button.set_focusable(0);
+        button.set_ink_drop_enabled(0);
+        let size = Size {
+            width,
+            height: row_h,
+        };
+        button.set_minimum_size(Some(&size));
+        button.set_maximum_size(Some(&size));
+        let mut view = View::from(&button);
+        tab_panel.add_child_view(Some(&mut view));
+        view.set_background_color(bg);
+        button.set_text_color(ButtonState::NORMAL, pal.fg_primary);
+        if let Some(mut icon) = favicon {
+            button.set_image(ButtonState::NORMAL, Some(&mut icon));
+        }
+    } else {
+        let row = panel_create(Some(&mut StripPanel::new(nav.clone(), false)))?;
+        row.set_to_box_layout(Some(&BoxLayoutSettings {
+            horizontal: 1,
+            between_child_spacing: 0,
+            cross_axis_alignment: AxisAlignment::CENTER,
+            ..Default::default()
+        }));
+        let label_w = (width - CLOSE_W).max(MIN_LABEL);
+        let mut delegate = TabButton::new(nav.clone(), id, false);
+        let button = label_button_create(
+            Some(&mut delegate),
+            Some(&CefString::from(label(&title).as_str())),
+        )?;
+        button.set_font_list(Some(&CefString::from("Segoe UI, 12px")));
+        button.set_horizontal_alignment(HorizontalAlignment::LEFT);
+        button.set_insets(Some(&Insets {
+            top: 0,
+            left: 8,
+            bottom: 0,
+            right: 4,
+        }));
+        button.set_focusable(0);
+        button.set_ink_drop_enabled(0);
+        let size = Size {
+            width: label_w,
+            height: row_h,
+        };
+        button.set_minimum_size(Some(&size));
+        button.set_maximum_size(Some(&size));
+        let mut view = View::from(&button);
+        row.add_child_view(Some(&mut view));
+        view.set_background_color(bg);
+        button.set_text_color(ButtonState::NORMAL, pal.fg_primary);
+        if let Some(mut icon) = favicon {
+            button.set_image(ButtonState::NORMAL, Some(&mut icon));
+        }
+        let mut close_delegate = TabButton::new(nav.clone(), id, true);
+        if let Some(close) =
+            label_button_create(Some(&mut close_delegate), Some(&CefString::from("")))
+        {
+            let size = Size {
+                width: CLOSE_W,
+                height: row_h,
+            };
+            close.set_minimum_size(Some(&size));
+            close.set_maximum_size(Some(&size));
+            close.set_focusable(0);
+            close.set_ink_drop_enabled(0);
+            let mut view = View::from(&close);
+            row.add_child_view(Some(&mut view));
+            toolbar_style::apply_with_palette(&close, Icon::CloseTab, false, pal);
+            view.set_background_color(bg);
+        }
+        let mut row_view = View::from(&row);
+        tab_panel.add_child_view(Some(&mut row_view));
+        row_view.set_background_color(bg);
+    }
+    let tab_view = View::from(&tab_panel);
+    tab_view.set_size(Some(&Size { width, height }));
+    tab_view.set_background_color(bg);
+    Some(tab_view)
+}
+
+pub fn begin_drag(nav: &Nav, id: i32, grab_offset_x: i32, cursor_x_dip: i32) {
+    destroy_drag_overlay(nav);
+    nav.borrow_mut().dragging_tab_id = Some(id);
+    rebuild(nav);
+    let (window, slot_size) = {
+        let state = nav.borrow();
+        let window = state
+            .tab_strip
+            .as_ref()
+            .and_then(|p| View::from(p).window());
+        let size = state.tab_slots.iter().find(|s| s.id == id).map(|s| {
+            let b = s.tab_view.bounds();
+            (b.width.max(PINNED_W), b.height.max(INACTIVE_HEIGHT))
+        });
+        (window, size)
+    };
+    if let (Some(window), Some((w, h))) = (window, slot_size) {
+        let pal = palette_for_window(Some(&window));
+        if let Some(mut ghost_view) = build_drag_ghost(nav, id, w, h, &pal)
+            && let Some(overlay) =
+                window.add_overlay_view(Some(&mut ghost_view), DockingMode::CUSTOM, 0)
+        {
+            overlay.set_visible(1);
+            {
+                let mut state = nav.borrow_mut();
+                state.drag_overlay = Some(overlay);
+                state.drag_overlay_size = (w, h);
+            }
+            update_drag_overlay(nav, id, grab_offset_x, cursor_x_dip);
+        }
+    }
+}
+
+pub fn update_drag_overlay(nav: &Nav, id: i32, grab_offset_x: i32, cursor_x_dip: i32) {
+    let (overlay, (ghost_w, ghost_h), window, group_bounds) = {
+        let state = nav.borrow();
+        let Some(overlay) = state.drag_overlay.clone() else {
+            return;
+        };
+        let Some(tab) = state.tabs.iter().find(|t| t.id == id) else {
+            return;
+        };
+        let mut min_x = i32::MAX;
+        let mut max_right = i32::MIN;
+        for s in state.tab_slots.iter().filter(|s| s.pinned == tab.pinned) {
+            let b = s.tab_view.bounds_in_screen();
+            if b.width > 0 {
+                min_x = min_x.min(b.x);
+                max_right = max_right.max(b.x + b.width);
+            }
+        }
+        let window = state
+            .tab_strip
+            .as_ref()
+            .and_then(|p| View::from(p).window());
+        (overlay, state.drag_overlay_size, window, (min_x, max_right))
+    };
+    if overlay.is_valid() == 0 || ghost_w <= 0 || ghost_h <= 0 {
+        return;
+    }
+    let Some(window) = window else { return };
+    let (min_x, max_right) = group_bounds;
+    if min_x > max_right {
+        return;
+    }
+    let client = window.client_area_bounds_in_screen();
+    let desired_screen_x =
+        (cursor_x_dip - grab_offset_x).clamp(min_x, (max_right - ghost_w).max(min_x));
+    let local_x = desired_screen_x - client.x;
+    let local_y = DRAG_GAP + (TAB_HEIGHT - ghost_h).max(0);
+    overlay.set_bounds(Some(&Rect {
+        x: local_x,
+        y: local_y,
+        width: ghost_w,
+        height: ghost_h,
+    }));
+}
+
+pub fn end_drag(nav: &Nav) {
+    destroy_drag_overlay(nav);
+    let was_dragging = {
+        let mut state = nav.borrow_mut();
+        state.dragging_tab_id.take().is_some()
+    };
+    if was_dragging {
+        rebuild(nav);
+    }
+}
+
+fn contains(rect: &Rect, p: &Point) -> bool {
+    rect.width > 0
+        && rect.height > 0
+        && p.x >= rect.x
+        && p.x < rect.x + rect.width
+        && p.y >= rect.y
+        && p.y < rect.y + rect.height
+}
+
+pub fn hit_test_tab(nav: &Nav, dip: &Point) -> Option<TabHit> {
+    let state = nav.borrow();
+    for slot in &state.tab_slots {
+        if slot.tab_view.is_visible() == 0 || slot.tab_view.is_drawn() == 0 {
+            continue;
+        }
+        let bounds = slot.tab_view.bounds_in_screen();
+        if contains(&bounds, dip) {
+            let on_close = slot
+                .close_view
+                .as_ref()
+                .is_some_and(|v| v.is_visible() != 0 && contains(&v.bounds_in_screen(), dip));
+            return Some(TabHit {
+                id: slot.id,
+                on_close,
+                bounds,
+            });
+        }
+    }
+    None
+}
+
+pub fn drag_scroll_direction(nav: &Nav, dip: &Point) -> i32 {
+    let (left, right) = nav.borrow().tab_strip_arrows.clone();
+    if let Some(view) = left
+        && view.is_visible() != 0
+        && view.is_enabled() != 0
+    {
+        let b = view.bounds_in_screen();
+        if dip.x <= b.x + b.width + 12 {
+            return -1;
+        }
+    }
+    if let Some(view) = right
+        && view.is_visible() != 0
+        && view.is_enabled() != 0
+    {
+        let b = view.bounds_in_screen();
+        if dip.x >= b.x - 12 {
+            return 1;
+        }
+    }
+    0
+}
+
+fn close_many(nav: &Nav, keep_id: i32, target_ids: &[i32]) {
+    if target_ids.is_empty() {
+        return;
+    }
+    enum Plan {
+        Standard {
+            deferred_removed: bool,
+            live_to_close: Vec<Browser>,
+            new_len: usize,
+        },
+        ReuseLive {
+            reused: Browser,
+            url: String,
+            live_to_close: Vec<Browser>,
+            new_len: usize,
+        },
+    }
+    let plan = {
+        let mut state = nav.borrow_mut();
+        let active_id = state.browser.as_ref().map(|b| b.identifier());
+        let surviving_has_live = state
+            .tabs
+            .iter()
+            .any(|t| !target_ids.contains(&t.id) && matches!(t.kind, TabKind::Live(_)));
+        if surviving_has_live {
+            let live_to_close: Vec<Browser> = state
+                .tabs
+                .iter()
+                .filter(|t| target_ids.contains(&t.id))
+                .filter_map(|t| t.browser().cloned())
+                .collect();
+            let before_len = state.tabs.len();
+            state
+                .tabs
+                .retain(|t| !target_ids.contains(&t.id) || matches!(t.kind, TabKind::Live(_)));
+            let deferred_removed = state.tabs.len() != before_len;
+            state.closing_session = None;
+            Plan::Standard {
+                deferred_removed,
+                live_to_close,
+                new_len: state.tabs.len(),
+            }
+        } else {
+            let mut live_targets: Vec<Browser> = state
+                .tabs
+                .iter()
+                .filter(|t| target_ids.contains(&t.id))
+                .filter_map(|t| t.browser().cloned())
+                .collect();
+            if live_targets.is_empty() {
+                return;
+            }
+            // Prefer keeping the currently active Browser when reusing for a deferred survivor.
+            let reuse_pos = active_id
+                .and_then(|aid| live_targets.iter().position(|b| b.identifier() == aid))
+                .unwrap_or(0);
+            let reused = live_targets.remove(reuse_pos);
+            let reused_id = reused.identifier();
+            state
+                .tabs
+                .retain(|t| !target_ids.contains(&t.id) && t.id != reused_id);
+            let survivor_idx = state.tabs.iter().position(|t| t.id == keep_id).or_else(|| {
+                state
+                    .tabs
+                    .iter()
+                    .position(|t| matches!(t.kind, TabKind::Deferred { .. }))
+            });
+            let Some(idx) = survivor_idx else {
+                return;
+            };
+            let (url, title, pinned) = match &state.tabs[idx].kind {
+                TabKind::Deferred { url } => (
+                    url.clone(),
+                    state.tabs[idx].title.clone(),
+                    state.tabs[idx].pinned,
+                ),
+                TabKind::Live(_) => unreachable!(),
+            };
+            state.tabs[idx] = Tab {
+                id: reused.identifier(),
+                kind: TabKind::Live(reused.clone()),
+                title,
+                favicon_url: None,
+                favicon: None,
+                pinned,
+            };
+            state.browser = Some(reused.clone());
+            state.tab_reveal = true;
+            state.closing_session = None;
+            Plan::ReuseLive {
+                reused,
+                url,
+                live_to_close: live_targets,
+                new_len: state.tabs.len(),
+            }
+        }
+    };
+    match plan {
+        Plan::Standard {
+            deferred_removed,
+            live_to_close,
+            new_len,
+        } => {
+            if deferred_removed {
+                smoke_event(&format!("tab_closed; count={new_len}"));
+                rebuild(nav);
+            }
+            for browser in live_to_close {
+                close(&browser);
+            }
+        }
+        Plan::ReuseLive {
+            reused,
+            url,
+            live_to_close,
+            new_len,
+        } => {
+            if let Some(frame) = reused.main_frame() {
+                frame.load_url(Some(&CefString::from(url.as_str())));
+            }
+            crate::show_active_tab(nav);
+            rebuild(nav);
+            smoke_event(&format!("tab_closed; count={new_len}"));
+            for browser in live_to_close {
+                close(&browser);
+            }
+        }
+    }
+}
+
+wrap_menu_model_delegate! {
+    struct TabContextMenuModel { nav: Nav, tab_id: i32 }
+    impl MenuModelDelegate {
+        fn execute_command(
+            &self,
+            _menu_model: Option<&mut MenuModel>,
+            command_id: i32,
+            _event_flags: EventFlags,
+        ) {
+            execute_context_command(&self.nav, self.tab_id, command_id);
+        }
+    }
+}
+
+fn build_context_menu(nav: &Nav, tab_id: i32) -> Option<MenuModel> {
+    let (pinned, is_live, is_muted, can_reload, can_duplicate, has_others, has_right) = {
+        let state = nav.borrow();
+        let idx = state.tabs.iter().position(|t| t.id == tab_id)?;
+        let tab = &state.tabs[idx];
+        let url = tab.url();
+        let is_live = tab.browser().is_some();
+        let is_muted = tab
+            .browser()
+            .and_then(|b| b.host())
+            .is_some_and(|h| h.is_audio_muted() != 0);
+        let is_blank = url.is_empty() || url == "about:blank";
+        let can_reload = !is_live || !is_blank;
+        let can_duplicate = !is_blank && url != crate::settings_page::URL;
+        let has_others = state.tabs.iter().any(|t| t.id != tab_id && !t.pinned);
+        let has_right = state.tabs.iter().skip(idx + 1).any(|t| !t.pinned);
+        (
+            tab.pinned,
+            is_live,
+            is_muted,
+            can_reload,
+            can_duplicate,
+            has_others,
+            has_right,
+        )
+    };
+    let mut delegate = TabContextMenuModel::new(nav.clone(), tab_id);
+    let model = menu_model_create(Some(&mut delegate))?;
+    model.add_item(
+        CTX_NEW_TAB_RIGHT,
+        Some(&CefString::from(crate::i18n::t(
+            "Новая вкладка справа",
+            "New tab to the right",
+        ))),
+    );
+    model.add_separator();
+    model.add_item(
+        CTX_RELOAD,
+        Some(&CefString::from(crate::i18n::t("Обновить", "Reload"))),
+    );
+    model.set_enabled(CTX_RELOAD, can_reload.into());
+    model.add_item(
+        CTX_DUPLICATE,
+        Some(&CefString::from(crate::i18n::t("Дублировать", "Duplicate"))),
+    );
+    model.set_enabled(CTX_DUPLICATE, can_duplicate.into());
+    model.add_item(
+        CTX_PIN_TOGGLE,
+        Some(&CefString::from(if pinned {
+            crate::i18n::t("Открепить вкладку", "Unpin tab")
+        } else {
+            crate::i18n::t("Закрепить вкладку", "Pin tab")
+        })),
+    );
+    model.add_item(
+        CTX_MUTE_TOGGLE,
+        Some(&CefString::from(if is_muted {
+            crate::i18n::t("Включить звук вкладки", "Unmute tab")
+        } else {
+            crate::i18n::t("Выключить звук вкладки", "Mute tab")
+        })),
+    );
+    model.set_enabled(CTX_MUTE_TOGGLE, is_live.into());
+    model.add_separator();
+    model.add_item(
+        CTX_CLOSE,
+        Some(&CefString::from(crate::i18n::t(
+            "Закрыть вкладку",
+            "Close tab",
+        ))),
+    );
+    model.add_item(
+        CTX_CLOSE_OTHERS,
+        Some(&CefString::from(crate::i18n::t(
+            "Закрыть другие вкладки",
+            "Close other tabs",
+        ))),
+    );
+    model.set_enabled(CTX_CLOSE_OTHERS, has_others.into());
+    model.add_item(
+        CTX_CLOSE_RIGHT,
+        Some(&CefString::from(crate::i18n::t(
+            "Закрыть вкладки справа",
+            "Close tabs to the right",
+        ))),
+    );
+    model.set_enabled(CTX_CLOSE_RIGHT, has_right.into());
+    Some(model)
+}
+
+pub fn execute_context_command(nav: &Nav, tab_id: i32, command_id: i32) {
+    smoke_event(&format!(
+        "tab_context_command; id={tab_id}; cmd={command_id}"
+    ));
+    match command_id {
+        CTX_NEW_TAB_RIGHT => {
+            open_after(nav, tab_id, "about:blank", false);
+        }
+        CTX_RELOAD => {
+            enum ReloadKind {
+                Live(Browser),
+                Deferred(String),
+            }
+            let target = {
+                let state = nav.borrow();
+                state
+                    .tabs
+                    .iter()
+                    .find(|t| t.id == tab_id)
+                    .map(|t| match &t.kind {
+                        TabKind::Live(b) => ReloadKind::Live(b.clone()),
+                        TabKind::Deferred { url } => ReloadKind::Deferred(url.clone()),
+                    })
+            };
+            match target {
+                Some(ReloadKind::Live(b)) => b.reload(),
+                Some(ReloadKind::Deferred(url)) => materialize_deferred(nav, tab_id, url),
+                None => {}
+            }
+        }
+        CTX_DUPLICATE => {
+            let url = {
+                let state = nav.borrow();
+                state
+                    .tabs
+                    .iter()
+                    .find(|t| t.id == tab_id)
+                    .map(Tab::url)
+                    .unwrap_or_default()
+            };
+            if !url.is_empty() && url != "about:blank" && url != crate::settings_page::URL {
+                open_after(nav, tab_id, &url, false);
+            }
+        }
+        CTX_PIN_TOGGLE => toggle_pinned(nav, tab_id),
+        CTX_MUTE_TOGGLE => {
+            let (host, is_active_tab) = {
+                let state = nav.borrow();
+                let tab = state.tabs.iter().find(|t| t.id == tab_id);
+                let host = tab.and_then(|t| t.browser()).and_then(|b| b.host());
+                let active = tab
+                    .and_then(|t| t.browser())
+                    .is_some_and(|b| state.browser.as_ref().is_some_and(|a| same(a, b)));
+                (host, active)
+            };
+            if let Some(host) = host {
+                let next_muted = host.is_audio_muted() == 0;
+                host.set_audio_muted(next_muted.into());
+                let muted = host.is_audio_muted() != 0;
+                if is_active_tab {
+                    crate::page_indicators::sync_mute(nav);
+                }
+                smoke_event(&format!("tab_muted; id={tab_id}; muted={muted}"));
+            }
+        }
+        CTX_CLOSE => close_id(nav, tab_id),
+        CTX_CLOSE_OTHERS => {
+            let targets: Vec<i32> = {
+                let state = nav.borrow();
+                state
+                    .tabs
+                    .iter()
+                    .filter(|t| t.id != tab_id && !t.pinned)
+                    .map(|t| t.id)
+                    .collect()
+            };
+            close_many(nav, tab_id, &targets);
+        }
+        CTX_CLOSE_RIGHT => {
+            let targets: Vec<i32> = {
+                let state = nav.borrow();
+                let Some(idx) = state.tabs.iter().position(|t| t.id == tab_id) else {
+                    return;
+                };
+                state
+                    .tabs
+                    .iter()
+                    .skip(idx + 1)
+                    .filter(|t| !t.pinned)
+                    .map(|t| t.id)
+                    .collect()
+            };
+            close_many(nav, tab_id, &targets);
+        }
+        _ => {}
+    }
+}
+
+pub fn show_context_menu(nav: &Nav, tab_id: i32, screen_point: Point) {
+    let window = nav
+        .borrow()
+        .tab_strip
+        .as_ref()
+        .and_then(|p| View::from(p).window());
+    let Some(window) = window else { return };
+    let Some(mut model) = build_context_menu(nav, tab_id) else {
+        return;
+    };
+    smoke_event(&format!("tab_context_menu_open; id={tab_id}"));
+    window.show_menu(
+        Some(&mut model),
+        Some(&screen_point),
+        MenuAnchorPosition::TOPLEFT,
+    );
 }
 
 wrap_panel_delegate! {
@@ -606,11 +1795,23 @@ wrap_button_delegate! {
 /// Tab geometry (DIP): title, close button, gap; scroll arrows and new-tab button.
 const CLOSE_W: i32 = 24;
 const GAP_W: i32 = 4;
+const PINNED_W: i32 = 36;
+const PINNED_SEP_W: i32 = 8;
 const MIN_LABEL: i32 = 56;
 const MAX_LABEL: i32 = 220;
 const ARROW_W: i32 = 24;
 const NEW_TAB_W: i32 = 36;
 const DRAG_FREE: i32 = 64;
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct StripFit {
+    pub pinned_first: usize,
+    pub pinned_shown: usize,
+    pub normal_first: usize,
+    pub normal_shown: usize,
+    pub label_width: i32,
+    pub arrows: bool,
+}
 
 /// Which tabs fit in `available` DIP and how wide their titles are.
 /// Returns (first shown, how many, title width, arrows needed). Tabs shrink
@@ -645,6 +1846,129 @@ pub(crate) fn fit(
     (first, shown, per(space, shown), true)
 }
 
+fn clamp_scroll_window(
+    count: usize,
+    shown: usize,
+    scroll: usize,
+    active: Option<usize>,
+    reveal: bool,
+) -> usize {
+    if shown >= count {
+        return 0;
+    }
+    let mut first = scroll.min(count - shown);
+    if reveal && let Some(a) = active {
+        if a < first {
+            first = a;
+        } else if a >= first + shown {
+            first = a + 1 - shown;
+        }
+    }
+    first
+}
+
+/// Fits both pinned tabs (fixed `PINNED_W`) and unpinned tabs into `available` DIP.
+pub(crate) fn fit_strip(
+    pinned_count: usize,
+    normal_count: usize,
+    available: i32,
+    scroll: usize,
+    active: Option<usize>,
+    reveal: bool,
+) -> StripFit {
+    if pinned_count == 0 {
+        let (normal_first, normal_shown, label_width, arrows) =
+            fit(normal_count, available, scroll, active, reveal);
+        return StripFit {
+            pinned_first: 0,
+            pinned_shown: 0,
+            normal_first,
+            normal_shown,
+            label_width,
+            arrows,
+        };
+    }
+    let pinned_unit = PINNED_W + GAP_W;
+    if normal_count == 0 {
+        if (pinned_count as i32) * pinned_unit <= available {
+            return StripFit {
+                pinned_first: 0,
+                pinned_shown: pinned_count,
+                normal_first: 0,
+                normal_shown: 0,
+                label_width: MAX_LABEL,
+                arrows: false,
+            };
+        }
+        let space = (available - 2 * ARROW_W).max(pinned_unit);
+        let pinned_shown = ((space / pinned_unit).max(1) as usize).min(pinned_count);
+        let pinned_first = clamp_scroll_window(pinned_count, pinned_shown, scroll, active, reveal);
+        return StripFit {
+            pinned_first,
+            pinned_shown,
+            normal_first: 0,
+            normal_shown: 0,
+            label_width: MAX_LABEL,
+            arrows: true,
+        };
+    }
+
+    let normal_unit = MIN_LABEL + CLOSE_W + GAP_W;
+    let total_needed =
+        (pinned_count as i32) * pinned_unit + PINNED_SEP_W + (normal_count as i32) * normal_unit;
+    if total_needed <= available {
+        let rem = available - (pinned_count as i32) * pinned_unit - PINNED_SEP_W;
+        let label_width = (rem / normal_count as i32 - CLOSE_W - GAP_W).clamp(MIN_LABEL, MAX_LABEL);
+        return StripFit {
+            pinned_first: 0,
+            pinned_shown: pinned_count,
+            normal_first: 0,
+            normal_shown: normal_count,
+            label_width,
+            arrows: false,
+        };
+    }
+
+    let usable = (available - 2 * ARROW_W - PINNED_SEP_W).max(normal_unit);
+    let max_pinned = ((usable - normal_unit).max(0) / pinned_unit).max(1) as usize;
+    let pinned_shown = pinned_count.min(max_pinned);
+    let rem_for_normal = (usable - (pinned_shown as i32) * pinned_unit).max(normal_unit);
+    let normal_shown = ((rem_for_normal / normal_unit).max(1) as usize).min(normal_count);
+    let label_width =
+        (rem_for_normal / normal_shown as i32 - CLOSE_W - GAP_W).clamp(MIN_LABEL, MAX_LABEL);
+
+    let pinned_active = active.filter(|&a| a < pinned_count);
+    let normal_active = active.and_then(|a| a.checked_sub(pinned_count));
+    let pinned_overflow = pinned_count.saturating_sub(pinned_shown);
+    let pinned_first = clamp_scroll_window(
+        pinned_count,
+        pinned_shown,
+        scroll,
+        pinned_active,
+        reveal && pinned_active.is_some(),
+    );
+    let normal_scroll = if pinned_shown < pinned_count {
+        scroll.saturating_sub(pinned_overflow)
+    } else {
+        scroll
+    };
+    let normal_first = clamp_scroll_window(
+        normal_count,
+        normal_shown,
+        normal_scroll,
+        normal_active,
+        reveal && normal_active.is_some(),
+    );
+    StripFit {
+        pinned_first,
+        pinned_shown,
+        normal_first,
+        normal_shown,
+        label_width,
+        arrows: true,
+    }
+}
+
 /// Private key code patch 0020 uses for a wheel over the tab strip.
 pub const WHEEL_KEY_CODE: i32 = 0x434d;
 
@@ -667,10 +1991,65 @@ const CLOSE_ID: i32 = 2005;
 /// Strip height above the tabs left free for dragging the window.
 const DRAG_GAP: i32 = theme::STRIP_DRAG_GAP;
 const TAB_HEIGHT: i32 = theme::TAB_HEIGHT;
+const INACTIVE_HEIGHT: i32 = theme::INACTIVE_TAB_HEIGHT;
 const CAPTION_SIZE: Size = Size {
     width: theme::CAPTION_WIDTH,
     height: theme::STRIP_HEIGHT,
 };
+
+struct TabAppearance {
+    background: u32,
+    top_height: i32,
+    top_color: u32,
+    row_height: i32,
+    bottom_border: Option<u32>,
+}
+
+impl TabAppearance {
+    fn for_tab(is_active: bool, is_dragging: bool, pal: &theme::Palette) -> Self {
+        if is_dragging {
+            return Self {
+                background: pal.bg_strip,
+                top_height: 2,
+                top_color: pal.accent,
+                row_height: if is_active {
+                    TAB_HEIGHT - 2
+                } else {
+                    INACTIVE_HEIGHT - 2
+                },
+                bottom_border: None,
+            };
+        }
+        Self {
+            background: if is_active {
+                pal.bg_toolbar
+            } else {
+                pal.bg_tab_inactive
+            },
+            top_height: if is_active { 2 } else { 1 },
+            top_color: if is_active {
+                pal.accent
+            } else {
+                pal.bevel_highlight
+            },
+            row_height: if is_active {
+                TAB_HEIGHT - 2
+            } else {
+                INACTIVE_HEIGHT - 2
+            },
+            bottom_border: (!is_active).then_some(pal.border_subtle),
+        }
+    }
+}
+
+fn add_tab_edge(nav: &Nav, parent: &Panel, width: i32, height: i32, color: u32) {
+    if let Some(edge) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) {
+        let mut edge_view = View::from(&edge);
+        edge_view.set_size(Some(&Size { width, height }));
+        parent.add_child_view(Some(&mut edge_view));
+        edge_view.set_background_color(color);
+    }
+}
 
 fn caption_icon(id: i32, window: Option<&Window>) -> Icon {
     match id {
@@ -748,9 +2127,9 @@ pub fn strip(nav: &Nav) -> Option<Panel> {
     outer.add_child_view(Some(&mut tabs_view));
     outer_layout.set_flex_for_view(Some(&mut tabs_view), 1);
     for (id, name) in [
-        (MINIMIZE_ID, "Свернуть"),
-        (MAXIMIZE_ID, "Развернуть"),
-        (CLOSE_ID, "Закрыть"),
+        (MINIMIZE_ID, crate::i18n::t("Свернуть", "Minimize")),
+        (MAXIMIZE_ID, crate::i18n::t("Развернуть", "Maximize")),
+        (CLOSE_ID, crate::i18n::t("Закрыть", "Close")),
     ] {
         let mut delegate = CaptionButton::new(id);
         let Some(button) = label_button_create(Some(&mut delegate), Some(&CefString::from("")))
@@ -789,38 +2168,53 @@ fn update_drag(nav: &Nav) {
         window.set_draggable_regions(Some(&[]));
         return;
     }
-    let rect = |v: &View, draggable| {
-        let mut p = Point { x: 0, y: 0 };
-        v.convert_point_to_window(Some(&mut p));
-        let b = v.bounds();
-        DraggableRegion {
+    // cef-rs convert_point_to_window clones Point and drops out-param writes,
+    // so derive window client coordinates from screen bounds directly.
+    let origin = window.client_area_bounds_in_screen();
+    let rect = |v: &View, draggable| -> Option<DraggableRegion> {
+        let b = v.bounds_in_screen();
+        if b.width <= 0 || b.height <= 0 {
+            return None;
+        }
+        Some(DraggableRegion {
             bounds: Rect {
-                x: p.x,
-                y: p.y,
+                x: b.x - origin.x,
+                y: b.y - origin.y,
                 width: b.width,
                 height: b.height,
             },
             draggable,
-        }
+        })
     };
-    let mut regions = vec![rect(&outer, 1)];
+    let mut regions = Vec::new();
+    if let Some(r) = rect(&outer, 1) {
+        regions.push(r);
+    }
     if let Some(panel) = tabs.as_panel() {
         for i in 0..panel.child_view_count() {
-            if let Some(child) = panel.child_view_at(i as i32) {
-                regions.push(rect(&child, 0));
+            if let Some(child) = panel.child_view_at(i as i32)
+                && let Some(r) = rect(&child, 0)
+            {
+                regions.push(r);
             }
         }
     }
     for id in [MINIMIZE_ID, MAXIMIZE_ID, CLOSE_ID] {
-        if let Some(button) = window.view_for_id(id) {
-            regions.push(rect(&button, 0));
+        if let Some(button) = window.view_for_id(id)
+            && let Some(r) = rect(&button, 0)
+        {
+            regions.push(r);
         }
     }
     window.set_draggable_regions(Some(&regions));
 }
 
 fn label(title: &str) -> String {
-    let title = if title.is_empty() { BLANK_TITLE } else { title };
+    let title = if title.is_empty() {
+        blank_title()
+    } else {
+        title
+    };
     let mut text: String = title.chars().take(24).collect();
     if title.chars().count() > 24 {
         text.push('…');
@@ -831,13 +2225,20 @@ fn label(title: &str) -> String {
 /// Redraws the strip from the tab list. A handful of buttons; only on tab
 /// changes and title changes, never on a timer.
 pub fn rebuild(nav: &Nav) {
-    let (panel, tabs, active, fullscreen, scroll, reveal) = {
+    let (panel, tabs, active, fullscreen, scroll, reveal, dragging_tab_id) = {
         let mut state = nav.borrow_mut();
         let reveal = std::mem::take(&mut state.tab_reveal);
-        let tabs: Vec<(i32, String, Option<Image>)> = state
+        let tabs: Vec<(i32, String, Option<Image>, bool, String)> = state
             .tabs
             .iter()
-            .map(|t| (t.browser.identifier(), t.title.clone(), t.favicon.clone()))
+            .map(|t| {
+                let url = if t.pinned && t.favicon.is_none() {
+                    t.url()
+                } else {
+                    String::new()
+                };
+                (t.id, t.title.clone(), t.favicon.clone(), t.pinned, url)
+            })
             .collect();
         (
             state.tab_strip.clone(),
@@ -846,25 +2247,13 @@ pub fn rebuild(nav: &Nav) {
             state.fullscreen,
             state.tab_scroll,
             reveal,
+            state.dragging_tab_id,
         )
     };
     let Some(panel) = panel else { return };
     let strip = View::from(&panel);
     let window = strip.window();
-    let toolbar = window
-        .as_ref()
-        .and_then(|w| w.view_for_id(crate::NAVIGATION_TOOLBAR_ID));
-    // The toolbar view itself may be unpainted (its panels are); then the
-    // window's background shows behind it.
-    let base = [
-        toolbar.map(|t| t.background_color()),
-        window.as_ref().map(|w| View::from(w).background_color()),
-    ]
-    .into_iter()
-    .flatten()
-    .find(|c| c >> 24 == 0xff)
-    .unwrap_or(0xff20_2124);
-    let pal = theme::palette(base);
+    let pal = palette_for_window(window.as_ref());
     let outer = strip.parent_view();
     // CEF panels paint an opaque theme background; colour both levels.
     strip.set_background_color(pal.bg_strip);
@@ -890,47 +2279,79 @@ pub fn rebuild(nav: &Nav) {
     // DRAG_FREE stays empty right of the tabs: a place to grab the window
     // even when the tabs overflow.
     let available = width - 3 * CAPTION_SIZE.width - 16 - DRAG_FREE - NEW_TAB_W;
-    let active_index = tabs.iter().position(|(id, _, _)| Some(*id) == active);
-    let (first, shown, label_width, arrows) =
-        fit(tabs.len(), available, scroll, active_index, reveal);
-    nav.borrow_mut().tab_scroll = first;
-    let arrow = |icon: Icon, delta: i32, enabled: bool| {
+    let active_index = tabs.iter().position(|(id, _, _, _, _)| Some(*id) == active);
+    let pinned_count = tabs.iter().filter(|(_, _, _, pinned, _)| *pinned).count();
+    let normal_count = tabs.len() - pinned_count;
+    let fit_res = fit_strip(
+        pinned_count,
+        normal_count,
+        available,
+        scroll,
+        active_index,
+        reveal,
+    );
+    nav.borrow_mut().tab_scroll = if fit_res.pinned_shown < pinned_count {
+        fit_res.pinned_first + fit_res.normal_first
+    } else {
+        fit_res.normal_first
+    };
+
+    let arrow = |icon: Icon, delta: i32, enabled: bool| -> Option<View> {
         let mut delegate = ScrollButton::new(nav.clone(), delta);
-        if let Some(button) = label_button_create(Some(&mut delegate), Some(&CefString::from(""))) {
-            let name = CefString::from(if delta < 0 {
-                "Прокрутить вкладки влево"
-            } else {
-                "Прокрутить вкладки вправо"
-            });
-            button.set_tooltip_text(Some(&name));
-            button.set_accessible_name(Some(&name));
-            let size = Size {
-                width: ARROW_W,
-                height: TAB_HEIGHT,
-            };
-            button.set_minimum_size(Some(&size));
-            button.set_maximum_size(Some(&size));
-            button.set_horizontal_alignment(HorizontalAlignment::CENTER);
-            let mut view = View::from(&button);
-            panel.add_child_view(Some(&mut view));
-            view.set_background_color(pal.bg_strip);
-            button.set_focusable(0);
-            button.set_ink_drop_enabled(0);
-            toolbar_style::apply_with_palette(&button, icon, false, &pal);
-            button.set_enabled(enabled.into());
+        let button = label_button_create(Some(&mut delegate), Some(&CefString::from("")))?;
+        let name = CefString::from(if delta < 0 {
+            crate::i18n::t("Прокрутить вкладки влево", "Scroll tabs left")
+        } else {
+            crate::i18n::t("Прокрутить вкладки вправо", "Scroll tabs right")
+        });
+        button.set_tooltip_text(Some(&name));
+        button.set_accessible_name(Some(&name));
+        let size = Size {
+            width: ARROW_W,
+            height: INACTIVE_HEIGHT,
+        };
+        button.set_minimum_size(Some(&size));
+        button.set_maximum_size(Some(&size));
+        button.set_horizontal_alignment(HorizontalAlignment::CENTER);
+        let mut view = View::from(&button);
+        panel.add_child_view(Some(&mut view));
+        view.set_background_color(pal.bg_strip);
+        button.set_focusable(0);
+        button.set_ink_drop_enabled(0);
+        toolbar_style::apply_with_palette(&button, icon, false, &pal);
+        button.set_enabled(enabled.into());
+        Some(view)
+    };
+    let left_arrow_view = if fit_res.arrows {
+        arrow(
+            Icon::ScrollLeft,
+            -1,
+            fit_res.pinned_first > 0 || fit_res.normal_first > 0,
+        )
+    } else {
+        None
+    };
+
+    let mut slots = Vec::with_capacity(fit_res.pinned_shown + fit_res.normal_shown);
+
+    let add_gap = || {
+        if let Some(gap) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) {
+            let mut gap = View::from(&gap);
+            gap.set_size(Some(&Size {
+                width: GAP_W,
+                height: INACTIVE_HEIGHT,
+            }));
+            panel.add_child_view(Some(&mut gap));
+            gap.set_background_color(pal.bg_strip);
         }
     };
-    if arrows {
-        arrow(Icon::ScrollLeft, -1, first > 0);
-    }
-    let row_height = TAB_HEIGHT - 2;
-    for (id, title, favicon) in &tabs[first..first + shown] {
+
+    for (id, title, favicon, _, url) in
+        &tabs[fit_res.pinned_first..fit_res.pinned_first + fit_res.pinned_shown]
+    {
         let is_active = Some(*id) == active;
-        let background = if is_active {
-            pal.bg_toolbar
-        } else {
-            pal.bg_strip
-        };
+        let is_dragging = Some(*id) == dragging_tab_id;
+        let look = TabAppearance::for_tab(is_active, is_dragging, &pal);
         let Some(tab_panel) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) else {
             continue;
         };
@@ -940,15 +2361,124 @@ pub fn rebuild(nav: &Nav) {
             cross_axis_alignment: AxisAlignment::STRETCH,
             ..Default::default()
         }));
-        if let Some(bar) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) {
-            let mut bar_view = View::from(&bar);
-            bar_view.set_size(Some(&Size {
-                width: label_width + CLOSE_W,
-                height: 2,
-            }));
-            tab_panel.add_child_view(Some(&mut bar_view));
-            bar_view.set_background_color(if is_active { pal.accent } else { pal.bg_strip });
+        add_tab_edge(nav, &tab_panel, PINNED_W, look.top_height, look.top_color);
+        let text = if favicon.is_some() {
+            String::new()
+        } else {
+            pinned_monogram(title, Some(url.as_str()))
+        };
+        let mut delegate = TabButton::new(nav.clone(), *id, false);
+        let Some(button) =
+            label_button_create(Some(&mut delegate), Some(&CefString::from(text.as_str())))
+        else {
+            continue;
+        };
+        let full = CefString::from(if title.is_empty() {
+            blank_title()
+        } else {
+            title.as_str()
+        });
+        button.set_tooltip_text(Some(&full));
+        button.set_accessible_name(Some(&full));
+        button.set_font_list(Some(&CefString::from("Segoe UI, 12px")));
+        button.set_horizontal_alignment(HorizontalAlignment::CENTER);
+        button.set_insets(Some(&Insets::default()));
+        button.set_focusable(0);
+        button.set_ink_drop_enabled(0);
+        let size = Size {
+            width: PINNED_W,
+            height: look.row_height,
+        };
+        button.set_minimum_size(Some(&size));
+        button.set_maximum_size(Some(&size));
+        let mut view = View::from(&button);
+        tab_panel.add_child_view(Some(&mut view));
+        view.set_background_color(look.background);
+        button.set_text_color(
+            ButtonState::NORMAL,
+            if is_dragging {
+                pal.fg_disabled
+            } else if is_active {
+                pal.fg_primary
+            } else {
+                pal.fg_secondary
+            },
+        );
+        button.set_text_color(ButtonState::HOVERED, pal.fg_primary);
+        button.set_text_color(ButtonState::PRESSED, pal.fg_primary);
+        if let Some(mut icon) = favicon.clone() {
+            for state in [
+                ButtonState::NORMAL,
+                ButtonState::HOVERED,
+                ButtonState::PRESSED,
+            ] {
+                button.set_image(state, Some(&mut icon));
+            }
         }
+        if let Some(bottom_color) = look.bottom_border {
+            add_tab_edge(nav, &tab_panel, PINNED_W, 1, bottom_color);
+        }
+        let mut tab_view = View::from(&tab_panel);
+        panel.add_child_view(Some(&mut tab_view));
+        tab_view.set_background_color(look.background);
+        slots.push(TabSlot {
+            id: *id,
+            pinned: true,
+            tab_view,
+            close_view: None,
+        });
+        add_gap();
+    }
+
+    if fit_res.pinned_shown > 0
+        && fit_res.normal_shown > 0
+        && let Some(sep) = panel_create(Some(&mut StripPanel::new(nav.clone(), false)))
+    {
+        sep.set_to_box_layout(Some(&BoxLayoutSettings {
+            horizontal: 1,
+            inside_border_insets: Insets {
+                top: 8,
+                left: 3,
+                bottom: 8,
+                right: 4,
+            },
+            cross_axis_alignment: AxisAlignment::CENTER,
+            ..Default::default()
+        }));
+        if let Some(line) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) {
+            let mut line_view = View::from(&line);
+            line_view.set_size(Some(&Size {
+                width: 1,
+                height: 16,
+            }));
+            sep.add_child_view(Some(&mut line_view));
+            line_view.set_background_color(pal.border_subtle);
+        }
+        let mut sep_view = View::from(&sep);
+        sep_view.set_size(Some(&Size {
+            width: PINNED_SEP_W,
+            height: INACTIVE_HEIGHT,
+        }));
+        panel.add_child_view(Some(&mut sep_view));
+        sep_view.set_background_color(pal.bg_strip);
+    }
+
+    let normal_start = pinned_count + fit_res.normal_first;
+    for (id, title, favicon, _, _) in &tabs[normal_start..normal_start + fit_res.normal_shown] {
+        let is_active = Some(*id) == active;
+        let is_dragging = Some(*id) == dragging_tab_id;
+        let look = TabAppearance::for_tab(is_active, is_dragging, &pal);
+        let tab_width = fit_res.label_width + CLOSE_W;
+        let Some(tab_panel) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) else {
+            continue;
+        };
+        tab_panel.set_to_box_layout(Some(&BoxLayoutSettings {
+            horizontal: 0,
+            between_child_spacing: 0,
+            cross_axis_alignment: AxisAlignment::STRETCH,
+            ..Default::default()
+        }));
+        add_tab_edge(nav, &tab_panel, tab_width, look.top_height, look.top_color);
         let Some(row) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) else {
             continue;
         };
@@ -967,7 +2497,7 @@ pub fn rebuild(nav: &Nav) {
             continue;
         };
         let full = CefString::from(if title.is_empty() {
-            BLANK_TITLE
+            blank_title()
         } else {
             title.as_str()
         });
@@ -984,18 +2514,20 @@ pub fn rebuild(nav: &Nav) {
         button.set_focusable(0);
         button.set_ink_drop_enabled(0);
         let size = Size {
-            width: label_width,
-            height: row_height,
+            width: fit_res.label_width,
+            height: look.row_height,
         };
         button.set_minimum_size(Some(&size));
         button.set_maximum_size(Some(&size));
         let mut view = View::from(&button);
         // Adding applies the theme, which resets the background: set it after.
         row.add_child_view(Some(&mut view));
-        view.set_background_color(background);
+        view.set_background_color(look.background);
         button.set_text_color(
             ButtonState::NORMAL,
-            if is_active {
+            if is_dragging {
+                pal.fg_disabled
+            } else if is_active {
                 pal.fg_primary
             } else {
                 pal.fg_secondary
@@ -1012,16 +2544,17 @@ pub fn rebuild(nav: &Nav) {
                 button.set_image(state, Some(&mut icon));
             }
         }
+        let mut close_view = None;
         let mut close_delegate = TabButton::new(nav.clone(), *id, true);
         if let Some(close) =
             label_button_create(Some(&mut close_delegate), Some(&CefString::from("")))
         {
-            let name = CefString::from("Закрыть вкладку");
+            let name = CefString::from(crate::i18n::t("Закрыть вкладку", "Close tab"));
             close.set_tooltip_text(Some(&name));
             close.set_accessible_name(Some(&name));
             let size = Size {
                 width: CLOSE_W,
-                height: row_height,
+                height: look.row_height,
             };
             close.set_minimum_size(Some(&size));
             close.set_maximum_size(Some(&size));
@@ -1029,40 +2562,52 @@ pub fn rebuild(nav: &Nav) {
             close.set_ink_drop_enabled(0);
             let mut view = View::from(&close);
             row.add_child_view(Some(&mut view));
-            view.set_background_color(background);
+            view.set_background_color(look.background);
             toolbar_style::apply_with_palette(&close, Icon::CloseTab, false, &pal);
+            close_view = Some(view);
         }
         let mut row_view = View::from(&row);
         tab_panel.add_child_view(Some(&mut row_view));
-        row_view.set_background_color(background);
+        row_view.set_background_color(look.background);
+        if let Some(bottom_color) = look.bottom_border {
+            add_tab_edge(nav, &tab_panel, tab_width, 1, bottom_color);
+        }
         let mut tab_view = View::from(&tab_panel);
         panel.add_child_view(Some(&mut tab_view));
-        tab_view.set_background_color(background);
-
-        // A gap between tabs shows the darker strip.
-        if let Some(gap) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) {
-            let mut gap = View::from(&gap);
-            gap.set_size(Some(&Size {
-                width: GAP_W,
-                height: TAB_HEIGHT,
-            }));
-            panel.add_child_view(Some(&mut gap));
-            gap.set_background_color(pal.bg_strip);
-        }
+        tab_view.set_background_color(look.background);
+        slots.push(TabSlot {
+            id: *id,
+            pinned: false,
+            tab_view,
+            close_view,
+        });
+        add_gap();
     }
-    if arrows {
-        arrow(Icon::ScrollRight, 1, first + shown < tabs.len());
+    let right_arrow_view = if fit_res.arrows {
+        arrow(
+            Icon::ScrollRight,
+            1,
+            fit_res.pinned_first + fit_res.pinned_shown < pinned_count
+                || fit_res.normal_first + fit_res.normal_shown < normal_count,
+        )
+    } else {
+        None
+    };
+    {
+        let mut state = nav.borrow_mut();
+        state.tab_slots = slots;
+        state.tab_strip_arrows = (left_arrow_view, right_arrow_view);
     }
     let mut new_tab_delegate = NewTabButton::new(nav.clone());
     if let Some(new_tab) =
         label_button_create(Some(&mut new_tab_delegate), Some(&CefString::from("")))
     {
-        let name = CefString::from("Новая вкладка (Ctrl+T)");
+        let name = CefString::from(crate::i18n::t("Новая вкладка (Ctrl+T)", "New tab (Ctrl+T)"));
         new_tab.set_tooltip_text(Some(&name));
         new_tab.set_accessible_name(Some(&name));
         let size = Size {
             width: NEW_TAB_W,
-            height: TAB_HEIGHT,
+            height: INACTIVE_HEIGHT,
         };
         new_tab.set_minimum_size(Some(&size));
         new_tab.set_maximum_size(Some(&size));
@@ -1078,47 +2623,129 @@ pub fn rebuild(nav: &Nav) {
     if let Some(outer) = &outer {
         outer.set_visible((!fullscreen).into());
     }
+    panel.layout();
     if let Some(window) = window {
         window.layout();
     }
     update_drag(nav);
 }
 
+pub(crate) fn snapshot_session_locked(state: &crate::Navigation) -> crate::startup::Session {
+    let active_id = state.browser.as_ref().map(|b| b.identifier());
+    let mut active = 0usize;
+    let mut tabs = Vec::new();
+    for tab in &state.tabs {
+        let url = tab.url();
+        if !crate::startup::is_restorable_url(&url) {
+            continue;
+        }
+        if Some(tab.id) == active_id {
+            active = tabs.len();
+        }
+        tabs.push(crate::startup::SavedTab {
+            url,
+            title: crate::startup::sanitize_title(&tab.title),
+            pinned: tab.pinned,
+        });
+    }
+    crate::startup::Session { active, tabs }
+}
+
 /// Smoke-only: presses a strip button through its delegate, as a click does.
-/// `activate:N` / `close:N` address the N-th tab; `list` reports the strip.
+/// `activate:N`, `close:N`, `pin:N`, `unpin:N`, `toggle_pin:N`, `move:FROM:TO`,
+/// `ctx:INDEX:CMD`, `ctx_menu:INDEX`, `close_window`, `list`.
 pub fn probe(nav: &Nav, command: &str) {
-    let (action, index) = command.split_once(':').unwrap_or((command, "0"));
-    let index: usize = index.parse().unwrap_or(0);
-    let (id, strip) = {
+    let (action, rest) = command.split_once(':').unwrap_or((command, "0"));
+    let (index, arg) = match rest.split_once(':') {
+        Some((a, b)) => (
+            a.parse::<usize>().unwrap_or(0),
+            b.parse::<i32>().unwrap_or(0),
+        ),
+        None => (rest.parse::<usize>().unwrap_or(0), 0),
+    };
+    let id = nav.borrow().tabs.get(index).map(|t| t.id);
+    match (action, id) {
+        ("activate", Some(id)) => TabButton::new(nav.clone(), id, false).on_button_pressed(None),
+        ("close", Some(id)) => TabButton::new(nav.clone(), id, true).on_button_pressed(None),
+        ("new", _) => NewTabButton::new(nav.clone()).on_button_pressed(None),
+        ("pin", Some(id)) => set_pinned(nav, id, true),
+        ("unpin", Some(id)) => set_pinned(nav, id, false),
+        ("toggle_pin", Some(id)) => toggle_pinned(nav, id),
+        ("move", Some(id)) => {
+            move_tab(nav, id, arg.max(0) as usize);
+        }
+        ("ctx", Some(id)) => execute_context_command(nav, id, arg),
+        ("ctx_menu", Some(id)) => {
+            if let Some(model) = build_context_menu(nav, id) {
+                let mut items = Vec::new();
+                for i in 0..model.count() {
+                    if model.type_at(i) == MenuItemType::SEPARATOR {
+                        continue;
+                    }
+                    let cmd = model.command_id_at(i);
+                    let enabled = model.is_enabled_at(i) != 0;
+                    let label = CefString::from(&model.label_at(i)).to_string();
+                    items.push(format!("{cmd}:{enabled}:{label}"));
+                }
+                smoke_event(&format!(
+                    "tabs_ctx_menu; id={id}; items={}",
+                    items.join("|")
+                ));
+            }
+        }
+        ("close_window", _) => {
+            let mut task = TabAction::new(nav.clone(), 11, 0);
+            post_task(ThreadId::UI, Some(&mut task));
+        }
+        _ => {}
+    }
+    let strip = {
         let state = nav.borrow();
         let active = state
             .browser
             .as_ref()
-            .and_then(|b| state.tabs.iter().position(|t| same(&t.browser, b)));
-        (
-            state.tabs.get(index).map(|t| t.browser.identifier()),
-            format!(
-                "count={}; active={active:?}; strip_visible={}",
-                state.tabs.len(),
-                state
-                    .tab_strip
-                    .as_ref()
-                    .and_then(|p| View::from(p).parent_view())
-                    .is_some_and(|v| v.is_visible() != 0)
-            ),
+            .and_then(|b| state.tabs.iter().position(|t| t.matches_browser(b)));
+        let live = state
+            .tabs
+            .iter()
+            .filter(|t| matches!(t.kind, TabKind::Live(_)))
+            .count();
+        let deferred = state.tabs.len() - live;
+        let pinned = state.tabs.iter().filter(|t| t.pinned).count();
+        let order: Vec<String> = state
+            .tabs
+            .iter()
+            .map(|t| {
+                let kind = if t.pinned { "P" } else { "N" };
+                let u = t.url();
+                let short = if u.is_empty() {
+                    "about:blank"
+                } else {
+                    u.as_str()
+                };
+                format!("{kind}:{short}")
+            })
+            .collect();
+        format!(
+            "count={}; active={active:?}; strip_visible={}; live={live}; deferred={deferred}; pinned={pinned}; order={}",
+            state.tabs.len(),
+            state
+                .tab_strip
+                .as_ref()
+                .and_then(|p| View::from(p).parent_view())
+                .is_some_and(|v| v.is_visible() != 0),
+            order.join(",")
         )
     };
-    match (action, id) {
-        ("activate", Some(id)) => TabButton::new(nav.clone(), id, false).on_button_pressed(None),
-        ("close", Some(id)) => TabButton::new(nav.clone(), id, true).on_button_pressed(None),
-        _ => {}
-    }
     smoke_event(&format!("tabs_probe; {command}; {strip}"));
 }
 
 #[cfg(test)]
 mod fit_tests {
-    use super::fit;
+    use super::{
+        StripFit, clamp_group_target, compute_drop_slot, compute_insert_index,
+        compute_pin_destination, fit, fit_strip, pinned_monogram,
+    };
 
     #[test]
     fn few_tabs_keep_full_width() {
@@ -1146,6 +2773,77 @@ mod fit_tests {
     }
 
     #[test]
+    fn fit_strip_handles_pinned_and_normal_groups() {
+        assert_eq!(
+            fit_strip(2, 2, 1000, 0, Some(0), false),
+            StripFit {
+                pinned_first: 0,
+                pinned_shown: 2,
+                normal_first: 0,
+                normal_shown: 2,
+                label_width: 220,
+                arrows: false,
+            }
+        );
+        // Overflow: 2 pinned (80 DIP) + sep (8) + arrows (48) = 136 -> 464 DIP for normal (5 tabs of 84).
+        let over = fit_strip(2, 10, 600, 0, Some(8), true);
+        assert!(over.arrows);
+        assert_eq!(over.pinned_shown, 2);
+        assert_eq!(over.normal_shown, 5);
+        assert!(over.normal_first <= 6 && 6 < over.normal_first + over.normal_shown);
+        // Pinned-only overflow.
+        let pinned_only = fit_strip(10, 0, 200, 0, Some(7), true);
+        assert!(pinned_only.arrows);
+        assert_eq!(pinned_only.normal_shown, 0);
+        assert_eq!(pinned_only.pinned_shown, 3);
+        assert!(
+            pinned_only.pinned_first <= 7
+                && 7 < pinned_only.pinned_first + pinned_only.pinned_shown
+        );
+    }
+
+    #[test]
+    fn pinned_monogram_falls_back_cleanly() {
+        assert_eq!(pinned_monogram("  example page", None), "E");
+        assert_eq!(pinned_monogram("пример", None), "П");
+        assert_eq!(pinned_monogram("", Some("https://rust-lang.org/")), "R");
+        assert_eq!(pinned_monogram("   ", None), "Н");
+    }
+
+    #[test]
+    fn pin_destination_and_group_clamping_respect_boundary() {
+        let flags = [true, true, false, false, false];
+        assert_eq!(compute_pin_destination(&flags, 3, true), 2);
+        assert_eq!(compute_pin_destination(&flags, 0, false), 1);
+        assert_eq!(compute_pin_destination(&flags, 1, false), 1);
+        assert_eq!(clamp_group_target(&flags, 0, 4), 1);
+        assert_eq!(clamp_group_target(&flags, 1, 0), 0);
+        assert_eq!(clamp_group_target(&flags, 3, 0), 2);
+        assert_eq!(clamp_group_target(&flags, 3, 99), 4);
+    }
+
+    #[test]
+    fn drop_slot_uses_dragged_center_with_hysteresis() {
+        let slots = [(8, 244), (256, 244), (504, 244)];
+        // Grabbed near left edge, moved right by 130px: dragged center is 260 (< 256+6=262) -> stay 0.
+        assert_eq!(compute_drop_slot(&slots, 0, 260), 0);
+        // Dragged center crosses 262 -> swaps to 1.
+        assert_eq!(compute_drop_slot(&slots, 0, 262), 1);
+        // After swap cur=1 at same center 262 (> 8+244-6=246) -> no oscillation.
+        assert_eq!(compute_drop_slot(&slots, 1, 262), 1);
+        // Dragged back left to center 246 -> swaps back to 0.
+        assert_eq!(compute_drop_slot(&slots, 1, 246), 0);
+        // Multi-tab jump across slot 2.
+        assert_eq!(compute_drop_slot(&slots, 0, 520), 2);
+        // Pinned narrow tabs (36px, hyst=3).
+        let pinned = [(8, 36), (48, 36)];
+        assert_eq!(compute_drop_slot(&pinned, 0, 50), 0);
+        assert_eq!(compute_drop_slot(&pinned, 0, 51), 1);
+        assert_eq!(compute_drop_slot(&pinned, 1, 51), 1);
+        assert_eq!(compute_drop_slot(&pinned, 1, 41), 0);
+    }
+
+    #[test]
     fn bilinear_scaler_handles_identity_downsample_and_guards() {
         let empty: [u8; 0] = [];
         assert!(super::scale_rgba_bilinear(&empty, 0, 0, 16, 16).is_empty());
@@ -1159,5 +2857,17 @@ mod fit_tests {
         );
         let down = super::scale_rgba_bilinear(&two_by_two, 2, 2, 1, 1);
         assert_eq!(down, vec![100, 100, 0, 255]);
+    }
+
+    #[test]
+    fn new_tab_insert_index_handles_end_after_active_and_pinned() {
+        let flags = [true, true, false, false, false];
+        assert_eq!(compute_insert_index(&flags, None), 5);
+        assert_eq!(compute_insert_index(&flags, Some(2)), 3);
+        assert_eq!(compute_insert_index(&flags, Some(4)), 5);
+        assert_eq!(compute_insert_index(&flags, Some(0)), 2);
+        assert_eq!(compute_insert_index(&flags, Some(1)), 2);
+        assert_eq!(compute_insert_index(&[], None), 0);
+        assert_eq!(compute_insert_index(&[], Some(0)), 0);
     }
 }

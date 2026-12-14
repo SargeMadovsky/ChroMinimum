@@ -1,0 +1,156 @@
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
+index eadbf72..bc9ff2d 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
+@@ -12,7 +12,8 @@
+ #searchStatus:empty,
+ #defaultBrowserStatus:empty,
+ #uiLocaleStatus:empty,
+-#newTabPositionStatus:empty {
++#newTabPositionStatus:empty,
++#shellResetStatus:empty {
+   display: none;
+ }
+ 
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+index 5330882..247e18a 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+@@ -250,6 +250,44 @@ export function getHtml(this: SettingsChrominimumPageElement) {
+   </div>
+   <div class="cr-row" id="newTabPositionStatus" role="status">${this.newTabPositionStatus_}</div>
+ </settings-section>
++
++<settings-section id="shellResetSection"
++    page-title="${this.tr_('Сброс настроек оболочки', 'Reset shell settings')}">
++  <div class="cr-row first">
++    <div class="flex cr-padded-text">
++      <div>${this.tr_(
++          'Восстановить настройки оболочки ChroMinimum по умолчанию',
++          'Restore ChroMinimum shell settings to defaults')}</div>
++      <div class="secondary">${this.tr_(
++          'Сбрасывает запуск, сохранённую сессию, поисковые системы и алиасы, выбор языка, порядок открытия новых вкладок, размер окна и ускорение старта. Профиль Chromium (cookies, история, закладки, пароли и расширения) сохраняется.',
++          'Resets startup mode, saved session, search engines and aliases, UI language choice, new tab position, window size, and launch prewarm. Your Chromium profile (cookies, history, bookmarks, passwords, and extensions) stays intact.')}</div>
++    </div>
++    <cr-button id="shellResetOpen" ?disabled="${this.busy_}"
++        @click="${this.onShellResetOpenClick_}">${this.tr_(
++            'Сбросить…', 'Reset…')}</cr-button>
++  </div>
++  <div class="cr-row" id="shellResetStatus" role="status">${this.shellResetStatus_}</div>
++</settings-section>
++
++<cr-dialog id="shellResetDialog"
++    close-text="${this.tr_('Закрыть', 'Close')}" ignore-enter-key>
++  <div slot="title">${this.tr_(
++      'Сбросить настройки оболочки ChroMinimum?',
++      'Reset ChroMinimum shell settings?')}</div>
++  <div slot="body">${this.tr_(
++      'Будут удалены параметры запуска и сохранённая сессия, пользовательские поисковики, выбранный язык, порядок новых вкладок, размер окна и ускорение первого запуска. Ваши cookies, история, закладки, пароли и расширения останутся нетронутыми.',
++      'This removes startup preferences and the saved session, custom search engines, language choice, new tab position, window size, and first-launch prewarm. Your cookies, history, bookmarks, passwords, and extensions will stay untouched.')}</div>
++  <div slot="button-container">
++    <cr-button id="shellResetCancel" class="cancel-button" autofocus
++        ?disabled="${this.busy_}"
++        @click="${this.onShellResetCancelClick_}">${this.tr_(
++            'Отмена', 'Cancel')}</cr-button>
++    <cr-button id="shellResetConfirm" class="action-button"
++        ?disabled="${this.busy_}"
++        @click="${this.onShellResetConfirmClick_}">${this.tr_(
++            'Сбросить настройки', 'Reset settings')}</cr-button>
++  </div>
++</cr-dialog>
+ <!--_html_template_end_-->`;
+   // clang-format on
+ }
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+index a1e3bab..5f43458 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+@@ -4,11 +4,13 @@
+ 
+ import '../settings_page/settings_section.js';
+ import 'chrome://resources/cr_elements/cr_button/cr_button.js';
++import 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
+ import 'chrome://resources/cr_elements/cr_input/cr_input.js';
+ import 'chrome://resources/cr_elements/cr_radio_button/cr_radio_button.js';
+ import 'chrome://resources/cr_elements/cr_radio_group/cr_radio_group.js';
+ import 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
+ 
++import type {CrDialogElement} from 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
+ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ 
+ import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
+@@ -89,6 +91,7 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+       defaultBrowserStatus_: {type: String},
+       uiLocaleStatus_: {type: String},
+       newTabPositionStatus_: {type: String},
++      shellResetStatus_: {type: String},
+       busy_: {type: Boolean},
+     };
+   }
+@@ -126,6 +129,7 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+   protected accessor defaultBrowserStatus_: string = '';
+   protected accessor uiLocaleStatus_: string = '';
+   protected accessor newTabPositionStatus_: string = '';
++  protected accessor shellResetStatus_: string = '';
+   protected accessor busy_: boolean = false;
+   private onState_ = () => this.refresh_();
+   private onWindowFocus_ = () => this.refresh_();
+@@ -452,6 +456,58 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     this.busy_ = false;
+   }
+ 
++  private getShellResetDialog_(): CrDialogElement|null {
++    return this.shadowRoot.querySelector<CrDialogElement>('#shellResetDialog');
++  }
++
++  protected onShellResetOpenClick_() {
++    if (this.busy_) {
++      return;
++    }
++    const dialog = this.getShellResetDialog_();
++    if (dialog && !dialog.open) {
++      dialog.showModal();
++    }
++  }
++
++  protected onShellResetCancelClick_() {
++    const dialog = this.getShellResetDialog_();
++    if (dialog?.open) {
++      dialog.close();
++    }
++  }
++
++  protected async onShellResetConfirmClick_() {
++    if (this.busy_) {
++      return;
++    }
++    this.busy_ = true;
++    try {
++      this.state_ = await call('shell-reset');
++      this.newUrl_ = '';
++      this.searchName_ = '';
++      this.searchKeyword_ = '';
++      this.searchUrl_ = '';
++      this.status_ = '';
++      this.startupStatus_ = '';
++      this.searchStatus_ = '';
++      this.defaultBrowserStatus_ = '';
++      this.uiLocaleStatus_ = '';
++      this.newTabPositionStatus_ = '';
++      this.shellResetStatus_ = this.tr_(
++          'Настройки оболочки ChroMinimum сброшены.',
++          'ChroMinimum shell settings have been reset.');
++      this.onShellResetCancelClick_();
++    } catch {
++      this.shellResetStatus_ = this.tr_(
++          'Не удалось сбросить настройки оболочки.',
++          'Failed to reset shell settings.');
++      this.onShellResetCancelClick_();
++      this.refresh_();
++    }
++    this.busy_ = false;
++  }
++
+   // Shell settings are not part of the engine's settings search.
+   searchContents(query: string) {
+     return Promise.resolve({

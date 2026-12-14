@@ -41,19 +41,67 @@ pub fn file_url(path: &Path) -> Result<String> {
     Ok(url)
 }
 
-pub fn browser_args(args: &[String]) -> Result<Vec<String>> {
-    let Some(index) = args.iter().position(|arg| arg == "--open") else {
-        return Ok(args.to_vec());
+pub fn web_url(raw: &str) -> Result<String> {
+    if raw.chars().any(|c| c.is_ascii_control()) {
+        return Err("Invalid URL".into());
+    }
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > 4096 || trimmed.chars().any(char::is_whitespace) {
+        return Err("Invalid URL".into());
+    }
+    let after_scheme = if trimmed
+        .get(..8)
+        .is_some_and(|p| p.eq_ignore_ascii_case("https://"))
+    {
+        &trimmed[8..]
+    } else if trimmed
+        .get(..7)
+        .is_some_and(|p| p.eq_ignore_ascii_case("http://"))
+    {
+        &trimmed[7..]
+    } else {
+        return Err("Only http:// and https:// URLs are allowed".into());
     };
-    if args.iter().filter(|arg| arg.as_str() == "--open").count() != 1
+    let host = after_scheme
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or_default();
+    if host.is_empty() {
+        return Err("URL host is missing".into());
+    }
+    Ok(trimmed.to_owned())
+}
+
+pub fn browser_args(args: &[String]) -> Result<Vec<String>> {
+    let open_count = args.iter().filter(|arg| arg.as_str() == "--open").count();
+    let open_url_count = args
+        .iter()
+        .filter(|arg| arg.as_str() == "--open-url")
+        .count();
+    if open_count + open_url_count == 0 {
+        return Ok(args.to_vec());
+    }
+    if open_count + open_url_count != 1
         || args
             .iter()
             .any(|arg| arg == "--url" || arg.starts_with("--url="))
     {
-        return Err("Pass one file target without --url".into());
+        return Err("Pass one target without --url".into());
     }
-    let path = args.get(index + 1).ok_or("File target missing")?;
-    let url = file_url(Path::new(path))?;
+    if let Some(index) = args.iter().position(|arg| arg == "--open") {
+        let path = args.get(index + 1).ok_or("File target missing")?;
+        let url = file_url(Path::new(path))?;
+        let mut result = args[..index].to_vec();
+        result.push(format!("--url={url}"));
+        result.extend_from_slice(&args[index + 2..]);
+        return Ok(result);
+    }
+    let index = args
+        .iter()
+        .position(|arg| arg == "--open-url")
+        .expect("checked count");
+    let raw_url = args.get(index + 1).ok_or("URL target missing")?;
+    let url = web_url(raw_url)?;
     let mut result = args[..index].to_vec();
     result.push(format!("--url={url}"));
     result.extend_from_slice(&args[index + 2..]);
@@ -93,5 +141,53 @@ mod tests {
         std::fs::remove_file(file).unwrap();
         std::fs::remove_file(bad).unwrap();
         std::fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn open_url_allows_only_http_and_https_targets() {
+        let args = browser_args(&[
+            "--smoke-test".into(),
+            "--open-url".into(),
+            "https://example.com/path?a=1#frag".into(),
+        ])
+        .unwrap();
+        assert_eq!(
+            args,
+            vec!["--smoke-test", "--url=https://example.com/path?a=1#frag"]
+        );
+        assert_eq!(
+            web_url("HTTP://localhost:8080/ok").unwrap(),
+            "HTTP://localhost:8080/ok"
+        );
+        for bad in [
+            "",
+            "file:///C:/x.html",
+            "javascript:alert(1)",
+            "chrome://settings",
+            "--smoke-test",
+            "https:///missing-host",
+            "https://example.com/a b",
+            "https://example.com/\n",
+        ] {
+            assert!(web_url(bad).is_err(), "{bad}");
+        }
+        assert!(browser_args(&["--open-url".into()]).is_err());
+        assert!(
+            browser_args(&[
+                "--open".into(),
+                "a.html".into(),
+                "--open-url".into(),
+                "https://example.com".into()
+            ])
+            .is_err()
+        );
+        assert!(
+            browser_args(&[
+                "--open-url".into(),
+                "https://example.com".into(),
+                "--url=about:blank".into()
+            ])
+            .is_err()
+        );
     }
 }

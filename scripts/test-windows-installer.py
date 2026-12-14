@@ -30,8 +30,11 @@ def read_values(path):
 
 
 def defaults():
-    return {ext: read_values(fr'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{ext}\UserChoice')
-            for ext in ('.html', '.htm', '.pdf')}
+    snapshot = {ext: read_values(fr'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{ext}\UserChoice')
+                for ext in ('.html', '.htm', '.pdf')}
+    for scheme in ('http', 'https'):
+        snapshot[scheme] = read_values(fr'Software\Microsoft\Windows\Shell\Associations\UrlAssociations\{scheme}\UserChoice')
+    return snapshot
 
 
 def application_registration():
@@ -99,8 +102,13 @@ def run_browser(command, target, work, local_appdata, locale, relaunch=None, req
     if relaunch:
         lines = evidence.splitlines()
         assert 'app_relaunch_received' in lines
-        assert lines.count('browser_created') == 2
-        assert lines.count('toolbar_created') == 2
+        if 'app_relaunch_tab' in lines:
+            assert lines.count('browser_created') == 1
+            assert lines.count('toolbar_created') == 1
+            assert any(line.startswith('tab_created; background=false;') for line in lines)
+        else:
+            assert lines.count('browser_created') == 2
+            assert lines.count('toolbar_created') == 2
         assert sum(line.startswith('main_frame_loaded;') for line in lines) >= 2
         assert f'main_frame_url={relaunch.resolve().as_uri()}' in lines, 'Second window did not load the requested document'
     assert 'FATAL:' not in (data / 'cef.log').read_text(encoding='utf-8', errors='replace')
@@ -122,8 +130,9 @@ def main():
         assert a.previous_installer.name in {
             'ChroMinimum-0.0.1-alpha.8-test-setup-x64.exe',
             'ChroMinimum-0.0.1-alpha.9-test-setup-x64.exe',
+            'ChroMinimum-0.0.1-alpha.10-test-setup-x64.exe',
         }
-    assert a.installer.name == 'ChroMinimum-0.0.1-alpha.10-test-setup-x64.exe', 'Only the current TestInstall build is accepted'
+    assert a.installer.name == 'ChroMinimum-0.0.1-alpha.11-test-setup-x64.exe', 'Only the current TestInstall build is accepted'
     assert read_values(fr'Software\{KEY}\Capabilities') is None, 'Existing test registration must not be overwritten'
     assert read_values(fr'Software\Classes\{KEY}.HTML') is None
     assert read_values(r'Software\Classes\Applications\chrominimum-installer-test.exe') is None
@@ -151,12 +160,15 @@ def main():
         work = output / locale
         work.mkdir()
         app = work / 'Installed Browser'
-        previous_dll = None
+        previous_runtime = None
         if locale == 'en-US' and a.previous_installer:
             subprocess.run([str(a.previous_installer.resolve()), '/VERYSILENT', '/SUPPRESSMSGBOXES',
                 '/NORESTART', '/SP-', f'/DIR={app}', '/TYPE=custom', '/COMPONENTS=core,english',
                 f'/LOG={work / "alpha7-install.log"}'], check=True, timeout=180)
-            previous_dll = hashlib.sha256((app / 'core/seed/libcef.dll').read_bytes()).hexdigest()
+            previous_runtime = (
+                hashlib.sha256((app / 'core/seed/libcef.dll').read_bytes()).hexdigest(),
+                hashlib.sha256((app / 'core/seed/chrominimum.dll').read_bytes()).hexdigest(),
+            )
             (app / 'upgrade-sentinel.txt').write_text('preserve alpha7 test data')
         elif locale == 'en-US':
             legacy = app / 'core/v1'
@@ -185,8 +197,12 @@ def main():
             assert len(migrated['seed_policy_sha256']) == 64
             assert json.loads((app / 'core/seed/installer-seed.json').read_text())['media_codecs'] is True
             assert migrated['media_codecs_required'] is True
-            if previous_dll:
-                assert hashlib.sha256((app / 'core/seed/libcef.dll').read_bytes()).hexdigest() != previous_dll
+            if previous_runtime:
+                current_runtime = (
+                    hashlib.sha256((app / 'core/seed/libcef.dll').read_bytes()).hexdigest(),
+                    hashlib.sha256((app / 'core/seed/chrominimum.dll').read_bytes()).hexdigest(),
+                )
+                assert current_runtime != previous_runtime
                 assert (app / 'upgrade-sentinel.txt').read_text() == 'preserve alpha7 test data'
             elif locale == 'en-US':
                 assert (legacy / 'chrominimum.dll').read_bytes() == b'legacy adapter sentinel'
@@ -211,6 +227,11 @@ def main():
                 with winreg.OpenKey(winreg.HKEY_CURRENT_USER, fr'Software\Classes\{KEY}.{kind}\shell\open\command') as key:
                     commands[kind] = winreg.QueryValueEx(key, '')[0]
                 assert commands[kind] == f'"{app}\\{LAUNCHER}" --open "%1"'
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, fr'Software\{KEY}\Capabilities\URLAssociations') as key:
+                for scheme in ('http', 'https'):
+                    assert winreg.QueryValueEx(key, scheme)[0] == f'{KEY}.URL'
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, fr'Software\Classes\{KEY}.URL\shell\open\command') as key:
+                assert winreg.QueryValueEx(key, '')[0] == f'"{app}\\{LAUNCHER}" --open-url "%1"'
             local = work / 'Test LocalAppData'
             # Keep the Unicode fixture spelling independent of shell encoding.
             stem = '\u0422\u0435\u0441\u0442 #100% --file'
@@ -239,7 +260,7 @@ def main():
             sentinel.write_text('preserve', encoding='utf-8')
             results[locale] = dict(installed=True, locale_paks=packs, registered_commands=True,
                                    installer_seed_migration=migrated,
-                                   alpha7_upgrade_checked=bool(previous_dll),
+                                   alpha7_upgrade_checked=bool(previous_runtime),
                                    legacy_core_preserved=locale == 'en-US' and not a.previous_installer,
                                    installed_media_checked=bool(a.media_fixtures),
                                    payload_hashes_checked=bool(a.payload_inspection),
@@ -259,6 +280,7 @@ def main():
         assert not (app / 'installation.json').exists()
         assert read_values(fr'Software\Classes\{KEY}.HTML') is None
         assert read_values(fr'Software\Classes\{KEY}.PDF') is None
+        assert read_values(fr'Software\Classes\{KEY}.URL') is None
         assert read_values(r'Software\Classes\Applications\chrominimum-installer-test.exe') is None
         assert read_values(fr'Software\{KEY}\Capabilities') is None
         assert not any(v[0] == KEY for v in read_values(r'Software\RegisteredApplications') or [])

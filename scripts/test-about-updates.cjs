@@ -1,0 +1,255 @@
+// End-to-end test for on-demand release check in the About window (D065):
+// zero network traffic before About opens, prerelease/stable detection while
+// ignoring drafts, up-to-date status, failure handling, and clean close.
+// Usage: node scripts/test-about-updates.cjs <exe> <new-output-dir>
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const http = require('node:http');
+const assert = require('node:assert/strict');
+const {spawn} = require('node:child_process');
+const {observeChild, requireRunning, waitForExit} = require('./diagnose-media.cjs');
+
+const delay = ms => new Promise(r => setTimeout(r, ms));
+const UNSAFE_PORTS = new Set([1719, 1720, 1723, 2049, 3659, 4045, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080]);
+const transient = /Inspected target navigated or closed|Execution context was destroyed|Cannot find context/;
+
+async function listenSafe(handler) {
+  for (let i = 0; i < 10; i++) {
+    const server = http.createServer(handler);
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const port = server.address().port;
+    if (!UNSAFE_PORTS.has(port)) return server;
+    await new Promise(r => server.close(r));
+  }
+  throw Error('could not acquire safe ephemeral port');
+}
+
+async function connect(url) {
+  const socket = new WebSocket(url);
+  await new Promise((r, j) => { socket.onopen = r; socket.onerror = j; });
+  let serial = 0;
+  const pending = new Map();
+  socket.onmessage = e => {
+    const m = JSON.parse(e.data);
+    const p = pending.get(m.id);
+    if (p) {
+      pending.delete(m.id);
+      m.error ? p.reject(Error(JSON.stringify(m.error))) : p.resolve(m.result);
+    }
+  };
+  const call = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++serial;
+    const t = setTimeout(() => { pending.delete(id); reject(Error(`timeout ${method}`)); }, 15000);
+    pending.set(id, {
+      resolve: v => { clearTimeout(t); resolve(v); },
+      reject: e => { clearTimeout(t); reject(e); },
+    });
+    socket.send(JSON.stringify({id, method, params}));
+  });
+  const evaluate = async expression => {
+    for (let i = 0; ; i++) {
+      try {
+        const r = await call('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true});
+        if (r.exceptionDetails) {
+          throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+        }
+        return r.result.value;
+      } catch (err) {
+        if (!transient.test(err.message) || i > 40) throw err;
+        await delay(100);
+      }
+    }
+  };
+  return {call, evaluate, close: () => socket.close()};
+}
+
+async function launch(exe, data, output, name, pageUrl, apiUrl) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('CHROMINIMUM_')));
+  env.CHROMINIMUM_DATA_DIR = data;
+  const portFile = path.join(data, 'profile-smoke', 'DevToolsActivePort');
+  if (fs.existsSync(portFile)) fs.unlinkSync(portFile);
+  const smokePath = path.join(data, 'smoke.log');
+  const logStart = fs.existsSync(smokePath) ? fs.readFileSync(smokePath, 'utf8').length : 0;
+
+  const child = spawn(
+    exe,
+    ['--smoke-test', '--test-cdp', '--test-tabs', '--test-menu', `--url=${pageUrl}`, `--test-release-api=${apiUrl}`],
+    {env, stdio: 'ignore'}
+  );
+  const state = observeChild(child);
+  const sockets = [];
+  const log = () => fs.existsSync(smokePath) ? fs.readFileSync(smokePath, 'utf8').slice(logStart).split(/\r?\n/) : [];
+  const count = prefix => log().filter(l => l.startsWith(prefix)).length;
+  const last = prefix => log().filter(l => l.startsWith(prefix)).at(-1);
+
+  for (let i = 0; !fs.existsSync(portFile) && i < 1200; i++) {
+    requireRunning(state);
+    await delay(100);
+  }
+  const port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
+  const pages = async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter(p => p.type === 'page');
+  const until = async (what, test, ms = 20000) => {
+    for (let t = 0; t < ms; t += 100) {
+      requireRunning(state);
+      const v = await test().catch(() => false);
+      if (v) return v;
+      await delay(100);
+    }
+    throw Error(`${name}: timed out: ${what}`);
+  };
+  const open = async targetUrl => {
+    const target = await until(`page ${targetUrl}`, async () => (await pages()).find(p => p.url === targetUrl || p.url.startsWith(targetUrl)));
+    const s = await connect(target.webSocketDebuggerUrl);
+    sockets.push(s);
+    return s;
+  };
+  let seq = 0;
+  const openAbout = async page => {
+    const before = count('about_window_opened');
+    await page.evaluate(`document.title=${JSON.stringify(`ChroMinimum test menu run:2#${++seq}`)}`);
+    await until('about_window_opened', async () => count('about_window_opened') > before, 5000);
+  };
+  const cleanup = () => {
+    for (const s of sockets) { try { s.close(); } catch {} }
+    if (!state.finished) { try { child.kill(); } catch {} }
+    state.detach();
+    fs.writeFileSync(path.join(output, `smoke-${name}.log`), log().join('\n') + '\n');
+  };
+  const finish = async page => {
+    try {
+      await page.evaluate(`document.title=${JSON.stringify(`ChroMinimum test tabs close_window#${++seq}`)}`);
+      assert.equal(await waitForExit(state, 20000), 0);
+      assert(log().includes('shutdown_complete'), `${name}: missing shutdown_complete`);
+    } finally {
+      cleanup();
+    }
+  };
+  return {until, open, openAbout, count, last, finish, cleanup};
+}
+
+async function main() {
+  const [exe, output] = process.argv.slice(2).map(p => path.resolve(p));
+  assert(exe && output, 'Usage: <exe> <new-output-dir>');
+  fs.mkdirSync(output);
+
+  let mode = 'available';
+  let releaseRequests = 0;
+  const server = await listenSafe((req, res) => {
+    if (req.url === '/releases') {
+      releaseRequests++;
+      if (mode === 'error') {
+        res.writeHead(500, {'Content-Type': 'text/plain'});
+        res.end('server error');
+        return;
+      }
+      res.writeHead(200, {'Content-Type': 'application/json; charset=utf-8'});
+      if (mode === 'available') {
+        res.end(JSON.stringify([
+          {
+            tag_name: 'v99.0.0',
+            draft: true,
+            html_url: 'https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v99.0.0',
+            author: {html_url: 'https://github.com/other'},
+          },
+          {
+            tag_name: 'v9.9.9-beta.1',
+            draft: false,
+            prerelease: true,
+            html_url: 'https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v9.9.9-beta.1',
+          },
+        ]));
+      } else {
+        res.end(JSON.stringify([
+          {
+            tag_name: 'v0.0.1-alpha.11',
+            draft: false,
+            html_url: 'https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.11',
+          },
+        ]));
+      }
+      return;
+    }
+    res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
+    res.end('<!doctype html><title>About fixture</title>fixture');
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ChroMinimum-about-updates-'));
+  const results = {};
+
+  try {
+    // Phase 1: zero requests before opening About -> open About -> available prerelease reported.
+    mode = 'available';
+    releaseRequests = 0;
+    {
+      const p = await launch(exe, data, output, 'phase1', `${base}/`, `${base}/releases`);
+      try {
+        const page = await p.open(`${base}/`);
+        await p.until('fixture loaded', async () => await page.evaluate("document.readyState==='complete'"));
+        await delay(1000);
+        assert.equal(releaseRequests, 0, 'must not make any release check requests before About is opened');
+
+        await p.openAbout(page);
+        await p.until('about check completed', async () => p.count('about_update_check;') > 0, 10000);
+        assert.equal(releaseRequests, 1, 'opening About must issue exactly one release request');
+        const line1 = p.last('about_update_check;');
+        assert.equal(
+          line1,
+          'about_update_check; status=available; version=9.9.9-beta.1; url=https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v9.9.9-beta.1',
+          line1
+        );
+        await p.finish(page);
+        results.phase1 = {line1, releaseRequests};
+      } finally {
+        p.cleanup();
+      }
+    }
+
+    // Phase 2: up-to-date when latest release matches current version.
+    mode = 'up_to_date';
+    releaseRequests = 0;
+    {
+      const p = await launch(exe, data, output, 'phase2', `${base}/`, `${base}/releases`);
+      try {
+        const page = await p.open(`${base}/`);
+        await p.until('fixture loaded phase2', async () => await page.evaluate("document.readyState==='complete'"));
+        await p.openAbout(page);
+        await p.until('about check up_to_date', async () => p.count('about_update_check;') > 0, 10000);
+        const line2 = p.last('about_update_check;');
+        assert.equal(line2, 'about_update_check; status=up_to_date', line2);
+        await p.finish(page);
+        results.phase2 = {line2, releaseRequests};
+      } finally {
+        p.cleanup();
+      }
+    }
+
+    // Phase 3: HTTP 500 produces failed status cleanly.
+    mode = 'error';
+    releaseRequests = 0;
+    {
+      const p = await launch(exe, data, output, 'phase3', `${base}/`, `${base}/releases`);
+      try {
+        const page = await p.open(`${base}/`);
+        await p.until('fixture loaded phase3', async () => await page.evaluate("document.readyState==='complete'"));
+        await p.openAbout(page);
+        await p.until('about check failed', async () => p.count('about_update_check;') > 0, 10000);
+        const line3 = p.last('about_update_check;');
+        assert.equal(line3, 'about_update_check; status=failed', line3);
+        await p.finish(page);
+        results.phase3 = {line3, releaseRequests};
+      } finally {
+        p.cleanup();
+      }
+    }
+
+    fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify({passed: true, results}, null, 2));
+    console.log('about-updates: passed');
+  } finally {
+    server.closeAllConnections();
+    server.close();
+    try { fs.rmSync(data, {recursive: true, force: true}); } catch {}
+  }
+}
+
+main().catch(e => { console.error(e); process.exitCode = 1; });

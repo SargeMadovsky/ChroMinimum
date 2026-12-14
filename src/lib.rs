@@ -6,15 +6,21 @@ mod mac;
 
 mod address_input;
 mod connection_security;
+mod default_browser;
 mod external_protocol;
+mod i18n;
 mod nav_history;
 mod page_indicators;
+mod release_check;
+mod search;
 mod security_panel;
 mod settings_page;
+mod startup;
 mod tabs;
 mod tabs_prototype;
 mod theme;
 mod toolbar_style;
+mod window_hook;
 mod window_state;
 
 #[cfg(target_os = "windows")]
@@ -47,6 +53,7 @@ use std::{
 
 static SMOKE_LOG: OnceLock<PathBuf> = OnceLock::new();
 static WINDOW_SIZE_PATH: OnceLock<PathBuf> = OnceLock::new();
+static WINDOW_SIZE_RESET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static RUNTIME_CEF_VERSION: OnceLock<String> = OnceLock::new();
 static BROWSER_COUNT: AtomicUsize = AtomicUsize::new(0);
 static EXTERNAL_ADDRESS_PROBED: std::sync::atomic::AtomicBool =
@@ -82,9 +89,35 @@ fn application_title(page_title: Option<&str>) -> String {
     }
 }
 
+thread_local! {
+    static ABOUT_WINDOW: RefCell<Option<Window>> = const { RefCell::new(None) };
+}
+
+fn close_about_window() {
+    let existing = ABOUT_WINDOW.with_borrow(|slot| slot.clone());
+    if let Some(window) = existing
+        && window.is_closed() == 0
+    {
+        window.close();
+    }
+}
+
 fn show_about_window(nav: Nav) {
-    let mut delegate = AboutWindow::new(nav);
-    let _ = window_create_top_level(Some(&mut delegate));
+    let existing = ABOUT_WINDOW.with_borrow(|slot| slot.clone());
+    if let Some(window) = existing
+        && window.is_closed() == 0
+    {
+        window.activate();
+        return;
+    }
+    let mut delegate = AboutWindow::new(
+        nav,
+        UiRef::new(RefCell::new(None)),
+        UiRef::new(std::cell::Cell::new(true)),
+    );
+    if let Some(window) = window_create_top_level(Some(&mut delegate)) {
+        ABOUT_WINDOW.with_borrow_mut(|slot| *slot = Some(window));
+    }
 }
 
 fn saved_window_state() -> (i32, i32, bool) {
@@ -105,7 +138,10 @@ fn saved_window_size() -> Size {
 }
 
 fn save_window_size(width: i32, height: i32, maximized: bool) {
-    if !(640..=10_000).contains(&width) || !(360..=10_000).contains(&height) {
+    if WINDOW_SIZE_RESET.load(Ordering::Relaxed)
+        || !(640..=10_000).contains(&width)
+        || !(360..=10_000).contains(&height)
+    {
         return;
     }
     let Some(path) = WINDOW_SIZE_PATH.get() else {
@@ -123,6 +159,26 @@ fn save_window_size(width: i32, height: i32, maximized: bool) {
     {
         let _ = std::fs::rename(temporary, path);
     }
+}
+
+pub(crate) fn reset_window_size() -> bool {
+    WINDOW_SIZE_RESET.store(true, Ordering::Relaxed);
+    let path = WINDOW_SIZE_PATH
+        .get()
+        .cloned()
+        .or_else(|| crate::startup::data_dir().map(|dir| dir.join("window-size")));
+    let Some(path) = path else {
+        return true;
+    };
+    let mut ok = true;
+    for target in [path.as_path(), path.with_extension("tmp").as_path()] {
+        match std::fs::remove_file(target) {
+            Ok(()) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => ok = false,
+        }
+    }
+    ok
 }
 
 #[derive(Default)]
@@ -163,6 +219,12 @@ struct Navigation {
     /// Tabs of this window (D051); `browser` is the active one.
     tabs: Vec<tabs::Tab>,
     tab_strip: Option<Panel>,
+    /// Screen hit-test views and arrows from the latest `tabs::rebuild`.
+    tab_slots: Vec<tabs::TabSlot>,
+    tab_strip_arrows: (Option<View>, Option<View>),
+    dragging_tab_id: Option<i32>,
+    drag_overlay: Option<OverlayController>,
+    drag_overlay_size: (i32, i32),
     /// First tab shown when the strip scrolls, the strip width the tabs
     /// were fitted to, and whether the next rebuild scrolls to the active tab.
     tab_scroll: usize,
@@ -176,6 +238,15 @@ struct Navigation {
     /// moved to a tab of its own (D051).
     downloads_as_tab: bool,
     fullscreen: bool,
+    /// Tracks whether this window participates in startup session saving.
+    tracks_session: bool,
+    /// Deferred tabs from startup plan placed before/after the active tab.
+    pending_session_before: Vec<startup::SavedTab>,
+    pending_session_after: Vec<startup::SavedTab>,
+    pending_session_active_pinned: bool,
+    /// Snapshot taken when window closing starts before tabs are torn down.
+    closing_session: Option<startup::Session>,
+    session_saved: bool,
 }
 type Nav = UiRef<RefCell<Navigation>>;
 
@@ -263,10 +334,23 @@ fn navigate(nav: &Nav, text: &str) {
         show_settings_window(Some(nav));
         return;
     }
-    let Some(typed) = address_input::resolve(text, |text| {
-        external_protocol::address_is_external(text, registered_external_scheme)
-    }) else {
+    let search = startup::load_settings().search;
+    let Some(resolution) = address_input::resolve(
+        text,
+        |text| external_protocol::address_is_external(text, registered_external_scheme),
+        &search,
+    ) else {
         return;
+    };
+    let typed = match resolution {
+        address_input::Resolution::Navigate(typed) => typed,
+        address_input::Resolution::SelectSearchEngine => {
+            smoke_event("search_engine_required");
+            settings_page::request_search_prompt();
+            show_settings_window(Some(nav));
+            settings_page::notify_state();
+            return;
+        }
     };
     let url = typed.url;
     let browser = {
@@ -401,7 +485,7 @@ wrap_textfield_delegate! {
             // [lock][field][indicators] (AddressFrame) replaces it.
             if let Some(view) = view {
                 view.set_insets(Some(&ADDRESS_INSETS));
-                view.set_background_color(theme::palette(toolbar_base(view, 3)).bg_field);
+                view.set_background_color(theme::palette(toolbar_base(view, 4)).bg_field);
             }
         }
     }
@@ -455,6 +539,20 @@ wrap_panel_delegate! {
                 height: theme::TOOLBAR_HEIGHT,
             }
         }
+        fn on_window_changed(&self, view: Option<&mut View>, added: i32) {
+            if added != 0 {
+                self.on_theme_changed(view);
+            }
+        }
+        fn on_theme_changed(&self, view: Option<&mut View>) {
+            let Some(view) = view else { return };
+            let base = view
+                .window()
+                .map(|w| View::from(&w).background_color())
+                .filter(|c| c >> 24 == 0xff)
+                .unwrap_or_else(|| theme::blank_canvas_color(theme::preferred_dark()));
+            view.set_background_color(theme::palette(base).bg_toolbar);
+        }
     }
     impl PanelDelegate {}
 }
@@ -482,7 +580,7 @@ pub(crate) fn toolbar_base(view: &View, depth: usize) -> u32 {
     for _ in 1..depth {
         v = v.and_then(|p| p.parent_view());
     }
-    v.map_or(0xff20_2124, |p| p.background_color())
+    v.map_or(0xff27_2725, |p| p.background_color())
 }
 
 const ADDRESS_INSETS: Insets = Insets {
@@ -505,26 +603,56 @@ fn recolor_address_frame(nav: &Nav, focused: bool) {
     });
 }
 
+#[derive(Clone, Copy)]
+enum AddressPart {
+    Outer,
+    Inner,
+    BevelInset,
+    Row,
+}
+
 wrap_panel_delegate! {
-    // The address field's frame (outer: 1px border colour) or its body
-    // (inner: the field background), recoloured with the theme.
-    struct AddressFrame { nav: Nav, outer: bool }
+    // The address field's frame (Outer: 1px border colour), Inner container
+    // (BevelInset: 1px recessed top chamfer + Row: field background).
+    struct AddressFrame { nav: Nav, part: AddressPart }
     impl ViewDelegate {
+        fn preferred_size(&self, _view: Option<&mut View>) -> Size {
+            match self.part {
+                AddressPart::BevelInset => Size { width: 1, height: 1 },
+                _ => Size::default(),
+            }
+        }
+        fn minimum_size(&self, _view: Option<&mut View>) -> Size {
+            match self.part {
+                AddressPart::BevelInset => Size { width: 1, height: 1 },
+                _ => Size::default(),
+            }
+        }
         fn on_window_changed(&self, view: Option<&mut View>, added: i32) {
             if added != 0 { self.on_theme_changed(view); }
         }
         fn on_theme_changed(&self, view: Option<&mut View>) {
             // Colours come from our design palette using the toolbar's light/dark polarity.
             let Some(view) = view else { return };
-            if self.outer {
-                let focused = self.nav.borrow().address.as_ref().is_some_and(|f| f.has_focus() != 0);
-                if focused {
-                    recolor_address_frame(&self.nav, true);
-                } else {
-                    view.set_background_color(theme::palette(toolbar_base(view, 1)).border_subtle);
+            match self.part {
+                AddressPart::Outer => {
+                    let focused = self.nav.borrow().address.as_ref().is_some_and(|f| f.has_focus() != 0);
+                    if focused {
+                        recolor_address_frame(&self.nav, true);
+                    } else {
+                        view.set_background_color(theme::palette(toolbar_base(view, 1)).border_subtle);
+                    }
                 }
-            } else {
-                view.set_background_color(theme::palette(toolbar_base(view, 2)).bg_field);
+                AddressPart::Inner | AddressPart::Row => {
+                    let depth = match self.part {
+                        AddressPart::Inner => 2,
+                        _ => 3,
+                    };
+                    view.set_background_color(theme::palette(toolbar_base(view, depth)).bg_field);
+                }
+                AddressPart::BevelInset => {
+                    view.set_background_color(theme::palette(toolbar_base(view, 3)).bevel_inset);
+                }
             }
         }
     }
@@ -601,7 +729,12 @@ fn nav_prefers_dark(nav: &Nav, browser: Option<&Browser>) -> bool {
     if let Some(strip) = nav.borrow().tab_strip.as_ref() {
         return theme::palette_for_view(&View::from(strip)).is_dark;
     }
-    theme::system_prefers_dark()
+    theme::preferred_dark()
+}
+
+pub(crate) fn sync_active_blank_canvas(nav: &Nav) {
+    let browser = nav.borrow().browser.clone();
+    sync_blank_canvas(nav, browser.as_ref());
 }
 
 fn sync_blank_canvas(nav: &Nav, browser: Option<&Browser>) {
@@ -627,7 +760,7 @@ fn sync_blank_canvas(nav: &Nav, browser: Option<&Browser>) {
     }
     if is_blank && let Some(frame) = frame {
         let (bg, scheme) = if is_dark {
-            ("#202124", "dark")
+            ("#272725", "dark")
         } else {
             ("#ffffff", "light")
         };
@@ -659,7 +792,7 @@ fn show_active_tab(nav: &Nav) {
         state
             .tabs
             .iter()
-            .find(|t| t.browser.identifier() == browser.identifier())
+            .find(|t| t.id == browser.identifier())
             .map(|t| t.title.clone())
             .unwrap_or_default()
     };
@@ -722,9 +855,17 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     }))?;
     let mut buttons = Vec::new();
     for (label, action, icon) in [
-        ("Назад", 1, toolbar_style::Icon::Back),
-        ("Вперёд", 2, toolbar_style::Icon::Forward),
-        ("Обновить", 3, toolbar_style::Icon::Reload),
+        (i18n::t("Назад", "Back"), 1, toolbar_style::Icon::Back),
+        (
+            i18n::t("Вперёд", "Forward"),
+            2,
+            toolbar_style::Icon::Forward,
+        ),
+        (
+            i18n::t("Обновить", "Reload"),
+            3,
+            toolbar_style::Icon::Reload,
+        ),
     ] {
         let mut delegate = NavigationButton::new(nav.clone(), action);
         let button = label_button_create(Some(&mut delegate), Some(&CefString::from("")))?;
@@ -757,21 +898,23 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     security_indicator.set_ink_drop_enabled(1);
     security_indicator.set_minimum_size(Some(&Size {
         width: 32,
-        height: 30,
+        height: theme::FIELD_HEIGHT,
     }));
     connection_security::paint(&security_indicator, connection_security::State::Unknown);
     let mut security_view = View::from(&security_indicator);
     let mut delegate = AddressInput::new(nav.clone());
     let field = textfield_create(Some(&mut delegate))?;
-    field.set_placeholder_text(Some(&CefString::from(
+    field.set_placeholder_text(Some(&CefString::from(i18n::t(
         "Введите адрес сайта и нажмите Enter",
-    )));
+        "Enter web address or search query",
+    ))));
     field.set_font_list(Some(&CefString::from("Segoe UI, 14px")));
     // The lock sits inside the address field's frame (Maxthon-style, without
-    // an engine patch): the field loses its own border, and two panels draw
-    // a 1px frame and the field background around [lock][field].
+    // an engine patch): the field loses its own border, and nested panels draw
+    // a 1px outer frame, 1px recessed top chamfer, and the field background
+    // around [lock][field][indicators].
     field.set_insets(Some(&ADDRESS_INSETS));
-    let mut frame_delegate = AddressFrame::new(nav.clone(), true);
+    let mut frame_delegate = AddressFrame::new(nav.clone(), AddressPart::Outer);
     let frame = panel_create(Some(&mut frame_delegate))?;
     frame.set_to_fill_layout();
     frame.set_insets(Some(&Insets {
@@ -780,18 +923,37 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
         bottom: 1,
         right: 1,
     }));
-    let mut inner_delegate = AddressFrame::new(nav.clone(), false);
+    let mut inner_delegate = AddressFrame::new(nav.clone(), AddressPart::Inner);
     let inner = panel_create(Some(&mut inner_delegate))?;
     let inner_layout = inner.set_to_box_layout(Some(&BoxLayoutSettings {
+        horizontal: 0,
+        between_child_spacing: 0,
+        cross_axis_alignment: AxisAlignment::STRETCH,
+        ..Default::default()
+    }))?;
+    let mut bevel_delegate = AddressFrame::new(nav.clone(), AddressPart::BevelInset);
+    let bevel = panel_create(Some(&mut bevel_delegate))?;
+    let mut bevel_view = View::from(&bevel);
+    bevel_view.set_size(Some(&Size {
+        width: 1,
+        height: 1,
+    }));
+    inner.add_child_view(Some(&mut bevel_view));
+    let mut row_delegate = AddressFrame::new(nav.clone(), AddressPart::Row);
+    let row = panel_create(Some(&mut row_delegate))?;
+    let row_layout = row.set_to_box_layout(Some(&BoxLayoutSettings {
         horizontal: 1,
         cross_axis_alignment: AxisAlignment::CENTER,
         ..Default::default()
     }))?;
-    inner.add_child_view(Some(&mut security_view));
+    row.add_child_view(Some(&mut security_view));
     let mut view = View::from(&field);
-    inner.add_child_view(Some(&mut view));
-    inner_layout.set_flex_for_view(Some(&mut view), 1);
-    page_indicators::add_to_toolbar(nav, &inner)?;
+    row.add_child_view(Some(&mut view));
+    row_layout.set_flex_for_view(Some(&mut view), 1);
+    page_indicators::add_to_toolbar(nav, &row)?;
+    let mut row_view = View::from(&row);
+    inner.add_child_view(Some(&mut row_view));
+    inner_layout.set_flex_for_view(Some(&mut row_view), 1);
     let mut inner_view = View::from(&inner);
     frame.add_child_view(Some(&mut inner_view));
     let mut frame_view = View::from(&frame);
@@ -800,9 +962,12 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     let mut download_delegate = NavigationButton::new(nav.clone(), 4);
     let download_button =
         label_button_create(Some(&mut download_delegate), Some(&CefString::from("")))?;
-    download_button.set_accessible_name(Some(&CefString::from("Загрузки")));
+    download_button.set_accessible_name(Some(&CefString::from(i18n::t("Загрузки", "Downloads"))));
     download_button.set_id(DOWNLOAD_ANCHOR_VIEW_ID);
-    download_button.set_tooltip_text(Some(&CefString::from("Загрузки (Ctrl+J)")));
+    download_button.set_tooltip_text(Some(&CefString::from(i18n::t(
+        "Загрузки (Ctrl+J)",
+        "Downloads (Ctrl+J)",
+    ))));
     download_button.set_minimum_size(Some(&Size {
         width: theme::TOOLBAR_BUTTON,
         height: theme::TOOLBAR_BUTTON,
@@ -817,8 +982,9 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     panel.add_child_view(Some(&mut view));
     let mut delegate = BrowserMenuButton::new(nav.clone());
     let menu_button = menu_button_create(Some(&mut delegate), Some(&CefString::from("")))?;
-    menu_button.set_accessible_name(Some(&CefString::from("Меню")));
-    menu_button.set_tooltip_text(Some(&CefString::from("Меню")));
+    let menu_label = i18n::t("Меню", "Menu");
+    menu_button.set_accessible_name(Some(&CefString::from(menu_label)));
+    menu_button.set_tooltip_text(Some(&CefString::from(menu_label)));
     menu_button.set_minimum_size(Some(&Size {
         width: theme::TOOLBAR_BUTTON,
         height: theme::TOOLBAR_BUTTON,
@@ -838,7 +1004,6 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     Some(panel)
 }
 
-const MENU_UPDATES: i32 = 1;
 const MENU_ABOUT: i32 = 2;
 /// Opens the ChroMinimum settings window (D046).
 const MENU_SETTINGS: i32 = 32;
@@ -848,19 +1013,25 @@ const MENU_ZOOM: [(i32, ZoomCommand); 3] = [
     (12, ZoomCommand::RESET),
 ];
 /// Chrome's own commands: its find bar, print preview and file dialogs.
-const MENU_CHROME: [(i32, &std::ffi::CStr, &str); 4] = [
-    (20, c"IDC_FIND", "Найти на странице…"),
-    (21, c"IDC_PRINT", "Печать…"),
-    (22, c"IDC_SAVE_PAGE", "Сохранить страницу как…"),
-    (23, c"IDC_OPEN_FILE", "Открыть файл…"),
+const MENU_CHROME: [(i32, &std::ffi::CStr, &str, &str); 4] = [
+    (20, c"IDC_FIND", "Найти на странице…", "Find in page…"),
+    (21, c"IDC_PRINT", "Печать…", "Print…"),
+    (
+        22,
+        c"IDC_SAVE_PAGE",
+        "Сохранить страницу как…",
+        "Save page as…",
+    ),
+    (23, c"IDC_OPEN_FILE", "Открыть файл…", "Open file…"),
 ];
 /// Chrome pages open in this page, as downloads do; Back returns.
-const MENU_PAGES: [(i32, &str, &str); 2] = [
-    (30, "chrome://history/", "История"),
+const MENU_PAGES: [(i32, &str, &str, &str); 2] = [
+    (30, "chrome://history/", "История", "History"),
     (
         31,
         "chrome://settings/clearBrowserData",
         "Удалить данные о просмотре…",
+        "Clear browsing data…",
     ),
 ];
 
@@ -880,8 +1051,9 @@ fn fill_browser_menu(model: &MenuModel, nav: &Nav) {
     let percent = host.as_ref().map_or(100, |h| zoom_percent(h.zoom_level()));
     for (id, command) in MENU_ZOOM {
         let label = match id {
-            10 => "Увеличить масштаб".to_owned(),
-            11 => "Уменьшить масштаб".to_owned(),
+            10 => i18n::t("Увеличить масштаб", "Zoom in").to_owned(),
+            11 => i18n::t("Уменьшить масштаб", "Zoom out").to_owned(),
+            _ if i18n::is_en() => format!("Reset zoom ({percent}%)"),
             _ => format!("Сбросить масштаб ({percent}%)"),
         };
         model.add_item(id, Some(&CefString::from(label.as_str())));
@@ -894,8 +1066,8 @@ fn fill_browser_menu(model: &MenuModel, nav: &Nav) {
     }
     page_indicators::fill_menu(model, nav);
     model.add_separator();
-    for (id, name, label) in MENU_CHROME {
-        model.add_item(id, Some(&CefString::from(label)));
+    for (id, name, ru, en) in MENU_CHROME {
+        model.add_item(id, Some(&CefString::from(i18n::t(ru, en))));
         let enabled = host
             .as_ref()
             .zip(chrome_command(name))
@@ -912,29 +1084,18 @@ fn fill_browser_menu(model: &MenuModel, nav: &Nav) {
         model.set_accelerator(id, key, 0, 1, 0);
     }
     model.add_separator();
-    for (id, _, label) in MENU_PAGES {
-        model.add_item(id, Some(&CefString::from(label)));
+    for (id, _, ru, en) in MENU_PAGES {
+        model.add_item(id, Some(&CefString::from(i18n::t(ru, en))));
     }
-    model.add_item(MENU_SETTINGS, Some(&CefString::from("Настройки")));
+    model.add_item(
+        MENU_SETTINGS,
+        Some(&CefString::from(i18n::t("Настройки", "Settings"))),
+    );
     model.add_separator();
-    #[cfg(target_os = "windows")]
-    {
-        model.add_item(
-            MENU_UPDATES,
-            Some(&CefString::from(core_updates::current_menu_label())),
-        );
-        core_updates::menu_model(model.clone());
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        model.add_item(
-            MENU_UPDATES,
-            Some(&CefString::from("Обновления ядра доступны в Windows")),
-        );
-        model.set_enabled(MENU_UPDATES, 0);
-    }
-    model.add_separator();
-    model.add_item(MENU_ABOUT, Some(&CefString::from("О программе")));
+    model.add_item(
+        MENU_ABOUT,
+        Some(&CefString::from(i18n::t("О программе", "About"))),
+    );
 }
 
 fn run_menu_command(nav: &Nav, id: i32) {
@@ -948,7 +1109,7 @@ fn run_menu_command(nav: &Nav, id: i32) {
         smoke_event(&format!("menu_command; id={id}"));
         return;
     }
-    if let Some((_, url, _)) = MENU_PAGES.iter().find(|item| item.0 == id) {
+    if let Some((_, url, _, _)) = MENU_PAGES.iter().find(|item| item.0 == id) {
         navigate(nav, url);
         smoke_event(&format!("menu_command; id={id}"));
         return;
@@ -959,7 +1120,7 @@ fn run_menu_command(nav: &Nav, id: i32) {
     if let Some((_, command)) = MENU_ZOOM.iter().find(|item| item.0 == id) {
         host.zoom(*command);
         page_indicators::refresh_zoom(nav);
-    } else if let Some((_, name, _)) = MENU_CHROME.iter().find(|item| item.0 == id) {
+    } else if let Some((_, name, _, _)) = MENU_CHROME.iter().find(|item| item.0 == id) {
         match chrome_command(name).filter(|c| host.can_execute_chrome_command(*c) != 0) {
             Some(command) => {
                 host.execute_chrome_command(command, WindowOpenDisposition::CURRENT_TAB)
@@ -976,10 +1137,7 @@ wrap_menu_model_delegate! {
     struct BrowserMenuModel { nav: Nav }
     impl MenuModelDelegate {
         fn execute_command(&self, _model: Option<&mut MenuModel>, command_id: i32, _flags: EventFlags) {
-            if command_id == MENU_UPDATES {
-                #[cfg(target_os = "windows")]
-                core_updates::check();
-            } else if command_id == MENU_ABOUT {
+            if command_id == MENU_ABOUT {
                 show_about_window(self.nav.clone());
             } else {
                 run_menu_command(&self.nav, command_id);
@@ -1020,12 +1178,36 @@ wrap_menu_button_delegate! {
 }
 
 wrap_button_delegate! {
-    struct AboutTextButton { nav: Nav, url: Option<&'static str> }
-    impl ViewDelegate {}
+    struct AboutTextButton {
+        nav: Nav,
+        url: UiRef<RefCell<Option<String>>>,
+        is_title: bool,
+    }
+    impl ViewDelegate {
+        fn on_theme_changed(&self, view: Option<&mut View>) {
+            let Some(view) = view else { return };
+            let pal = theme::palette_for_view(view);
+            view.set_background_color(pal.bg_toolbar);
+            if let Some(button) = view.as_button().and_then(|b| b.as_label_button()) {
+                let color = if self.url.borrow().is_some() {
+                    pal.accent
+                } else if self.is_title {
+                    pal.fg_primary
+                } else {
+                    pal.fg_secondary
+                };
+                button.set_text_color(ButtonState::NORMAL, color);
+                button.set_text_color(ButtonState::DISABLED, color);
+                button.set_text_color(ButtonState::HOVERED, pal.fg_primary);
+                button.set_text_color(ButtonState::PRESSED, pal.fg_primary);
+            }
+        }
+    }
     impl ButtonDelegate {
         fn on_button_pressed(&self, _button: Option<&mut Button>) {
-            if let Some(url) = self.url {
-                if tabs::open(&self.nav, url, false) {
+            let target = self.url.borrow().clone();
+            if let Some(url) = target {
+                if tabs::open(&self.nav, &url, false) {
                     let window = self
                         .nav
                         .borrow()
@@ -1036,7 +1218,7 @@ wrap_button_delegate! {
                         window.activate();
                     }
                 } else {
-                    open_window(url, false);
+                    open_window(&url, false);
                 }
             }
         }
@@ -1047,15 +1229,11 @@ wrap_panel_delegate! {
     struct AboutPanel {}
     impl ViewDelegate {
         fn preferred_size(&self, _view: Option<&mut View>) -> Size {
-            Size { width: 440, height: 240 }
+            Size { width: 440, height: 272 }
         }
         fn on_theme_changed(&self, view: Option<&mut View>) {
             if let Some(view) = view {
-                let base = view
-                    .window()
-                    .map(|w| View::from(&w).background_color())
-                    .unwrap_or(0xff20_2124);
-                view.set_background_color(theme::palette(base).bg_toolbar);
+                view.set_background_color(theme::palette_for_view(view).bg_toolbar);
             }
         }
     }
@@ -1067,18 +1245,27 @@ wrap_panel_delegate! {
     impl ViewDelegate {
         fn preferred_size(&self, _view: Option<&mut View>) -> Size { Size { width: 1, height: 1 } }
         fn minimum_size(&self, _view: Option<&mut View>) -> Size { Size { width: 1, height: 1 } }
+        fn on_theme_changed(&self, view: Option<&mut View>) {
+            if let Some(view) = view {
+                view.set_background_color(theme::palette_for_view(view).border_subtle);
+            }
+        }
     }
     impl PanelDelegate {}
 }
 
 wrap_window_delegate! {
-    struct AboutWindow { nav: Nav }
+    struct AboutWindow {
+        nav: Nav,
+        active_check: UiRef<RefCell<Option<release_check::ActiveCheck>>>,
+        alive: UiRef<std::cell::Cell<bool>>,
+    }
     impl ViewDelegate {
         fn preferred_size(&self, _view: Option<&mut View>) -> Size {
-            Size { width: 440, height: 260 }
+            Size { width: 440, height: 292 }
         }
         fn minimum_size(&self, _view: Option<&mut View>) -> Size {
-            Size { width: 440, height: 260 }
+            Size { width: 440, height: 292 }
         }
     }
     impl PanelDelegate {}
@@ -1090,14 +1277,14 @@ wrap_window_delegate! {
         fn on_window_created(&self, window: Option<&mut Window>) {
             let Some(window) = window else { return };
             let pal = theme::palette(View::from(&*window).background_color());
-            let Some(_window_layout) = window.set_to_box_layout(Some(&BoxLayoutSettings {
+            let Some(window_layout) = window.set_to_box_layout(Some(&BoxLayoutSettings {
                 horizontal: 0,
                 cross_axis_alignment: AxisAlignment::STRETCH,
                 ..Default::default()
             })) else { return };
             let mut panel_delegate = AboutPanel::new();
             let Some(panel) = panel_create(Some(&mut panel_delegate)) else { return };
-            let Some(layout) = panel.set_to_box_layout(Some(&BoxLayoutSettings {
+            let Some(_layout) = panel.set_to_box_layout(Some(&BoxLayoutSettings {
                 horizontal: 0,
                 between_child_spacing: 8,
                 inside_border_horizontal_spacing: 24,
@@ -1106,14 +1293,32 @@ wrap_window_delegate! {
                 ..Default::default()
             })) else { return };
             let rows = [
-                (format!("ChroMinimum v.{}", env!("CARGO_PKG_VERSION")), None, "Segoe UI, Bold 16px", true),
-                (format!("CEF v.{}", cef_version()), None, "Segoe UI, 12px", false),
-                ("Минималистичная оболочка на Rust и CEF Views".to_owned(), None, "Segoe UI, 12px", false),
-                (String::new(), None, "", false),
-                ("https://chrominimum.download".to_owned(), Some("https://chrominimum.download"), "Segoe UI, 13px", false),
-                ("GitHub: SargeMadovsky/ChroMinimum".to_owned(), Some("https://github.com/SargeMadovsky/ChroMinimum"), "Segoe UI, 13px", false),
+                (format!("ChroMinimum v.{}", env!("CARGO_PKG_VERSION")), None, "Segoe UI, Bold 16px", true, false),
+                (format!("CEF v.{}", cef_version()), None, "Segoe UI, 12px", false, false),
+                (
+                    i18n::t(
+                        "Минималистичная оболочка на Rust и CEF Views",
+                        "Minimal browser shell built with Rust and CEF Views",
+                    )
+                    .to_owned(),
+                    None,
+                    "Segoe UI, 12px",
+                    false,
+                    false,
+                ),
+                (
+                    i18n::t("Проверка обновлений…", "Checking for updates…").to_owned(),
+                    None,
+                    "Segoe UI, 12px",
+                    false,
+                    true,
+                ),
+                (String::new(), None, "", false, false),
+                ("https://chrominimum.download".to_owned(), Some("https://chrominimum.download"), "Segoe UI, 13px", false, false),
+                ("GitHub: SargeMadovsky/ChroMinimum".to_owned(), Some("https://github.com/SargeMadovsky/ChroMinimum"), "Segoe UI, 13px", false, false),
             ];
-            for (text, url, font, is_title) in rows {
+            let mut update_slot: Option<(LabelButton, UiRef<RefCell<Option<String>>>)> = None;
+            for (text, url, font, is_title, is_update) in rows {
                 if text.is_empty() {
                     let mut div_delegate = AboutDivider::new();
                     if let Some(div) = panel_create(Some(&mut div_delegate)) {
@@ -1123,7 +1328,8 @@ wrap_window_delegate! {
                     }
                     continue;
                 }
-                let mut button_delegate = AboutTextButton::new(self.nav.clone(), url);
+                let url_cell = UiRef::new(RefCell::new(url.map(str::to_owned)));
+                let mut button_delegate = AboutTextButton::new(self.nav.clone(), url_cell.clone(), is_title);
                 let Some(button) = label_button_create(
                     Some(&mut button_delegate),
                     Some(&CefString::from(text.as_str())),
@@ -1156,13 +1362,19 @@ wrap_window_delegate! {
                 button.set_text_color(ButtonState::DISABLED, color);
                 button.set_text_color(ButtonState::HOVERED, pal.fg_primary);
                 button.set_text_color(ButtonState::PRESSED, pal.fg_primary);
+                if is_update {
+                    update_slot = Some((button, url_cell));
+                }
             }
             let mut panel_view = View::from(&panel);
             window.add_child_view(Some(&mut panel_view));
+            window_layout.set_flex_for_view(Some(&mut panel_view), 1);
             panel_view.set_background_color(pal.bg_toolbar);
-            let _ = layout;
-            window.set_title(Some(&CefString::from("О программе — ChroMinimum")));
-            window.center_window(Some(&Size { width: 440, height: 260 }));
+            window.set_title(Some(&CefString::from(i18n::t(
+                "О программе — ChroMinimum",
+                "About — ChroMinimum",
+            ))));
+            window.center_window(Some(&Size { width: 440, height: 292 }));
             window.show();
             window.layout();
             // Center the actual outer frame, including native decorations.
@@ -1174,8 +1386,66 @@ wrap_window_delegate! {
                     y: work.y + (work.height - bounds.height) / 2,
                 }));
             }
+            smoke_event("about_window_opened");
+            if let Some((update_button, update_url)) = update_slot {
+                let alive = self.alive.clone();
+                let win_ref = window.clone();
+                let panel_ref = panel;
+                let check = release_check::start_check(Box::new(move |result| {
+                    if !alive.get() || win_ref.is_closed() != 0 {
+                        return;
+                    }
+                    let pal = theme::palette(View::from(&win_ref).background_color());
+                    match result {
+                        release_check::CheckResult::UpToDate => {
+                            let label = i18n::t(
+                                "Установлена актуальная версия",
+                                "ChroMinimum is up to date",
+                            );
+                            update_button.set_text(Some(&CefString::from(label)));
+                            update_button.set_accessible_name(Some(&CefString::from(label)));
+                        }
+                        release_check::CheckResult::Available(rel) => {
+                            let label = if i18n::is_en() {
+                                format!("Version v{} available — download", rel.version)
+                            } else {
+                                format!("Доступна версия v{} — скачать", rel.version)
+                            };
+                            *update_url.borrow_mut() = Some(rel.url);
+                            update_button.set_text(Some(&CefString::from(label.as_str())));
+                            update_button
+                                .set_accessible_name(Some(&CefString::from(label.as_str())));
+                            update_button.set_enabled(1);
+                            update_button.set_ink_drop_enabled(1);
+                            update_button.set_text_color(ButtonState::NORMAL, pal.accent);
+                            update_button.set_text_color(ButtonState::DISABLED, pal.accent);
+                            View::from(&update_button).set_background_color(pal.bg_toolbar);
+                        }
+                        release_check::CheckResult::Failed => {
+                            let label = i18n::t(
+                                "Не удалось проверить обновления",
+                                "Could not check for updates",
+                            );
+                            update_button.set_text(Some(&CefString::from(label)));
+                            update_button.set_accessible_name(Some(&CefString::from(label)));
+                        }
+                    }
+                    panel_ref.layout();
+                    win_ref.layout();
+                }));
+                *self.active_check.borrow_mut() = check;
+            }
         }
         fn can_close(&self, _window: Option<&mut Window>) -> i32 { 1 }
+        fn on_window_destroyed(&self, _window: Option<&mut Window>) {
+            self.alive.set(false);
+            if let Some(mut check) = self.active_check.borrow_mut().take() {
+                check.cancel();
+            }
+            ABOUT_WINDOW.with_borrow_mut(|slot| {
+                slot.take();
+            });
+        }
     }
 }
 
@@ -1370,15 +1640,6 @@ fn run(args: args::Args, sandbox_info: *mut u8) -> i32 {
     if !install_locale.is_empty() && !matches!(install_locale.as_str(), "en-US" | "ru") {
         return 1;
     }
-    let locale = if component_locale.is_empty() {
-        if install_locale.is_empty() {
-            test_locale.as_str()
-        } else {
-            install_locale.as_str()
-        }
-    } else {
-        component_locale.as_str()
-    };
     let directory = std::env::var_os("CHROMINIMUM_DATA_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
@@ -1407,6 +1668,19 @@ fn run(args: args::Args, sandbox_info: *mut u8) -> i32 {
     if !smoke {
         let _ = WINDOW_SIZE_PATH.set(directory.join("window-size"));
     }
+    startup::configure(directory.clone());
+    let shell_settings = startup::load_settings();
+    let available_locales = i18n::installed_locales();
+    let active_lang = i18n::resolve_locale(
+        (!component_locale.is_empty()).then_some(component_locale.as_str()),
+        (!test_locale.is_empty()).then_some(test_locale.as_str()),
+        shell_settings.ui_locale,
+        (!install_locale.is_empty()).then_some(install_locale.as_str()),
+        i18n::system_prefers_russian(),
+        &available_locales,
+    );
+    i18n::init(active_lang);
+    let locale = active_lang.cef_code();
     if smoke {
         let path = directory.join("smoke.log");
         if std::fs::OpenOptions::new()
@@ -1428,6 +1702,11 @@ fn run(args: args::Args, sandbox_info: *mut u8) -> i32 {
         if !install_locale.is_empty() {
             smoke_event(&format!("installed_locale={install_locale}"));
         }
+        smoke_event(&format!(
+            "ui_locale_active={}; ui_locale_pref={}",
+            active_lang.cef_code(),
+            shell_settings.ui_locale.as_str()
+        ));
         flush_startup_marks();
         #[cfg(target_os = "windows")]
         {
@@ -1466,11 +1745,6 @@ fn run(args: args::Args, sandbox_info: *mut u8) -> i32 {
     };
     let initial_url =
         CefString::from(&command.switch_value(Some(&CefString::from("url")))).to_string();
-    let initial_url = if initial_url.is_empty() {
-        "about:blank".to_owned()
-    } else {
-        initial_url
-    };
     let net_log = if smoke && command.has_switch(Some(&CefString::from("test-net-log"))) != 0 {
         directory.join("netlog.json").to_string_lossy().into_owned()
     } else {
@@ -1507,11 +1781,7 @@ fn run(args: args::Args, sandbox_info: *mut u8) -> i32 {
         };
     }
     startup_mark("cef_initialize_done");
-    #[cfg(target_os = "windows")]
-    core_updates::initialize(smoke);
     run_message_loop();
-    #[cfg(target_os = "windows")]
-    core_updates::shutdown_bridge();
     shutdown();
     smoke_event("shutdown_complete");
     0
@@ -1559,7 +1829,9 @@ wrap_app! {
             // Restore only our parsed target for ProcessSingleton's relaunch IPC.
             if process_type.is_none_or(|kind| kind.to_string().is_empty())
                 && let Some(command) = command.as_ref() {
-                command.append_switch_with_value(Some(&CefString::from("url")), Some(&CefString::from(self.url.as_str())));
+                if !self.url.is_empty() {
+                    command.append_switch_with_value(Some(&CefString::from("url")), Some(&CefString::from(self.url.as_str())));
+                }
                 // Preserve only the explicit smoke probe opt-in for native
                 // download geometry diagnostics; normal launches omit both.
                 if self.smoke && std::env::args().any(|arg| arg == "--test-chrome-downloads") {
@@ -1658,13 +1930,17 @@ wrap_browser_process_handler! {
         fn on_context_initialized(&self) {
             startup_mark("context_initialized");
             if !settings_page::register_handler() { smoke_event("settings_scheme_handler_failed"); }
-            open_window(&self.url, self.smoke);
+            open_initial_window(&self.url, self.smoke);
         }
         fn on_already_running_app_relaunch(&self, command: Option<&mut CommandLine>, _current_directory: Option<&CefString>) -> i32 {
             let url = command.map(|c| CefString::from(&c.switch_value(Some(&CefString::from("url")))).to_string())
                 .filter(|s| !s.is_empty()).unwrap_or_else(|| "about:blank".into());
             smoke_event("app_relaunch_received");
-            open_window(&url, self.smoke);
+            if tabs::open_in_existing_window(&url) {
+                smoke_event("app_relaunch_tab");
+            } else {
+                open_window(&url, self.smoke);
+            }
             1
         }
     }
@@ -1718,6 +1994,19 @@ fn popup_bounds(opener: Option<&mut Browser>, features: Option<&PopupFeatures>) 
     inside(&work_area(&parent), x, y, width, height)
 }
 
+fn open_initial_window(cli_url: &str, smoke: bool) {
+    let plan = startup::resolve_launch(cli_url);
+    let nav = UiRef::new(RefCell::new(Navigation::default()));
+    {
+        let mut state = nav.borrow_mut();
+        state.tracks_session = plan.tracks_session;
+        state.pending_session_before = plan.before;
+        state.pending_session_after = plan.after;
+        state.pending_session_active_pinned = plan.active_pinned;
+    }
+    open_window_with_nav(&plan.active_url, smoke, None, false, nav);
+}
+
 // Reuse the native single-page window for explicit shell relaunches.
 fn open_window(url: &str, smoke: bool) {
     open_window_from(url, smoke, None, false);
@@ -1727,6 +2016,16 @@ fn open_window(url: &str, smoke: bool) {
 /// Ctrl/Shift+click). `background` keeps the opener in front.
 fn open_window_from(url: &str, smoke: bool, opener: Option<Window>, background: bool) {
     let nav = UiRef::new(RefCell::new(Navigation::default()));
+    open_window_with_nav(url, smoke, opener, background, nav);
+}
+
+fn open_window_with_nav(
+    url: &str,
+    smoke: bool,
+    opener: Option<Window>,
+    background: bool,
+    nav: Nav,
+) {
     {
         let mut state = nav.borrow_mut();
         state.exercise_navigation = smoke && url.ends_with("/smoke.html");
@@ -1739,7 +2038,7 @@ fn open_window_from(url: &str, smoke: bool, opener: Option<Window>, background: 
         Some(&CefString::from(url)),
         Some(&BrowserSettings {
             background_color: if url == "about:blank" {
-                theme::blank_canvas_color(theme::system_prefers_dark())
+                theme::blank_canvas_color(theme::preferred_dark())
             } else {
                 0xFFFFFFFF
             },
@@ -1751,6 +2050,33 @@ fn open_window_from(url: &str, smoke: bool, opener: Option<Window>, background: 
     );
     let mut window_delegate = AppWindow::new(RefCell::new(view.take()), nav, opener, background);
     window_create_top_level(Some(&mut window_delegate));
+}
+
+fn capture_closing_session(nav: &Nav) {
+    let mut state = nav.borrow_mut();
+    if !state.tracks_session
+        || state.settings
+        || state.session_saved
+        || state.closing_session.is_some()
+    {
+        return;
+    }
+    state.closing_session = Some(tabs::snapshot_session_locked(&state));
+}
+
+fn flush_closing_session(nav: &Nav) {
+    let session = {
+        let mut state = nav.borrow_mut();
+        if !state.tracks_session || state.settings || state.session_saved {
+            return;
+        }
+        state.session_saved = true;
+        state
+            .closing_session
+            .take()
+            .unwrap_or_else(|| tabs::snapshot_session_locked(&state))
+    };
+    startup::save_session(&session);
 }
 
 const SETTINGS_WINDOW_SIZE: Size = Size {
@@ -2062,6 +2388,7 @@ wrap_window_delegate! {
                 let mut strip = View::from(&strip);
                 window.add_child_view_at(Some(&mut strip), 0);
                 self.nav.borrow_mut().tabs_enabled = true;
+                tabs::register_window(&self.nav);
                 tabs::rebuild(&self.nav);
             }
             if !settings { window.set_accelerator(1001, 76, 0, 1, 0, 1); }
@@ -2075,7 +2402,7 @@ wrap_window_delegate! {
             startup_mark("window_show_call");
             if !matches!(tab, tabs_prototype::Adopt::Background) { window.show(); }
             if let tabs_prototype::Adopt::Foreground(opener) = &tab { opener.hide(); }
-            nav_history::attach_window(window, &self.nav);
+            window_hook::attach_window(window, &self.nav);
             startup_mark("window_shown");
             window.layout();
             let address = { let nav = self.nav.borrow(); nav.address.clone().filter(|_| nav.start_blank) };
@@ -2089,8 +2416,15 @@ wrap_window_delegate! {
             }
         }
         fn can_close(&self, _window: Option<&mut Window>) -> i32 {
-            // Every tab gets its beforeunload; the window closes once all agree.
-            let tabs: Vec<Browser> = self.nav.borrow().tabs.iter().map(|t| t.browser.clone()).collect();
+            capture_closing_session(&self.nav);
+            // Every live tab gets its beforeunload; the window closes once all agree.
+            let tabs: Vec<Browser> = self
+                .nav
+                .borrow()
+                .tabs
+                .iter()
+                .filter_map(|t| t.browser().cloned())
+                .collect();
             if tabs.len() > 1 {
                 let mut all = 1;
                 for tab in tabs {
@@ -2103,9 +2437,12 @@ wrap_window_delegate! {
                 .map(|host| host.try_close_browser()).unwrap_or(1)
         }
         fn on_window_closing(&self, window: Option<&mut Window>) {
+            close_about_window();
             if tabs_prototype::enabled() && let Some(window) = window.as_deref() { tabs_prototype::closing(window); }
             // The settings window never changes the browser window's size.
             if self.nav.borrow().settings { return; }
+            tabs::window_closing(&self.nav);
+            flush_closing_session(&self.nav);
             if let Some(window) = window {
                 let bounds = window.bounds();
                 let maximized = window.is_maximized() != 0;
@@ -2130,7 +2467,7 @@ wrap_window_delegate! {
         }
         fn on_window_destroyed(&self, window: Option<&mut Window>) {
             if let Some(window) = window.as_deref() {
-                nav_history::detach_window(window);
+                window_hook::detach_window(window);
             }
             self.page.borrow_mut().take();
             if tabs_prototype::enabled() && let Some(window) = window.as_deref() { tabs_prototype::release(window); }
@@ -2138,6 +2475,15 @@ wrap_window_delegate! {
             nav.security_indicator = None; nav.address = None; nav.address_frame = None; nav.back = None; nav.forward = None; nav.reload = None; nav.menu = None;
             nav.downloads = None;
             nav.tab_strip = None;
+            nav.tab_slots.clear();
+            nav.tab_strip_arrows = (None, None);
+            nav.dragging_tab_id = None;
+            if let Some(overlay) = nav.drag_overlay.take()
+                && overlay.is_valid() != 0
+            {
+                overlay.destroy();
+            }
+            nav.drag_overlay_size = (0, 0);
         }
         fn on_key_event(&self, _window: Option<&mut Window>, event: Option<&KeyEvent>) -> i32 {
             // Patch 0020: a wheel over the tab strip arrives as private key
@@ -2243,18 +2589,27 @@ fn reveal_downloads(nav: &Nav) {
 /// size, otherwise the number of downloads; with the matching tooltip.
 fn download_badge(active: &std::collections::BTreeMap<u32, (i64, i64)>) -> (String, String) {
     match active.values().collect::<Vec<_>>().as_slice() {
-        [] => (String::new(), "Загрузки (Ctrl+J)".into()),
+        [] => (
+            String::new(),
+            i18n::t("Загрузки (Ctrl+J)", "Downloads (Ctrl+J)").into(),
+        ),
         [(received, total)] if *total > 0 => {
             let percent = (received * 100 / total).clamp(0, 99);
-            (
-                percent.to_string(),
-                format!("Загрузка: {percent}% (Ctrl+J)"),
-            )
+            let tip = if i18n::is_en() {
+                format!("Downloading: {percent}% (Ctrl+J)")
+            } else {
+                format!("Загрузка: {percent}% (Ctrl+J)")
+            };
+            (percent.to_string(), tip)
         }
-        all => (
-            all.len().to_string(),
-            format!("Загружается файлов: {} (Ctrl+J)", all.len()),
-        ),
+        all => {
+            let tip = if i18n::is_en() {
+                format!("Downloading {} files (Ctrl+J)", all.len())
+            } else {
+                format!("Загружается файлов: {} (Ctrl+J)", all.len())
+            };
+            (all.len().to_string(), tip)
+        }
     }
 }
 
@@ -2524,11 +2879,6 @@ wrap_task! {
                 }
                 4 if title == "ChroMinimum navigation reloaded" => {
                     smoke_event("reload_button_navigated");
-                    #[cfg(target_os = "windows")]
-                    if std::env::args().any(|a| a == "--exercise-updater") {
-                        BrowserMenuModel::new(self.nav.clone()).execute_command(None, MENU_UPDATES, EventFlags::default());
-                        smoke_event("core_update_button_pressed");
-                    }
                     if cfg!(target_os = "windows") && let Some(window) = field.window() {
                         let original = window.bounds();
                         let mut probe = WindowProbe::new(window, original, 0, browser.clone());
@@ -2839,13 +3189,41 @@ wrap_request_handler! {
     }
 }
 
+fn smoke_close_timeout(nav: &Nav) -> i64 {
+    if std::env::args().any(|a| {
+        a == "--test-chrome-downloads"
+            || a == "--test-external-protocols"
+            || a == "--test-native-security-panel"
+            || a == "--test-address-input"
+            || a == "--test-menu"
+            || a == "--test-tabs-prototype"
+    }) {
+        600000
+    } else if std::env::args().any(|a| a == "--test-startup-marks") {
+        // Startup measurement repeats launches; the marks end at load.
+        5000
+    } else if std::env::args().any(|a| a == "--exercise-updater") {
+        120000
+    } else if nav.borrow().exercise_navigation {
+        45000
+    } else {
+        30000
+    }
+}
+
 wrap_life_span_handler! {
     struct Lifetime { smoke: bool, nav: Nav }
     impl LifeSpanHandler {
         fn on_after_created(&self, browser: Option<&mut Browser>) {
             BROWSER_COUNT.fetch_add(1, Ordering::Relaxed);
             let browser = browser.cloned();
-            if let Some(tab) = browser.as_ref() && tabs::created(&self.nav, tab) { return; }
+            if let Some(tab) = browser.as_ref() && tabs::created(&self.nav, tab) {
+                if self.smoke {
+                    let mut close = SmokeClose::new(tab.clone());
+                    post_delayed_task(ThreadId::UI, Some(&mut close), smoke_close_timeout(&self.nav));
+                }
+                return;
+            }
             self.nav.borrow_mut().browser = browser.clone();
             if self.nav.borrow().settings && let Some(browser) = browser.as_ref() {
                 settings_page::opened(browser);
@@ -2863,19 +3241,7 @@ wrap_life_span_handler! {
             if self.smoke && let Some(browser) = browser {
                     let mut close = SmokeClose::new(browser.clone());
                     // Navigation closes on WindowProbe completion; retain a bounded watchdog.
-                    let timeout = if std::env::args().any(|a| a == "--test-chrome-downloads" || a == "--test-external-protocols" || a == "--test-native-security-panel" || a == "--test-address-input" || a == "--test-menu" || a == "--test-tabs-prototype") {
-                        600000
-                    } else if std::env::args().any(|a| a == "--test-startup-marks") {
-                        // Startup measurement repeats launches; the marks end at load.
-                        5000
-                    } else if std::env::args().any(|a| a == "--exercise-updater") {
-                        120000
-                    } else if self.nav.borrow().exercise_navigation {
-                        45000
-                    } else {
-                        30000
-                    };
-                    post_delayed_task(ThreadId::UI, Some(&mut close), timeout);
+                    post_delayed_task(ThreadId::UI, Some(&mut close), smoke_close_timeout(&self.nav));
             }
         }
         fn on_before_close(&self, _browser: Option<&mut Browser>) {
@@ -2887,11 +3253,16 @@ wrap_life_span_handler! {
                 && _browser.as_deref().is_some_and(|b| settings_page::is_settings_browser(b.identifier())) {
                 tabs::settings_closed();
             }
+            if self.nav.borrow().tabs.len() == 1 {
+                capture_closing_session(&self.nav);
+            }
             let tabs_remain = _browser.as_deref().is_some_and(|b| tabs::closed(&self.nav, b));
             if tabs_remain {
                 if BROWSER_COUNT.fetch_sub(1, Ordering::Relaxed) == 1 { quit_message_loop(); }
                 return;
             }
+            tabs::window_closing(&self.nav);
+            flush_closing_session(&self.nav);
             page_indicators::closed(&self.nav);
             self.nav.borrow_mut().browser = None;
             if self.nav.borrow().settings {
@@ -2962,7 +3333,10 @@ wrap_load_handler! {
             }
             if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
             if frame.is_some_and(|f| f.is_main() != 0) {
-                self.nav.borrow_mut().security_pending = false;
+                let mut state = self.nav.borrow_mut();
+                state.security_pending = false;
+                state.closing_session = None;
+                drop(state);
                 refresh_security(&self.nav, browser.as_deref());
                 sync_blank_canvas(&self.nav, browser.as_deref());
             }
@@ -2998,9 +3372,9 @@ wrap_load_handler! {
             if let Some(button) = reload_button {
                 button.set_enabled(can_reload(browser.as_deref(), loading != 0).into());
                 let (label, icon) = if loading != 0 {
-                    ("Остановить", toolbar_style::Icon::Stop)
+                    (i18n::t("Остановить", "Stop"), toolbar_style::Icon::Stop)
                 } else {
-                    ("Обновить", toolbar_style::Icon::Reload)
+                    (i18n::t("Обновить", "Reload"), toolbar_style::Icon::Reload)
                 };
                 let label = CefString::from(label);
                 button.set_accessible_name(Some(&label));

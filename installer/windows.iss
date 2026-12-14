@@ -10,20 +10,20 @@
   #define ProductKey "ChroMinimumInstallerTest"
   #define ApplicationKey "chrominimum-installer-test.exe"
   #define ProductId "{A2E35663-B679-48AC-B955-93675043DB12}"
-  #define OutputName "ChroMinimum-0.0.1-alpha.10-test-setup-x64"
+  #define OutputName "ChroMinimum-0.0.1-alpha.11-test-setup-x64"
 #else
   #define ProductName "ChroMinimum"
   #define ProductKey "ChroMinimum"
   #define ApplicationKey "chrominimum.exe"
   #define ProductId "{50721CF3-BB5E-4C4A-97F2-960DE6E8AE01}"
-  #define OutputName "ChroMinimum-0.0.1-alpha.10-setup-x64"
+  #define OutputName "ChroMinimum-0.0.1-alpha.11-setup-x64"
 #endif
 
 [Setup]
 AppId={{#ProductId}
 AppName={#ProductName}
-AppVersion=0.0.1-alpha.10
-VersionInfoVersion=0.0.1.10
+AppVersion=0.0.1-alpha.11
+VersionInfoVersion=0.0.1.11
 AppPublisher=ChroMinimum contributors
 AppPublisherURL=https://github.com/SargeMadovsky/ChroMinimum
 DefaultDirName={localappdata}\Programs\{#ProductKey}
@@ -87,12 +87,18 @@ Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueN
 Root: HKCU; Subkey: "Software\{#ProductKey}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".html"; ValueData: "{#ProductKey}.HTML"
 Root: HKCU; Subkey: "Software\{#ProductKey}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".htm"; ValueData: "{#ProductKey}.HTML"
 Root: HKCU; Subkey: "Software\{#ProductKey}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pdf"; ValueData: "{#ProductKey}.PDF"
+Root: HKCU; Subkey: "Software\{#ProductKey}\Capabilities\URLAssociations"; ValueType: string; ValueName: "http"; ValueData: "{#ProductKey}.URL"
+Root: HKCU; Subkey: "Software\{#ProductKey}\Capabilities\URLAssociations"; ValueType: string; ValueName: "https"; ValueData: "{#ProductKey}.URL"
 Root: HKCU; Subkey: "Software\Classes\{#ProductKey}.HTML"; ValueType: string; ValueData: "ChroMinimum HTML document"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\{#ProductKey}.HTML\DefaultIcon"; ValueType: string; ValueData: "{app}\{#ApplicationKey},0"
 Root: HKCU; Subkey: "Software\Classes\{#ProductKey}.HTML\shell\open\command"; ValueType: string; ValueData: """{app}\{#ApplicationKey}"" --open ""%1"""
 Root: HKCU; Subkey: "Software\Classes\{#ProductKey}.PDF"; ValueType: string; ValueData: "ChroMinimum PDF document"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\{#ProductKey}.PDF\DefaultIcon"; ValueType: string; ValueData: "{app}\{#ApplicationKey},0"
 Root: HKCU; Subkey: "Software\Classes\{#ProductKey}.PDF\shell\open\command"; ValueType: string; ValueData: """{app}\{#ApplicationKey}"" --open ""%1"""
+Root: HKCU; Subkey: "Software\Classes\{#ProductKey}.URL"; ValueType: string; ValueData: "ChroMinimum URL"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\{#ProductKey}.URL"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\{#ProductKey}.URL\DefaultIcon"; ValueType: string; ValueData: "{app}\{#ApplicationKey},0"
+Root: HKCU; Subkey: "Software\Classes\{#ProductKey}.URL\shell\open\command"; ValueType: string; ValueData: """{app}\{#ApplicationKey}"" --open-url ""%1"""
 Root: HKCU; Subkey: "Software\Classes\Applications\{#ApplicationKey}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#ProductName}"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Applications\{#ApplicationKey}"; ValueType: none; ValueName: ""; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Applications\{#ApplicationKey}\DefaultIcon"; ValueType: string; ValueData: "{app}\{#ApplicationKey},0"

@@ -30,7 +30,9 @@ wrap_button_delegate! {
 }
 
 fn style_zoom_button(zoom: &LabelButton) {
-    let pal = theme::palette_for_view(&View::from(zoom));
+    let view = View::from(zoom);
+    let pal = theme::palette_for_view(&view);
+    view.set_background_color(pal.bg_field);
     zoom.set_text_color(ButtonState::NORMAL, pal.fg_secondary);
     zoom.set_text_color(ButtonState::HOVERED, pal.fg_primary);
     zoom.set_text_color(ButtonState::PRESSED, pal.fg_primary);
@@ -72,7 +74,7 @@ pub fn add_to_toolbar(nav: &Nav, panel: &Panel) -> Option<()> {
     zoom.set_ink_drop_enabled(1);
     zoom.set_minimum_size(Some(&Size {
         width: 36,
-        height: 30,
+        height: theme::FIELD_HEIGHT,
     }));
     zoom.set_visible(0);
     let mut view = View::from(&zoom);
@@ -81,12 +83,15 @@ pub fn add_to_toolbar(nav: &Nav, panel: &Panel) -> Option<()> {
 
     let mut delegate = MuteIndicator::new(nav.clone());
     let mute = label_button_create(Some(&mut delegate), Some(&CefString::from("")))?;
-    let text = CefString::from("Звук страницы выключен. Нажмите, чтобы включить");
+    let text = CefString::from(crate::i18n::t(
+        "Звук страницы выключен. Нажмите, чтобы включить",
+        "Tab audio muted. Click to unmute",
+    ));
     mute.set_tooltip_text(Some(&text));
     mute.set_accessible_name(Some(&text));
     mute.set_minimum_size(Some(&Size {
         width: 32,
-        height: 30,
+        height: theme::FIELD_HEIGHT,
     }));
     toolbar_style::configure(&mute, toolbar_style::Icon::Muted);
     mute.set_visible(0);
@@ -170,8 +175,12 @@ pub fn refresh_zoom(nav: &Nav) {
     nav.borrow_mut().zoom_shown = percent;
     if let Some(percent) = percent {
         button.set_text(Some(&CefString::from(format!("{percent}%").as_str())));
-        let text =
-            CefString::from(format!("Масштаб {percent}%. Нажмите, чтобы вернуть обычный").as_str());
+        let text_str = if crate::i18n::is_en() {
+            format!("Zoom {percent}%. Click to reset")
+        } else {
+            format!("Масштаб {percent}%. Нажмите, чтобы вернуть обычный")
+        };
+        let text = CefString::from(text_str.as_str());
         button.set_tooltip_text(Some(&text));
         button.set_accessible_name(Some(&text));
     }
@@ -194,10 +203,8 @@ fn reset_zoom(nav: &Nav) {
     smoke_event("zoom_indicator_pressed");
 }
 
-pub fn set_muted(nav: &Nav, muted: bool) {
-    let Some(host) = host(nav) else { return };
-    host.set_audio_muted(muted.into());
-    let muted = host.is_audio_muted() != 0;
+pub fn sync_mute(nav: &Nav) {
+    let muted = host(nav).is_some_and(|h| h.is_audio_muted() != 0);
     let button = nav.borrow().mute_indicator.clone();
     if let Some(button) = button {
         button.set_visible(muted.into());
@@ -205,6 +212,13 @@ pub fn set_muted(nav: &Nav, muted: bool) {
             parent.layout();
         }
     }
+}
+
+pub fn set_muted(nav: &Nav, muted: bool) {
+    let Some(host) = host(nav) else { return };
+    host.set_audio_muted(muted.into());
+    let muted = host.is_audio_muted() != 0;
+    sync_mute(nav);
     smoke_event(&format!("audio_muted; muted={muted}"));
 }
 
@@ -215,7 +229,10 @@ pub fn toggle_mute(nav: &Nav) {
 
 pub fn fill_menu(model: &MenuModel, nav: &Nav) {
     let host = host(nav);
-    model.add_check_item(MENU_MUTE, Some(&CefString::from("Без звука")));
+    model.add_check_item(
+        MENU_MUTE,
+        Some(&CefString::from(crate::i18n::t("Без звука", "Mute"))),
+    );
     model.set_checked(
         MENU_MUTE,
         host.as_ref()

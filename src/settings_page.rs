@@ -10,7 +10,7 @@ use std::{
     cell::RefCell,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicI32, Ordering},
+        atomic::{AtomicBool, AtomicI32, Ordering},
     },
 };
 
@@ -49,11 +49,19 @@ pub enum Route {
     NotFound,
 }
 
-#[derive(Debug, PartialEq, Clone, Copy)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum Call {
     State,
     Prewarm(bool),
-    CheckUpdates,
+    StartupMode(crate::startup::StartupMode),
+    StartupUrls(String),
+    SearchDefault(String),
+    SearchAdd(String),
+    SearchRemove(String),
+    DefaultBrowserOpen,
+    UiLocale(crate::i18n::LocalePref),
+    NewTabPosition(crate::startup::NewTabPosition),
+    ShellReset,
     Open(&'static str),
 }
 
@@ -77,7 +85,34 @@ pub fn route(method: &str, url: &str) -> Route {
         ("POST", "api/state", "") => Route::Api(Call::State),
         ("POST", "api/prewarm", "on=1") => Route::Api(Call::Prewarm(true)),
         ("POST", "api/prewarm", "on=0") => Route::Api(Call::Prewarm(false)),
-        ("POST", "api/updates/check", "") => Route::Api(Call::CheckUpdates),
+        ("POST", "api/startup", query) => query
+            .strip_prefix("mode=")
+            .and_then(crate::startup::StartupMode::parse)
+            .map_or(Route::NotFound, |mode| Route::Api(Call::StartupMode(mode))),
+        ("POST", "api/startup-urls", "") => Route::Api(Call::StartupUrls(String::new())),
+        ("POST", "api/search-default", query) => query
+            .strip_prefix("id=")
+            .filter(|id| *id == "none" || crate::search::is_valid_id(id))
+            .map_or(Route::NotFound, |id| {
+                Route::Api(Call::SearchDefault(id.to_owned()))
+            }),
+        ("POST", "api/search-add", "") => Route::Api(Call::SearchAdd(String::new())),
+        ("POST", "api/search-remove", query) => query
+            .strip_prefix("id=")
+            .filter(|id| crate::search::is_valid_id(id) && !crate::search::is_builtin_id(id))
+            .map_or(Route::NotFound, |id| {
+                Route::Api(Call::SearchRemove(id.to_owned()))
+            }),
+        ("POST", "api/default-browser/open", "") => Route::Api(Call::DefaultBrowserOpen),
+        ("POST", "api/ui-locale", query) => query
+            .strip_prefix("locale=")
+            .and_then(crate::i18n::LocalePref::parse)
+            .map_or(Route::NotFound, |pref| Route::Api(Call::UiLocale(pref))),
+        ("POST", "api/new-tab-position", query) => query
+            .strip_prefix("pos=")
+            .and_then(crate::startup::NewTabPosition::parse)
+            .map_or(Route::NotFound, |pos| Route::Api(Call::NewTabPosition(pos))),
+        ("POST", "api/shell-reset", "") => Route::Api(Call::ShellReset),
         ("POST", "api/open", query) => query
             .strip_prefix("target=")
             .and_then(engine_page)
@@ -126,11 +161,22 @@ pub fn is_settings_address(text: &str) -> bool {
 pub struct State {
     pub prewarm_available: bool,
     pub prewarm_on: bool,
-    pub updates_label: String,
-    pub updates_hint: String,
-    pub updates_enabled: bool,
     pub version: String,
     pub engine: String,
+    pub startup_mode: String,
+    pub startup_urls: Vec<String>,
+    pub search_default: String,
+    pub search_prompt: bool,
+    pub search_engines: Vec<crate::search::EngineView>,
+    pub default_browser_status: String,
+    pub default_browser_label: String,
+    pub default_browser_hint: String,
+    pub default_browser_can_open: bool,
+    pub ui_locale_pref: String,
+    pub ui_locale_active: String,
+    pub ui_locale_available: Vec<String>,
+    pub ui_locale_restart_required: bool,
+    pub new_tab_position: String,
 }
 
 fn json_string(out: &mut String, value: &str) {
@@ -152,7 +198,9 @@ pub fn state_json(state: &State) -> String {
     for (i, (name, value)) in [
         ("prewarmAvailable", state.prewarm_available),
         ("prewarmOn", state.prewarm_on),
-        ("updatesEnabled", state.updates_enabled),
+        ("searchPrompt", state.search_prompt),
+        ("defaultBrowserCanOpen", state.default_browser_can_open),
+        ("uiLocaleRestartRequired", state.ui_locale_restart_required),
     ]
     .into_iter()
     .enumerate()
@@ -163,15 +211,51 @@ pub fn state_json(state: &State) -> String {
         out.push_str(&format!("\"{name}\":{value}"));
     }
     for (name, value) in [
-        ("updatesLabel", &state.updates_label),
-        ("updatesHint", &state.updates_hint),
         ("version", &state.version),
         ("engine", &state.engine),
+        ("startupMode", &state.startup_mode),
+        ("searchDefault", &state.search_default),
+        ("defaultBrowserStatus", &state.default_browser_status),
+        ("defaultBrowserLabel", &state.default_browser_label),
+        ("defaultBrowserHint", &state.default_browser_hint),
+        ("uiLocalePref", &state.ui_locale_pref),
+        ("uiLocaleActive", &state.ui_locale_active),
+        ("newTabPosition", &state.new_tab_position),
     ] {
         out.push_str(&format!(",\"{name}\":"));
         json_string(&mut out, value);
     }
-    out.push('}');
+    out.push_str(",\"startupUrls\":[");
+    for (i, url) in state.startup_urls.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        json_string(&mut out, url);
+    }
+    out.push_str("],\"searchEngines\":[");
+    for (i, engine) in state.search_engines.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str("{\"id\":");
+        json_string(&mut out, &engine.id);
+        out.push_str(",\"name\":");
+        json_string(&mut out, &engine.name);
+        out.push_str(",\"keyword\":");
+        json_string(&mut out, &engine.keyword);
+        out.push_str(",\"url\":");
+        json_string(&mut out, &engine.url);
+        out.push_str(&format!(",\"custom\":{}", engine.custom));
+        out.push('}');
+    }
+    out.push_str("],\"uiLocaleAvailable\":[");
+    for (i, code) in state.ui_locale_available.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        json_string(&mut out, code);
+    }
+    out.push_str("]}");
     out
 }
 
@@ -179,6 +263,11 @@ pub fn state_json(state: &State) -> String {
 
 /// Identifier of the settings browser; CEF identifiers start at 1.
 static BROWSER_ID: AtomicI32 = AtomicI32::new(0);
+static SEARCH_PROMPT: AtomicBool = AtomicBool::new(false);
+
+pub fn request_search_prompt() {
+    SEARCH_PROMPT.store(true, Ordering::Relaxed);
+}
 
 #[derive(Default)]
 enum Slot {
@@ -294,26 +383,43 @@ pub fn register_handler() -> bool {
 }
 
 fn current_state() -> State {
+    let shell = crate::startup::load_settings();
+    let search_engines = shell.search.engines();
+    let search_default = shell.search.default_id.unwrap_or_default();
+    let default_browser = crate::default_browser::current_view();
+    let available_locales = crate::i18n::installed_locales();
+    let install_locale = std::env::var("CHROMINIMUM_INSTALL_LOCALE").ok();
+    let ui_locale_restart_required = crate::i18n::restart_required(
+        shell.ui_locale,
+        install_locale.as_deref(),
+        &available_locales,
+    );
     let mut state = State {
         version: env!("CARGO_PKG_VERSION").to_owned(),
         engine: super::cef_version().to_owned(),
+        startup_mode: shell.mode.as_str().to_owned(),
+        startup_urls: shell.urls,
+        search_default,
+        search_prompt: SEARCH_PROMPT.load(Ordering::Relaxed),
+        search_engines,
+        default_browser_status: default_browser.status.to_owned(),
+        default_browser_label: default_browser.label.to_owned(),
+        default_browser_hint: default_browser.hint.to_owned(),
+        default_browser_can_open: default_browser.can_open_settings,
+        ui_locale_pref: shell.ui_locale.as_str().to_owned(),
+        ui_locale_active: crate::i18n::active().cef_code().to_owned(),
+        ui_locale_available: available_locales.into_iter().map(str::to_owned).collect(),
+        ui_locale_restart_required,
+        new_tab_position: shell.new_tab_position.as_str().to_owned(),
         ..Default::default()
     };
     #[cfg(target_os = "windows")]
     {
-        let (label, hint, enabled) = super::core_updates::settings_state();
-        state.updates_label = label.to_owned();
-        state.updates_hint = hint.to_owned();
-        state.updates_enabled = enabled;
         if let Some(launcher) = super::core_updates::launcher() {
             state.prewarm_available = true;
             state.prewarm_on =
                 super::login_prewarm::enabled(launcher, super::SMOKE_LOG.get().is_some());
         }
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        state.updates_label = "Обновления ядра доступны в Windows".to_owned();
     }
     state
 }
@@ -335,7 +441,95 @@ fn execute(call: Call) -> String {
             #[cfg(not(target_os = "windows"))]
             let _ = on;
         }
-        Call::CheckUpdates | Call::Open(_) => {
+        Call::StartupMode(mode) => {
+            let saved = crate::startup::set_mode(mode);
+            super::smoke_event(&format!(
+                "settings_api; call=startup; mode={}; saved={saved}",
+                mode.as_str()
+            ));
+        }
+        Call::StartupUrls(body) => {
+            let (saved, accepted, rejected) = crate::startup::set_urls_from_lines(&body);
+            super::smoke_event(&format!(
+                "settings_api; call=startup_urls; accepted={accepted}; rejected={rejected}; saved={saved}"
+            ));
+        }
+        Call::SearchDefault(id) => {
+            let target = (id != "none").then_some(id.as_str());
+            let saved = crate::startup::set_search_default(target);
+            if saved {
+                SEARCH_PROMPT.store(false, Ordering::Relaxed);
+            }
+            super::smoke_event(&format!(
+                "settings_api; call=search_default; id={id}; saved={saved}"
+            ));
+        }
+        Call::SearchAdd(body) => {
+            let mut parts = body.split('\n').map(|s| s.trim_end_matches('\r'));
+            let name = parts.next().unwrap_or_default();
+            let keyword = parts.next().unwrap_or_default();
+            let url = parts.next().unwrap_or_default();
+            match crate::startup::add_custom_search_engine(name, keyword, url) {
+                Ok(saved) => {
+                    super::smoke_event(&format!(
+                        "settings_api; call=search_add; ok={saved}; reason={}",
+                        if saved { "ok" } else { "save_failed" }
+                    ));
+                }
+                Err(err) => {
+                    super::smoke_event(&format!(
+                        "settings_api; call=search_add; ok=false; reason={}",
+                        err.as_str()
+                    ));
+                }
+            }
+        }
+        Call::SearchRemove(id) => {
+            let removed = crate::startup::remove_custom_search_engine(&id);
+            super::smoke_event(&format!(
+                "settings_api; call=search_remove; id={id}; removed={removed}"
+            ));
+        }
+        Call::DefaultBrowserOpen => {
+            let smoke = super::SMOKE_LOG.get().is_some();
+            let (opened, uri) = crate::default_browser::open_system_settings(smoke);
+            super::smoke_event(&format!(
+                "settings_api; call=default_browser_open; opened={opened}; dry_run={smoke}; uri={uri}"
+            ));
+        }
+        Call::UiLocale(pref) => {
+            let saved = crate::startup::set_ui_locale(pref);
+            super::smoke_event(&format!(
+                "settings_api; call=ui_locale; pref={}; saved={saved}",
+                pref.as_str()
+            ));
+        }
+        Call::NewTabPosition(pos) => {
+            let saved = crate::startup::set_new_tab_position(pos);
+            super::smoke_event(&format!(
+                "settings_api; call=new_tab_position; pos={}; saved={saved}",
+                pos.as_str()
+            ));
+        }
+        Call::ShellReset => {
+            let settings_ok = crate::startup::reset_all();
+            let window_ok = super::reset_window_size();
+            SEARCH_PROMPT.store(false, Ordering::Relaxed);
+            #[cfg(target_os = "windows")]
+            let prewarm_ok = match super::core_updates::launcher() {
+                Some(launcher) => {
+                    super::login_prewarm::set(launcher, false, super::SMOKE_LOG.get().is_some())
+                }
+                None => true,
+            };
+            #[cfg(not(target_os = "windows"))]
+            let prewarm_ok = true;
+            let ok = settings_ok && window_ok && prewarm_ok;
+            super::smoke_event(&format!(
+                "settings_api; call=shell_reset; settings={settings_ok}; window={window_ok}; prewarm={prewarm_ok}; ok={ok}"
+            ));
+        }
+        Call::Open(_) => {
             let mut task = UiCall::new(call);
             post_task(ThreadId::UI, Some(&mut task));
         }
@@ -347,18 +541,10 @@ wrap_task! {
     struct UiCall { call: Call }
     impl Task {
         fn execute(&self) {
-            match self.call {
-                Call::CheckUpdates => {
-                    super::smoke_event("settings_api; call=updates");
-                    #[cfg(target_os = "windows")]
-                    super::core_updates::check();
-                }
-                Call::Open(url) => {
-                    let Some(frame) = browser().and_then(|b| b.main_frame()) else { return };
-                    frame.load_url(Some(&CefString::from(url)));
-                    super::smoke_event(&format!("settings_api; call=open; url={url}"));
-                }
-                _ => {}
+            if let Call::Open(url) = self.call {
+                let Some(frame) = browser().and_then(|b| b.main_frame()) else { return };
+                frame.load_url(Some(&CefString::from(url)));
+                super::smoke_event(&format!("settings_api; call=open; url={url}"));
             }
         }
     }
@@ -375,6 +561,35 @@ struct Reply {
     pending: Option<Call>,
     body: Vec<u8>,
     offset: usize,
+}
+
+fn read_post_body(request: &Request, max_bytes: usize) -> String {
+    let Some(post_data) = request.post_data() else {
+        return String::new();
+    };
+    let count = post_data.element_count().min(64);
+    if count == 0 {
+        return String::new();
+    }
+    let mut elements = vec![None; count];
+    post_data.elements(Some(&mut elements));
+    let mut bytes = Vec::new();
+    for element in elements.into_iter().flatten() {
+        if element.get_type() != PostdataelementType::BYTES {
+            continue;
+        }
+        let available = element.bytes_count();
+        let remaining = max_bytes.saturating_sub(bytes.len());
+        let to_read = available.min(remaining);
+        if to_read == 0 {
+            break;
+        }
+        let start = bytes.len();
+        bytes.resize(start + to_read, 0);
+        let read = element.bytes(to_read, unsafe { bytes.as_mut_ptr().add(start) });
+        bytes.truncate(start + read);
+    }
+    String::from_utf8_lossy(&bytes).into_owned()
 }
 
 /// Serves one chrominimum:// request. `initiator` comes from
@@ -414,6 +629,11 @@ fn handler(
                 if cors {
                     *SECTION.lock().unwrap() = browser.map(|b| b.clone());
                 }
+                let call = match call {
+                    Call::StartupUrls(_) => Call::StartupUrls(read_post_body(request, 16_384)),
+                    Call::SearchAdd(_) => Call::SearchAdd(read_post_body(request, 8_192)),
+                    other => other,
+                };
                 reply = Reply {
                     status: 200,
                     mime: "application/json",
@@ -526,6 +746,72 @@ mod tests {
             Route::Api(Call::Prewarm(false))
         );
         assert_eq!(
+            route("POST", "chrominimum://settings/api/startup?mode=last"),
+            Route::Api(Call::StartupMode(crate::startup::StartupMode::LastSession))
+        );
+        assert_eq!(
+            route("POST", "chrominimum://settings/api/startup?mode=urls"),
+            Route::Api(Call::StartupMode(crate::startup::StartupMode::Urls))
+        );
+        assert_eq!(
+            route("POST", "chrominimum://settings/api/startup-urls"),
+            Route::Api(Call::StartupUrls(String::new()))
+        );
+        assert_eq!(
+            route("POST", "chrominimum://settings/api/search-default?id=none"),
+            Route::Api(Call::SearchDefault("none".to_owned()))
+        );
+        assert_eq!(
+            route(
+                "POST",
+                "chrominimum://settings/api/search-default?id=duckduckgo"
+            ),
+            Route::Api(Call::SearchDefault("duckduckgo".to_owned()))
+        );
+        assert_eq!(
+            route("POST", "chrominimum://settings/api/search-add"),
+            Route::Api(Call::SearchAdd(String::new()))
+        );
+        assert_eq!(
+            route(
+                "POST",
+                "chrominimum://settings/api/search-remove?id=custom-1"
+            ),
+            Route::Api(Call::SearchRemove("custom-1".to_owned()))
+        );
+        assert_eq!(
+            route("POST", "chrominimum://settings/api/default-browser/open"),
+            Route::Api(Call::DefaultBrowserOpen)
+        );
+        assert_eq!(
+            route("POST", "chrominimum://settings/api/ui-locale?locale=en-US"),
+            Route::Api(Call::UiLocale(crate::i18n::LocalePref::EnUs))
+        );
+        assert_eq!(
+            route("POST", "chrominimum://settings/api/ui-locale?locale=auto"),
+            Route::Api(Call::UiLocale(crate::i18n::LocalePref::Auto))
+        );
+        assert_eq!(
+            route(
+                "POST",
+                "chrominimum://settings/api/new-tab-position?pos=end"
+            ),
+            Route::Api(Call::NewTabPosition(crate::startup::NewTabPosition::End))
+        );
+        assert_eq!(
+            route(
+                "POST",
+                "chrominimum://settings/api/new-tab-position?pos=after_active"
+            ),
+            Route::Api(Call::NewTabPosition(
+                crate::startup::NewTabPosition::AfterActive
+            ))
+        );
+        assert_eq!(
+            route("POST", "chrominimum://settings/api/shell-reset"),
+            Route::Api(Call::ShellReset)
+        );
+        assert_eq!(
             route("POST", "chrominimum://settings/api/open?target=clear"),
             Route::Api(Call::Open("chrome://settings/clearBrowserData"))
         );
@@ -539,6 +825,32 @@ mod tests {
             ("POST", "chrominimum://settings/api/prewarm"),
             ("POST", "chrominimum://settings/api/prewarm?on=2"),
             ("POST", "chrominimum://settings/api/prewarm?on=1&x=1"),
+            ("POST", "chrominimum://settings/api/startup"),
+            ("POST", "chrominimum://settings/api/startup?mode=other"),
+            ("GET", "chrominimum://settings/api/startup?mode=last"),
+            ("POST", "chrominimum://settings/api/startup-urls?x=1"),
+            ("POST", "chrominimum://settings/api/search-default"),
+            ("POST", "chrominimum://settings/api/search-default?id=BAD!"),
+            ("POST", "chrominimum://settings/api/search-add?x=1"),
+            ("POST", "chrominimum://settings/api/search-remove?id=google"),
+            ("GET", "chrominimum://settings/api/search-default?id=google"),
+            ("GET", "chrominimum://settings/api/default-browser/open"),
+            (
+                "POST",
+                "chrominimum://settings/api/default-browser/open?x=1",
+            ),
+            ("POST", "chrominimum://settings/api/ui-locale"),
+            ("POST", "chrominimum://settings/api/ui-locale?locale=fr"),
+            ("GET", "chrominimum://settings/api/ui-locale?locale=ru"),
+            ("POST", "chrominimum://settings/api/new-tab-position"),
+            (
+                "POST",
+                "chrominimum://settings/api/new-tab-position?pos=middle",
+            ),
+            ("GET", "chrominimum://settings/api/new-tab-position?pos=end"),
+            ("GET", "chrominimum://settings/api/shell-reset"),
+            ("POST", "chrominimum://settings/api/shell-reset?x=1"),
+            ("POST", "chrominimum://settings/api/updates/check"),
             (
                 "POST",
                 "chrominimum://settings/api/open?target=chrome://flags/",
@@ -600,12 +912,32 @@ mod tests {
     fn state_is_escaped_json() {
         let json = state_json(&State {
             prewarm_available: true,
-            updates_label: "a\"b\\c</script>\n".into(),
+            version: "0.0.1\"a\n".into(),
+            startup_mode: "urls".into(),
+            startup_urls: vec!["https://ex.test/\"a\"".into()],
+            search_default: "google".into(),
+            search_prompt: true,
+            search_engines: vec![crate::search::EngineView {
+                id: "google".into(),
+                name: "Google".into(),
+                keyword: "g".into(),
+                url: "https://www.google.com/search?q={query}".into(),
+                custom: false,
+            }],
+            default_browser_status: "not_default".into(),
+            default_browser_label: "Статус".into(),
+            default_browser_hint: "Подсказка".into(),
+            default_browser_can_open: true,
+            ui_locale_pref: "auto".into(),
+            ui_locale_active: "ru".into(),
+            ui_locale_available: vec!["en-US".into(), "ru".into()],
+            ui_locale_restart_required: false,
+            new_tab_position: "after_active".into(),
             ..Default::default()
         });
         assert_eq!(
             json,
-            "{\"prewarmAvailable\":true,\"prewarmOn\":false,\"updatesEnabled\":false,\"updatesLabel\":\"a\\\"b\\\\c\\u003c/script>\\u000a\",\"updatesHint\":\"\",\"version\":\"\",\"engine\":\"\"}"
+            "{\"prewarmAvailable\":true,\"prewarmOn\":false,\"searchPrompt\":true,\"defaultBrowserCanOpen\":true,\"uiLocaleRestartRequired\":false,\"version\":\"0.0.1\\\"a\\u000a\",\"engine\":\"\",\"startupMode\":\"urls\",\"searchDefault\":\"google\",\"defaultBrowserStatus\":\"not_default\",\"defaultBrowserLabel\":\"Статус\",\"defaultBrowserHint\":\"Подсказка\",\"uiLocalePref\":\"auto\",\"uiLocaleActive\":\"ru\",\"newTabPosition\":\"after_active\",\"startupUrls\":[\"https://ex.test/\\\"a\\\"\"],\"searchEngines\":[{\"id\":\"google\",\"name\":\"Google\",\"keyword\":\"g\",\"url\":\"https://www.google.com/search?q={query}\",\"custom\":false}],\"uiLocaleAvailable\":[\"en-US\",\"ru\"]}"
         );
     }
 }

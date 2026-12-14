@@ -1,0 +1,969 @@
+//! Shell startup policy and lazy session persistence (D058).
+//!
+//! Stores user preferences (`shell-settings`) and the last session's tab list
+//! (`last-session`) as plain line-based files in the data directory. Nothing
+//! runs in the background; `last-session` is written only when a tracked
+//! browser window closes and is deleted immediately if the mode leaves
+//! `LastSession`.
+use std::{
+    path::PathBuf,
+    sync::{
+        Mutex, OnceLock,
+        atomic::{AtomicU8, Ordering},
+    },
+};
+
+const SETTINGS_FILE: &str = "shell-settings";
+const SESSION_FILE: &str = "last-session";
+const MAX_URL_LEN: usize = 4096;
+const MAX_STARTUP_URLS: usize = 32;
+const MAX_SESSION_TABS: usize = 64;
+const MAX_TITLE_CHARS: usize = 200;
+
+static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
+static IO_LOCK: Mutex<()> = Mutex::new(());
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StartupMode {
+    #[default]
+    Blank,
+    LastSession,
+    Urls,
+}
+
+impl StartupMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Blank => "blank",
+            Self::LastSession => "last",
+            Self::Urls => "urls",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim() {
+            "blank" => Some(Self::Blank),
+            "last" => Some(Self::LastSession),
+            "urls" => Some(Self::Urls),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NewTabPosition {
+    #[default]
+    End,
+    AfterActive,
+}
+
+impl NewTabPosition {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::End => "end",
+            Self::AfterActive => "after_active",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim() {
+            "end" => Some(Self::End),
+            "after_active" => Some(Self::AfterActive),
+            _ => None,
+        }
+    }
+}
+
+static NEW_TAB_POSITION_CACHE: AtomicU8 = AtomicU8::new(0);
+
+fn cache_new_tab_position(pos: NewTabPosition) {
+    let encoded = match pos {
+        NewTabPosition::End => 0,
+        NewTabPosition::AfterActive => 1,
+    };
+    NEW_TAB_POSITION_CACHE.store(encoded, Ordering::Relaxed);
+}
+
+pub fn new_tab_position() -> NewTabPosition {
+    match NEW_TAB_POSITION_CACHE.load(Ordering::Relaxed) {
+        1 => NewTabPosition::AfterActive,
+        _ => NewTabPosition::End,
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ShellSettings {
+    pub mode: StartupMode,
+    pub urls: Vec<String>,
+    pub search: crate::search::SearchConfig,
+    pub ui_locale: crate::i18n::LocalePref,
+    pub new_tab_position: NewTabPosition,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SavedTab {
+    pub url: String,
+    pub title: String,
+    pub pinned: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Session {
+    pub active: usize,
+    pub tabs: Vec<SavedTab>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LaunchPlan {
+    pub active_url: String,
+    pub active_pinned: bool,
+    pub before: Vec<SavedTab>,
+    pub after: Vec<SavedTab>,
+    pub tracks_session: bool,
+}
+
+pub fn configure(directory: PathBuf) {
+    let _ = DATA_DIR.set(directory);
+}
+
+pub(crate) fn data_dir() -> Option<&'static PathBuf> {
+    DATA_DIR.get()
+}
+
+fn has_scheme_prefix(url: &str, scheme: &str) -> bool {
+    url.get(..scheme.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(scheme))
+}
+
+pub fn is_restorable_url(url: &str) -> bool {
+    let url = url.trim();
+    if url.is_empty() || url.len() > MAX_URL_LEN || url.chars().any(|c| c.is_ascii_control()) {
+        return false;
+    }
+    has_scheme_prefix(url, "http://")
+        || has_scheme_prefix(url, "https://")
+        || has_scheme_prefix(url, "file://")
+}
+
+pub fn normalize_startup_url(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.chars().any(|c| c.is_ascii_control()) {
+        return None;
+    }
+    if let Some(scheme) = crate::external_protocol::scheme(trimmed)
+        && scheme.len() > 1
+        && !scheme.eq_ignore_ascii_case("http")
+        && !scheme.eq_ignore_ascii_case("https")
+        && !scheme.eq_ignore_ascii_case("file")
+    {
+        let rest = trimmed.split_once(':').map_or("", |(_, r)| r);
+        let maybe_port = rest.split(['/', '?', '#']).next().unwrap_or_default();
+        let is_port = !maybe_port.is_empty()
+            && maybe_port.bytes().all(|b| b.is_ascii_digit())
+            && maybe_port.parse::<u16>().is_ok();
+        if !is_port {
+            return None;
+        }
+    }
+    let resolved = crate::address_input::resolve_url(trimmed, |_| false)?;
+    is_restorable_url(&resolved.url).then_some(resolved.url)
+}
+
+pub fn sanitize_title(title: &str) -> String {
+    let cleaned: String = title
+        .chars()
+        .map(|c| if c.is_ascii_control() { ' ' } else { c })
+        .collect();
+    cleaned.trim().chars().take(MAX_TITLE_CHARS).collect()
+}
+
+pub fn fallback_title(url: &str) -> String {
+    let trimmed = url.trim();
+    let without_scheme = if let Some(rest) = trimmed
+        .get(8..)
+        .filter(|_| has_scheme_prefix(trimmed, "https://"))
+    {
+        rest
+    } else if let Some(rest) = trimmed
+        .get(7..)
+        .filter(|_| has_scheme_prefix(trimmed, "http://"))
+    {
+        rest
+    } else if let Some(rest) = trimmed
+        .get(8..)
+        .filter(|_| has_scheme_prefix(trimmed, "file:///"))
+    {
+        rest
+    } else {
+        trimmed
+    };
+    let clean = without_scheme.trim_end_matches('/');
+    if clean.is_empty() {
+        trimmed.to_owned()
+    } else {
+        clean.to_owned()
+    }
+}
+
+pub fn parse_settings(text: &str) -> ShellSettings {
+    let mut lines = text.lines();
+    if lines.next().map(str::trim) != Some("version=1") {
+        return ShellSettings::default();
+    }
+    let mut settings = ShellSettings::default();
+    for line in lines {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(mode) = line.strip_prefix("startup_mode=") {
+            let Some(parsed) = StartupMode::parse(mode) else {
+                return ShellSettings::default();
+            };
+            settings.mode = parsed;
+        } else if let Some(url) = line.strip_prefix("startup_url=") {
+            if is_restorable_url(url) && settings.urls.len() < MAX_STARTUP_URLS {
+                settings.urls.push(url.trim().to_owned());
+            }
+        } else if let Some(id) = line.strip_prefix("search_default=") {
+            let id = id.trim();
+            if crate::search::is_valid_id(id) {
+                settings.search.default_id = Some(id.to_owned());
+            }
+        } else if let Some(raw_engine) = line.strip_prefix("search_engine=") {
+            if settings.search.custom.len() < crate::search::MAX_CUSTOM_ENGINES
+                && let Some(engine) = crate::search::parse_custom_line(raw_engine)
+                && !settings.search.has_engine(&engine.id)
+                && !settings.search.has_keyword(&engine.keyword)
+            {
+                settings.search.custom.push(engine);
+            }
+        } else if let Some(raw_locale) = line.strip_prefix("ui_locale=") {
+            let Some(parsed) = crate::i18n::LocalePref::parse(raw_locale) else {
+                return ShellSettings::default();
+            };
+            settings.ui_locale = parsed;
+        } else if let Some(raw_pos) = line.strip_prefix("new_tab_position=") {
+            let Some(parsed) = NewTabPosition::parse(raw_pos) else {
+                return ShellSettings::default();
+            };
+            settings.new_tab_position = parsed;
+        } else {
+            return ShellSettings::default();
+        }
+    }
+    settings.search.sanitize_default();
+    settings
+}
+
+pub fn format_settings(settings: &ShellSettings) -> String {
+    let mut out = format!("version=1\nstartup_mode={}\n", settings.mode.as_str());
+    for url in settings.urls.iter().take(MAX_STARTUP_URLS) {
+        if is_restorable_url(url) {
+            out.push_str("startup_url=");
+            out.push_str(url.trim());
+            out.push('\n');
+        }
+    }
+    if let Some(id) = &settings.search.default_id
+        && settings.search.has_engine(id)
+    {
+        out.push_str("search_default=");
+        out.push_str(id);
+        out.push('\n');
+    }
+    for engine in settings
+        .search
+        .custom
+        .iter()
+        .take(crate::search::MAX_CUSTOM_ENGINES)
+    {
+        out.push_str("search_engine=");
+        out.push_str(&crate::search::format_custom_line(engine));
+        out.push('\n');
+    }
+    if settings.ui_locale != crate::i18n::LocalePref::Auto {
+        out.push_str("ui_locale=");
+        out.push_str(settings.ui_locale.as_str());
+        out.push('\n');
+    }
+    if settings.new_tab_position != NewTabPosition::End {
+        out.push_str("new_tab_position=");
+        out.push_str(settings.new_tab_position.as_str());
+        out.push('\n');
+    }
+    out
+}
+
+fn normalize_session_order(tabs: Vec<SavedTab>, active: usize) -> (Vec<SavedTab>, usize) {
+    if tabs.is_empty() {
+        return (tabs, 0);
+    }
+    let active = if active < tabs.len() { active } else { 0 };
+    let mut pinned = Vec::new();
+    let mut normal = Vec::new();
+    let mut active_in_pinned = None;
+    let mut active_in_normal = None;
+    for (idx, tab) in tabs.into_iter().enumerate() {
+        if tab.pinned {
+            if idx == active {
+                active_in_pinned = Some(pinned.len());
+            }
+            pinned.push(tab);
+        } else {
+            if idx == active {
+                active_in_normal = Some(normal.len());
+            }
+            normal.push(tab);
+        }
+    }
+    let active_slot = active_in_pinned
+        .or_else(|| active_in_normal.map(|i| pinned.len() + i))
+        .unwrap_or(0);
+    pinned.extend(normal);
+    (pinned, active_slot)
+}
+
+pub fn parse_session(text: &str) -> Session {
+    let mut lines = text.lines();
+    if lines.next().map(str::trim) != Some("version=1") {
+        return Session::default();
+    }
+    let mut active = 0usize;
+    let mut tabs = Vec::new();
+    for line in lines {
+        let line = line.trim_end_matches(['\r', '\n']);
+        if line.trim().is_empty() {
+            continue;
+        }
+        if let Some(raw_active) = line.strip_prefix("active=") {
+            let Ok(parsed) = raw_active.trim().parse::<usize>() else {
+                return Session::default();
+            };
+            active = parsed;
+        } else if let Some((pinned, rest)) = line
+            .strip_prefix("pin=")
+            .map(|r| (true, r))
+            .or_else(|| line.strip_prefix("tab=").map(|r| (false, r)))
+        {
+            let (raw_url, raw_title) = rest.split_once('\t').unwrap_or((rest, ""));
+            if is_restorable_url(raw_url) && tabs.len() < MAX_SESSION_TABS {
+                tabs.push(SavedTab {
+                    url: raw_url.trim().to_owned(),
+                    title: sanitize_title(raw_title),
+                    pinned,
+                });
+            }
+        } else {
+            return Session::default();
+        }
+    }
+    let (tabs, active) = normalize_session_order(tabs, active);
+    Session { active, tabs }
+}
+
+pub fn format_session(session: &Session) -> String {
+    let mut filtered = Vec::new();
+    let mut mapped_active = None;
+    for (idx, t) in session.tabs.iter().enumerate() {
+        if !is_restorable_url(&t.url) || filtered.len() >= MAX_SESSION_TABS {
+            continue;
+        }
+        if idx == session.active {
+            mapped_active = Some(filtered.len());
+        }
+        filtered.push(SavedTab {
+            url: t.url.trim().to_owned(),
+            title: sanitize_title(&t.title),
+            pinned: t.pinned,
+        });
+    }
+    let (filtered, active) = normalize_session_order(filtered, mapped_active.unwrap_or(0));
+    let mut out = format!("version=1\nactive={active}\n");
+    for tab in filtered {
+        out.push_str(if tab.pinned { "pin=" } else { "tab=" });
+        out.push_str(&tab.url);
+        if !tab.title.is_empty() {
+            out.push('\t');
+            out.push_str(&tab.title);
+        }
+        out.push('\n');
+    }
+    out
+}
+
+fn write_atomic(path: &std::path::Path, content: &str) -> bool {
+    let temporary = path.with_extension("tmp");
+    if std::fs::write(&temporary, content).is_ok() {
+        return std::fs::rename(temporary, path).is_ok();
+    }
+    false
+}
+
+fn load_settings_unlocked() -> ShellSettings {
+    let Some(dir) = DATA_DIR.get() else {
+        let settings = ShellSettings::default();
+        cache_new_tab_position(settings.new_tab_position);
+        return settings;
+    };
+    let settings = std::fs::read_to_string(dir.join(SETTINGS_FILE))
+        .ok()
+        .map(|s| parse_settings(&s))
+        .unwrap_or_default();
+    cache_new_tab_position(settings.new_tab_position);
+    settings
+}
+
+fn load_session_unlocked() -> Session {
+    let Some(dir) = DATA_DIR.get() else {
+        return Session::default();
+    };
+    std::fs::read_to_string(dir.join(SESSION_FILE))
+        .ok()
+        .map(|s| parse_session(&s))
+        .unwrap_or_default()
+}
+
+pub fn load_settings() -> ShellSettings {
+    let _guard = IO_LOCK.lock().unwrap();
+    load_settings_unlocked()
+}
+
+pub fn set_mode(mode: StartupMode) -> bool {
+    let _guard = IO_LOCK.lock().unwrap();
+    let Some(dir) = DATA_DIR.get() else {
+        return false;
+    };
+    let mut settings = load_settings_unlocked();
+    settings.mode = mode;
+    let saved = write_atomic(&dir.join(SETTINGS_FILE), &format_settings(&settings));
+    if saved && mode != StartupMode::LastSession {
+        let _ = std::fs::remove_file(dir.join(SESSION_FILE));
+    }
+    saved
+}
+
+pub fn set_urls_from_lines(body: &str) -> (bool, usize, usize) {
+    let _guard = IO_LOCK.lock().unwrap();
+    let Some(dir) = DATA_DIR.get() else {
+        return (false, 0, 0);
+    };
+    let mut urls = Vec::new();
+    let mut rejected = 0usize;
+    for line in body.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if urls.len() >= MAX_STARTUP_URLS {
+            rejected += 1;
+            continue;
+        }
+        match normalize_startup_url(trimmed) {
+            Some(url) => urls.push(url),
+            None => rejected += 1,
+        }
+    }
+    let accepted = urls.len();
+    let mut settings = load_settings_unlocked();
+    settings.urls = urls;
+    let saved = write_atomic(&dir.join(SETTINGS_FILE), &format_settings(&settings));
+    (saved, accepted, rejected)
+}
+
+pub fn set_ui_locale(pref: crate::i18n::LocalePref) -> bool {
+    let _guard = IO_LOCK.lock().unwrap();
+    let Some(dir) = DATA_DIR.get() else {
+        return false;
+    };
+    if let Some(code) = pref.cef_code() {
+        let avail = crate::i18n::installed_locales();
+        if !avail.is_empty() && !avail.contains(&code) {
+            return false;
+        }
+    }
+    let mut settings = load_settings_unlocked();
+    settings.ui_locale = pref;
+    write_atomic(&dir.join(SETTINGS_FILE), &format_settings(&settings))
+}
+
+pub fn set_new_tab_position(pos: NewTabPosition) -> bool {
+    let _guard = IO_LOCK.lock().unwrap();
+    let Some(dir) = DATA_DIR.get() else {
+        return false;
+    };
+    let mut settings = load_settings_unlocked();
+    settings.new_tab_position = pos;
+    let saved = write_atomic(&dir.join(SETTINGS_FILE), &format_settings(&settings));
+    if saved {
+        cache_new_tab_position(pos);
+    }
+    saved
+}
+
+pub fn set_search_default(id: Option<&str>) -> bool {
+    let _guard = IO_LOCK.lock().unwrap();
+    let Some(dir) = DATA_DIR.get() else {
+        return false;
+    };
+    let mut settings = load_settings_unlocked();
+    settings.search.default_id = match id.map(str::trim) {
+        None | Some("") | Some("none") => None,
+        Some(valid) if settings.search.has_engine(valid) => Some(valid.to_owned()),
+        Some(_) => return false,
+    };
+    write_atomic(&dir.join(SETTINGS_FILE), &format_settings(&settings))
+}
+
+pub fn add_custom_search_engine(
+    name: &str,
+    keyword: &str,
+    url: &str,
+) -> Result<bool, crate::search::AddError> {
+    let _guard = IO_LOCK.lock().unwrap();
+    let Some(dir) = DATA_DIR.get() else {
+        return Ok(false);
+    };
+    let mut settings = load_settings_unlocked();
+    settings.search.add_custom(name, keyword, url)?;
+    Ok(write_atomic(
+        &dir.join(SETTINGS_FILE),
+        &format_settings(&settings),
+    ))
+}
+
+pub fn remove_custom_search_engine(id: &str) -> bool {
+    let _guard = IO_LOCK.lock().unwrap();
+    let Some(dir) = DATA_DIR.get() else {
+        return false;
+    };
+    let mut settings = load_settings_unlocked();
+    if !settings.search.remove_custom(id) {
+        return false;
+    }
+    write_atomic(&dir.join(SETTINGS_FILE), &format_settings(&settings))
+}
+
+pub fn save_session(session: &Session) {
+    let _guard = IO_LOCK.lock().unwrap();
+    let Some(dir) = DATA_DIR.get() else {
+        return;
+    };
+    if load_settings_unlocked().mode != StartupMode::LastSession {
+        let _ = std::fs::remove_file(dir.join(SESSION_FILE));
+        return;
+    }
+    let path = dir.join(SESSION_FILE);
+    let formatted = format_session(session);
+    if !formatted.contains("\ntab=") && !formatted.contains("\npin=") {
+        let _ = std::fs::remove_file(path);
+        return;
+    }
+    let _ = write_atomic(&path, &formatted);
+}
+
+fn remove_if_exists(path: &std::path::Path) -> bool {
+    match std::fs::remove_file(path) {
+        Ok(()) => true,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => true,
+        Err(_) => false,
+    }
+}
+
+pub fn reset_all_in(dir: &std::path::Path) -> bool {
+    let settings = dir.join(SETTINGS_FILE);
+    let settings_tmp = settings.with_extension("tmp");
+    let session = dir.join(SESSION_FILE);
+    let session_tmp = session.with_extension("tmp");
+    let ok_settings = remove_if_exists(&settings);
+    let _ = remove_if_exists(&settings_tmp);
+    let ok_session = remove_if_exists(&session);
+    let _ = remove_if_exists(&session_tmp);
+    cache_new_tab_position(NewTabPosition::End);
+    ok_settings && ok_session
+}
+
+pub fn reset_all() -> bool {
+    let _guard = IO_LOCK.lock().unwrap();
+    let Some(dir) = DATA_DIR.get() else {
+        cache_new_tab_position(NewTabPosition::End);
+        return false;
+    };
+    reset_all_in(dir)
+}
+
+pub fn resolve_launch_from(
+    cli_url: &str,
+    settings: &ShellSettings,
+    session: &Session,
+) -> LaunchPlan {
+    if !cli_url.trim().is_empty() {
+        return LaunchPlan {
+            active_url: cli_url.to_owned(),
+            active_pinned: false,
+            before: Vec::new(),
+            after: Vec::new(),
+            tracks_session: false,
+        };
+    }
+    match settings.mode {
+        StartupMode::Blank => LaunchPlan {
+            active_url: "about:blank".to_owned(),
+            active_pinned: false,
+            before: Vec::new(),
+            after: Vec::new(),
+            tracks_session: true,
+        },
+        StartupMode::LastSession => {
+            if session.tabs.is_empty() {
+                LaunchPlan {
+                    active_url: "about:blank".to_owned(),
+                    active_pinned: false,
+                    before: Vec::new(),
+                    after: Vec::new(),
+                    tracks_session: true,
+                }
+            } else {
+                let idx = session.active.min(session.tabs.len() - 1);
+                let before = session.tabs[..idx].to_vec();
+                let active_url = session.tabs[idx].url.clone();
+                let active_pinned = session.tabs[idx].pinned;
+                let after = session.tabs[idx + 1..].to_vec();
+                LaunchPlan {
+                    active_url,
+                    active_pinned,
+                    before,
+                    after,
+                    tracks_session: true,
+                }
+            }
+        }
+        StartupMode::Urls => {
+            if settings.urls.is_empty() {
+                LaunchPlan {
+                    active_url: "about:blank".to_owned(),
+                    active_pinned: false,
+                    before: Vec::new(),
+                    after: Vec::new(),
+                    tracks_session: true,
+                }
+            } else {
+                let active_url = settings.urls[0].clone();
+                let after = settings.urls[1..]
+                    .iter()
+                    .map(|url| SavedTab {
+                        url: url.clone(),
+                        title: fallback_title(url),
+                        pinned: false,
+                    })
+                    .collect();
+                LaunchPlan {
+                    active_url,
+                    active_pinned: false,
+                    before: Vec::new(),
+                    after,
+                    tracks_session: true,
+                }
+            }
+        }
+    }
+}
+
+pub fn resolve_launch(cli_url: &str) -> LaunchPlan {
+    let _guard = IO_LOCK.lock().unwrap();
+    let settings = load_settings_unlocked();
+    let session = if cli_url.trim().is_empty() && settings.mode == StartupMode::LastSession {
+        load_session_unlocked()
+    } else {
+        Session::default()
+    };
+    resolve_launch_from(cli_url, &settings, &session)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn restorable_url_filters_internal_and_control_chars() {
+        assert!(is_restorable_url("https://example.com/"));
+        assert!(is_restorable_url("HTTP://127.0.0.1:8080/a"));
+        assert!(is_restorable_url("file:///C:/test.html"));
+        assert!(!is_restorable_url(""));
+        assert!(!is_restorable_url("about:blank"));
+        assert!(!is_restorable_url("chrome://settings/chrominimum"));
+        assert!(!is_restorable_url("chrominimum://settings/"));
+        assert!(!is_restorable_url("javascript:alert(1)"));
+        assert!(!is_restorable_url("data:text/html,hi"));
+        assert!(!is_restorable_url("https://example.com/\nbad"));
+        let overlong = format!("https://example.com/{}", "a".repeat(MAX_URL_LEN));
+        assert!(!is_restorable_url(&overlong));
+    }
+
+    #[test]
+    fn normalize_startup_url_accepts_domains_and_rejects_schemes() {
+        assert_eq!(
+            normalize_startup_url("example.com"),
+            Some("https://example.com".to_owned())
+        );
+        assert_eq!(
+            normalize_startup_url("  http://localhost:3000/app  "),
+            Some("http://localhost:3000/app".to_owned())
+        );
+        assert_eq!(
+            normalize_startup_url("C:\\docs\\readme.html"),
+            Some("file:///C:/docs/readme.html".to_owned())
+        );
+        assert_eq!(normalize_startup_url("chrome://settings"), None);
+        assert_eq!(normalize_startup_url("about:blank"), None);
+        assert_eq!(normalize_startup_url("javascript:alert(1)"), None);
+        assert_eq!(
+            normalize_startup_url("https://a.test\nhttps://b.test"),
+            None
+        );
+    }
+
+    #[test]
+    fn settings_roundtrip_and_corrupt_fallback() {
+        let mut search = crate::search::SearchConfig::default();
+        let custom = search
+            .add_custom("Local", "loc", "http://127.0.0.1:8080/search?q={query}")
+            .unwrap();
+        search.default_id = Some(custom.id);
+        let settings = ShellSettings {
+            mode: StartupMode::Urls,
+            urls: vec![
+                "https://example.com/".to_owned(),
+                "http://127.0.0.1:8080/".to_owned(),
+            ],
+            search,
+            ui_locale: crate::i18n::LocalePref::EnUs,
+            new_tab_position: NewTabPosition::AfterActive,
+        };
+        let encoded = format_settings(&settings);
+        assert!(encoded.contains("new_tab_position=after_active\n"));
+        assert_eq!(parse_settings(&encoded), settings);
+        let default_encoded = format_settings(&ShellSettings::default());
+        assert!(!default_encoded.contains("new_tab_position="));
+        assert_eq!(parse_settings(""), ShellSettings::default());
+        assert_eq!(
+            parse_settings("version=99\nstartup_mode=last\n"),
+            ShellSettings::default()
+        );
+        assert_eq!(
+            parse_settings("version=1\nstartup_mode=bogus\n"),
+            ShellSettings::default()
+        );
+        assert_eq!(
+            parse_settings("version=1\nui_locale=fr\n"),
+            ShellSettings::default()
+        );
+        assert_eq!(
+            parse_settings("version=1\nnew_tab_position=middle\n"),
+            ShellSettings::default()
+        );
+        assert_eq!(
+            parse_settings("version=1\nunknown=1\n"),
+            ShellSettings::default()
+        );
+        let missing_default = parse_settings("version=1\nsearch_default=custom-99\n");
+        assert_eq!(missing_default.search.default_id, None);
+    }
+
+    #[test]
+    fn session_roundtrip_clamps_active_and_sanitizes_titles() {
+        let session = Session {
+            active: 1,
+            tabs: vec![
+                SavedTab {
+                    url: "https://a.test/".to_owned(),
+                    title: "Tab A\twith\ncontrols".to_owned(),
+                    pinned: false,
+                },
+                SavedTab {
+                    url: "http://b.test/".to_owned(),
+                    title: "Tab B".to_owned(),
+                    pinned: false,
+                },
+            ],
+        };
+        let parsed = parse_session(&format_session(&session));
+        assert_eq!(parsed.active, 1);
+        assert_eq!(parsed.tabs[0].title, "Tab A with controls");
+        assert_eq!(parsed.tabs[1].url, "http://b.test/");
+
+        let out_of_range = parse_session("version=1\nactive=9\ntab=https://a.test/\tA\n");
+        assert_eq!(out_of_range.active, 0);
+        assert_eq!(out_of_range.tabs.len(), 1);
+        assert!(!out_of_range.tabs[0].pinned);
+    }
+
+    #[test]
+    fn session_roundtrip_preserves_pinned_and_normalizes_order() {
+        let session = Session {
+            active: 2,
+            tabs: vec![
+                SavedTab {
+                    url: "https://normal-1.test/".to_owned(),
+                    title: "Normal 1".to_owned(),
+                    pinned: false,
+                },
+                SavedTab {
+                    url: "https://pin-1.test/".to_owned(),
+                    title: "Pin 1".to_owned(),
+                    pinned: true,
+                },
+                SavedTab {
+                    url: "https://normal-2.test/".to_owned(),
+                    title: "Normal 2".to_owned(),
+                    pinned: false,
+                },
+                SavedTab {
+                    url: "https://pin-2.test/".to_owned(),
+                    title: "Pin 2".to_owned(),
+                    pinned: true,
+                },
+            ],
+        };
+        let encoded = format_session(&session);
+        assert!(encoded.contains("\npin=https://pin-1.test/\tPin 1\n"));
+        assert!(encoded.contains("\ntab=https://normal-2.test/\tNormal 2\n"));
+        let decoded = parse_session(&encoded);
+        assert_eq!(decoded.active, 3);
+        assert_eq!(
+            decoded
+                .tabs
+                .iter()
+                .map(|t| (t.url.as_str(), t.pinned))
+                .collect::<Vec<_>>(),
+            vec![
+                ("https://pin-1.test/", true),
+                ("https://pin-2.test/", true),
+                ("https://normal-1.test/", false),
+                ("https://normal-2.test/", false),
+            ]
+        );
+
+        // Pinned-only session keeps pin= lines and active=0.
+        let pinned_only = Session {
+            active: 0,
+            tabs: vec![SavedTab {
+                url: "https://only-pin.test/".to_owned(),
+                title: "Only Pin".to_owned(),
+                pinned: true,
+            }],
+        };
+        let encoded_only = format_session(&pinned_only);
+        assert!(encoded_only.contains("\npin="));
+        assert!(!encoded_only.contains("\ntab="));
+        assert_eq!(parse_session(&encoded_only), pinned_only);
+    }
+
+    #[test]
+    fn resolve_launch_handles_cli_blank_last_and_urls() {
+        let settings_last = ShellSettings {
+            mode: StartupMode::LastSession,
+            urls: vec!["https://u.test/".to_owned()],
+            ..Default::default()
+        };
+        let session = Session {
+            active: 1,
+            tabs: vec![
+                SavedTab {
+                    url: "https://a.test/".to_owned(),
+                    title: "A".to_owned(),
+                    pinned: true,
+                },
+                SavedTab {
+                    url: "https://b.test/".to_owned(),
+                    title: "B".to_owned(),
+                    pinned: true,
+                },
+                SavedTab {
+                    url: "https://c.test/".to_owned(),
+                    title: "C".to_owned(),
+                    pinned: false,
+                },
+            ],
+        };
+        let cli = resolve_launch_from("https://cli.test/", &settings_last, &session);
+        assert_eq!(cli.active_url, "https://cli.test/");
+        assert!(!cli.active_pinned);
+        assert!(!cli.tracks_session);
+        assert!(cli.before.is_empty() && cli.after.is_empty());
+
+        let last = resolve_launch_from("", &settings_last, &session);
+        assert!(last.tracks_session);
+        assert_eq!(last.active_url, "https://b.test/");
+        assert!(last.active_pinned);
+        assert_eq!(last.before.len(), 1);
+        assert_eq!(last.after.len(), 1);
+        assert!(last.before[0].pinned);
+        assert!(!last.after[0].pinned);
+        assert_eq!(last.before[0].url, "https://a.test/");
+        assert_eq!(last.after[0].url, "https://c.test/");
+
+        let empty_last = resolve_launch_from("", &settings_last, &Session::default());
+        assert_eq!(empty_last.active_url, "about:blank");
+        assert!(!empty_last.active_pinned);
+        assert!(empty_last.tracks_session);
+
+        let settings_urls = ShellSettings {
+            mode: StartupMode::Urls,
+            urls: vec!["https://u1.test/".to_owned(), "https://u2.test/".to_owned()],
+            ..Default::default()
+        };
+        let urls = resolve_launch_from("", &settings_urls, &session);
+        assert!(urls.tracks_session);
+        assert_eq!(urls.active_url, "https://u1.test/");
+        assert!(!urls.active_pinned);
+        assert!(urls.before.is_empty());
+        assert_eq!(urls.after.len(), 1);
+        assert!(!urls.after[0].pinned);
+        assert_eq!(urls.after[0].url, "https://u2.test/");
+        assert_eq!(urls.after[0].title, "u2.test");
+
+        let blank = resolve_launch_from("", &ShellSettings::default(), &session);
+        assert!(blank.tracks_session);
+        assert!(!blank.active_pinned);
+        assert_eq!(blank.active_url, "about:blank");
+    }
+
+    #[test]
+    fn reset_all_in_removes_settings_and_session_and_resets_cache() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("chrominimum-reset-test-{unique}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        let settings_path = dir.join(SETTINGS_FILE);
+        let session_path = dir.join(SESSION_FILE);
+        std::fs::write(
+            &settings_path,
+            "version=1\nstartup_mode=urls\nnew_tab_position=after_active\n",
+        )
+        .unwrap();
+        std::fs::write(&settings_path.with_extension("tmp"), "stale").unwrap();
+        std::fs::write(
+            &session_path,
+            "version=1\nactive=0\ntab=https://example.com/\tEx\n",
+        )
+        .unwrap();
+        std::fs::write(&session_path.with_extension("tmp"), "stale").unwrap();
+
+        cache_new_tab_position(NewTabPosition::AfterActive);
+        assert_eq!(new_tab_position(), NewTabPosition::AfterActive);
+
+        assert!(reset_all_in(&dir));
+        assert!(!settings_path.exists());
+        assert!(!settings_path.with_extension("tmp").exists());
+        assert!(!session_path.exists());
+        assert!(!session_path.with_extension("tmp").exists());
+        assert_eq!(new_tab_position(), NewTabPosition::End);
+        // Idempotent when files are already missing.
+        assert!(reset_all_in(&dir));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

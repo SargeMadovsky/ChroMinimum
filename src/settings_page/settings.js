@@ -9,7 +9,6 @@ async function call(path) {
 
 const $ = (id) => document.getElementById(id);
 const prewarm = $('prewarm');
-const updates = $('updates-check');
 
 function say(text) {
   $('status').textContent = text;
@@ -19,9 +18,6 @@ function render(state) {
   prewarm.checked = state.prewarmOn;
   prewarm.disabled = !state.prewarmAvailable;
   $('prewarm-unavailable').hidden = state.prewarmAvailable;
-  $('updates-label').textContent = state.updatesLabel;
-  $('updates-hint').textContent = state.updatesHint;
-  updates.disabled = !state.updatesEnabled;
   $('version').textContent = state.version;
   $('engine').textContent = state.engine;
 }
@@ -45,16 +41,6 @@ prewarm.addEventListener('change', async () => {
       : 'Не удалось сохранить настройку.');
   } catch {
     say('Не удалось сохранить настройку.');
-    refresh();
-  }
-});
-
-updates.addEventListener('click', async () => {
-  updates.disabled = true;
-  try {
-    render(await call('api/updates/check'));
-  } catch {
-    say('Не удалось начать проверку.');
     refresh();
   }
 });

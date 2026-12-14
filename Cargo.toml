@@ -1,6 +1,6 @@
 [package]
 name = "chrominimum"
-version = "0.0.1-alpha.10"
+version = "0.0.1-alpha.11"
 edition = "2024"
 publish = false
 license = "MIT"
@@ -29,8 +29,9 @@ windows-platform-codecs = []
 [dependencies]
 # Pinned upstream source, including the Windows sandbox bootstrap support.
 cef = { git = "https://github.com/tauri-apps/cef-rs", rev = "163744c8286d5f593d89202c7807751a7898db28", default-features = false, features = ["sandbox", "build-util"] }
+semver = "1"
 [target.'cfg(target_os = "windows")'.dependencies]
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 cef-dll-sys = { git = "https://github.com/tauri-apps/cef-rs", rev = "163744c8286d5f593d89202c7807751a7898db28", features = ["sandbox"] }
 
 [target.'cfg(target_os = "windows")'.build-dependencies]
@@ -40,4 +41,3 @@ cc = "1"
 objc2 = "=0.6.3"
 objc2-app-kit = { version = "=0.3.2", features = ["NSApplication", "NSEvent", "NSResponder"] }
 objc2-foundation = "=0.3.2"
-semver = "1"

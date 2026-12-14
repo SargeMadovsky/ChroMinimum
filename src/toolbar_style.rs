@@ -92,15 +92,15 @@ fn surface(icon: Icon) -> Surface {
         },
         Icon::NewTab => Surface {
             width: 36,
-            height: 32,
+            height: theme::INACTIVE_TAB_HEIGHT as usize,
             inset: 2.0,
-            radius: 6.0,
+            radius: 5.0,
         },
         _ => Surface {
             width: TOOLBAR_BUTTON as usize,
             height: TOOLBAR_BUTTON as usize,
             inset: 2.0,
-            radius: 6.0,
+            radius: 5.0,
         },
     }
 }
@@ -159,7 +159,31 @@ pub fn apply(button: &LabelButton, icon: Icon, focused: bool) {
     apply_with_palette(button, icon, focused, &pal);
 }
 
+fn base_background(icon: Icon, pal: &Palette) -> Option<u32> {
+    match icon {
+        Icon::Back
+        | Icon::Forward
+        | Icon::Reload
+        | Icon::Stop
+        | Icon::Download
+        | Icon::DownloadHidden
+        | Icon::Menu => Some(pal.bg_toolbar),
+        Icon::Muted => Some(pal.bg_field),
+        Icon::Minimize
+        | Icon::Maximize
+        | Icon::Restore
+        | Icon::CloseWindow
+        | Icon::NewTab
+        | Icon::ScrollLeft
+        | Icon::ScrollRight => Some(pal.bg_strip),
+        Icon::CloseTab => None,
+    }
+}
+
 pub fn apply_with_palette(button: &LabelButton, icon: Icon, focused: bool, pal: &Palette) {
+    if let Some(bg) = base_background(icon, pal) {
+        View::from(button).set_background_color(bg);
+    }
     let geom = surface(icon);
     for (state, bg, fg) in state_colors(icon, focused, pal) {
         // The bitmap owns both the rounded hover/press pill and the glyph;
@@ -176,12 +200,18 @@ pub fn apply_with_palette(button: &LabelButton, icon: Icon, focused: bool, pal: 
         {
             let w = geom.width * factor;
             let h = geom.height * factor;
+            let pill_border = if bg.is_some() && geom.radius > 0.0 {
+                Some((pal.bevel_highlight, factor as f32))
+            } else {
+                None
+            };
             let bitmap = theme::compose_button_bitmap(
                 w,
                 h,
                 geom.inset * factor as f32,
                 geom.radius * factor as f32,
                 bg,
+                pill_border,
                 mask,
                 glyph_size,
                 fg,
@@ -196,5 +226,42 @@ pub fn apply_with_palette(button: &LabelButton, icon: Icon, focused: bool, pal: 
             );
         }
         button.set_image(state, Some(&mut image));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Icon, base_background};
+    use crate::theme::palette;
+
+    #[test]
+    fn base_background_matches_surrounding_surface() {
+        for base in [0xff27_2725, 0xfff6_f5f1] {
+            let pal = palette(base);
+            for icon in [
+                Icon::Back,
+                Icon::Forward,
+                Icon::Reload,
+                Icon::Stop,
+                Icon::Download,
+                Icon::DownloadHidden,
+                Icon::Menu,
+            ] {
+                assert_eq!(base_background(icon, &pal), Some(pal.bg_toolbar));
+            }
+            assert_eq!(base_background(Icon::Muted, &pal), Some(pal.bg_field));
+            for icon in [
+                Icon::Minimize,
+                Icon::Maximize,
+                Icon::Restore,
+                Icon::CloseWindow,
+                Icon::NewTab,
+                Icon::ScrollLeft,
+                Icon::ScrollRight,
+            ] {
+                assert_eq!(base_background(icon, &pal), Some(pal.bg_strip));
+            }
+            assert_eq!(base_background(Icon::CloseTab, &pal), None);
+        }
     }
 }

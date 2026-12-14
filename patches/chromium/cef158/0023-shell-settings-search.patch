@@ -1,0 +1,303 @@
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
+index c18f124..a8e0a11 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
+@@ -8,10 +8,58 @@
+  * #css_wrapper_metadata_end */
+ 
+ #status:empty,
+-#startupStatus:empty {
++#startupStatus:empty,
++#searchStatus:empty {
+   display: none;
+ }
+ 
++.search-prompt-banner {
++  background-color: var(--cr-hover-background-color);
++  color: var(--cr-primary-text-color);
++}
++
++.search-engine-row {
++  align-items: center;
++  display: flex;
++  gap: 8px;
++}
++
++.search-engine-row cr-radio-button {
++  flex: 1;
++  min-width: 0;
++}
++
++.search-add-block {
++  padding: 0 var(--cr-section-padding) 12px var(--cr-section-indent-padding);
++}
++
++.search-alias-hint {
++  padding-top: 8px;
++}
++
++.search-add-row {
++  align-items: center;
++  display: flex;
++  flex-wrap: wrap;
++  gap: 8px;
++  padding-top: 8px;
++}
++
++#searchNameInput {
++  --cr-input-error-display: none;
++  flex: 1 1 140px;
++}
++
++#searchKeywordInput {
++  --cr-input-error-display: none;
++  flex: 0 1 140px;
++}
++
++#searchUrlInput {
++  --cr-input-error-display: none;
++  flex: 2 1 260px;
++}
++
+ .startup-urls-block {
+   padding: 0 var(--cr-section-padding) 12px var(--cr-section-indent-padding);
+ }
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+index d611214..e927861 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+@@ -82,6 +82,66 @@ export function getHtml(this: SettingsChrominimumPageElement) {
+   ` : ''}
+   <div class="cr-row" id="startupStatus" role="status">${this.startupStatus_}</div>
+ </settings-section>
++
++<settings-section id="searchSection" page-title="Поиск из адресной строки">
++  ${this.state_.searchPrompt ? html`
++    <div class="cr-row search-prompt-banner" id="searchPrompt">
++      Выберите поисковую систему для поиска из адресной строки. Ваш запрос никуда не отправлялся.
++    </div>
++  ` : ''}
++  <div class="cr-row first">
++    <cr-radio-group id="searchDefault" class="flex"
++        .nestedSelectable="${true}"
++        .selected="${this.state_.searchDefault || 'none'}"
++        @selected-changed="${this.onSearchDefaultSelectedChanged_}">
++      <cr-radio-button name="none"
++          label="Не выбрана (спрашивать при поиске)"
++          ?disabled="${this.busy_}">
++      </cr-radio-button>
++      ${this.state_.searchEngines.map(engine => html`
++        <div class="search-engine-row">
++          <cr-radio-button class="flex" name="${engine.id}"
++              label="${engine.name}" ?disabled="${this.busy_}">
++            <div class="secondary">${engine.keyword ?
++                `Алиас: ${engine.keyword} · ` : ''}${engine.url}</div>
++          </cr-radio-button>
++          ${engine.custom ? html`
++            <cr-button class="search-engine-remove" data-id="${engine.id}"
++                ?disabled="${this.busy_}"
++                @click="${this.onRemoveSearchEngineClick_}">Удалить</cr-button>
++          ` : ''}
++        </div>
++      `)}
++    </cr-radio-group>
++  </div>
++  <div class="search-add-block">
++    <div class="secondary search-alias-hint">Для поиска через конкретную систему введите алиас и запрос через пробел (например: g погода, y новости, ddg rust). Подсказки при вводе отключены.</div>
++    <div class="search-add-row">
++      <cr-input id="searchNameInput" aria-label="Название поисковой системы"
++          placeholder="Название"
++          .value="${this.searchName_}"
++          ?disabled="${this.busy_}"
++          @value-changed="${this.onSearchNameInputValueChanged_}">
++      </cr-input>
++      <cr-input id="searchKeywordInput" aria-label="Алиас"
++          placeholder="Алиас (например, ex)"
++          .value="${this.searchKeyword_}"
++          ?disabled="${this.busy_}"
++          @value-changed="${this.onSearchKeywordInputValueChanged_}">
++      </cr-input>
++      <cr-input id="searchUrlInput" aria-label="Шаблон URL"
++          placeholder="https://example.com/search?q={query}"
++          .value="${this.searchUrl_}"
++          ?disabled="${this.busy_}"
++          @value-changed="${this.onSearchUrlInputValueChanged_}"
++          @keydown="${this.onSearchUrlInputKeydown_}">
++      </cr-input>
++      <cr-button id="searchAddButton" ?disabled="${this.busy_}"
++          @click="${this.onSearchAddButtonClick_}">Добавить</cr-button>
++    </div>
++  </div>
++  <div class="cr-row" id="searchStatus" role="status">${this.searchStatus_}</div>
++</settings-section>
+ <!--_html_template_end_-->`;
+   // clang-format on
+ }
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+index c8101b3..9395ab1 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+@@ -18,6 +18,14 @@ import {getHtml} from './chrominimum_page.html.js';
+ 
+ const API = 'chrominimum://settings/api/';
+ 
++interface SearchEngine {
++  id: string;
++  name: string;
++  keyword: string;
++  url: string;
++  custom: boolean;
++}
++
+ interface ShellState {
+   prewarmAvailable: boolean;
+   prewarmOn: boolean;
+@@ -28,6 +36,9 @@ interface ShellState {
+   engine: string;
+   startupMode: 'blank'|'last'|'urls';
+   startupUrls: string[];
++  searchDefault: string;
++  searchPrompt: boolean;
++  searchEngines: SearchEngine[];
+ }
+ 
+ async function call(path: string, body?: string): Promise<ShellState> {
+@@ -62,6 +73,10 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+       status_: {type: String},
+       startupStatus_: {type: String},
+       newUrl_: {type: String},
++      searchStatus_: {type: String},
++      searchName_: {type: String},
++      searchKeyword_: {type: String},
++      searchUrl_: {type: String},
+       busy_: {type: Boolean},
+     };
+   }
+@@ -76,10 +91,17 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     engine: '',
+     startupMode: 'blank',
+     startupUrls: [],
++    searchDefault: '',
++    searchPrompt: false,
++    searchEngines: [],
+   };
+   protected accessor status_: string = '';
+   protected accessor startupStatus_: string = '';
+   protected accessor newUrl_: string = '';
++  protected accessor searchStatus_: string = '';
++  protected accessor searchName_: string = '';
++  protected accessor searchKeyword_: string = '';
++  protected accessor searchUrl_: string = '';
+   protected accessor busy_: boolean = false;
+   private onState_ = () => this.refresh_();
+ 
+@@ -99,6 +121,12 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+   private async refresh_() {
+     try {
+       this.state_ = await call('state');
++      if (this.state_.searchPrompt) {
++        await this.updateComplete;
++        this.shadowRoot.querySelector('#searchSection')?.scrollIntoView({
++          block: 'nearest',
++        });
++      }
+     } catch {
+       this.status_ = 'Не удалось прочитать настройки.';
+     }
+@@ -201,6 +229,96 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     this.busy_ = false;
+   }
+ 
++  protected async onSearchDefaultSelectedChanged_(
++      e: CustomEvent<{value: string}>) {
++    const selected = e.detail.value;
++    const current = this.state_.searchDefault || 'none';
++    if (!selected || selected === current || this.busy_) {
++      return;
++    }
++    this.busy_ = true;
++    try {
++      this.state_ = await call(
++          `search-default?id=${encodeURIComponent(selected)}`);
++      const actual = this.state_.searchDefault || 'none';
++      this.searchStatus_ = actual === selected ?
++          'Поисковая система сохранена.' :
++          'Не удалось сохранить поисковую систему.';
++    } catch {
++      this.searchStatus_ = 'Не удалось сохранить поисковую систему.';
++      this.refresh_();
++    }
++    this.busy_ = false;
++  }
++
++  protected onSearchNameInputValueChanged_(e: CustomEvent<{value: string}>) {
++    this.searchName_ = e.detail.value ?? '';
++  }
++
++  protected onSearchKeywordInputValueChanged_(e: CustomEvent<{value: string}>) {
++    this.searchKeyword_ = e.detail.value ?? '';
++  }
++
++  protected onSearchUrlInputValueChanged_(e: CustomEvent<{value: string}>) {
++    this.searchUrl_ = e.detail.value ?? '';
++  }
++
++  protected onSearchUrlInputKeydown_(e: KeyboardEvent) {
++    if (e.key === 'Enter') {
++      e.preventDefault();
++      this.onSearchAddButtonClick_();
++    }
++  }
++
++  protected async onSearchAddButtonClick_() {
++    const name = this.searchName_.trim();
++    const keyword = this.searchKeyword_.trim();
++    const url = this.searchUrl_.trim();
++    if (!name || !url || this.busy_) {
++      if (!this.busy_) {
++        this.searchStatus_ =
++            'Укажите название и шаблон URL с {query}.';
++      }
++      return;
++    }
++    const previousCount = this.state_.searchEngines.length;
++    const payload = [name, keyword, url].join('\n');
++    this.busy_ = true;
++    try {
++      this.state_ = await call('search-add', payload);
++      if (this.state_.searchEngines.length > previousCount) {
++        this.searchName_ = '';
++        this.searchKeyword_ = '';
++        this.searchUrl_ = '';
++        this.searchStatus_ = 'Поисковая система добавлена.';
++      } else {
++        this.searchStatus_ =
++            'Проверьте название, уникальный алиас и шаблон URL с {query}.';
++      }
++    } catch {
++      this.searchStatus_ = 'Не удалось добавить поисковую систему.';
++      this.refresh_();
++    }
++    this.busy_ = false;
++  }
++
++  protected async onRemoveSearchEngineClick_(e: Event) {
++    const id = (e.currentTarget as HTMLElement).dataset['id'];
++    if (!id || this.busy_) {
++      return;
++    }
++    this.busy_ = true;
++    try {
++      this.state_ = await call(
++          `search-remove?id=${encodeURIComponent(id)}`);
++      this.searchStatus_ = 'Поисковая система удалена.';
++    } catch {
++      this.searchStatus_ = 'Не удалось удалить поисковую систему.';
++      this.refresh_();
++    }
++    this.busy_ = false;
++  }
++
+   // Shell settings are not part of the engine's settings search.
+   searchContents(query: string) {
+     return Promise.resolve({

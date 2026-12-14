@@ -31,7 +31,7 @@ pub(crate) fn is_blank_entry(url: &str) -> bool {
 pub(crate) fn format_entry_label(title: &str, url: &str) -> String {
     let source = match title.trim() {
         "" => match url.trim() {
-            "" => "Без названия",
+            "" => crate::i18n::t("Без названия", "Untitled"),
             u => u,
         },
         t => t,
@@ -278,7 +278,10 @@ pub fn show_menu(nav: &Nav, dir: Direction) {
     model.add_separator();
     model.add_item(
         HISTORY_COMMAND_ID,
-        Some(&CefString::from("Показать всю историю")),
+        Some(&CefString::from(crate::i18n::t(
+            "Показать всю историю",
+            "Show full history",
+        ))),
     );
 
     let bounds = button.bounds_in_screen();
@@ -294,216 +297,33 @@ pub fn show_menu(nav: &Nav, dir: Direction) {
 }
 
 #[cfg(target_os = "windows")]
-mod windows_hook {
-    use super::{Direction, show_menu};
-    use crate::Nav;
-    use cef::*;
-    use std::cell::RefCell;
-    use std::collections::HashMap;
-    use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CallWindowProcW, GWLP_WNDPROC, GetCursorPos, KillTimer, SetTimer, SetWindowLongPtrW,
-        WM_CANCELMODE, WM_CAPTURECHANGED, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCDESTROY,
-        WM_RBUTTONDOWN, WM_RBUTTONUP, WM_TIMER, WNDPROC,
-    };
-
-    const HOLD_TIMER_ID: usize = 0x434d_4849;
-    const HOLD_DELAY_MS: u32 = 400;
-
-    struct WindowHook {
-        prev_proc: WNDPROC,
-        nav: Nav,
-        hold_dir: Option<Direction>,
-    }
-
-    thread_local! {
-        static WINDOWS: RefCell<HashMap<isize, WindowHook>> = RefCell::new(HashMap::new());
-    }
-
-    wrap_task! {
-        struct ShowHistoryMenu { nav: Nav, dir: Direction }
-        impl Task {
-            fn execute(&self) {
-                show_menu(&self.nav, self.dir);
-            }
-        }
-    }
-
-    fn contains(rect: &Rect, p: &Point) -> bool {
-        rect.width > 0
-            && rect.height > 0
-            && p.x >= rect.x
-            && p.x < rect.x + rect.width
-            && p.y >= rect.y
-            && p.y < rect.y + rect.height
-    }
-
-    fn hit_test(nav: &Nav) -> Option<Direction> {
-        let mut cursor = POINT { x: 0, y: 0 };
-        if unsafe { GetCursorPos(&mut cursor) } == 0 {
-            return None;
-        }
-        let dip = display_convert_screen_point_from_pixels(Some(&Point {
-            x: cursor.x,
-            y: cursor.y,
-        }));
-        let (back, forward) = {
-            let state = nav.borrow();
-            (state.back.clone(), state.forward.clone())
-        };
-        for (button, dir) in [(back, Direction::Back), (forward, Direction::Forward)] {
-            if let Some(button) = button
-                && button.is_visible() != 0
-                && button.is_drawn() != 0
-                && button.is_enabled() != 0
-                && contains(&button.bounds_in_screen(), &dip)
-            {
-                return Some(dir);
-            }
-        }
-        None
-    }
-
-    unsafe extern "system" fn wnd_proc(
-        hwnd: HWND,
-        msg: u32,
-        wparam: WPARAM,
-        lparam: LPARAM,
-    ) -> LRESULT {
-        let key = hwnd as isize;
-        let (prev_proc, nav) = WINDOWS.with_borrow(|map| {
-            map.get(&key)
-                .map(|h| (h.prev_proc, h.nav.clone()))
-                .unwrap_or((None, Nav::default()))
-        });
-        let Some(prev) = prev_proc else {
-            return 0;
-        };
-
-        match msg {
-            WM_RBUTTONDOWN => {
-                if hit_test(&nav).is_some() {
-                    return 0;
-                }
-            }
-            WM_RBUTTONUP => {
-                if let Some(dir) = hit_test(&nav) {
-                    let mut task = ShowHistoryMenu::new(nav, dir);
-                    post_task(ThreadId::UI, Some(&mut task));
-                    return 0;
-                }
-            }
-            WM_LBUTTONDOWN => {
-                nav.borrow_mut().suppress_nav_click = None;
-                if let Some(dir) = hit_test(&nav) {
-                    WINDOWS.with_borrow_mut(|map| {
-                        if let Some(hook) = map.get_mut(&key) {
-                            hook.hold_dir = Some(dir);
-                        }
-                    });
-                    unsafe { SetTimer(hwnd, HOLD_TIMER_ID, HOLD_DELAY_MS, None) };
-                }
-            }
-            WM_MOUSEMOVE => {
-                let active_hold = WINDOWS.with_borrow(|map| map.get(&key).and_then(|h| h.hold_dir));
-                if let Some(dir) = active_hold
-                    && hit_test(&nav) != Some(dir)
-                {
-                    WINDOWS.with_borrow_mut(|map| {
-                        if let Some(hook) = map.get_mut(&key) {
-                            hook.hold_dir = None;
-                        }
-                    });
-                    unsafe { KillTimer(hwnd, HOLD_TIMER_ID) };
-                }
-            }
-            WM_LBUTTONUP | WM_CANCELMODE | WM_CAPTURECHANGED => {
-                let had_hold = WINDOWS.with_borrow_mut(|map| {
-                    map.get_mut(&key).and_then(|h| h.hold_dir.take()).is_some()
-                });
-                if had_hold {
-                    unsafe { KillTimer(hwnd, HOLD_TIMER_ID) };
-                }
-            }
-            WM_TIMER if wparam == HOLD_TIMER_ID => {
-                unsafe { KillTimer(hwnd, HOLD_TIMER_ID) };
-                let hold_dir = WINDOWS
-                    .with_borrow_mut(|map| map.get_mut(&key).and_then(|h| h.hold_dir.take()));
-                if let Some(dir) = hold_dir
-                    && hit_test(&nav) == Some(dir)
-                {
-                    nav.borrow_mut().suppress_nav_click = Some(dir);
-                    unsafe { CallWindowProcW(Some(prev), hwnd, WM_CANCELMODE, 0, 0) };
-                    let mut task = ShowHistoryMenu::new(nav, dir);
-                    post_task(ThreadId::UI, Some(&mut task));
-                }
-                return 0;
-            }
-            WM_NCDESTROY => {
-                unsafe { KillTimer(hwnd, HOLD_TIMER_ID) };
-                WINDOWS.with_borrow_mut(|map| map.remove(&key));
-                unsafe { SetWindowLongPtrW(hwnd, GWLP_WNDPROC, prev as usize as isize) };
-                return unsafe { CallWindowProcW(Some(prev), hwnd, msg, wparam, lparam) };
-            }
-            _ => {}
-        }
-
-        unsafe { CallWindowProcW(Some(prev), hwnd, msg, wparam, lparam) }
-    }
-
-    pub fn attach_window(window: &Window, nav: &Nav) {
-        let hwnd = window.window_handle().0 as HWND;
-        if hwnd.is_null() {
-            return;
-        }
-        let key = hwnd as isize;
-        let already = WINDOWS.with_borrow(|map| map.contains_key(&key));
-        if already {
-            return;
-        }
-        let prev = unsafe {
-            SetWindowLongPtrW(hwnd, GWLP_WNDPROC, wnd_proc as *const () as usize as isize)
-        };
-        if prev == 0 {
-            return;
-        }
-        let prev_proc: WNDPROC = unsafe { std::mem::transmute(prev as usize) };
-        WINDOWS.with_borrow_mut(|map| {
-            map.insert(
-                key,
-                WindowHook {
-                    prev_proc,
-                    nav: nav.clone(),
-                    hold_dir: None,
-                },
-            );
-        });
-    }
-
-    pub fn detach_window(window: &Window) {
-        let hwnd = window.window_handle().0 as HWND;
-        if hwnd.is_null() {
-            return;
-        }
-        let key = hwnd as isize;
-        let hook = WINDOWS.with_borrow_mut(|map| map.remove(&key));
-        if let Some(hook) = hook {
-            unsafe { KillTimer(hwnd, HOLD_TIMER_ID) };
-            if let Some(prev) = hook.prev_proc {
-                unsafe { SetWindowLongPtrW(hwnd, GWLP_WNDPROC, prev as usize as isize) };
-            }
-        }
-    }
+fn contains(rect: &Rect, p: &Point) -> bool {
+    rect.width > 0
+        && rect.height > 0
+        && p.x >= rect.x
+        && p.x < rect.x + rect.width
+        && p.y >= rect.y
+        && p.y < rect.y + rect.height
 }
 
 #[cfg(target_os = "windows")]
-pub use windows_hook::{attach_window, detach_window};
-
-#[cfg(not(target_os = "windows"))]
-pub fn attach_window(_window: &Window, _nav: &Nav) {}
-
-#[cfg(not(target_os = "windows"))]
-pub fn detach_window(_window: &Window) {}
+pub(crate) fn hit_test_dip(nav: &Nav, dip: &Point) -> Option<Direction> {
+    let (back, forward) = {
+        let state = nav.borrow();
+        (state.back.clone(), state.forward.clone())
+    };
+    for (button, dir) in [(back, Direction::Back), (forward, Direction::Forward)] {
+        if let Some(button) = button
+            && button.is_visible() != 0
+            && button.is_drawn() != 0
+            && button.is_enabled() != 0
+            && contains(&button.bounds_in_screen(), dip)
+        {
+            return Some(dir);
+        }
+    }
+    None
+}
 
 #[cfg(test)]
 mod tests {
