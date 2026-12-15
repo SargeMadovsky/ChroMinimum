@@ -143,6 +143,24 @@ pub fn display(url: &str) -> &str {
     if url == "about:blank" { "" } else { url }
 }
 
+/// Whether the address bar search engine switcher should be visible:
+/// shown when a one-time search override is active, when the field is empty
+/// (blank page or cleared URL), when forced with `?`, or when the typed text
+/// is not an explicit URL, host, or local file path.
+pub fn shows_search_switcher(text: &str, has_override: bool) -> bool {
+    if has_override {
+        return true;
+    }
+    let text = text.trim();
+    if text.is_empty() || text.starts_with('?') {
+        return true;
+    }
+    resolve_url(text, |t| {
+        crate::external_protocol::address_is_external(t, |_| false)
+    })
+    .is_none()
+}
+
 fn file_url(text: &str) -> Option<String> {
     let b = text.as_bytes();
     let drive =
@@ -482,5 +500,43 @@ mod tests {
     fn blank_page_shows_placeholder() {
         assert_eq!(display("about:blank"), "");
         assert_eq!(display("https://example.com/"), "https://example.com/");
+    }
+
+    #[test]
+    fn shows_search_switcher_hides_for_urls_and_shows_for_empty_or_search_text() {
+        for (text, has_override) in [
+            ("", false),
+            ("   ", false),
+            ("погода", false),
+            ("rust lang", false),
+            ("g коты", false),
+            ("?", false),
+            ("? example.com", false),
+            ("https://example.com", true),
+            ("example.com", true),
+        ] {
+            assert!(
+                shows_search_switcher(text, has_override),
+                "expected visible for ({text:?}, {has_override})"
+            );
+        }
+        for (text, has_override) in [
+            ("https://example.com", false),
+            ("http://127.0.0.1:5970/", false),
+            ("chrome://settings/chrominimum", false),
+            ("about:blank", false),
+            ("file:///C:/test.html", false),
+            ("example.com", false),
+            ("localhost", false),
+            ("localhost:8080/a", false),
+            ("192.168.1.1", false),
+            ("C:\\temp\\a.html", false),
+            ("mailto:a@b.com", false),
+        ] {
+            assert!(
+                !shows_search_switcher(text, has_override),
+                "expected hidden for ({text:?}, {has_override})"
+            );
+        }
     }
 }

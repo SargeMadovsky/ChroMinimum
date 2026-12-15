@@ -506,6 +506,9 @@ wrap_textfield_delegate! {
         }
     }
     impl TextfieldDelegate {
+        fn on_after_user_action(&self, _textfield: Option<&mut Textfield>) {
+            update_search_switcher_visibility(&self.nav);
+        }
         fn on_key_event(&self, field: Option<&mut Textfield>, event: Option<&KeyEvent>) -> i32 {
             let (Some(field), Some(event)) = (field, event) else { return 0 };
             if event.type_ != KeyEventType::RAWKEYDOWN { return 0; }
@@ -516,20 +519,22 @@ wrap_textfield_delegate! {
                 }
                 27 => {
                     // Esc discards an edit (or one-time search override) and restores the page address.
-                    let had_override = active_search_override(&self.nav).is_some();
-                    self.nav.borrow_mut().pending_search_query = None;
-                    clear_active_tab_draft(&self.nav);
-                    clear_active_search_override(&self.nav);
-                    if had_override {
-                        refresh_search_switcher(&self.nav);
-                    }
                     let shown = self.nav.borrow().shown_address.clone();
+                    let had_override = active_search_override(&self.nav).is_some();
                     if CefString::from(&field.text()).to_string() == shown && !had_override {
                         return 0;
                     }
+                    self.nav.borrow_mut().pending_search_query = None;
+                    clear_active_tab_draft(&self.nav);
+                    clear_active_search_override(&self.nav);
                     field.set_text(Some(&CefString::from(shown.as_str())));
                     if !shown.is_empty() {
                         field.select_all(0);
+                    }
+                    if had_override {
+                        refresh_search_switcher(&self.nav);
+                    } else {
+                        update_search_switcher_visibility(&self.nav);
                     }
                     1
                 }
@@ -746,6 +751,7 @@ fn show_address(nav: &Nav, url: &str) {
     } else {
         smoke_event("address_edit_preserved");
     }
+    update_search_switcher_visibility(nav);
 }
 
 fn show_security(nav: &Nav, security: connection_security::State) {
@@ -759,6 +765,7 @@ fn show_security(nav: &Nav, security: connection_security::State) {
     };
     if let Some(button) = button {
         connection_security::paint(&button, security);
+        update_search_switcher_visibility(nav);
     }
     smoke_event(&format!("connection_security={security:?}"));
 }
@@ -914,7 +921,9 @@ wrap_button_delegate! {
     impl ViewDelegate {
         fn on_theme_changed(&self, view: Option<&mut View>) {
             if let Some(button) = view.and_then(|v| v.as_button()).and_then(|b| b.as_label_button()) {
-                connection_security::paint(&button, self.nav.borrow().security);
+                let security = self.nav.borrow().security;
+                connection_security::paint(&button, security);
+                update_search_switcher_visibility(&self.nav);
             }
         }
     }
@@ -1270,6 +1279,49 @@ fn clear_active_search_override(nav: &Nav) {
     set_active_search_override(nav, None);
 }
 
+pub(crate) fn update_search_switcher_visibility(nav: &Nav) {
+    let (switcher, security_indicator, address, security_state) = {
+        let state = nav.borrow();
+        (
+            state.search_switcher.clone(),
+            state.security_indicator.clone(),
+            state.address.clone(),
+            state.security,
+        )
+    };
+    let has_override = active_search_override(nav).is_some();
+    let field_text = address
+        .as_ref()
+        .map(|f| CefString::from(&f.text()).to_string())
+        .unwrap_or_default();
+    let should_show_switcher = address_input::shows_search_switcher(&field_text, has_override);
+    let should_show_security =
+        !should_show_switcher && connection_security::has_icon(security_state);
+    let mut needs_layout = false;
+    let mut row_parent: Option<Panel> = None;
+    if let Some(switcher) = switcher {
+        let view = View::from(&LabelButton::from(&switcher));
+        if (view.is_visible() != 0) != should_show_switcher {
+            view.set_visible(should_show_switcher.into());
+            needs_layout = true;
+            row_parent = view.parent_view().and_then(|p| p.as_panel());
+        }
+    }
+    if let Some(security_indicator) = security_indicator {
+        let view = View::from(&security_indicator);
+        if (view.is_visible() != 0) != should_show_security {
+            view.set_visible(should_show_security.into());
+            needs_layout = true;
+            if row_parent.is_none() {
+                row_parent = view.parent_view().and_then(|p| p.as_panel());
+            }
+        }
+    }
+    if needs_layout && let Some(parent) = row_parent {
+        parent.layout();
+    }
+}
+
 pub(crate) fn refresh_search_switcher(nav: &Nav) {
     let search = startup::load_settings().search;
     if let Some(oid) = active_search_override(nav)
@@ -1359,6 +1411,7 @@ pub(crate) fn refresh_search_switcher(nav: &Nav) {
         };
         field.set_placeholder_text(Some(&CefString::from(placeholder.as_str())));
     }
+    update_search_switcher_visibility(nav);
 }
 
 wrap_menu_button_delegate! {
@@ -1473,13 +1526,6 @@ wrap_menu_model_delegate! {
                             }
                             Some(def) if def == engine.id => {
                                 clear_active_search_override(&self.nav);
-                                if let Some(field) = &field
-                                    && CefString::from(&field.text()).to_string().is_empty()
-                                    && !shown.is_empty()
-                                {
-                                    field.set_text(Some(&CefString::from(shown.as_str())));
-                                    clear_active_tab_draft(&self.nav);
-                                }
                                 refresh_search_switcher(&self.nav);
                                 smoke_event(&format!(
                                     "search_switcher_selected; mode=reset_default; id={}",
@@ -1492,7 +1538,6 @@ wrap_menu_model_delegate! {
                             }
                             Some(_) => {
                                 set_active_search_override(&self.nav, Some(engine.id.clone()));
-                                refresh_search_switcher(&self.nav);
                                 if let Some(field) = &field {
                                     let current = CefString::from(&field.text()).to_string();
                                     if !shown.is_empty() && current == shown {
@@ -1502,6 +1547,7 @@ wrap_menu_model_delegate! {
                                     field.request_focus();
                                     caret_to_end(field);
                                 }
+                                refresh_search_switcher(&self.nav);
                                 smoke_event(&format!(
                                     "search_switcher_selected; mode=once; id={}",
                                     engine.id
@@ -3292,7 +3338,13 @@ wrap_task! {
                     }
                 }
                 "search-switcher-report" => {
-                    let switcher = self.nav.borrow().search_switcher.clone();
+                    let (switcher, security_indicator) = {
+                        let state = self.nav.borrow();
+                        (
+                            state.search_switcher.clone(),
+                            state.security_indicator.clone(),
+                        )
+                    };
                     let ovr = active_search_override(&self.nav).unwrap_or_else(|| "none".to_owned());
                     let def = startup::load_settings()
                         .search
@@ -3307,8 +3359,12 @@ wrap_task! {
                             )
                         })
                         .unwrap_or((0, String::new()));
+                    let lock_vis = security_indicator
+                        .as_ref()
+                        .map(|b| View::from(b).is_visible())
+                        .unwrap_or(0);
                     smoke_event(&format!(
-                        "search_switcher; visible={vis}; text={text}; override={ovr}; default={def}"
+                        "search_switcher; visible={vis}; text={text}; override={ovr}; default={def}; lock={lock_vis}"
                     ));
                 }
                 "search-switcher-menu" => {
@@ -3371,6 +3427,7 @@ wrap_task! {
                     }
                 } else if let Some(text) = command.strip_prefix("type:") {
                     field.set_text(Some(&CefString::from(text)));
+                    update_search_switcher_visibility(&self.nav);
                 },
             }
         }

@@ -201,8 +201,33 @@ async function main() {
 
     const initialSwitcher = await p1.reportSwitcher(main);
     assert(
-      initialSwitcher.includes('visible=1; text=? \u25BE; override=none; default=none'),
-      `unexpected initial switcher: ${initialSwitcher}`,
+      initialSwitcher.includes('visible=0; text=? \u25BE; override=none; default=none; lock=1'),
+      `expected switcher hidden and lock visible on loaded URL: ${initialSwitcher}`,
+    );
+    await p1.addressCmd(main, 'focus');
+    await p1.addressCmd(main, 'type:');
+    const clearedSwitcher = await p1.reportSwitcher(main);
+    assert(
+      clearedSwitcher.includes('visible=1; text=? \u25BE; override=none; default=none; lock=0'),
+      `expected switcher visible and lock hidden when URL is cleared: ${clearedSwitcher}`,
+    );
+    await p1.addressCmd(main, 'type:example.com');
+    const urlTypedSwitcher = await p1.reportSwitcher(main);
+    assert(
+      urlTypedSwitcher.includes('visible=0;') && urlTypedSwitcher.includes('lock=1'),
+      `expected switcher hidden and lock visible on typed URL: ${urlTypedSwitcher}`,
+    );
+    await p1.addressCmd(main, 'type:погода');
+    const queryTypedSwitcher = await p1.reportSwitcher(main);
+    assert(
+      queryTypedSwitcher.includes('visible=1;') && queryTypedSwitcher.includes('lock=0'),
+      `expected switcher visible and lock hidden on search text: ${queryTypedSwitcher}`,
+    );
+    await p1.addressCmd(main, 'escape');
+    const escRestoredSwitcher = await p1.reportSwitcher(main);
+    assert(
+      escRestoredSwitcher.includes('visible=0;') && escRestoredSwitcher.includes('lock=1'),
+      `expected switcher hidden and lock visible after Esc restore: ${escRestoredSwitcher}`,
     );
 
     // 1. Bare single-word search with no default keeps the current tab + text and offers inline picker.
@@ -342,33 +367,40 @@ async function main() {
       `location.href===${JSON.stringify(`http://localhost:${port}/direct`)}&&document.readyState==='complete'`
     ));
 
-    // 6. Address bar search switcher ("This time, search with:") on any non-blank page.
+    // 6. Address bar search switcher ("This time, search with:") is hidden on explicit URLs
+    // and shown on cleared/empty/search input or active override, mutually exclusive with the lock.
     const swOnPage = await p1.reportSwitcher(main);
-    assert(swOnPage.includes('visible=1; text=L \u25BE; override=none; default=custom-1'), swOnPage);
+    assert(swOnPage.includes('visible=0; text=L \u25BE; override=none; default=custom-1; lock=1'), swOnPage);
+    await p1.addressCmd(main, 'focus');
+    await p1.addressCmd(main, 'type:');
+    const swOnCleared = await p1.reportSwitcher(main);
+    assert(swOnCleared.includes('visible=1; text=L \u25BE; override=none; default=custom-1; lock=0'), swOnCleared);
     const swMenu = await p1.switcherMenu(main);
     assert(/(В этот раз искать в:|This time, search with:)/.test(swMenu), swMenu);
     assert(/LocalSearch \(loc\) — (по умолчанию|default)/.test(swMenu), swMenu);
     assert(swMenu.includes('AltSearch (alt)'), swMenu);
 
-    // 6a. Picking another engine clears the committed page URL ready for typing and highlights override; Esc cancels cleanly.
+    // 6a. Picking another engine keeps cleared address ready for typing and highlights override; Esc restores URL and hides switcher.
     const onceBefore = p1.count('search_switcher_selected');
     await p1.addressCmd(main, 'search-switcher-pick:custom-2');
     await p1.until('switcher once', () => p1.count('search_switcher_selected') > onceBefore);
     assert(p1.last('search_switcher_selected').includes('mode=once; id=custom-2'));
     const swOverride = await p1.reportSwitcher(main);
-    assert(swOverride.includes('visible=1; text=A \u25BE; override=custom-2; default=custom-1'), swOverride);
+    assert(swOverride.includes('visible=1; text=A \u25BE; override=custom-2; default=custom-1; lock=0'), swOverride);
     const addrCleared = await p1.reportAddress(main);
     assert(addrCleared.includes('focused=1; text=;'), `expected cleared address ready for search: ${addrCleared}`);
 
     await p1.addressCmd(main, 'escape');
     const swAfterEsc = await p1.reportSwitcher(main);
-    assert(swAfterEsc.includes('visible=1; text=L \u25BE; override=none; default=custom-1'), swAfterEsc);
+    assert(swAfterEsc.includes('visible=0; text=L \u25BE; override=none; default=custom-1; lock=1'), swAfterEsc);
     const addrRestored = await p1.reportAddress(main);
     assert(addrRestored.includes(`http://localhost:${port}/direct`), addrRestored);
 
-    // 6b. Selecting an override while a draft is already typed preserves the draft, searches once via custom-2, and resets override.
+    // 6b. Selecting an override while a draft is already typed shows switcher, hides lock, preserves the draft, searches once via custom-2, and restores lock after navigation.
     await p1.addressCmd(main, 'focus');
     await p1.addressCmd(main, 'type:разовый поиск');
+    const swBeforeOnce = await p1.reportSwitcher(main);
+    assert(swBeforeOnce.includes('visible=1; text=L \u25BE; override=none; default=custom-1; lock=0'), swBeforeOnce);
     const once2 = p1.count('search_switcher_selected');
     await p1.addressCmd(main, 'search-switcher-pick:custom-2');
     await p1.until('switcher once 2', () => p1.count('search_switcher_selected') > once2);
@@ -379,7 +411,7 @@ async function main() {
       `location.href===${JSON.stringify(`${base}/alt?q=%D1%80%D0%B0%D0%B7%D0%BE%D0%B2%D1%8B%D0%B9%20%D0%BF%D0%BE%D0%B8%D1%81%D0%BA`)}&&document.readyState==='complete'`
     ));
     const swAfterOnce = await p1.reportSwitcher(main);
-    assert(swAfterOnce.includes('visible=1; text=L \u25BE; override=none; default=custom-1'), swAfterOnce);
+    assert(swAfterOnce.includes('visible=0; text=L \u25BE; override=none; default=custom-1; lock=1'), swAfterOnce);
 
     // Next bare search still uses the untouched default engine (custom-1).
     await p1.submitAddress(main, 'после разового');
@@ -439,20 +471,23 @@ async function main() {
     assert(!diskSettings.includes('custom-1'), diskSettings);
     results.phase3 = {persisted: true, diskSettings: diskSettings.trim()};
 
-    // Phase 4: On a fresh profile (default=none), picking an engine via the address bar switcher sets it as default.
+    // Phase 4: On a fresh profile (default=none) and blank new page (about:blank),
+    // the switcher is immediately visible and picking an engine sets it as default.
     const dataFresh = fs.mkdtempSync(path.join(os.tmpdir(), 'ChroMinimum-search-fresh-'));
     try {
-      const p3 = await launchPhase(exe, dataFresh, output, 'phase3', `${base}/`);
+      const p3 = await launchPhase(exe, dataFresh, output, 'phase3', 'about:blank');
       phases.push(p3);
-      const main3 = await p3.open(`${base}/`);
+      const main3 = await p3.open('about:blank');
       await p3.until('phase3 ready', async () => await main3.evaluate("document.readyState==='complete'"));
       await delay(400);
+      const swBlankBefore = await p3.reportSwitcher(main3);
+      assert(swBlankBefore.includes('visible=1; text=? \u25BE; override=none; default=none; lock=0'), swBlankBefore);
       const firstPickBefore = p3.count('search_switcher_selected');
       await p3.addressCmd(main3, 'search-switcher-pick:yandex');
       await p3.until('switcher first pick', () => p3.count('search_switcher_selected') > firstPickBefore);
       assert(p3.last('search_switcher_selected').includes('mode=first; id=yandex; saved=true'));
       const swFresh = await p3.reportSwitcher(main3);
-      assert(swFresh.includes('visible=1; text=Я \u25BE; override=none; default=yandex'), swFresh);
+      assert(swFresh.includes('visible=1; text=Я \u25BE; override=none; default=yandex; lock=0'), swFresh);
       await p3.finish(main3);
       const freshSettings = fs.readFileSync(path.join(dataFresh, 'shell-settings'), 'utf8');
       assert(freshSettings.includes('search_default=yandex'), freshSettings);

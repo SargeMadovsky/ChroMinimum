@@ -96,6 +96,10 @@ macro_rules! lock {
 // Shape and colour both carry state. The locks are drawn as SVG
 // (assets/icons/lock-*.svg) and rasterised at 1x/2x by
 // scripts/render-svg-icons.cjs; internal pages show no lock.
+pub fn has_icon(state: State) -> bool {
+    !matches!(state, State::Unknown | State::Local)
+}
+
 pub fn paint(button: &LabelButton, state: State) {
     let view = View::from(button);
     let pal = crate::theme::palette_for_view(&view);
