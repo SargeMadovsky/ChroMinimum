@@ -269,6 +269,10 @@ pub fn request_search_prompt() {
     SEARCH_PROMPT.store(true, Ordering::Relaxed);
 }
 
+pub fn clear_search_prompt() {
+    SEARCH_PROMPT.store(false, Ordering::Relaxed);
+}
+
 #[derive(Default)]
 enum Slot {
     #[default]
@@ -459,6 +463,8 @@ fn execute(call: Call) -> String {
             let saved = crate::startup::set_search_default(target);
             if saved {
                 SEARCH_PROMPT.store(false, Ordering::Relaxed);
+                let mut task = RefreshSearchSwitchers::new();
+                post_task(ThreadId::UI, Some(&mut task));
             }
             super::smoke_event(&format!(
                 "settings_api; call=search_default; id={id}; saved={saved}"
@@ -471,6 +477,10 @@ fn execute(call: Call) -> String {
             let url = parts.next().unwrap_or_default();
             match crate::startup::add_custom_search_engine(name, keyword, url) {
                 Ok(saved) => {
+                    if saved {
+                        let mut task = RefreshSearchSwitchers::new();
+                        post_task(ThreadId::UI, Some(&mut task));
+                    }
                     super::smoke_event(&format!(
                         "settings_api; call=search_add; ok={saved}; reason={}",
                         if saved { "ok" } else { "save_failed" }
@@ -486,6 +496,10 @@ fn execute(call: Call) -> String {
         }
         Call::SearchRemove(id) => {
             let removed = crate::startup::remove_custom_search_engine(&id);
+            if removed {
+                let mut task = RefreshSearchSwitchers::new();
+                post_task(ThreadId::UI, Some(&mut task));
+            }
             super::smoke_event(&format!(
                 "settings_api; call=search_remove; id={id}; removed={removed}"
             ));
@@ -515,6 +529,8 @@ fn execute(call: Call) -> String {
             let settings_ok = crate::startup::reset_all();
             let window_ok = super::reset_window_size();
             SEARCH_PROMPT.store(false, Ordering::Relaxed);
+            let mut task = RefreshSearchSwitchers::new();
+            post_task(ThreadId::UI, Some(&mut task));
             #[cfg(target_os = "windows")]
             let prewarm_ok = match super::core_updates::launcher() {
                 Some(launcher) => {
@@ -535,6 +551,15 @@ fn execute(call: Call) -> String {
         }
     }
     state_json(&current_state())
+}
+
+wrap_task! {
+    struct RefreshSearchSwitchers {}
+    impl Task {
+        fn execute(&self) {
+            crate::tabs::refresh_all_search_switchers();
+        }
+    }
 }
 
 wrap_task! {

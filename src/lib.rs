@@ -41,7 +41,7 @@ mod platform_codecs;
 use cef::*;
 use std::rc::Rc as UiRef;
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     io::Write,
     path::PathBuf,
     sync::{
@@ -189,6 +189,8 @@ struct Navigation {
     browser: Option<Browser>,
     address: Option<Textfield>,
     address_frame: Option<Panel>,
+    search_switcher: Option<MenuButton>,
+    search_override_id: Option<String>,
     security_indicator: Option<LabelButton>,
     security: connection_security::State,
     security_failed: bool,
@@ -205,6 +207,8 @@ struct Navigation {
     navigation_probe_started: bool,
     /// Text last placed in the address field from the committed page URL.
     shown_address: String,
+    /// Query waiting for an inline default search engine choice.
+    pending_search_query: Option<String>,
     /// The window opened on an empty page; start typing in the address field.
     start_blank: bool,
     http_fallback: HttpFallback,
@@ -328,30 +332,11 @@ fn js_string_literal(value: &str) -> String {
     out
 }
 
-fn navigate(nav: &Nav, text: &str) {
-    nav_history::clear_pending_steps(nav);
-    if settings_page::is_settings_address(text) {
-        show_settings_window(Some(nav));
-        return;
-    }
-    let search = startup::load_settings().search;
-    let Some(resolution) = address_input::resolve(
-        text,
-        |text| external_protocol::address_is_external(text, registered_external_scheme),
-        &search,
-    ) else {
-        return;
-    };
-    let typed = match resolution {
-        address_input::Resolution::Navigate(typed) => typed,
-        address_input::Resolution::SelectSearchEngine => {
-            smoke_event("search_engine_required");
-            settings_page::request_search_prompt();
-            show_settings_window(Some(nav));
-            settings_page::notify_state();
-            return;
-        }
-    };
+fn load_typed_url(nav: &Nav, typed: address_input::Typed) {
+    nav.borrow_mut().pending_search_query = None;
+    clear_active_tab_draft(nav);
+    clear_active_search_override(nav);
+    refresh_search_switcher(nav);
     let url = typed.url;
     let browser = {
         let mut state = nav.borrow_mut();
@@ -380,6 +365,37 @@ fn navigate(nav: &Nav, text: &str) {
             host.set_focus(1);
         }
     }
+}
+
+fn navigate(nav: &Nav, text: &str) {
+    nav_history::clear_pending_steps(nav);
+    if settings_page::is_settings_address(text) {
+        save_active_tab_draft(nav);
+        nav.borrow_mut().pending_search_query = None;
+        show_settings_window(Some(nav));
+        return;
+    }
+    let mut search = startup::load_settings().search;
+    if let Some(oid) = active_search_override(nav)
+        && search.has_engine(&oid)
+    {
+        search.default_id = Some(oid);
+    }
+    let Some(resolution) = address_input::resolve(
+        text,
+        |text| external_protocol::address_is_external(text, registered_external_scheme),
+        &search,
+    ) else {
+        return;
+    };
+    let typed = match resolution {
+        address_input::Resolution::Navigate(typed) => typed,
+        address_input::Resolution::SelectSearchEngine(query) => {
+            show_search_engine_picker(nav, query);
+            return;
+        }
+    };
+    load_typed_url(nav, typed);
 }
 
 wrap_button_delegate! {
@@ -499,11 +515,22 @@ wrap_textfield_delegate! {
                     1
                 }
                 27 => {
-                    // Esc discards an edit and restores the page address.
+                    // Esc discards an edit (or one-time search override) and restores the page address.
+                    let had_override = active_search_override(&self.nav).is_some();
+                    self.nav.borrow_mut().pending_search_query = None;
+                    clear_active_tab_draft(&self.nav);
+                    clear_active_search_override(&self.nav);
+                    if had_override {
+                        refresh_search_switcher(&self.nav);
+                    }
                     let shown = self.nav.borrow().shown_address.clone();
-                    if CefString::from(&field.text()).to_string() == shown { return 0; }
+                    if CefString::from(&field.text()).to_string() == shown && !had_override {
+                        return 0;
+                    }
                     field.set_text(Some(&CefString::from(shown.as_str())));
-                    field.select_all(0);
+                    if !shown.is_empty() {
+                        field.select_all(0);
+                    }
                     1
                 }
                 _ => 0,
@@ -659,6 +686,44 @@ wrap_panel_delegate! {
     impl PanelDelegate {}
 }
 
+pub(crate) fn caret_to_end(field: &Textfield) {
+    let len = CefString::from(&field.text())
+        .to_string()
+        .encode_utf16()
+        .count() as u32;
+    field.select_range(Some(&Range { from: len, to: len }));
+}
+
+pub(crate) fn save_active_tab_draft(nav: &Nav) {
+    let (active_id, field, shown) = {
+        let state = nav.borrow();
+        (
+            state.browser.as_ref().map(|b| b.identifier()),
+            state.address.clone(),
+            state.shown_address.clone(),
+        )
+    };
+    let (Some(active_id), Some(field)) = (active_id, field) else {
+        return;
+    };
+    let text = CefString::from(&field.text()).to_string();
+    let draft = (text != shown).then_some(text);
+    let mut state = nav.borrow_mut();
+    if let Some(tab) = state.tabs.iter_mut().find(|t| t.id == active_id) {
+        tab.draft_address = draft;
+    }
+}
+
+pub(crate) fn clear_active_tab_draft(nav: &Nav) {
+    let mut state = nav.borrow_mut();
+    let Some(active_id) = state.browser.as_ref().map(|b| b.identifier()) else {
+        return;
+    };
+    if let Some(tab) = state.tabs.iter_mut().find(|t| t.id == active_id) {
+        tab.draft_address = None;
+    }
+}
+
 fn show_address(nav: &Nav, url: &str) {
     let shown = address_input::display(url).to_owned();
     let (field, previous) = {
@@ -783,21 +848,37 @@ fn show_active_tab(nav: &Nav) {
         .main_frame()
         .map(|f| CefString::from(&f.url()).to_string())
         .unwrap_or_default();
-    let title = {
+    let shown = address_input::display(&url).to_owned();
+    let (field, title, draft) = {
         let mut state = nav.borrow_mut();
         state.pending_history_steps = None;
         state.security_failed = false;
         state.security_pending = false;
         state.http_fallback = HttpFallback::Idle;
-        state
-            .tabs
-            .iter()
-            .find(|t| t.id == browser.identifier())
-            .map(|t| t.title.clone())
-            .unwrap_or_default()
+        state.pending_search_query = None;
+        state.shown_address = shown.clone();
+        let tab = state.tabs.iter().find(|t| t.id == browser.identifier());
+        (
+            state.address.clone(),
+            tab.map(|t| t.title.clone()).unwrap_or_default(),
+            tab.and_then(|t| t.draft_address.clone()),
+        )
     };
-    show_address(nav, &url);
+    if let Some(field) = field {
+        if let Some(draft) = draft {
+            field.set_text(Some(&CefString::from(draft.as_str())));
+            caret_to_end(&field);
+        } else {
+            field.set_text(Some(&CefString::from(shown.as_str())));
+            if field.has_focus() != 0 {
+                field.select_all(0);
+            } else {
+                field.select_range(Some(&Range { from: 0, to: 0 }));
+            }
+        }
+    }
     sync_blank_canvas(nav, Some(&browser));
+    refresh_search_switcher(nav);
     let (loading, back, forward) = (
         browser.is_loading(),
         browser.can_go_back(),
@@ -902,11 +983,28 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     }));
     connection_security::paint(&security_indicator, connection_security::State::Unknown);
     let mut security_view = View::from(&security_indicator);
+    let mut switcher_delegate = SearchSwitcherButton::new(nav.clone());
+    let search_switcher = menu_button_create(
+        Some(&mut switcher_delegate),
+        Some(&CefString::from("? \u{25BE}")),
+    )?;
+    {
+        let btn = LabelButton::from(&search_switcher);
+        btn.set_focusable(0);
+        btn.set_ink_drop_enabled(1);
+        btn.set_font_list(Some(&CefString::from("Segoe UI, Semi-Bold 12px")));
+        btn.set_horizontal_alignment(HorizontalAlignment::CENTER);
+        btn.set_minimum_size(Some(&Size {
+            width: 42,
+            height: theme::FIELD_HEIGHT,
+        }));
+    }
+    let mut switcher_view = View::from(&search_switcher);
     let mut delegate = AddressInput::new(nav.clone());
     let field = textfield_create(Some(&mut delegate))?;
     field.set_placeholder_text(Some(&CefString::from(i18n::t(
-        "Введите адрес сайта и нажмите Enter",
-        "Enter web address or search query",
+        "Выберите поисковик или введите адрес",
+        "Choose a search engine or enter address",
     ))));
     field.set_font_list(Some(&CefString::from("Segoe UI, 14px")));
     // The lock sits inside the address field's frame (Maxthon-style, without
@@ -946,6 +1044,7 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
         cross_axis_alignment: AxisAlignment::CENTER,
         ..Default::default()
     }))?;
+    row.add_child_view(Some(&mut switcher_view));
     row.add_child_view(Some(&mut security_view));
     let mut view = View::from(&field);
     row.add_child_view(Some(&mut view));
@@ -998,9 +1097,12 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     state.reload = Some(buttons.remove(0));
     state.address = Some(field);
     state.address_frame = Some(frame);
+    state.search_switcher = Some(search_switcher);
     state.security_indicator = Some(security_indicator);
     state.downloads = Some(download_button);
     state.menu = Some(menu_button);
+    drop(state);
+    refresh_search_switcher(nav);
     Some(panel)
 }
 
@@ -1131,6 +1233,404 @@ fn run_menu_command(nav: &Nav, id: i32) {
         return;
     }
     smoke_event(&format!("menu_command; id={id}"));
+}
+
+const SEARCH_PICKER_HEADER_ID: i32 = 900;
+const SEARCH_PICKER_SETTINGS_ID: i32 = 901;
+const SEARCH_PICKER_ENGINE_BASE: i32 = 1000;
+
+#[derive(Clone)]
+enum SearchPickerMode {
+    SubmitQuery(String),
+    Switcher,
+}
+
+fn active_search_override(nav: &Nav) -> Option<String> {
+    let state = nav.borrow();
+    if let Some(id) = state.browser.as_ref().map(|b| b.identifier())
+        && let Some(tab) = state.tabs.iter().find(|t| t.id == id)
+    {
+        return tab.search_override_id.clone();
+    }
+    state.search_override_id.clone()
+}
+
+fn set_active_search_override(nav: &Nav, value: Option<String>) {
+    let mut state = nav.borrow_mut();
+    if let Some(id) = state.browser.as_ref().map(|b| b.identifier())
+        && let Some(tab) = state.tabs.iter_mut().find(|t| t.id == id)
+    {
+        tab.search_override_id = value;
+        return;
+    }
+    state.search_override_id = value;
+}
+
+fn clear_active_search_override(nav: &Nav) {
+    set_active_search_override(nav, None);
+}
+
+pub(crate) fn refresh_search_switcher(nav: &Nav) {
+    let search = startup::load_settings().search;
+    if let Some(oid) = active_search_override(nav)
+        && !search.has_engine(&oid)
+    {
+        clear_active_search_override(nav);
+    }
+    let override_id = active_search_override(nav);
+    let (switcher, address) = {
+        let state = nav.borrow();
+        (state.search_switcher.clone(), state.address.clone())
+    };
+    let default_engine = search
+        .default_id
+        .as_deref()
+        .and_then(|id| search.find_engine(id));
+    let override_engine = override_id.as_deref().and_then(|id| search.find_engine(id));
+    let effective = override_engine.as_ref().or(default_engine.as_ref());
+
+    if let Some(switcher) = switcher {
+        let btn = LabelButton::from(&switcher);
+        let view = View::from(&btn);
+        let pal = theme::palette_for_view(&view);
+        if override_engine.is_some() {
+            view.set_background_color(pal.bg_hover);
+            btn.set_text_color(ButtonState::NORMAL, pal.accent);
+            btn.set_text_color(ButtonState::HOVERED, pal.accent);
+            btn.set_text_color(ButtonState::PRESSED, pal.accent);
+            btn.set_text_color(ButtonState::DISABLED, pal.fg_disabled);
+        } else {
+            view.set_background_color(pal.bg_field);
+            btn.set_text_color(ButtonState::NORMAL, pal.fg_secondary);
+            btn.set_text_color(ButtonState::HOVERED, pal.fg_primary);
+            btn.set_text_color(ButtonState::PRESSED, pal.fg_primary);
+            btn.set_text_color(ButtonState::DISABLED, pal.fg_disabled);
+        }
+        let label = format!("{} \u{25BE}", search::badge_glyph(effective));
+        if CefString::from(&btn.text()).to_string() != label {
+            btn.set_text(Some(&CefString::from(label.as_str())));
+            if let Some(parent) = view.parent_view().and_then(|p| p.as_panel()) {
+                parent.layout();
+            }
+        }
+        let tip = if let Some(eng) = override_engine.as_ref() {
+            format!(
+                "{} {}",
+                i18n::t("В этот раз искать в", "This time, search with"),
+                eng.name
+            )
+        } else if let Some(eng) = default_engine.as_ref() {
+            format!(
+                "{} {} ({})",
+                i18n::t("Поиск:", "Search:"),
+                eng.name,
+                i18n::t(
+                    "нажмите, чтобы искать в другом",
+                    "click to search with another"
+                )
+            )
+        } else {
+            i18n::t("Выбрать поисковую систему", "Choose search engine").to_owned()
+        };
+        let tip_cef = CefString::from(tip.as_str());
+        btn.set_tooltip_text(Some(&tip_cef));
+        btn.set_accessible_name(Some(&tip_cef));
+    }
+
+    if let Some(field) = address {
+        let placeholder = if let Some(eng) = override_engine.as_ref() {
+            format!(
+                "{} {}…",
+                i18n::t("В этот раз искать в", "This time, search with"),
+                eng.name
+            )
+        } else if let Some(eng) = default_engine.as_ref() {
+            if i18n::active() == i18n::Lang::Ru {
+                format!("Найдите в {} или введите адрес", eng.name)
+            } else {
+                format!("Search with {} or enter address", eng.name)
+            }
+        } else {
+            i18n::t(
+                "Выберите поисковик или введите адрес",
+                "Choose a search engine or enter address",
+            )
+            .to_owned()
+        };
+        field.set_placeholder_text(Some(&CefString::from(placeholder.as_str())));
+    }
+}
+
+wrap_menu_button_delegate! {
+    struct SearchSwitcherButton { nav: Nav }
+    impl ViewDelegate {
+        fn on_window_changed(&self, _view: Option<&mut View>, added: i32) {
+            if added != 0 {
+                refresh_search_switcher(&self.nav);
+            }
+        }
+        fn on_theme_changed(&self, _view: Option<&mut View>) {
+            refresh_search_switcher(&self.nav);
+        }
+    }
+    impl ButtonDelegate {}
+    impl MenuButtonDelegate {
+        fn on_menu_button_pressed(
+            &self,
+            button: Option<&mut MenuButton>,
+            point: Option<&Point>,
+            _lock: Option<&mut MenuButtonPressedLock>,
+        ) {
+            let Some(button) = button else { return };
+            let Some((mut model, _)) = build_search_picker_model(&self.nav, SearchPickerMode::Switcher) else {
+                return;
+            };
+            let bounds = button.bounds_in_screen();
+            let anchor = if bounds.width > 0 && bounds.height > 0 {
+                Point {
+                    x: bounds.x,
+                    y: bounds.y + bounds.height,
+                }
+            } else {
+                point.cloned().unwrap_or(Point { x: 0, y: 0 })
+            };
+            button.show_menu(Some(&mut model), Some(&anchor), MenuAnchorPosition::TOPLEFT);
+        }
+    }
+}
+
+wrap_menu_model_delegate! {
+    struct SearchPickerMenuModel {
+        nav: Nav,
+        mode: SearchPickerMode,
+        engines: Vec<search::EngineView>,
+        handled: UiRef<Cell<bool>>,
+    }
+    impl MenuModelDelegate {
+        fn execute_command(&self, _model: Option<&mut MenuModel>, command_id: i32, _flags: EventFlags) {
+            if command_id == SEARCH_PICKER_SETTINGS_ID {
+                self.handled.set(true);
+                save_active_tab_draft(&self.nav);
+                let is_submit = matches!(self.mode, SearchPickerMode::SubmitQuery(_));
+                if is_submit {
+                    self.nav.borrow_mut().pending_search_query = None;
+                }
+                if is_submit || startup::load_settings().search.default_id.is_none() {
+                    settings_page::request_search_prompt();
+                }
+                show_settings_window(Some(&self.nav));
+                settings_page::notify_state();
+                smoke_event(if is_submit {
+                    "search_picker_settings"
+                } else {
+                    "search_switcher_settings"
+                });
+            } else if command_id >= SEARCH_PICKER_ENGINE_BASE {
+                let idx = (command_id - SEARCH_PICKER_ENGINE_BASE) as usize;
+                let Some(engine) = self.engines.get(idx) else {
+                    return;
+                };
+                self.handled.set(true);
+                match &self.mode {
+                    SearchPickerMode::SubmitQuery(query) => {
+                        let saved = startup::set_search_default(Some(&engine.id));
+                        if saved {
+                            settings_page::clear_search_prompt();
+                        }
+                        settings_page::notify_state();
+                        self.nav.borrow_mut().pending_search_query = None;
+                        clear_active_tab_draft(&self.nav);
+                        clear_active_search_override(&self.nav);
+                        tabs::refresh_all_search_switchers();
+                        let url = search::build_query_url(&engine.url, query);
+                        smoke_event(&format!("search_picker_selected; id={}; saved={saved}", engine.id));
+                        load_typed_url(&self.nav, address_input::Typed { url, http_fallback: None });
+                    }
+                    SearchPickerMode::Switcher => {
+                        let search = startup::load_settings().search;
+                        let (field, shown) = {
+                            let state = self.nav.borrow();
+                            (state.address.clone(), state.shown_address.clone())
+                        };
+                        match search.default_id.as_deref() {
+                            None => {
+                                let saved = startup::set_search_default(Some(&engine.id));
+                                if saved {
+                                    settings_page::clear_search_prompt();
+                                }
+                                settings_page::notify_state();
+                                clear_active_search_override(&self.nav);
+                                tabs::refresh_all_search_switchers();
+                                refresh_search_switcher(&self.nav);
+                                smoke_event(&format!(
+                                    "search_switcher_selected; mode=first; id={}; saved={saved}",
+                                    engine.id
+                                ));
+                                if let Some(field) = field {
+                                    field.request_focus();
+                                    caret_to_end(&field);
+                                }
+                            }
+                            Some(def) if def == engine.id => {
+                                clear_active_search_override(&self.nav);
+                                if let Some(field) = &field
+                                    && CefString::from(&field.text()).to_string().is_empty()
+                                    && !shown.is_empty()
+                                {
+                                    field.set_text(Some(&CefString::from(shown.as_str())));
+                                    clear_active_tab_draft(&self.nav);
+                                }
+                                refresh_search_switcher(&self.nav);
+                                smoke_event(&format!(
+                                    "search_switcher_selected; mode=reset_default; id={}",
+                                    engine.id
+                                ));
+                                if let Some(field) = field {
+                                    field.request_focus();
+                                    caret_to_end(&field);
+                                }
+                            }
+                            Some(_) => {
+                                set_active_search_override(&self.nav, Some(engine.id.clone()));
+                                refresh_search_switcher(&self.nav);
+                                if let Some(field) = &field {
+                                    let current = CefString::from(&field.text()).to_string();
+                                    if !shown.is_empty() && current == shown {
+                                        field.set_text(Some(&CefString::from("")));
+                                    }
+                                    save_active_tab_draft(&self.nav);
+                                    field.request_focus();
+                                    caret_to_end(field);
+                                }
+                                smoke_event(&format!(
+                                    "search_switcher_selected; mode=once; id={}",
+                                    engine.id
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        fn menu_closed(&self, _menu_model: Option<&mut MenuModel>) {
+            if !self.handled.get() {
+                match self.mode {
+                    SearchPickerMode::SubmitQuery(_) => {
+                        self.nav.borrow_mut().pending_search_query = None;
+                        smoke_event("search_picker_cancelled");
+                        let field = self.nav.borrow().address.clone();
+                        if let Some(field) = field {
+                            field.request_focus();
+                            caret_to_end(&field);
+                        }
+                    }
+                    SearchPickerMode::Switcher => {
+                        smoke_event("search_switcher_closed");
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn fill_search_picker_menu(
+    model: &MenuModel,
+    engines: &[search::EngineView],
+    default_id: Option<&str>,
+    active_id: Option<&str>,
+) {
+    let header = if default_id.is_none() {
+        i18n::t(
+            "Выберите поисковую систему (по умолчанию)",
+            "Choose default search engine",
+        )
+    } else {
+        i18n::t("В этот раз искать в:", "This time, search with:")
+    };
+    model.add_item(SEARCH_PICKER_HEADER_ID, Some(&CefString::from(header)));
+    model.set_enabled(SEARCH_PICKER_HEADER_ID, 0);
+    model.add_separator();
+    for (idx, engine) in engines.iter().enumerate() {
+        let base = if engine.keyword.is_empty() {
+            engine.name.clone()
+        } else {
+            format!("{} ({})", engine.name, engine.keyword)
+        };
+        let label = if default_id == Some(engine.id.as_str()) {
+            format!("{base} — {}", i18n::t("по умолчанию", "default"))
+        } else {
+            base
+        };
+        let cmd_id = SEARCH_PICKER_ENGINE_BASE + idx as i32;
+        model.add_check_item(cmd_id, Some(&CefString::from(label.as_str())));
+        model.set_checked(cmd_id, (active_id == Some(engine.id.as_str())).into());
+    }
+    model.add_separator();
+    model.add_item(
+        SEARCH_PICKER_SETTINGS_ID,
+        Some(&CefString::from(i18n::t(
+            "Параметры поиска…",
+            "Search settings…",
+        ))),
+    );
+}
+
+fn build_search_picker_model(
+    nav: &Nav,
+    mode: SearchPickerMode,
+) -> Option<(MenuModel, Vec<search::EngineView>)> {
+    let search = startup::load_settings().search;
+    let engines = search.engines();
+    let default_id = search.default_id.clone();
+    let override_id = active_search_override(nav);
+    let active_id = override_id.as_deref().or(default_id.as_deref());
+    let mut delegate = SearchPickerMenuModel::new(
+        nav.clone(),
+        mode,
+        engines.clone(),
+        UiRef::new(Cell::new(false)),
+    );
+    let model = menu_model_create(Some(&mut delegate))?;
+    fill_search_picker_menu(&model, &engines, default_id.as_deref(), active_id);
+    Some((model, engines))
+}
+
+fn show_search_engine_picker(nav: &Nav, query: String) {
+    smoke_event(&format!("search_engine_required; query={query}"));
+    save_active_tab_draft(nav);
+    nav.borrow_mut().pending_search_query = Some(query.clone());
+    let Some((mut model, _)) = build_search_picker_model(nav, SearchPickerMode::SubmitQuery(query))
+    else {
+        return;
+    };
+    if SMOKE_LOG.get().is_some() {
+        let items: Vec<String> = (0..model.count())
+            .filter(|&i| model.command_id_at(i) >= 0)
+            .map(|i| CefString::from(&model.label_at(i)).to_string())
+            .collect();
+        smoke_event(&format!("search_picker_menu; items={}", items.join("|")));
+        return;
+    }
+    let anchor_view = {
+        let state = nav.borrow();
+        state
+            .address_frame
+            .as_ref()
+            .map(View::from)
+            .or_else(|| state.address.as_ref().map(View::from))
+    };
+    let Some(anchor_view) = anchor_view else {
+        return;
+    };
+    let Some(window) = anchor_view.window() else {
+        return;
+    };
+    let bounds = anchor_view.bounds_in_screen();
+    let anchor = Point {
+        x: bounds.x,
+        y: bounds.y + bounds.height,
+    };
+    window.show_menu(Some(&mut model), Some(&anchor), MenuAnchorPosition::TOPLEFT);
 }
 
 wrap_menu_model_delegate! {
@@ -2472,7 +2972,7 @@ wrap_window_delegate! {
             self.page.borrow_mut().take();
             if tabs_prototype::enabled() && let Some(window) = window.as_deref() { tabs_prototype::release(window); }
             let mut nav = self.nav.borrow_mut();
-            nav.security_indicator = None; nav.address = None; nav.address_frame = None; nav.back = None; nav.forward = None; nav.reload = None; nav.menu = None;
+            nav.security_indicator = None; nav.search_switcher = None; nav.address = None; nav.address_frame = None; nav.back = None; nav.forward = None; nav.reload = None; nav.menu = None;
             nav.downloads = None;
             nav.tab_strip = None;
             nav.tab_slots.clear();
@@ -2765,7 +3265,111 @@ wrap_task! {
                     "address_field; focused={}; text={}; selected={}",
                     field.has_focus(), CefString::from(&field.text()), CefString::from(&field.selected_text()),
                 )),
-                _ => if let Some(text) = command.strip_prefix("type:") {
+                "search-settings" => {
+                    let query = self.nav.borrow().pending_search_query.clone();
+                    if let Some(query) = query {
+                        let engines = startup::load_settings().search.engines();
+                        let delegate = SearchPickerMenuModel::new(
+                            self.nav.clone(),
+                            SearchPickerMode::SubmitQuery(query),
+                            engines,
+                            UiRef::new(Cell::new(false)),
+                        );
+                        delegate.execute_command(None, SEARCH_PICKER_SETTINGS_ID, EventFlags::default());
+                    }
+                }
+                "search-cancel" => {
+                    let query = self.nav.borrow().pending_search_query.clone();
+                    if let Some(query) = query {
+                        let engines = startup::load_settings().search.engines();
+                        let delegate = SearchPickerMenuModel::new(
+                            self.nav.clone(),
+                            SearchPickerMode::SubmitQuery(query),
+                            engines,
+                            UiRef::new(Cell::new(false)),
+                        );
+                        delegate.menu_closed(None);
+                    }
+                }
+                "search-switcher-report" => {
+                    let switcher = self.nav.borrow().search_switcher.clone();
+                    let ovr = active_search_override(&self.nav).unwrap_or_else(|| "none".to_owned());
+                    let def = startup::load_settings()
+                        .search
+                        .default_id
+                        .unwrap_or_else(|| "none".to_owned());
+                    let (vis, text) = switcher
+                        .map(|b| {
+                            let lb = LabelButton::from(&b);
+                            (
+                                View::from(&lb).is_visible(),
+                                CefString::from(&lb.text()).to_string(),
+                            )
+                        })
+                        .unwrap_or((0, String::new()));
+                    smoke_event(&format!(
+                        "search_switcher; visible={vis}; text={text}; override={ovr}; default={def}"
+                    ));
+                }
+                "search-switcher-menu" => {
+                    if let Some((model, _)) =
+                        build_search_picker_model(&self.nav, SearchPickerMode::Switcher)
+                    {
+                        let items: Vec<String> = (0..model.count())
+                            .filter(|&i| model.command_id_at(i) >= 0)
+                            .map(|i| CefString::from(&model.label_at(i)).to_string())
+                            .collect();
+                        smoke_event(&format!("search_switcher_menu; items={}", items.join("|")));
+                    }
+                }
+                "search-switcher-settings" => {
+                    let engines = startup::load_settings().search.engines();
+                    let delegate = SearchPickerMenuModel::new(
+                        self.nav.clone(),
+                        SearchPickerMode::Switcher,
+                        engines,
+                        UiRef::new(Cell::new(false)),
+                    );
+                    delegate.execute_command(
+                        None,
+                        SEARCH_PICKER_SETTINGS_ID,
+                        EventFlags::default(),
+                    );
+                }
+                _ => if let Some(id) = command.strip_prefix("search-switcher-pick:") {
+                    let engines = startup::load_settings().search.engines();
+                    if let Some(idx) = engines.iter().position(|e| e.id == id) {
+                        let delegate = SearchPickerMenuModel::new(
+                            self.nav.clone(),
+                            SearchPickerMode::Switcher,
+                            engines,
+                            UiRef::new(Cell::new(false)),
+                        );
+                        delegate.execute_command(
+                            None,
+                            SEARCH_PICKER_ENGINE_BASE + idx as i32,
+                            EventFlags::default(),
+                        );
+                    }
+                } else if let Some(id) = command.strip_prefix("search-pick:") {
+                    let query = self.nav.borrow().pending_search_query.clone();
+                    if let Some(query) = query {
+                        let engines = startup::load_settings().search.engines();
+                        if let Some(idx) = engines.iter().position(|e| e.id == id) {
+                            let delegate = SearchPickerMenuModel::new(
+                                self.nav.clone(),
+                                SearchPickerMode::SubmitQuery(query),
+                                engines,
+                                UiRef::new(Cell::new(false)),
+                            );
+                            delegate.execute_command(
+                                None,
+                                SEARCH_PICKER_ENGINE_BASE + idx as i32,
+                                EventFlags::default(),
+                            );
+                        }
+                    }
+                } else if let Some(text) = command.strip_prefix("type:") {
                     field.set_text(Some(&CefString::from(text)));
                 },
             }

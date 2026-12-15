@@ -131,8 +131,9 @@ def main():
             'ChroMinimum-0.0.1-alpha.8-test-setup-x64.exe',
             'ChroMinimum-0.0.1-alpha.9-test-setup-x64.exe',
             'ChroMinimum-0.0.1-alpha.10-test-setup-x64.exe',
+            'ChroMinimum-0.0.1-alpha.11-test-setup-x64.exe',
         }
-    assert a.installer.name == 'ChroMinimum-0.0.1-alpha.11-test-setup-x64.exe', 'Only the current TestInstall build is accepted'
+    assert a.installer.name == 'ChroMinimum-0.0.1-alpha.12-test-setup-x64.exe', 'Only the current TestInstall build is accepted'
     assert read_values(fr'Software\{KEY}\Capabilities') is None, 'Existing test registration must not be overwritten'
     assert read_values(fr'Software\Classes\{KEY}.HTML') is None
     assert read_values(r'Software\Classes\Applications\chrominimum-installer-test.exe') is None

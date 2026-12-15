@@ -119,6 +119,24 @@ async function launchPhase(exe, data, output, phaseName, url) {
     await page.evaluate(`document.title=${JSON.stringify(`ChroMinimum test address ${cmd}#${++seq}`)}`);
     await delay(250);
   };
+  const reportAddress = async page => {
+    const before = count('address_field');
+    await page.evaluate(`document.title=${JSON.stringify(`ChroMinimum test address report#${++seq}`)}`);
+    await until('address_field', () => count('address_field') > before, 5000);
+    return last('address_field');
+  };
+  const reportSwitcher = async page => {
+    const before = count('search_switcher;');
+    await page.evaluate(`document.title=${JSON.stringify(`ChroMinimum test address search-switcher-report#${++seq}`)}`);
+    await until('search_switcher', () => count('search_switcher;') > before, 5000);
+    return last('search_switcher;');
+  };
+  const switcherMenu = async page => {
+    const before = count('search_switcher_menu;');
+    await page.evaluate(`document.title=${JSON.stringify(`ChroMinimum test address search-switcher-menu#${++seq}`)}`);
+    await until('search_switcher_menu', () => count('search_switcher_menu;') > before, 5000);
+    return last('search_switcher_menu;');
+  };
   const submitAddress = async (page, text) => {
     await addressCmd(page, 'focus');
     await addressCmd(page, `type:${text}`);
@@ -149,7 +167,7 @@ async function launchPhase(exe, data, output, phaseName, url) {
       try { fs.writeFileSync(path.join(output, `smoke-${phaseName}.log`), log().join('\n') + '\n'); } catch {}
     }
   };
-  return {pages, until, open, probe, submitAddress, menuSettings, log, count, last, finish, dispose};
+  return {pages, until, open, probe, addressCmd, reportAddress, reportSwitcher, switcherMenu, submitAddress, menuSettings, log, count, last, finish, dispose};
 }
 
 async function main() {
@@ -157,10 +175,11 @@ async function main() {
   assert(exe && output, 'Usage: <exe> <new-output-dir>');
   fs.mkdirSync(output);
 
-  const hits = {search: [], direct: []};
+  const hits = {search: [], alt: [], direct: []};
   const server = await listenSafe((req, res) => {
     const u = new URL(req.url, 'http://127.0.0.1');
     if (u.pathname === '/search') hits.search.push(u.searchParams.get('q') ?? '');
+    if (u.pathname === '/alt') hits.alt.push(u.searchParams.get('q') ?? '');
     if (u.pathname === '/direct') hits.direct.push(req.headers.host ?? '');
     res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
     res.end(`<!doctype html><title>${u.pathname}</title><main>${u.pathname}${u.search}</main>`);
@@ -180,11 +199,45 @@ async function main() {
     await p1.until('fixture ready', async () => await main.evaluate("document.readyState==='complete'"));
     await delay(400);
 
-    // 1. Bare single-word search with no default opens settings with prompt and zero leaked queries.
+    const initialSwitcher = await p1.reportSwitcher(main);
+    assert(
+      initialSwitcher.includes('visible=1; text=? \u25BE; override=none; default=none'),
+      `unexpected initial switcher: ${initialSwitcher}`,
+    );
+
+    // 1. Bare single-word search with no default keeps the current tab + text and offers inline picker.
     const reqBefore = p1.count('search_engine_required');
+    const menuBefore = p1.count('search_picker_menu');
     await p1.submitAddress(main, 'погода');
     await p1.until('search_engine_required', () => p1.count('search_engine_required') > reqBefore);
+    await p1.until('search_picker_menu', () => p1.count('search_picker_menu') > menuBefore);
+    const pickerMenu = p1.last('search_picker_menu');
+    for (const label of ['Google (g)', 'Yandex (y)', 'Bing (b)', 'DuckDuckGo (ddg)']) {
+      assert(pickerMenu.includes(label), `missing ${label} in ${pickerMenu}`);
+    }
+    // 199: settings item label check (D067 calls it "Параметры поиска…" / "Search settings…")
+    assert(/(Параметры поиска…|Search settings…)/.test(pickerMenu), pickerMenu);
+    assert.match(await p1.probe(main, 'list'), /count=1; active=Some\(0\)/);
     assert.equal(hits.search.length, 0, 'must not send query before search engine is selected');
+    const keptAfterPrompt = await p1.reportAddress(main);
+    assert(keptAfterPrompt.includes('text=погода'), `expected typed text to remain: ${keptAfterPrompt}`);
+
+    // 1b. Cancelling the picker keeps both the typed text and the current tab.
+    const cancelBefore = p1.count('search_picker_cancelled');
+    await p1.addressCmd(main, 'search-cancel');
+    await p1.until('search_picker_cancelled', () => p1.count('search_picker_cancelled') > cancelBefore);
+    assert.match(await p1.probe(main, 'list'), /count=1; active=Some\(0\)/);
+    assert.equal(hits.search.length, 0, 'cancel must not leak query');
+    const keptAfterCancel = await p1.reportAddress(main);
+    assert(keptAfterCancel.includes('text=погода'), `expected typed text after cancel: ${keptAfterCancel}`);
+
+    // 1c. Re-submitting and opening settings from the picker opens #searchPrompt and preserves the draft on tab 0.
+    const req2 = p1.count('search_engine_required');
+    await p1.submitAddress(main, 'погода');
+    await p1.until('second search_engine_required', () => p1.count('search_engine_required') > req2);
+    const settingsOpenBefore = p1.count('search_picker_settings');
+    await p1.addressCmd(main, 'search-settings');
+    await p1.until('search_picker_settings', () => p1.count('search_picker_settings') > settingsOpenBefore);
 
     const settings = await p1.open('chrome://settings/chrominimum');
     const searchUi = await p1.until('search UI rendered', async () => await settings.evaluate(`(()=>{${DEEP}
@@ -202,7 +255,16 @@ async function main() {
     for (const id of ['none', 'google', 'yandex', 'bing', 'duckduckgo']) {
       assert(searchUi.items.includes(id), `missing search engine ${id}`);
     }
-    results.phase1 = {searchUi, leakedQueries: hits.search.length};
+
+    // Switching back to tab 0 restores its unsent typed draft.
+    await p1.probe(settings, 'activate:0');
+    assert.match(await p1.probe(main, 'list'), /active=Some\(0\)/);
+    const draftAfterSwitch = await p1.reportAddress(main);
+    assert(draftAfterSwitch.includes('text=погода'), `expected draft restored on tab 0: ${draftAfterSwitch}`);
+    await p1.probe(main, 'activate:1');
+    assert.match(await p1.probe(settings, 'list'), /active=Some\(1\)/);
+
+    results.phase1 = {searchUi, pickerMenu, draftPreserved: true, leakedQueries: hits.search.length};
 
     const fillAndAdd = async (name, keyword, template) => {
       const before = p1.count('settings_api; call=search_add');
@@ -224,11 +286,16 @@ async function main() {
     const dupAlias = await fillAndAdd('DupG', 'g', `${base}/dup?q={query}`);
     assert(dupAlias.includes('ok=false') && dupAlias.includes('reason=duplicate_keyword'), dupAlias);
 
-    // 3. Add valid local custom engine.
+    // 3. Add valid local custom engines (custom-1 primary, custom-2 alternate for switcher testing).
     const added = await fillAndAdd('LocalSearch', 'loc', `${base}/search?q={query}`);
     assert(added.includes('ok=true'), added);
     await p1.until('custom-1 shown', async () => await settings.evaluate(`(()=>{${DEEP}
       return !!deep('settings-chrominimum-page')?.shadowRoot?.querySelector('cr-radio-button[name="custom-1"]');
+    })()`));
+    const added2 = await fillAndAdd('AltSearch', 'alt', `${base}/alt?q={query}`);
+    assert(added2.includes('ok=true'), added2);
+    await p1.until('custom-2 shown', async () => await settings.evaluate(`(()=>{${DEEP}
+      return !!deep('settings-chrominimum-page')?.shadowRoot?.querySelector('cr-radio-button[name="custom-2"]');
     })()`));
 
     // 4. Keyword alias works immediately even when default is still 'none'.
@@ -239,14 +306,24 @@ async function main() {
       `location.href===${JSON.stringify(`${base}/search?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82%20%D0%BC%D0%B8%D1%80`)}&&document.readyState==='complete'`
     ));
 
-    // 5. Select custom-1 as default -> banner disappears, single-word & '?' queries work, localhost:port stays direct.
+    // 5. Select custom-1 from the inline picker on tab 0: immediately searches on tab 0, saves default, and hides banner.
+    const reqInline = p1.count('search_engine_required');
+    await p1.submitAddress(main, 'запрос из пикера');
+    await p1.until('inline picker requested', () => p1.count('search_engine_required') > reqInline);
+    const pickBefore = p1.count('search_picker_selected');
+    await p1.addressCmd(main, 'search-pick:custom-1');
+    await p1.until('search_picker_selected', () => p1.count('search_picker_selected') > pickBefore);
+    assert(p1.last('search_picker_selected').includes('id=custom-1; saved=true'));
+    await p1.until('inline picker search url', async () => await main.evaluate(
+      `location.href===${JSON.stringify(`${base}/search?q=%D0%B7%D0%B0%D0%BF%D1%80%D0%BE%D1%81%20%D0%B8%D0%B7%20%D0%BF%D0%B8%D0%BA%D0%B5%D1%80%D0%B0`)}&&document.readyState==='complete'`
+    ));
+
     await p1.probe(main, 'activate:1');
     assert.match(await p1.probe(settings, 'list'), /active=Some\(1\)/);
-    const defBefore = p1.count('settings_api; call=search_default');
-    await settings.evaluate(`(()=>{${DEEP}deep('settings-chrominimum-page').shadowRoot.querySelector('cr-radio-button[name="custom-1"]').click()})()`);
-    await p1.until('search_default saved', () => p1.count('settings_api; call=search_default') > defBefore);
-    assert(p1.last('settings_api; call=search_default').includes('id=custom-1; saved=true'));
-    await p1.until('prompt hidden', async () => await settings.evaluate(`(()=>{${DEEP}return !deep('settings-chrominimum-page').shadowRoot.querySelector('#searchPrompt');})()`));
+    await p1.until('default selected and prompt hidden', async () => await settings.evaluate(`(()=>{${DEEP}
+      const r=deep('settings-chrominimum-page')?.shadowRoot;
+      return r?.querySelector('#searchDefault')?.selected==='custom-1'&&!r?.querySelector('#searchPrompt');
+    })()`));
 
     await p1.probe(settings, 'activate:0');
     assert.match(await p1.probe(main, 'list'), /active=Some\(0\)/);
@@ -264,11 +341,59 @@ async function main() {
     await p1.until('direct localhost', async () => await main.evaluate(
       `location.href===${JSON.stringify(`http://localhost:${port}/direct`)}&&document.readyState==='complete'`
     ));
+
+    // 6. Address bar search switcher ("This time, search with:") on any non-blank page.
+    const swOnPage = await p1.reportSwitcher(main);
+    assert(swOnPage.includes('visible=1; text=L \u25BE; override=none; default=custom-1'), swOnPage);
+    const swMenu = await p1.switcherMenu(main);
+    assert(/(В этот раз искать в:|This time, search with:)/.test(swMenu), swMenu);
+    assert(/LocalSearch \(loc\) — (по умолчанию|default)/.test(swMenu), swMenu);
+    assert(swMenu.includes('AltSearch (alt)'), swMenu);
+
+    // 6a. Picking another engine clears the committed page URL ready for typing and highlights override; Esc cancels cleanly.
+    const onceBefore = p1.count('search_switcher_selected');
+    await p1.addressCmd(main, 'search-switcher-pick:custom-2');
+    await p1.until('switcher once', () => p1.count('search_switcher_selected') > onceBefore);
+    assert(p1.last('search_switcher_selected').includes('mode=once; id=custom-2'));
+    const swOverride = await p1.reportSwitcher(main);
+    assert(swOverride.includes('visible=1; text=A \u25BE; override=custom-2; default=custom-1'), swOverride);
+    const addrCleared = await p1.reportAddress(main);
+    assert(addrCleared.includes('focused=1; text=;'), `expected cleared address ready for search: ${addrCleared}`);
+
+    await p1.addressCmd(main, 'escape');
+    const swAfterEsc = await p1.reportSwitcher(main);
+    assert(swAfterEsc.includes('visible=1; text=L \u25BE; override=none; default=custom-1'), swAfterEsc);
+    const addrRestored = await p1.reportAddress(main);
+    assert(addrRestored.includes(`http://localhost:${port}/direct`), addrRestored);
+
+    // 6b. Selecting an override while a draft is already typed preserves the draft, searches once via custom-2, and resets override.
+    await p1.addressCmd(main, 'focus');
+    await p1.addressCmd(main, 'type:разовый поиск');
+    const once2 = p1.count('search_switcher_selected');
+    await p1.addressCmd(main, 'search-switcher-pick:custom-2');
+    await p1.until('switcher once 2', () => p1.count('search_switcher_selected') > once2);
+    const keptDraftBeforeSearch = await p1.reportAddress(main);
+    assert(keptDraftBeforeSearch.includes('text=разовый поиск'), keptDraftBeforeSearch);
+    await p1.addressCmd(main, 'enter');
+    await p1.until('alt search url', async () => await main.evaluate(
+      `location.href===${JSON.stringify(`${base}/alt?q=%D1%80%D0%B0%D0%B7%D0%BE%D0%B2%D1%8B%D0%B9%20%D0%BF%D0%BE%D0%B8%D1%81%D0%BA`)}&&document.readyState==='complete'`
+    ));
+    const swAfterOnce = await p1.reportSwitcher(main);
+    assert(swAfterOnce.includes('visible=1; text=L \u25BE; override=none; default=custom-1'), swAfterOnce);
+
+    // Next bare search still uses the untouched default engine (custom-1).
+    await p1.submitAddress(main, 'после разового');
+    await p1.until('default after once', async () => await main.evaluate(
+      `location.href===${JSON.stringify(`${base}/search?q=%D0%BF%D0%BE%D1%81%D0%BB%D0%B5%20%D1%80%D0%B0%D0%B7%D0%BE%D0%B2%D0%BE%D0%B3%D0%BE`)}&&document.readyState==='complete'`
+    ));
+
     results.phase2 = {
       searches: [...hits.search],
+      altSearches: [...hits.alt],
       directHosts: [...hits.direct],
     };
-    assert.deepEqual(hits.search, ['привет мир', 'погода', 'localhost']);
+    assert.deepEqual(hits.search, ['привет мир', 'запрос из пикера', 'погода', 'localhost', 'после разового']);
+    assert.deepEqual(hits.alt, ['разовый поиск']);
     assert(hits.direct.includes(`localhost:${port}`));
     await p1.finish(main);
 
@@ -313,10 +438,33 @@ async function main() {
     assert(diskSettings.includes('search_default=duckduckgo'), diskSettings);
     assert(!diskSettings.includes('custom-1'), diskSettings);
     results.phase3 = {persisted: true, diskSettings: diskSettings.trim()};
+
+    // Phase 4: On a fresh profile (default=none), picking an engine via the address bar switcher sets it as default.
+    const dataFresh = fs.mkdtempSync(path.join(os.tmpdir(), 'ChroMinimum-search-fresh-'));
+    try {
+      const p3 = await launchPhase(exe, dataFresh, output, 'phase3', `${base}/`);
+      phases.push(p3);
+      const main3 = await p3.open(`${base}/`);
+      await p3.until('phase3 ready', async () => await main3.evaluate("document.readyState==='complete'"));
+      await delay(400);
+      const firstPickBefore = p3.count('search_switcher_selected');
+      await p3.addressCmd(main3, 'search-switcher-pick:yandex');
+      await p3.until('switcher first pick', () => p3.count('search_switcher_selected') > firstPickBefore);
+      assert(p3.last('search_switcher_selected').includes('mode=first; id=yandex; saved=true'));
+      const swFresh = await p3.reportSwitcher(main3);
+      assert(swFresh.includes('visible=1; text=Я \u25BE; override=none; default=yandex'), swFresh);
+      await p3.finish(main3);
+      const freshSettings = fs.readFileSync(path.join(dataFresh, 'shell-settings'), 'utf8');
+      assert(freshSettings.includes('search_default=yandex'), freshSettings);
+      results.phase4 = {firstSwitcherDefault: 'yandex'};
+    } finally {
+      try { fs.rmSync(dataFresh, {recursive: true, force: true}); } catch {}
+    }
   } finally {
     for (const p of phases) p.dispose();
     server.close();
     fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify({passed: Boolean(results.phase3), results}, null, 2));
+    try { fs.rmSync(data, {recursive: true, force: true}); } catch {}
   }
   console.log('search-engine: passed');
 }

@@ -116,19 +116,22 @@ async function launchPhase(exe, data, output, phaseName) {
     }
     throw Error(`middle click ${id} not delivered`);
   };
+  const dispose = () => {
+    for (const s of sockets) s.close();
+    if (!state.finished) { try { child.kill(); } catch {} }
+    state.detach();
+    try { fs.writeFileSync(path.join(output, `smoke-${phaseName}.log`), log().join('\n') + '\n'); } catch {}
+  };
   const finish = async activePage => {
     try {
       await probe(activePage, 'close_window');
       assert.equal(await waitForExit(state, 20000), 0);
       assert(log().includes('shutdown_complete'), `${phaseName}: missing shutdown_complete`);
     } finally {
-      for (const s of sockets) s.close();
-      if (!state.finished) { try { child.kill(); } catch {} }
-      state.detach();
-      fs.writeFileSync(path.join(output, `smoke-${phaseName}.log`), log().join('\n') + '\n');
+      dispose();
     }
   };
-  return {pages, until, open, probe, menuSettings, middleClick, count, last, finish};
+  return {pages, until, open, probe, menuSettings, middleClick, count, last, finish, dispose};
 }
 
 async function main() {
@@ -150,11 +153,13 @@ async function main() {
   const base = `http://127.0.0.1:${server.address().port}`;
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ChroMinimum-startup-'));
   const results = {};
+  const phases = [];
 
   try {
     // Phase 1: default blank startup, switch to 'last', open /a /b /c + settings, activate /b, close window.
     {
       const p = await launchPhase(exe, data, output, 'phase1');
+      phases.push(p);
       const blank = await p.open('about:blank');
       await p.until('about:blank ready', async () => await blank.evaluate("location.href==='about:blank'&&document.readyState==='complete'"));
       await blank.call('Page.navigate', {url: `${base}/a`});
@@ -236,6 +241,7 @@ async function main() {
     requests = {};
     {
       const p = await launchPhase(exe, data, output, 'phase3');
+      phases.push(p);
       const tabC = await p.open(`${base}/c`);
       await p.until('/c active', async () => await tabC.evaluate("document.readyState==='complete'"));
       await delay(400);
@@ -247,6 +253,7 @@ async function main() {
       await settings.evaluate(`(()=>{${DEEP}deep('settings-chrominimum-page').shadowRoot.querySelector('cr-radio-button[name="urls"]').click()})()`);
       await p.until('startup=urls saved', async () => p.count('settings_api; call=startup') > beforeApi);
       assert(!fs.existsSync(path.join(data, 'last-session')), 'last-session must be deleted when leaving LastSession');
+      await p.until('startupUrlInput rendered', async () => await settings.evaluate(`(()=>{${DEEP}return !!deep('settings-chrominimum-page')?.shadowRoot?.querySelector('#startupUrlInput')})()`));
 
       for (const pathPart of ['/u1', '/u2']) {
         const expected = `${base}${pathPart}`;
@@ -303,8 +310,10 @@ async function main() {
     fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify({passed: true, results}, null, 2));
     console.log('startup-session: passed');
   } finally {
+    for (const p of phases) p.dispose();
     server.closeAllConnections();
     server.close();
+    try { fs.rmSync(data, {recursive: true, force: true}); } catch {}
   }
 }
 

@@ -255,10 +255,18 @@ impl SearchConfig {
         Some(build_query_url(&template, query))
     }
 
+    pub fn find_engine(&self, id: &str) -> Option<EngineView> {
+        self.engines().into_iter().find(|e| e.id == id)
+    }
+
+    pub fn query_url_for(&self, id: &str, query: &str) -> Option<String> {
+        let engine = self.find_engine(id)?;
+        Some(build_query_url(&engine.url, query.trim()))
+    }
+
     pub fn default_query_url(&self, query: &str) -> Option<String> {
         let id = self.default_id.as_deref()?;
-        let engine = self.engines().into_iter().find(|e| e.id == id)?;
-        Some(build_query_url(&engine.url, query.trim()))
+        self.query_url_for(id, query)
     }
 
     pub fn has_keyword(&self, keyword: &str) -> bool {
@@ -311,6 +319,24 @@ impl SearchConfig {
             self.default_id = None;
         }
         removed
+    }
+}
+
+pub fn badge_glyph(engine: Option<&EngineView>) -> String {
+    let Some(engine) = engine else {
+        return "?".to_owned();
+    };
+    match engine.id.as_str() {
+        "google" => "G".to_owned(),
+        "yandex" => "Я".to_owned(),
+        "bing" => "B".to_owned(),
+        "duckduckgo" => "D".to_owned(),
+        _ => engine
+            .name
+            .chars()
+            .find(|c| c.is_alphanumeric())
+            .map(|c| c.to_uppercase().collect())
+            .unwrap_or_else(|| "S".to_owned()),
     }
 }
 
@@ -412,11 +438,51 @@ mod tests {
 
         cfg.default_id = Some(added.id.clone());
         assert_eq!(
+            cfg.query_url_for("google", "rust"),
+            Some("https://www.google.com/search?q=rust".to_owned())
+        );
+        assert_eq!(
+            cfg.query_url_for("custom-1", "rust"),
+            Some("http://127.0.0.1:8080/search?q=rust".to_owned())
+        );
+        assert_eq!(cfg.query_url_for("missing", "rust"), None);
+        assert_eq!(
             cfg.default_query_url("привет"),
             Some("http://127.0.0.1:8080/search?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82".to_owned())
         );
         assert!(cfg.remove_custom("custom-1"));
         assert_eq!(cfg.default_id, None);
         assert!(!cfg.remove_custom("custom-1"));
+    }
+
+    #[test]
+    fn find_engine_and_badge_glyph_cover_none_builtins_and_custom() {
+        let mut cfg = SearchConfig::default();
+        assert_eq!(badge_glyph(None), "?");
+        assert_eq!(
+            badge_glyph(cfg.find_engine("google").as_ref()),
+            "G".to_owned()
+        );
+        assert_eq!(
+            badge_glyph(cfg.find_engine("yandex").as_ref()),
+            "Я".to_owned()
+        );
+        assert_eq!(
+            badge_glyph(cfg.find_engine("bing").as_ref()),
+            "B".to_owned()
+        );
+        assert_eq!(
+            badge_glyph(cfg.find_engine("duckduckgo").as_ref()),
+            "D".to_owned()
+        );
+        assert_eq!(cfg.find_engine("missing"), None);
+
+        let custom = cfg
+            .add_custom(" киберпоиск", "kp", "https://ex.test/?q={query}")
+            .unwrap();
+        assert_eq!(
+            badge_glyph(cfg.find_engine(&custom.id).as_ref()),
+            "К".to_owned()
+        );
     }
 }

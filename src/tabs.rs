@@ -38,6 +38,8 @@ pub struct Tab {
     pub favicon_url: Option<String>,
     pub favicon: Option<Image>,
     pub pinned: bool,
+    pub draft_address: Option<String>,
+    pub search_override_id: Option<String>,
 }
 
 impl Tab {
@@ -109,6 +111,13 @@ pub fn window_closing(nav: &Nav) {
     TABBED_WINDOWS.with_borrow_mut(|windows| windows.retain(|w| !crate::UiRef::ptr_eq(w, nav)));
 }
 
+pub fn refresh_all_search_switchers() {
+    let windows: Vec<Nav> = TABBED_WINDOWS.with_borrow(|windows| windows.clone());
+    for nav in windows {
+        crate::refresh_search_switcher(&nav);
+    }
+}
+
 pub fn open_in_existing_window(url: &str) -> bool {
     let candidate = TABBED_WINDOWS.with_borrow(|windows| {
         windows.iter().rev().find_map(|nav| {
@@ -173,6 +182,8 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                     favicon_url: None,
                     favicon: None,
                     pinned: saved.pinned,
+                    draft_address: None,
+                    search_override_id: None,
                 });
             }
             state.tabs.push(Tab {
@@ -182,6 +193,8 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                 favicon_url: None,
                 favicon: None,
                 pinned: active_pinned,
+                draft_address: None,
+                search_override_id: None,
             });
             for saved in after {
                 let title = if saved.title.is_empty() {
@@ -196,6 +209,8 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                     favicon_url: None,
                     favicon: None,
                     pinned: saved.pinned,
+                    draft_address: None,
+                    search_override_id: None,
                 });
             }
             // Keep pinned tabs stably grouped before unpinned tabs.
@@ -216,6 +231,8 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                 slot.kind = TabKind::Live(browser.clone());
                 slot.favicon_url = None;
                 slot.favicon = None;
+                slot.draft_address = None;
+                slot.search_override_id = None;
             } else {
                 let new_tab = Tab {
                     id: browser.identifier(),
@@ -224,6 +241,8 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                     favicon_url: None,
                     favicon: None,
                     pinned: false,
+                    draft_address: None,
+                    search_override_id: None,
                 };
                 let pinned_flags: Vec<bool> = state.tabs.iter().map(|t| t.pinned).collect();
                 let after_pos = pending
@@ -303,6 +322,14 @@ pub fn closed(nav: &Nav, browser: &Browser) -> bool {
 
 /// Makes `browser` the visible tab and points the toolbar at it.
 pub fn activate(nav: &Nav, browser: &Browser) {
+    let switching = nav
+        .borrow()
+        .browser
+        .as_ref()
+        .is_some_and(|prev| !same(prev, browser));
+    if switching {
+        crate::save_active_tab_draft(nav);
+    }
     {
         let mut state = nav.borrow_mut();
         state.browser = Some(browser.clone());
@@ -314,14 +341,23 @@ pub fn activate(nav: &Nav, browser: &Browser) {
     }
     crate::show_active_tab(nav);
     rebuild(nav);
+    let has_draft = nav
+        .borrow()
+        .tabs
+        .iter()
+        .find(|t| t.matches_browser(browser))
+        .is_some_and(|t| t.draft_address.is_some());
     let blank = browser
         .main_frame()
         .map(|f| CefString::from(&f.url()).to_string())
         .is_none_or(|u| u.is_empty() || u == "about:blank");
-    if blank {
+    if blank || has_draft {
         let field = nav.borrow().address.clone();
         if let Some(field) = field {
             field.request_focus();
+            if has_draft {
+                crate::caret_to_end(&field);
+            }
         }
     }
     smoke_event(&format!("tab_activated; id={}", browser.identifier()));
@@ -740,6 +776,8 @@ pub fn close_id(nav: &Nav, id: i32) {
                         favicon_url: None,
                         favicon: None,
                         pinned,
+                        draft_address: None,
+                        search_override_id: None,
                     };
                     state.browser = Some(browser.clone());
                     state.tab_reveal = true;
@@ -1463,6 +1501,8 @@ fn close_many(nav: &Nav, keep_id: i32, target_ids: &[i32]) {
                 favicon_url: None,
                 favicon: None,
                 pinned,
+                draft_address: None,
+                search_override_id: None,
             };
             state.browser = Some(reused.clone());
             state.tab_reveal = true;

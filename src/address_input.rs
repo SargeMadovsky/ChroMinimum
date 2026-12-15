@@ -13,7 +13,7 @@ pub struct Typed {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Resolution {
     Navigate(Typed),
-    SelectSearchEngine,
+    SelectSearchEngine(String),
 }
 
 fn exact(url: String) -> Typed {
@@ -63,9 +63,10 @@ pub fn resolve_url(text: &str, external: impl FnOnce(&str) -> bool) -> Option<Ty
 }
 
 fn search_resolution(query: &str, search: &crate::search::SearchConfig) -> Resolution {
+    let query = query.trim();
     match search.default_query_url(query) {
         Some(url) => Resolution::Navigate(exact(url)),
-        None => Resolution::SelectSearchEngine,
+        None => Resolution::SelectSearchEngine(query.to_owned()),
     }
 }
 
@@ -377,17 +378,17 @@ mod tests {
     #[test]
     fn non_url_queries_respect_default_and_aliases() {
         let none_cfg = crate::search::SearchConfig::default();
-        for query in [
-            "router",
-            "погода",
-            "c:",
-            "std::vec",
-            "rust lang",
-            "? localhost",
+        for (query, expected) in [
+            ("router", "router"),
+            ("погода", "погода"),
+            ("c:", "c:"),
+            ("std::vec", "std::vec"),
+            ("rust lang", "rust lang"),
+            ("? localhost", "localhost"),
         ] {
             assert_eq!(
                 resolve(query, |_| false, &none_cfg),
-                Some(Resolution::SelectSearchEngine),
+                Some(Resolution::SelectSearchEngine(expected.to_owned())),
                 "{query}"
             );
             assert_eq!(resolve_url(query, |_| false), None, "{query}");

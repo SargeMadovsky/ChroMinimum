@@ -162,9 +162,9 @@ async function main() {
       } else {
         res.end(JSON.stringify([
           {
-            tag_name: 'v0.0.1-alpha.11',
+            tag_name: 'v0.0.1-alpha.12',
             draft: false,
-            html_url: 'https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.11',
+            html_url: 'https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.12',
           },
         ]));
       }
