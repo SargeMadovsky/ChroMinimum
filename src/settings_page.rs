@@ -1,10 +1,5 @@
-//! ChroMinimum settings page `chrominimum://settings/` (D046).
-//!
-//! The page and its assets are embedded; nothing is read from disk or the
-//! network. Its API accepts POST requests only from the main frame of the one
-//! settings window, initiated by this page's origin (the request initiator
-//! the browser process holds); every other request gets 403 or 404. Engine pages are links the browser process loads itself, from a
-//! fixed list, because a page of a custom scheme may not navigate to chrome://.
+//! Settings API shared by the embedded page (D046) and the patched
+//! chrome://settings section (D052). Only an authorized main frame may POST.
 use cef::*;
 use std::{
     cell::RefCell,
@@ -463,7 +458,7 @@ fn execute(call: Call) -> String {
             let saved = crate::startup::set_search_default(target);
             if saved {
                 SEARCH_PROMPT.store(false, Ordering::Relaxed);
-                let mut task = RefreshSearchSwitchers::new();
+                let mut task = RefreshSearchSwitchers::new(crate::tabs::SearchChange::Updated);
                 post_task(ThreadId::UI, Some(&mut task));
             }
             super::smoke_event(&format!(
@@ -478,7 +473,8 @@ fn execute(call: Call) -> String {
             match crate::startup::add_custom_search_engine(name, keyword, url) {
                 Ok(saved) => {
                     if saved {
-                        let mut task = RefreshSearchSwitchers::new();
+                        let mut task =
+                            RefreshSearchSwitchers::new(crate::tabs::SearchChange::Updated);
                         post_task(ThreadId::UI, Some(&mut task));
                     }
                     super::smoke_event(&format!(
@@ -497,7 +493,8 @@ fn execute(call: Call) -> String {
         Call::SearchRemove(id) => {
             let removed = crate::startup::remove_custom_search_engine(&id);
             if removed {
-                let mut task = RefreshSearchSwitchers::new();
+                let mut task =
+                    RefreshSearchSwitchers::new(crate::tabs::SearchChange::Removed(id.clone()));
                 post_task(ThreadId::UI, Some(&mut task));
             }
             super::smoke_event(&format!(
@@ -529,7 +526,7 @@ fn execute(call: Call) -> String {
             let settings_ok = crate::startup::reset_all();
             let window_ok = super::reset_window_size();
             SEARCH_PROMPT.store(false, Ordering::Relaxed);
-            let mut task = RefreshSearchSwitchers::new();
+            let mut task = RefreshSearchSwitchers::new(crate::tabs::SearchChange::Reset);
             post_task(ThreadId::UI, Some(&mut task));
             #[cfg(target_os = "windows")]
             let prewarm_ok = match super::core_updates::launcher() {
@@ -554,10 +551,10 @@ fn execute(call: Call) -> String {
 }
 
 wrap_task! {
-    struct RefreshSearchSwitchers {}
+    struct RefreshSearchSwitchers { change: crate::tabs::SearchChange }
     impl Task {
         fn execute(&self) {
-            crate::tabs::refresh_all_search_switchers();
+            crate::tabs::refresh_all_search_switchers(&self.change);
         }
     }
 }
@@ -588,33 +585,44 @@ struct Reply {
     offset: usize,
 }
 
-fn read_post_body(request: &Request, max_bytes: usize) -> String {
+// Never execute a settings mutation with a truncated or lossy request body.
+fn read_post_body(request: &Request, max_bytes: usize) -> Result<String, i32> {
     let Some(post_data) = request.post_data() else {
-        return String::new();
+        // Removing the last startup URL sends an empty body.
+        return Ok(String::new());
     };
-    let count = post_data.element_count().min(64);
-    if count == 0 {
-        return String::new();
+    if post_data.has_excluded_elements() != 0 {
+        return Err(400);
+    }
+    let count = post_data.element_count();
+    if count > 64 {
+        return Err(413);
     }
     let mut elements = vec![None; count];
     post_data.elements(Some(&mut elements));
+    if elements.len() != count {
+        return Err(400);
+    }
     let mut bytes = Vec::new();
-    for element in elements.into_iter().flatten() {
+    for element in elements {
+        let element = element.ok_or(400)?;
         if element.get_type() != PostdataelementType::BYTES {
-            continue;
+            return Err(400);
         }
         let available = element.bytes_count();
-        let remaining = max_bytes.saturating_sub(bytes.len());
-        let to_read = available.min(remaining);
-        if to_read == 0 {
-            break;
+        if available > max_bytes - bytes.len() {
+            return Err(413);
+        }
+        if available == 0 {
+            continue;
         }
         let start = bytes.len();
-        bytes.resize(start + to_read, 0);
-        let read = element.bytes(to_read, unsafe { bytes.as_mut_ptr().add(start) });
-        bytes.truncate(start + read);
+        bytes.resize(start + available, 0);
+        if element.bytes(available, bytes[start..].as_mut_ptr()) != available {
+            return Err(400);
+        }
     }
-    String::from_utf8_lossy(&bytes).into_owned()
+    String::from_utf8(bytes).map_err(|_| 400)
 }
 
 /// Serves one chrominimum:// request. `initiator` comes from
@@ -654,18 +662,23 @@ fn handler(
                 if cors {
                     *SECTION.lock().unwrap() = browser.map(|b| b.clone());
                 }
-                let call = match call {
-                    Call::StartupUrls(_) => Call::StartupUrls(read_post_body(request, 16_384)),
-                    Call::SearchAdd(_) => Call::SearchAdd(read_post_body(request, 8_192)),
-                    other => other,
+                let pending = match call {
+                    Call::StartupUrls(_) => {
+                        read_post_body(request, crate::startup::MAX_STARTUP_BODY_BYTES)
+                            .map(Call::StartupUrls)
+                    }
+                    Call::SearchAdd(_) => read_post_body(request, 8_192).map(Call::SearchAdd),
+                    other => Ok(other),
                 };
-                reply = Reply {
-                    status: 200,
-                    mime: "application/json",
-                    cors,
-                    pending: Some(call),
-                    ..Default::default()
-                };
+                reply.cors = cors;
+                match pending {
+                    Ok(call) => {
+                        reply.status = 200;
+                        reply.mime = "application/json";
+                        reply.pending = Some(call);
+                    }
+                    Err(status) => reply.status = status,
+                }
             } else {
                 reply.status = 403;
                 super::smoke_event(&format!(

@@ -1,0 +1,55 @@
+diff --git a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+--- a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
++++ b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "cef/libcef/browser/chrome/chrome_browser_host_impl.h"
+ 
++#include "chrome/browser/tab_contents/tab_util.h"
++#include "content/public/browser/site_instance.h"
+ #include "base/logging.h"
+ #include "base/notimplemented.h"
+ #include "base/strings/string_util.h"
+@@ -36,6 +38,42 @@
+ constexpr int kChroMinimumNewBlankTab = 0x434d5304;
+ }  // namespace
+ 
++#if BUILDFLAG(IS_WIN)
++// Internal ChroMinimum API, called synchronously on the browser UI thread.
++// The shell supplies the actual navigation in OnAfterCreated as before.
++// A zero result means no tab was inserted, so the caller can use command 0018.
++extern "C" __declspec(dllexport) int cm_open_background_web_tab(
++    int browser_id,
++    const char* address) {
++  if (!CEF_CURRENTLY_ON_UIT() || !address) {
++    return 0;
++  }
++  const GURL target(address);
++  if (!target.is_valid() || !target.SchemeIsHTTPOrHTTPS() ||
++      target.has_username() || target.has_password()) {
++    return 0;
++  }
++  auto source = CefBrowserHostBase::GetBrowserForBrowserId(browser_id);
++  if (!source || !source->IsChromeStyle()) {
++    return 0;
++  }
++  auto host = ChromeBrowserHostImpl::FromBaseChecked(source);
++  Browser* browser = host->browser();
++  if (!browser) {
++    return 0;
++  }
++  auto site = tab_util::GetSiteInstanceForNewTab(browser->GetProfile(), target);
++  content::WebContents::CreateParams params(browser->GetProfile(), site);
++  params.initially_hidden = true;
++  auto contents = content::WebContents::Create(params);
++  browser->GetFeatures().OnWebContentsCreated(browser, contents.get());
++  browser->tab_strip_model()->AddWebContents(
++      std::move(contents), TabStripModel::kNoTab, ui::PAGE_TRANSITION_TYPED,
++      AddTabTypes::ADD_NONE);
++  return 1;
++}
++#endif  // BUILDFLAG(IS_WIN)
++
+ // static
+ CefRefPtr<ChromeBrowserHostImpl> ChromeBrowserHostImpl::Create(
+     const CefBrowserCreateParams& params) {

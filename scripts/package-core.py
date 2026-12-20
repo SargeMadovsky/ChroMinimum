@@ -6,13 +6,15 @@ import pathlib
 import tarfile
 import time
 
+from release_files import is_local_state
+
 p = argparse.ArgumentParser()
 p.add_argument('--bundle', required=True)
 p.add_argument('--output', required=True)
 p.add_argument('--sequence', type=int, required=True)
 p.add_argument('--min-safe-sequence', type=int, required=True)
 p.add_argument('--engine-version', required=True)
-p.add_argument('--shell-version', default='0.0.1')
+p.add_argument('--shell-version', help='Override the shell version from Cargo.toml')
 p.add_argument('--release-tag', required=True)
 p.add_argument('--licenses', default='dist/LICENSES-RUST.html')
 p.add_argument('--media-codecs', action='store_true',
@@ -21,22 +23,27 @@ a = p.parse_args()
 if a.media_codecs and a.release_tag != 'core-media-windows-x64':
     raise ValueError('Media packages must use the dedicated media release tag')
 root = pathlib.Path(__file__).resolve().parent.parent
+if a.shell_version is None:
+    import tomllib
+    with (root / 'Cargo.toml').open('rb') as cargo:
+        a.shell_version = tomllib.load(cargo)['package']['version']
+if not (a.sequence > 0 and 0 <= a.min_safe_sequence <= a.sequence):
+    p.error('Expected a positive sequence and a minimum safe sequence between 0 and sequence')
 bundle = pathlib.Path(a.bundle).resolve()
 credits = (bundle / 'CREDITS.html').read_text(encoding='utf-8')
 if len(credits) < 100_000 or 'This is sample credits page.' in credits:
     raise ValueError('Full generated Chromium credits are required')
 output = pathlib.Path(a.output).resolve()
 output.parent.mkdir(parents=True, exist_ok=True)
-assert 0 <= a.min_safe_sequence <= a.sequence and a.sequence > 0
 with tarfile.open(output, 'x:gz') as archive:
     for file in sorted(bundle.rglob('*')):
         relative = file.relative_to(bundle)
         if file.is_symlink():
             raise ValueError('Symlinks are not permitted')
-        if not file.is_file() or file.suffix in {'.pdb', '.log', '.lib'} or file.name == 'core-running.lock':
-            continue
-        if any(part.startswith('profile') for part in relative.parts):
+        if any(part.lower().startswith('profile') for part in relative.parts):
             raise ValueError('Private profile in core staging')
+        if not file.is_file() or any(is_local_state(part) for part in relative.parts):
+            continue
         archive.add(file, arcname=relative.as_posix(), recursive=False)
     archive.add(a.licenses, arcname='LICENSES-RUST.html', recursive=False)
     for name in ('LICENSE', 'THIRD_PARTY.md'):

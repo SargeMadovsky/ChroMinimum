@@ -2,12 +2,12 @@
 // fixture: background tabs by middle click, switching and closing through the
 // strip buttons' delegates (smoke hook, same posted path as a click), and the
 // primary tab closing while others remain, and the downloads list as a tab
-// (Ctrl+J through the window's accelerator; asking again reuses it). Usage: <exe> <new-output-dir>
+// (Ctrl+J through the window's accelerator; asking again reuses it). Usage: <exe> <new-output-dir> [--require-background-web]
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const http = require('node:http');
 const {spawn} = require('node:child_process');
 const assert = require('node:assert/strict');
-const {observeChild, requireRunning, waitForExit} = require('./diagnose-media.cjs');
+const {observeChild, requireRunning, waitForExit, waitForTestPort} = require('./diagnose-media.cjs');
 const delay = ms => new Promise(r => setTimeout(r, ms));
 
 async function connect(url) {
@@ -30,7 +30,7 @@ async function connect(url) {
 
 async function main() {
   const [exe, output] = process.argv.slice(2).map(p => path.resolve(p));
-  assert(exe && output, 'Usage: <exe> <new-output-dir>');
+  assert(exe && output, 'Usage: <exe> <new-output-dir> [--require-background-web]');
   fs.mkdirSync(output);
   const results = {};
   const record = (name, value) => { results[name] = value; console.log(name, JSON.stringify(value)); };
@@ -55,8 +55,7 @@ async function main() {
   const tabs = {};
   let n = 0;
   try {
-    for (let i = 0; !fs.existsSync(portFile) && i < 1200; i++) { requireRunning(state); await delay(100); }
-    const port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
+    const port = await waitForTestPort(child, state, portFile);
     const pages = async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter(p => p.type === 'page');
     const until = async (what, test, ms = 20000) => {
       for (let t = 0; t < ms; t += 100) { requireRunning(state); const v = await test(); if (v) return v; await delay(100); }
@@ -67,7 +66,6 @@ async function main() {
     const visibility = async url => (await open(url)).evaluate('document.visibilityState');
     const main = await open(`${base}/`);
     await until('fixture ready', async () => await main.evaluate("document.readyState==='complete'&&!!document.getElementById('two')").catch(() => false));
-    await delay(300);
     // The shell reads commands from the active tab's title (smoke hook).
     const probe = async command => {
       const before = count('tabs_probe');
@@ -80,12 +78,14 @@ async function main() {
       return last('tabs_probe');
     };
     const middle = async id => {
-      await main.call('Page.bringToFront');
       await main.evaluate("if (!window.__l) { window.__l = 1; window.__downs = 0; addEventListener('mousedown', () => window.__downs++, true); } true");
       const box = await main.evaluate(`(()=>{const r=document.getElementById('${id}').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
       const e = {x: box[0], y: box[1], button: 'middle', clickCount: 1};
       const before = await main.evaluate('window.__downs');
       for (let a = 0; a < 5; a++) {
+        await main.call('Page.bringToFront');
+        await until('fixture visible and focused before middle click', () =>
+          main.evaluate("document.visibilityState==='visible' && document.hasFocus()"), 5000);
         await main.call('Input.dispatchMouseEvent', {type: 'mouseMoved', x: e.x, y: e.y});
         await main.call('Input.dispatchMouseEvent', {type: 'mousePressed', ...e});
         await main.call('Input.dispatchMouseEvent', {type: 'mouseReleased', ...e});
@@ -97,7 +97,14 @@ async function main() {
       const c = count('tab_created');
       await middle(id);
       await until(`tab ${id}`, async () => count('tab_created') > c);
-      await open(`${base}/${id}`);
+      const childTab = await open(`${base}/${id}`);
+      await until(`document ${id} loaded`, () => childTab.evaluate("document.readyState==='complete'"));
+      const initial = await childTab.evaluate('({length: history.length, opener: window.opener === null, hidden: document.hidden})');
+      assert.deepEqual(initial, {length: 1, opener: true, hidden: true});
+    }
+    record('direct_background_tabs', count('tab_background_web'));
+    if (process.argv.includes('--require-background-web')) {
+      assert.equal(results.direct_background_tabs, 2, 'both HTTP links must use CEF patch 0029');
     }
     record('three_tabs', await probe('list'));
     assert.match(results.three_tabs, /count=3; active=Some\(0\); strip_visible=true/);
@@ -160,6 +167,7 @@ async function main() {
     record('shutdown', log().includes('shutdown_complete'));
     server.close();
     fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify(results, null, 2));
+    if (results.shutdown) fs.rmSync(data, {recursive: true, force: true, maxRetries: 3});
   }
   assert(results.shutdown, 'clean shutdown');
   console.log('tabs: passed');

@@ -1,5 +1,7 @@
 # Проверки и готовность
 
+[Сценарии Windows для CEF 158](DEVELOPMENT.md) используют отдельные тестовые профили. Пути `docs/reports/` в документации указывают на локальные результаты предыдущих прогонов. Этот каталог исключён из Git и отсутствует в чистом клоне.
+
 Загрузки Chrome UI: `node scripts/test-links-downloads.cjs <bootstrap.exe>
 <new-output> <complete|cancel|interrupt|links>`. Используются синтетический TEMP-
 профиль и loopback, CDP только в smoke. Проверяются штатные downloads-item и

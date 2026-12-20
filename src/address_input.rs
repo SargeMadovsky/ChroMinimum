@@ -23,35 +23,30 @@ fn exact(url: String) -> Typed {
     }
 }
 
-fn resolve_explicit_or_host(text: &str, external: impl FnOnce(&str) -> bool) -> Option<Typed> {
-    if let Some(url) = file_url(text) {
-        return Some(exact(url));
+enum AddressKind {
+    File(&'static str),
+    Explicit,
+    Host,
+}
+
+// Classification also runs while editing. Build a URL only on submission.
+fn classify(text: &str, external: impl FnOnce(&str) -> bool) -> Option<AddressKind> {
+    if let Some(prefix) = file_prefix(text) {
+        return Some(AddressKind::File(prefix));
     }
-    let has_whitespace = text.chars().any(char::is_whitespace);
-    let hierarchical = !has_whitespace
-        && crate::external_protocol::scheme(text)
-            .is_some_and(|s| s.len() > 1 && text[s.len() + 1..].starts_with("//"));
-    if hierarchical
-        || (!has_whitespace
-            && (text
-                .get(..6)
-                .is_some_and(|p| p.eq_ignore_ascii_case("about:"))
-                || external(text)))
-    {
-        return Some(exact(text.to_owned()));
-    }
-    if has_whitespace || !looks_like_url(text) {
+    if text.chars().any(char::is_whitespace) {
         return None;
     }
-    if is_local_host(&host_of(text)) {
-        // Routers, NAS and dev servers usually have no HTTPS listener.
-        Some(exact(format!("http://{text}")))
-    } else {
-        Some(Typed {
-            url: format!("https://{text}"),
-            http_fallback: Some(format!("http://{text}")),
-        })
+    if crate::external_protocol::scheme(text)
+        .is_some_and(|s| s.len() > 1 && text[s.len() + 1..].starts_with("//"))
+        || text
+            .get(..6)
+            .is_some_and(|p| p.eq_ignore_ascii_case("about:"))
+        || external(text)
+    {
+        return Some(AddressKind::Explicit);
     }
+    looks_like_url(text).then_some(AddressKind::Host)
 }
 
 pub fn resolve_url(text: &str, external: impl FnOnce(&str) -> bool) -> Option<Typed> {
@@ -59,7 +54,18 @@ pub fn resolve_url(text: &str, external: impl FnOnce(&str) -> bool) -> Option<Ty
     if text.is_empty() {
         return None;
     }
-    resolve_explicit_or_host(text, external)
+    Some(match classify(text, external)? {
+        AddressKind::File(prefix) => exact(file_url(text, prefix)),
+        AddressKind::Explicit => exact(text.to_owned()),
+        // Routers, NAS and dev servers usually have no HTTPS listener.
+        AddressKind::Host if is_local_host(&host_of(text).to_ascii_lowercase()) => {
+            exact(format!("http://{text}"))
+        }
+        AddressKind::Host => Typed {
+            url: format!("https://{text}"),
+            http_fallback: Some(format!("http://{text}")),
+        },
+    })
 }
 
 fn search_resolution(query: &str, search: &crate::search::SearchConfig) -> Resolution {
@@ -86,38 +92,13 @@ pub fn resolve(
         }
         return Some(search_resolution(query, search));
     }
-    let has_whitespace = text.chars().any(char::is_whitespace);
-    if !has_whitespace {
-        if let Some(url) = file_url(text) {
-            return Some(Resolution::Navigate(exact(url)));
-        }
-        let hierarchical = crate::external_protocol::scheme(text)
-            .is_some_and(|s| s.len() > 1 && text[s.len() + 1..].starts_with("//"));
-        if hierarchical
-            || text
-                .get(..6)
-                .is_some_and(|p| p.eq_ignore_ascii_case("about:"))
-            || external(text)
-        {
-            return Some(Resolution::Navigate(exact(text.to_owned())));
-        }
-    } else if let Some(url) = file_url(text) {
-        return Some(Resolution::Navigate(exact(url)));
+    if let Some(typed) = resolve_url(text, external) {
+        return Some(Resolution::Navigate(typed));
     }
     if let Some(url) = search.alias_query_url(text) {
         return Some(Resolution::Navigate(exact(url)));
     }
-    if has_whitespace || !looks_like_url(text) {
-        return Some(search_resolution(text, search));
-    }
-    if is_local_host(&host_of(text)) {
-        Some(Resolution::Navigate(exact(format!("http://{text}"))))
-    } else {
-        Some(Resolution::Navigate(Typed {
-            url: format!("https://{text}"),
-            http_fallback: Some(format!("http://{text}")),
-        }))
-    }
+    Some(search_resolution(text, search))
 }
 
 /// Connection-level failures after which a typed HTTPS guess is retried over
@@ -155,29 +136,32 @@ pub fn shows_search_switcher(text: &str, has_override: bool) -> bool {
     if text.is_empty() || text.starts_with('?') {
         return true;
     }
-    resolve_url(text, |t| {
+    classify(text, |t| {
         crate::external_protocol::address_is_external(t, |_| false)
     })
     .is_none()
 }
 
-fn file_url(text: &str) -> Option<String> {
+fn file_prefix(text: &str) -> Option<&'static str> {
     let b = text.as_bytes();
     let drive =
         b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && matches!(b[2], b'\\' | b'/');
     let unc = text.len() > 2 && text.starts_with("\\\\");
     let posix =
         cfg!(not(target_os = "windows")) && text.starts_with('/') && !text.starts_with("//");
-    if !drive && !unc && !posix {
-        return None;
-    }
-    let mut url = String::from(if drive {
-        "file:///"
+    if drive {
+        Some("file:///")
     } else if unc {
-        "file:"
+        Some("file:")
+    } else if posix {
+        Some("file://")
     } else {
-        "file://"
-    });
+        None
+    }
+}
+
+fn file_url(text: &str, prefix: &str) -> String {
+    let mut url = String::from(prefix);
     for ch in text.chars() {
         match ch {
             '\\' => url.push('/'),
@@ -188,7 +172,7 @@ fn file_url(text: &str) -> Option<String> {
             _ => url.push(ch),
         }
     }
-    Some(url)
+    url
 }
 
 fn looks_like_url(text: &str) -> bool {
@@ -231,7 +215,14 @@ fn looks_like_url(text: &str) -> bool {
     is_localhost || has_valid_port || has_slash || has_dot
 }
 
-fn host_of(text: &str) -> String {
+// New HTTP(S) settings require a host. Do not reinterpret invalid web
+// addresses as search queries or change how old settings files are read.
+pub(crate) fn has_web_host(url: &str) -> bool {
+    url.split_once("://")
+        .is_some_and(|(_, rest)| !host_of(rest).is_empty())
+}
+
+fn host_of(text: &str) -> &str {
     let authority = text.split(['/', '?', '#', '\\']).next().unwrap_or_default();
     let authority = authority
         .rsplit_once('@')
@@ -240,7 +231,7 @@ fn host_of(text: &str) -> String {
         Some(ipv6) => ipv6.split(']').next().unwrap_or_default(),
         None => authority.split(':').next().unwrap_or_default(),
     };
-    host.trim_end_matches('.').to_ascii_lowercase()
+    host.trim_end_matches('.')
 }
 
 fn is_local_host(host: &str) -> bool {

@@ -7,7 +7,7 @@ const http = require('node:http'), https = require('node:https'), net = require(
 const {spawn, spawnSync} = require('node:child_process');
 const {pathToFileURL} = require('node:url');
 const assert = require('node:assert/strict');
-const {observeChild, requireRunning, waitForExit} = require('./diagnose-media.cjs');
+const {observeChild, requireRunning, waitForExit, waitForTestPort} = require('./diagnose-media.cjs');
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const transient = /Inspected target navigated or closed|Execution context was destroyed|Cannot find context/;
 
@@ -18,12 +18,18 @@ async function launch(exe, dir, args) {
   const child = spawn(exe, ['--smoke-test', '--test-cdp', '--test-address-input', ...args], {env, stdio: 'ignore'});
   const state = observeChild(child);
   const portFile = path.join(data, 'profile-smoke', 'DevToolsActivePort');
-  for (let i = 0; !fs.existsSync(portFile) && i < 1200; i++) { requireRunning(state); await delay(100); }
-  const port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
-  const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(p => p.type === 'page');
-  assert(page, 'no page target');
-  const socket = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((r, j) => { socket.onopen = r; socket.onerror = j; });
+  const port = await waitForTestPort(child, state, portFile);
+  let socket;
+  try {
+    const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(p => p.type === 'page');
+    assert(page, 'no page target');
+    socket = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((r, j) => { socket.onopen = r; socket.onerror = j; });
+  } catch (error) {
+    if (!state.finished) child.kill();
+    state.detach();
+    throw error;
+  }
   let serial = 0; const pending = new Map();
   socket.onmessage = e => { const m = JSON.parse(e.data); const p = pending.get(m.id); if (p) { pending.delete(m.id); m.error ? p.reject(Error(JSON.stringify(m.error))) : p.resolve(m.result); } };
   const call = (method, params = {}) => new Promise((resolve, reject) => {
@@ -62,9 +68,11 @@ async function launch(exe, dir, args) {
     try { await waitForExit(state, 15000); } catch { child.kill(); }
     state.detach();
     for (const f of ['smoke.log', 'cef.log']) if (fs.existsSync(path.join(data, f))) fs.copyFileSync(path.join(data, f), path.join(dir, f));
-    return log().includes('shutdown_complete');
+    const clean = log().includes('shutdown_complete');
+    if (clean) fs.rmSync(data, {recursive: true, force: true, maxRetries: 3});
+    return clean;
   };
-  return {data, evaluate, log, count, until, command, at, finish};
+  return {data, call, evaluate, log, count, until, command, at, finish};
 }
 
 async function main() {
@@ -78,12 +86,15 @@ async function main() {
   {
     const dir = path.join(output, 'blank-start'); fs.mkdirSync(dir);
     const b = await launch(exe, dir, []);
-    await b.until('blank page', async () => await b.evaluate("location.href==='about:blank'"));
-    const r = await b.command('report');
-    record('blank_start', r);
-    assert.equal(r.text, '', 'about:blank must show an empty field');
-    assert(r.focused, 'address field must have focus on an empty start');
-    record('blank_start_shutdown', await b.finish());
+    try {
+      await b.until('blank page', async () => await b.evaluate("location.href==='about:blank'"));
+      const r = await b.command('report');
+      record('blank_start', r);
+      assert.equal(r.text, '', 'about:blank must show an empty field');
+      assert(r.focused, 'address field must have focus on an empty start');
+    } finally {
+      record('blank_start_shutdown', await b.finish());
+    }
   }
 
   // 2. Fixture page: edit, Esc, select-on-focus, address resolution and HTTP retry.
@@ -95,10 +106,13 @@ async function main() {
   const port = server.address().port, base = `http://127.0.0.1:${port}`;
   const closed = await new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
   const dir = path.join(output, 'fixture'); fs.mkdirSync(dir);
-  const b = await launch(exe, dir, [`--url=${base}/`]);
-  let tlsServer, tlsRequests = 0;
+  let b, tlsServer, tlsRequests = 0;
   try {
+    b = await launch(exe, dir, [`--url=${base}/`]);
     await b.at(`${base}/`, 60000);
+    // Test the transition from a focused page to the native text field.
+    await b.call('Page.bringToFront');
+    await b.until('fixture has focus', () => b.evaluate('document.hasFocus()'));
     let r = await b.command('report');
     record('initial', r);
     assert.equal(r.text, `${base}/`);
@@ -171,8 +185,8 @@ async function main() {
     await b.until(`file ${expected}`, async () => decodeURIComponent(await b.evaluate('location.href')).toLowerCase() === decodeURIComponent(expected).toLowerCase());
     record('typed_path_opens_file', await b.evaluate('location.href'));
   } finally {
-    record('fixture_shutdown', await b.finish());
     server.close(); tlsServer?.close();
+    if (b) record('fixture_shutdown', await b.finish());
     fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify(results, null, 2));
   }
   assert(results.blank_start_shutdown && results.fixture_shutdown, 'clean shutdown');

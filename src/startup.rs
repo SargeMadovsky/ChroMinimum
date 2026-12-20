@@ -17,6 +17,8 @@ const SETTINGS_FILE: &str = "shell-settings";
 const SESSION_FILE: &str = "last-session";
 const MAX_URL_LEN: usize = 4096;
 const MAX_STARTUP_URLS: usize = 32;
+// The settings page submits the entire list, separated by LF or CRLF.
+pub const MAX_STARTUP_BODY_BYTES: usize = MAX_STARTUP_URLS * (MAX_URL_LEN + 2);
 const MAX_SESSION_TABS: usize = 64;
 const MAX_TITLE_CHARS: usize = 200;
 
@@ -166,6 +168,11 @@ pub fn normalize_startup_url(raw: &str) -> Option<String> {
         }
     }
     let resolved = crate::address_input::resolve_url(trimmed, |_| false)?;
+    if !has_scheme_prefix(&resolved.url, "file://")
+        && !crate::address_input::has_web_host(&resolved.url)
+    {
+        return None;
+    }
     is_restorable_url(&resolved.url).then_some(resolved.url)
 }
 
@@ -714,6 +721,17 @@ mod tests {
             normalize_startup_url("C:\\docs\\readme.html"),
             Some("file:///C:/docs/readme.html".to_owned())
         );
+        for invalid in [
+            "https://",
+            "http://?q=x",
+            "https://:8080/",
+            "https://user@/",
+        ] {
+            assert_eq!(normalize_startup_url(invalid), None);
+        }
+        for valid in ["https://router", "http://[::1]:80/", "file:///C:/a.pdf"] {
+            assert_eq!(normalize_startup_url(valid).as_deref(), Some(valid));
+        }
         assert_eq!(normalize_startup_url("chrome://settings"), None);
         assert_eq!(normalize_startup_url("about:blank"), None);
         assert_eq!(normalize_startup_url("javascript:alert(1)"), None);

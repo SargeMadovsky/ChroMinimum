@@ -7,6 +7,8 @@ import shutil
 import tarfile
 import zipfile
 
+from release_files import ignore_runtime_files, is_local_state
+
 parser = argparse.ArgumentParser()
 parser.add_argument('--name', required=True)
 args = parser.parse_args()
@@ -17,29 +19,30 @@ stage.mkdir(parents=True, exist_ok=False)
 bundle = root / 'target' / 'release-bundle'
 is_mac = platform.system() == 'Darwin'
 if is_mac:
-    shutil.copytree(bundle / 'chrominimum.app', stage / 'chrominimum.app', symlinks=True)
+    shutil.copytree(bundle / 'chrominimum.app', stage / 'chrominimum.app',
+                    symlinks=True, ignore=ignore_runtime_files)
 else:
     managed = (bundle / 'core' / 'seed').is_dir()
     for file in bundle.iterdir():
-        if file.is_file() and file.suffix.lower() not in {'.log', '.pdb'} and (not managed or file.name == 'chrominimum.exe'):
+        if file.is_file() and not is_local_state(file.name) and (not managed or file.name == 'chrominimum.exe'):
             shutil.copy2(file, stage / file.name)
     if (bundle / 'locales').is_dir():
-        shutil.copytree(bundle / 'locales', stage / 'locales')
+        shutil.copytree(bundle / 'locales', stage / 'locales', ignore=ignore_runtime_files)
     if (bundle / 'core' / 'seed').is_dir():
         shutil.copytree(bundle / 'core' / 'seed', stage / 'core' / 'seed',
-                        ignore=shutil.ignore_patterns('*.pdb', '*.log', 'profile*', 'core-running.lock'))
+                        ignore=ignore_runtime_files)
         shutil.copy2(dist / 'LICENSES-UPDATER.html', stage / 'LICENSES-UPDATER.html')
 for name in ('LICENSE', 'README.md', 'THIRD_PARTY.md'):
     shutil.copy2(root / name, stage / name)
 shutil.copytree(root / 'third_party', stage / 'third_party')
 shutil.copy2(dist / 'LICENSES-RUST.html', stage / 'LICENSES-RUST.html')
 # CREDITS.html is supplied by the pinned CEF binary distribution.
-credits = [bundle / 'core' / 'seed' / 'CREDITS.html'] if (bundle / 'core' / 'seed').is_dir() else list(bundle.rglob('CREDITS.html'))
-if not credits:
+credits = (bundle / 'core' / 'seed' if (bundle / 'core' / 'seed').is_dir() else bundle) / 'CREDITS.html'
+if not credits.is_file():
     raise SystemExit('CEF/Chromium CREDITS.html missing: refusing incomplete release')
-shutil.copy2(credits[0], stage / 'CREDITS.html')
+shutil.copy2(credits, stage / 'CREDITS.html')
 for path in stage.rglob('*'):
-    if path.name.startswith('profile') or path.suffix.lower() == '.log':
+    if is_local_state(path.name):
         raise SystemExit(f'Unexpected private state in release: {path}')
 if platform.system() == 'Windows':
     archive = dist / f'{args.name}.zip'

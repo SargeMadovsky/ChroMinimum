@@ -8,7 +8,7 @@ const os = require('node:os');
 const http = require('node:http');
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
-const {observeChild, requireRunning, waitForExit} = require('./diagnose-media.cjs');
+const {observeChild, requireRunning, waitForExit, waitForTestPort} = require('./diagnose-media.cjs');
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const DEEP = `const deep=(sel,root=document)=>{const f=root.querySelector(sel);if(f)return f;for(const e of root.querySelectorAll('*'))if(e.shadowRoot){const r=deep(sel,e.shadowRoot);if(r)return r}return null};`;
@@ -85,11 +85,7 @@ async function launchPhase(exe, data, output, phaseName, url) {
   const count = prefix => log().filter(l => l.startsWith(prefix)).length;
   const last = prefix => log().filter(l => l.startsWith(prefix)).at(-1);
 
-  for (let i = 0; !fs.existsSync(portFile) && i < 1200; i++) {
-    requireRunning(state);
-    await delay(100);
-  }
-  const port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
+  const port = await waitForTestPort(child, state, portFile);
   const pages = async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter(p => p.type === 'page');
   const until = async (what, test, ms = 20000) => {
     for (let t = 0; t < ms; t += 100) {
@@ -133,7 +129,10 @@ async function launchPhase(exe, data, output, phaseName, url) {
       return [id, {enabled: enabled === '1', checked: checked === '1', label: label.join(':')}];
     })
   );
+  let disposed = false;
   const dispose = () => {
+    if (disposed) return;
+    disposed = true;
     for (const s of sockets) { try { s.close(); } catch {} }
     if (!state.finished) { try { child.kill(); } catch {} }
     state.detach();
@@ -280,6 +279,7 @@ async function main() {
   } finally {
     for (const p of phases) p.dispose();
     server.close();
+    try { fs.rmSync(data, {recursive: true, force: true}); } catch {}
     fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify({passed: Boolean(results.phase3), results}, null, 2));
   }
   console.log('ui-language: passed');

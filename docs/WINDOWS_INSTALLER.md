@@ -1,5 +1,17 @@
 # Windows-инсталлятор
 
+## Windows x64 alpha.14
+
+Для подготовки комплекта нужны PGO-сборка CEF 158 с 30 патчами из [рецепта](../patches/chromium/cef158/recipe.json), полные лицензии и библиотека оболочки, собранная с `windows-platform-codecs`. После сверки `scripts/verify-cef158-patches.py --runtime <dir>` и контрольных сумм в [seed-baseline.json](../installer/seed-baseline.json) можно использовать `scripts/build-installer.ps1`. Для проверки обновления используется `-TestInstall` и отдельный идентификатор. [Выпуск v0.0.1-alpha.14](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.14) содержит установщик без подписи, контрольные суммы и исходные материалы.
+
+## Windows x64 alpha.13
+
+[Выпуск v0.0.1-alpha.13](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.13) использует [патчи CEF 158](../patches/chromium/cef158/README.md). Скрипт `scripts/build-installer.ps1` принимает явный `-Runtime`. Перед упаковкой `scripts/stage-installer.py` сверяет файлы из списка для соответствующего выпуска. После изменения оболочки хеш DLL меняется. Новый комплект требует отдельной проверки и утверждения для выпуска.
+
+Для обновления используется полный установщик. В окне «О программе» можно проверить наличие новой версии. Описание проверок установщика и ограничения подписи приведены в [записи за 15 декабря](TASKS.md).
+
+## Предыдущие версии
+
 Подготовка 2026-10-23: **alpha.8** с official media CEF и защитой от потери
 H.264/AAC при обновлениях. [Контракт](MEDIA_ENGINE_UPDATES.md),
 [состояние выпуска](RELEASE_ALPHA8.md). Сборка setup теперь требует явного

@@ -1,4 +1,4 @@
-param([string]$Url, [int]$ExpectedStatus = 200, [switch]$Release, [string]$BundleDirectory, [ValidateSet('ready','current','error')][string]$UpdaterExpected)
+param([string]$Url, [int]$ExpectedStatus = 200, [switch]$Release, [string]$BundleDirectory)
 $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path $PSScriptRoot -Parent
 $taskBundle = if ($Release) { 'target\release-bundle' } else { 'target\bundle' }
@@ -11,9 +11,8 @@ $taskFixture = -not $Url
 if ($taskFixture) { $Url = ([Uri](Join-Path $taskRoot 'tests\fixtures\smoke.html')).AbsoluteUri }
 # This launches the interactive browser for a bounded test. It closes itself.
 $taskArguments = @('--smoke-test', "--url=$Url")
-if ($UpdaterExpected) { $taskArguments += '--exercise-updater' }
 $taskRun = Start-Process -FilePath $taskExe -ArgumentList $taskArguments -PassThru
-if (-not $taskRun.WaitForExit($(if ($UpdaterExpected) { 180000 } elseif ($taskFixture) { 90000 } else { 60000 }))) {
+if (-not $taskRun.WaitForExit($(if ($taskFixture) { 90000 } else { 60000 }))) {
     throw "Smoke timed out; inspect test process $($taskRun.Id). No user process was terminated."
 }
 $taskRun.Refresh()
@@ -22,7 +21,6 @@ if (-not (Test-Path $taskLog)) { throw 'Smoke evidence file missing' }
 $taskEvidence = Get-Content -LiteralPath $taskLog -Raw
 $taskRequired = @('toolbar_created', 'browser_created', "main_frame_loaded; status=$ExpectedStatus", 'browser_closed', 'shutdown_complete')
 if ($taskFixture) { $taskRequired += @('fixture_javascript_ok', 'navigation_controls_drawn', 'address_enter_navigated', 'back_button_navigated', 'forward_button_navigated', 'reload_button_navigated', 'window_icons_set', 'window_resized', 'window_maximized', 'window_restored', 'window_minimized', 'window_returned_to_normal') }
-if ($UpdaterExpected) { $taskRequired += @('core_update_button_pressed', 'core_update_control_drawn', "core_update_status=$UpdaterExpected") }
 foreach ($taskMarker in $taskRequired) {
     if (-not $taskEvidence.Contains($taskMarker)) { throw "Missing smoke evidence: $taskMarker`n$taskEvidence" }
 }

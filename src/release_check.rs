@@ -340,8 +340,9 @@ pub fn parse_latest_release(json: &str, current_version: &str) -> Result<CheckRe
             if !raw.draft
                 && let Some(tag) = raw.tag_name.as_deref()
                 && let Ok(ver) = semver::Version::parse(tag.trim().trim_start_matches(['v', 'V']))
-                && ver > current
-                && best.as_ref().is_none_or(|(best_ver, _)| ver > *best_ver)
+                // SemVer build metadata does not indicate a newer release.
+                && ver.cmp_precedence(&current).is_gt()
+                && best.as_ref().is_none_or(|(best_ver, _)| ver.cmp_precedence(best_ver).is_gt())
             {
                 let release = Release {
                     version: ver.to_string(),
@@ -519,6 +520,21 @@ mod tests {
             parse_latest_release("[]", "0.0.1-alpha.10"),
             Ok(CheckResult::UpToDate)
         );
+    }
+
+    #[test]
+    fn build_metadata_alone_is_not_an_update() {
+        let json = r#"[{"tag_name":"v1.2.3-alpha.4+windows.2","draft":false}]"#;
+        for current in ["1.2.3-alpha.4", "1.2.3-alpha.4+windows.1"] {
+            assert_eq!(
+                parse_latest_release(json, current),
+                Ok(CheckResult::UpToDate)
+            );
+        }
+        assert!(matches!(
+            parse_latest_release(json, "1.2.3-alpha.3+windows.9"),
+            Ok(CheckResult::Available(_))
+        ));
     }
 
     #[test]

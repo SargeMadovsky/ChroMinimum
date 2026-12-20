@@ -9,15 +9,24 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
 const http = require('node:http');
 const {spawn} = require('node:child_process');
 const assert = require('node:assert/strict');
-const {observeChild, requireRunning, waitForExit} = require('./diagnose-media.cjs');
+const {observeChild, requireRunning, waitForExit, waitForTestPort, runDiagnostic} = require('./diagnose-media.cjs');
 const delay = ms => new Promise(r => setTimeout(r, ms));
 
 async function connect(url) {
   const socket = new WebSocket(url);
-  await new Promise((r, j) => { socket.onopen = r; socket.onerror = j; });
+  await new Promise((resolve, reject) => {
+    socket.onopen = resolve;
+    socket.onerror = reject;
+    socket.onclose = () => reject(Error('CDP closed before opening'));
+  });
   let serial = 0; const pending = new Map();
   socket.onmessage = e => { const m = JSON.parse(e.data); const p = pending.get(m.id); if (p) { pending.delete(m.id); m.error ? p.reject(Error(JSON.stringify(m.error))) : p.resolve(m.result); } };
+  socket.onclose = () => {
+    for (const request of pending.values()) request.reject(Error('CDP closed'));
+    pending.clear();
+  };
   const call = (method, params = {}) => new Promise((resolve, reject) => {
+    if (socket.readyState !== WebSocket.OPEN) return reject(Error('CDP not connected'));
     const id = ++serial, t = setTimeout(() => { pending.delete(id); reject(Error(`timeout ${method} ${JSON.stringify(params).slice(0, 120)}`)); }, 15000);
     pending.set(id, {resolve: v => { clearTimeout(t); resolve(v); }, reject: e => { clearTimeout(t); reject(e); }});
     socket.send(JSON.stringify({id, method, params}));
@@ -61,9 +70,8 @@ async function main() {
   const count = prefix => log().filter(l => l.startsWith(prefix)).length;
   let main;
   try {
-    for (let i = 0; !fs.existsSync(portFile) && i < 1200; i++) { requireRunning(state); await delay(100); }
-    const port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
-    const pages = async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter(p => p.type === 'page');
+    const port = await waitForTestPort(child, state, portFile);
+    const pages = async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`, {signal: AbortSignal.timeout(5000)})).json()).filter(p => p.type === 'page');
     const until = async (what, test, ms = 20000) => {
       for (let t = 0; t < ms; t += 100) { requireRunning(state); const v = await test(); if (v) return v; await delay(100); }
       throw Error(`timed out: ${what}`);
@@ -75,7 +83,7 @@ async function main() {
       await main.call('Page.bringToFront');
       await main.call('Page.navigate', {url: `${base}/`});
       await until('fixture ready', async () => await main.evaluate("location.pathname==='/'&&document.readyState==='complete'&&!!document.getElementById('plain')").catch(() => false));
-      await delay(300);
+      await until('fixture visible and focused', () => main.evaluate("document.visibilityState==='visible' && document.hasFocus()"));
     };
     // Input sent before the first compositor frame can be dropped: resend a
     // press the page did not see (a seen press is never repeated).
@@ -179,11 +187,14 @@ async function main() {
     state.detach();
     for (const f of ['smoke.log', 'cef.log']) if (fs.existsSync(path.join(data, f))) fs.copyFileSync(path.join(data, f), path.join(output, f));
     record('shutdown', log().includes('shutdown_complete'));
+    server.closeAllConnections();
     server.close();
     fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify(results, null, 2));
+    if (results.shutdown) fs.rmSync(data, {recursive: true, force: true, maxRetries: 3});
   }
   assert(results.shutdown, 'clean shutdown');
   console.log('popups: passed');
 }
 
-main().catch(error => { console.error(error); process.exitCode = 1; });
+// Bound the whole runner too, including a stalled CDP connection.
+runDiagnostic(main, 180000).catch(error => { console.error(error); process.exitCode = 1; });

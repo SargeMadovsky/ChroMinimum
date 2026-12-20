@@ -1322,14 +1322,18 @@ pub(crate) fn update_search_switcher_visibility(nav: &Nav) {
     }
 }
 
-pub(crate) fn refresh_search_switcher(nav: &Nav) {
-    let search = startup::load_settings().search;
-    if let Some(oid) = active_search_override(nav)
-        && !search.has_engine(&oid)
+fn refresh_search_switcher(nav: &Nav) {
+    refresh_search_switcher_with(nav, &startup::load_settings().search);
+}
+
+fn refresh_search_switcher_with(nav: &Nav, search: &search::SearchConfig) {
+    let override_id = active_search_override(nav);
+    if override_id
+        .as_deref()
+        .is_some_and(|id| !search.has_engine(id))
     {
         clear_active_search_override(nav);
     }
-    let override_id = active_search_override(nav);
     let (switcher, address) = {
         let state = nav.borrow();
         (state.search_switcher.clone(), state.address.clone())
@@ -1494,7 +1498,7 @@ wrap_menu_model_delegate! {
                         self.nav.borrow_mut().pending_search_query = None;
                         clear_active_tab_draft(&self.nav);
                         clear_active_search_override(&self.nav);
-                        tabs::refresh_all_search_switchers();
+                        tabs::refresh_all_search_switchers(&tabs::SearchChange::Updated);
                         let url = search::build_query_url(&engine.url, query);
                         smoke_event(&format!("search_picker_selected; id={}; saved={saved}", engine.id));
                         load_typed_url(&self.nav, address_input::Typed { url, http_fallback: None });
@@ -1513,7 +1517,7 @@ wrap_menu_model_delegate! {
                                 }
                                 settings_page::notify_state();
                                 clear_active_search_override(&self.nav);
-                                tabs::refresh_all_search_switchers();
+                                tabs::refresh_all_search_switchers(&tabs::SearchChange::Updated);
                                 refresh_search_switcher(&self.nav);
                                 smoke_event(&format!(
                                     "search_switcher_selected; mode=first; id={}; saved={saved}",
@@ -2328,6 +2332,7 @@ fn run(args: args::Args, sandbox_info: *mut u8) -> i32 {
     }
     startup_mark("cef_initialize_done");
     run_message_loop();
+    toolbar_style::clear_images();
     shutdown();
     smoke_event("shutdown_complete");
     0
@@ -3591,10 +3596,8 @@ wrap_task! {
                     self.window.set_bounds(Some(&self.original));
                     smoke_event("window_returned_to_normal");
                     // Finish the smoke after its assertions, not on a timer racing page load.
-                    if !std::env::args().any(|a| a == "--exercise-updater") {
-                        let mut close = SmokeClose::new(self.browser.clone());
-                        post_delayed_task(ThreadId::UI, Some(&mut close), 250);
-                    }
+                    let mut close = SmokeClose::new(self.browser.clone());
+                    post_delayed_task(ThreadId::UI, Some(&mut close), 250);
                     return;
                 }
                 _ => false,
@@ -3772,10 +3775,11 @@ wrap_request_handler! {
     impl RequestHandler {
         fn resource_request_handler(&self, _browser: Option<&mut Browser>, _frame: Option<&mut Frame>, request: Option<&mut Request>, _is_navigation: i32, _is_download: i32, _request_initiator: Option<&CefString>, _disable_default_handling: Option<&mut i32>) -> Option<ResourceRequestHandler> {
             // chrominimum:// is served here, where the request initiator is known (D046).
-            if request.as_ref().is_some_and(|r| settings_page::is_internal(&CefString::from(&r.url()).to_string())) {
+            let address=CefString::from(&request.as_ref()?.url()).to_string();
+            if settings_page::is_internal(&address) {
                 return Some(settings_page::request_handler(_request_initiator));
             }
-            request.filter(|r| external_protocol::is_external(&CefString::from(&r.url()).to_string())).map(|r| {
+            request.filter(|_| external_protocol::is_external(&address)).map(|r| {
                 if SMOKE_LOG.get().is_some() {
                     let origin = _request_initiator.map(CefString::to_string).unwrap_or_default();
                     smoke_event(&format!("external_request_metadata; transition={:#x}; origin_empty={}; origin_opaque={}; navigation={}", r.transition_type().get_raw(), origin.is_empty(), origin == "null", _is_navigation));
@@ -3863,8 +3867,6 @@ fn smoke_close_timeout(nav: &Nav) -> i64 {
     } else if std::env::args().any(|a| a == "--test-startup-marks") {
         // Startup measurement repeats launches; the marks end at load.
         5000
-    } else if std::env::args().any(|a| a == "--exercise-updater") {
-        120000
     } else if nav.borrow().exercise_navigation {
         45000
     } else {

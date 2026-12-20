@@ -83,6 +83,16 @@ pub struct TabSlot {
     pub pinned: bool,
     pub tab_view: View,
     pub close_view: Option<View>,
+    regular: Option<RegularTab>,
+}
+
+#[derive(Clone)]
+struct RegularTab {
+    title: LabelButton,
+    row: View,
+    top: View,
+    bottom: View,
+    label_width: i32,
 }
 
 /// Result of hit-testing a cursor point against rendered tab slots.
@@ -111,10 +121,37 @@ pub fn window_closing(nav: &Nav) {
     TABBED_WINDOWS.with_borrow_mut(|windows| windows.retain(|w| !crate::UiRef::ptr_eq(w, nav)));
 }
 
-pub fn refresh_all_search_switchers() {
+#[derive(Clone)]
+pub enum SearchChange {
+    Updated,
+    Removed(String),
+    Reset,
+}
+
+impl SearchChange {
+    fn clear_override(&self, id: &mut Option<String>) {
+        if matches!(self, Self::Reset)
+            || matches!(self, Self::Removed(removed) if id.as_ref() == Some(removed))
+        {
+            *id = None;
+        }
+    }
+}
+
+pub fn refresh_all_search_switchers(change: &SearchChange) {
     let windows: Vec<Nav> = TABBED_WINDOWS.with_borrow(|windows| windows.clone());
+    let search = crate::startup::load_settings().search;
     for nav in windows {
-        crate::refresh_search_switcher(&nav);
+        // Custom IDs can be reused. Drop the old selection even on background
+        // tabs before it can refer to a different provider.
+        if !matches!(change, SearchChange::Updated) {
+            let mut state = nav.borrow_mut();
+            change.clear_override(&mut state.search_override_id);
+            for tab in &mut state.tabs {
+                change.clear_override(&mut tab.search_override_id);
+            }
+        }
+        crate::refresh_search_switcher_with(&nav, &search);
     }
 }
 
@@ -270,6 +307,24 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
         return false;
     }
     let background = pending.as_ref().is_none_or(|p| p.background);
+    // Appending beyond an already scrollable right edge changes no visible slot.
+    let offscreen = background
+        && pending
+            .as_ref()
+            .is_some_and(|p| p.replace_id.is_none() && p.insert_after_id.is_none())
+        && {
+            let state = nav.borrow();
+            let n = state.tabs.len();
+            n > 2
+                && state.tabs[n - 1].id == browser.identifier()
+                && state.tab_strip_arrows.1.is_some()
+                && state.dragging_tab_id.is_none()
+                && state
+                    .tab_slots
+                    .last()
+                    .is_some_and(|last| last.id != state.tabs[n - 2].id)
+                && !state.tabs.iter().any(|t| t.pinned)
+        };
     if pending.as_ref().is_some_and(|p| p.settings) {
         // Privileges follow this browser's id (settings_page::api_allowed).
         crate::settings_page::opened(browser);
@@ -287,7 +342,9 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
         "tab_created; background={background}; count={}",
         nav.borrow().tabs.len()
     ));
-    rebuild(nav);
+    if !offscreen {
+        rebuild(nav);
+    }
     if !background {
         // OnAfterCreated runs inside Chrome's tab insertion: focusing the
         // tab now would re-enter the TabStripModel. Activate afterwards.
@@ -301,7 +358,12 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
 pub fn closed(nav: &Nav, browser: &Browser) -> bool {
     let next = {
         let mut state = nav.borrow_mut();
-        let Some(index) = state.tabs.iter().position(|t| t.matches_browser(browser)) else {
+        let target = browser.identifier();
+        let Some(index) = state
+            .tabs
+            .iter()
+            .position(|t| t.id == target && t.browser().is_some())
+        else {
             return !state.tabs.is_empty();
         };
         state.tabs.remove(index);
@@ -322,11 +384,9 @@ pub fn closed(nav: &Nav, browser: &Browser) -> bool {
 
 /// Makes `browser` the visible tab and points the toolbar at it.
 pub fn activate(nav: &Nav, browser: &Browser) {
-    let switching = nav
-        .borrow()
-        .browser
-        .as_ref()
-        .is_some_and(|prev| !same(prev, browser));
+    let old = nav.borrow().browser.as_ref().map(|b| b.identifier());
+    let target = browser.identifier();
+    let switching = old.is_some_and(|id| id != target);
     if switching {
         crate::save_active_tab_draft(nav);
     }
@@ -340,12 +400,14 @@ pub fn activate(nav: &Nav, browser: &Browser) {
         host.set_focus(1);
     }
     crate::show_active_tab(nav);
-    rebuild(nav);
+    if !old.is_some_and(|id| switch_visible(nav, id, target).is_some()) {
+        rebuild(nav);
+    }
     let has_draft = nav
         .borrow()
         .tabs
         .iter()
-        .find(|t| t.matches_browser(browser))
+        .find(|t| t.id == target && t.browser().is_some())
         .is_some_and(|t| t.draft_address.is_some());
     let blank = browser
         .main_frame()
@@ -401,9 +463,14 @@ pub fn activate_id(nav: &Nav, id: i32) {
 }
 
 pub fn set_title(nav: &Nav, browser: &Browser, title: &str) {
+    let target = browser.identifier();
     let changed = {
         let mut state = nav.borrow_mut();
-        match state.tabs.iter_mut().find(|t| t.matches_browser(browser)) {
+        match state
+            .tabs
+            .iter_mut()
+            .find(|t| t.id == target && t.browser().is_some())
+        {
             Some(tab) if tab.title != title => {
                 tab.title = title.to_owned();
                 true
@@ -412,7 +479,25 @@ pub fn set_title(nav: &Nav, browser: &Browser, title: &str) {
         }
     };
     if changed {
-        rebuild(nav);
+        let title_button = {
+            let state = nav.borrow();
+            let Some(slot) = state.tab_slots.iter().find(|s| s.id == target) else {
+                return;
+            };
+            slot.regular.as_ref().map(|r| r.title.clone())
+        };
+        if let Some(button) = title_button {
+            let full = CefString::from(if title.is_empty() {
+                blank_title()
+            } else {
+                title
+            });
+            button.set_text(Some(&CefString::from(label(title).as_str())));
+            button.set_tooltip_text(Some(&full));
+            button.set_accessible_name(Some(&full));
+        } else {
+            rebuild(nav);
+        }
     }
 }
 
@@ -540,7 +625,11 @@ pub fn set_favicon_url(nav: &Nav, browser: &Browser, url: Option<&str>) {
     let tab_id = browser.identifier();
     let (cleared, fetch_url) = {
         let mut state = nav.borrow_mut();
-        let Some(tab) = state.tabs.iter_mut().find(|t| t.matches_browser(browser)) else {
+        let Some(tab) = state
+            .tabs
+            .iter_mut()
+            .find(|t| t.id == tab_id && t.browser().is_some())
+        else {
             return;
         };
         match url {
@@ -692,6 +781,41 @@ pub fn show_page(nav: &Nav, url: &str) -> bool {
     }
 }
 
+// Patch 0029 is optional. Use the regular command on other CEF builds,
+// for non-web addresses and for foreground or restored tabs.
+#[cfg(target_os = "windows")]
+fn background_target(pending: &Pending) -> Option<std::ffi::CString> {
+    if !pending.background
+        || pending.settings
+        || pending.replace_id.is_some()
+        || !(pending.url.starts_with("http://") || pending.url.starts_with("https://"))
+    {
+        return None;
+    }
+    std::ffi::CString::new(pending.url.as_str()).ok()
+}
+
+#[cfg(target_os = "windows")]
+fn open_background_web(id: i32, url: &std::ffi::CStr) -> bool {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    type Open = unsafe extern "C" fn(i32, *const std::ffi::c_char) -> i32;
+    static OPEN: std::sync::OnceLock<Option<Open>> = std::sync::OnceLock::new();
+    // Resolve only in the already verified libcef, kept loaded until shutdown.
+    let open = OPEN.get_or_init(|| unsafe {
+        let module = GetModuleHandleW(windows_sys::core::w!("libcef.dll"));
+        if module.is_null() {
+            return None;
+        }
+        let address = GetProcAddress(module, c"cm_open_background_web_tab".as_ptr().cast())?;
+        Some(std::mem::transmute::<
+            unsafe extern "system" fn() -> isize,
+            Open,
+        >(address))
+    });
+    // Synchronous UI call. The address is borrowed only for this call.
+    open.is_some_and(|call| unsafe { call(id, url.as_ptr()) != 0 })
+}
+
 fn request(nav: &Nav, pending: Pending) -> bool {
     let host = {
         let state = nav.borrow();
@@ -708,7 +832,18 @@ fn request(nav: &Nav, pending: Pending) -> bool {
     let background = pending.background;
     // A new tab's first load is not the downloads button's empty-history load.
     nav.borrow_mut().downloads_as_tab = false;
+    #[cfg(target_os = "windows")]
+    let target = background_target(&pending)
+        .and_then(|url| nav.borrow().browser.as_ref().map(|b| (b.identifier(), url)));
     nav.borrow_mut().pending_tabs.push_back(pending);
+    #[cfg(target_os = "windows")]
+    if let Some((id, url)) = target
+        && open_background_web(id, &url)
+    {
+        smoke_event("tab_background_web");
+        smoke_event("tab_open_requested; background=true");
+        return true;
+    }
     let disposition = if background {
         WindowOpenDisposition::NEW_BACKGROUND_TAB
     } else {
@@ -1172,7 +1307,7 @@ fn build_drag_ghost(
     } else {
         pal.bg_hover
     };
-    let tab_panel = panel_create(Some(&mut StripPanel::new(nav.clone(), false)))?;
+    let tab_panel = panel_create(None)?;
     tab_panel.set_to_box_layout(Some(&BoxLayoutSettings {
         horizontal: 0,
         between_child_spacing: 0,
@@ -1181,7 +1316,7 @@ fn build_drag_ghost(
     }));
     let top_h = 2;
     let row_h = (height - top_h).max(1);
-    add_tab_edge(nav, &tab_panel, width, top_h, pal.accent);
+    tab_edge(&tab_panel, width, top_h, pal.accent);
     if pinned {
         let text = if favicon.is_some() {
             String::new()
@@ -1210,7 +1345,7 @@ fn build_drag_ghost(
             button.set_image(ButtonState::NORMAL, Some(&mut icon));
         }
     } else {
-        let row = panel_create(Some(&mut StripPanel::new(nav.clone(), false)))?;
+        let row = panel_create(None)?;
         row.set_to_box_layout(Some(&BoxLayoutSettings {
             horizontal: 1,
             between_child_spacing: 0,
@@ -1771,8 +1906,14 @@ pub fn show_context_menu(nav: &Nav, tab_id: i32, screen_point: Point) {
 wrap_panel_delegate! {
     struct StripPanel { nav: Nav, root: bool }
     impl ViewDelegate {
-        fn on_layout_changed(&self, _view: Option<&mut View>, new_bounds: Option<&Rect>) {
+        fn on_layout_changed(&self, view: Option<&mut View>, new_bounds: Option<&Rect>) {
             if !self.root { return; }
+            // Minimized Windows frames can alternate between transient widths.
+            // The first visible layout must refit even at the old width.
+            if view.and_then(|v| v.window()).is_some_and(|w| w.is_minimized() != 0) {
+                self.nav.borrow_mut().tab_strip_width = -1;
+                return;
+            }
             update_drag(&self.nav);
             // Tab widths follow the strip width: refit after a resize.
             let width = new_bounds.map_or(0, |b| b.width);
@@ -2082,13 +2223,13 @@ impl TabAppearance {
     }
 }
 
-fn add_tab_edge(nav: &Nav, parent: &Panel, width: i32, height: i32, color: u32) {
-    if let Some(edge) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) {
-        let mut edge_view = View::from(&edge);
-        edge_view.set_size(Some(&Size { width, height }));
-        parent.add_child_view(Some(&mut edge_view));
-        edge_view.set_background_color(color);
-    }
+fn tab_edge(parent: &Panel, width: i32, height: i32, color: u32) -> Option<View> {
+    let edge = panel_create(None)?;
+    let mut v = View::from(&edge);
+    v.set_size(Some(&Size { width, height }));
+    parent.add_child_view(Some(&mut v));
+    v.set_background_color(color);
+    Some(v)
 }
 
 fn caption_icon(id: i32, window: Option<&Window>) -> Icon {
@@ -2255,15 +2396,78 @@ fn label(title: &str) -> String {
     } else {
         title
     };
-    let mut text: String = title.chars().take(24).collect();
-    if title.chars().count() > 24 {
+    let mut chars = title.chars();
+    let mut text: String = chars.by_ref().take(24).collect();
+    if chars.next().is_some() {
         text.push('…');
     }
     text
 }
 
-/// Redraws the strip from the tab list. A handful of buttons; only on tab
-/// changes and title changes, never on a timer.
+// Only update two intact regular slots. Reordering, dragging, closing,
+// pinned tabs and scrolling into view go through the full layout.
+fn switch_visible(nav: &Nav, old: i32, new: i32) -> Option<()> {
+    let (panel, items) = {
+        let s = nav.borrow();
+        if old == new
+            || s.fullscreen
+            || s.dragging_tab_id.is_some()
+            || s.tabs.iter().any(|t| t.pinned)
+        {
+            return None;
+        }
+        let get = |id| {
+            let index = s.tab_slots.iter().position(|x| x.id == id)?;
+            let slot = &s.tab_slots[index];
+            if s.tabs.get(s.tab_scroll + index)?.id != id {
+                return None;
+            }
+            Some((
+                slot.tab_view.clone(),
+                slot.regular.clone()?,
+                slot.close_view.as_ref()?.as_button()?.as_label_button()?,
+            ))
+        };
+        (s.tab_strip.clone()?, [get(old)?, get(new)?])
+    };
+    let window = View::from(&panel).window();
+    let pal = palette_for_window(window.as_ref());
+    for (index, (cell, tab, close)) in items.into_iter().enumerate() {
+        let active = index == 1;
+        let look = TabAppearance::for_tab(active, false, &pal);
+        tab.top.set_size(Some(&Size {
+            width: tab.label_width + CLOSE_W,
+            height: look.top_height,
+        }));
+        tab.top.set_background_color(look.top_color);
+        tab.bottom.set_visible(look.bottom_border.is_some().into());
+        for (v, width) in [(&tab.title, tab.label_width), (&close, CLOSE_W)] {
+            let size = Size {
+                width,
+                height: look.row_height,
+            };
+            v.set_minimum_size(Some(&size));
+            v.set_maximum_size(Some(&size));
+            View::from(v).set_background_color(look.background);
+        }
+        tab.title.set_text_color(
+            ButtonState::NORMAL,
+            if active {
+                pal.fg_primary
+            } else {
+                pal.fg_secondary
+            },
+        );
+        tab.row.set_background_color(look.background);
+        cell.set_background_color(look.background);
+    }
+    nav.borrow_mut().tab_reveal = false;
+    panel.layout();
+    update_drag(nav);
+    Some(())
+}
+
+/// Redraw the strip on structural or theme changes.
 pub fn rebuild(nav: &Nav) {
     let (panel, tabs, active, fullscreen, scroll, reveal, dragging_tab_id) = {
         let mut state = nav.borrow_mut();
@@ -2375,7 +2579,7 @@ pub fn rebuild(nav: &Nav) {
     let mut slots = Vec::with_capacity(fit_res.pinned_shown + fit_res.normal_shown);
 
     let add_gap = || {
-        if let Some(gap) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) {
+        if let Some(gap) = panel_create(None) {
             let mut gap = View::from(&gap);
             gap.set_size(Some(&Size {
                 width: GAP_W,
@@ -2392,7 +2596,7 @@ pub fn rebuild(nav: &Nav) {
         let is_active = Some(*id) == active;
         let is_dragging = Some(*id) == dragging_tab_id;
         let look = TabAppearance::for_tab(is_active, is_dragging, &pal);
-        let Some(tab_panel) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) else {
+        let Some(tab_panel) = panel_create(None) else {
             continue;
         };
         tab_panel.set_to_box_layout(Some(&BoxLayoutSettings {
@@ -2401,7 +2605,7 @@ pub fn rebuild(nav: &Nav) {
             cross_axis_alignment: AxisAlignment::STRETCH,
             ..Default::default()
         }));
-        add_tab_edge(nav, &tab_panel, PINNED_W, look.top_height, look.top_color);
+        tab_edge(&tab_panel, PINNED_W, look.top_height, look.top_color);
         let text = if favicon.is_some() {
             String::new()
         } else {
@@ -2456,7 +2660,7 @@ pub fn rebuild(nav: &Nav) {
             }
         }
         if let Some(bottom_color) = look.bottom_border {
-            add_tab_edge(nav, &tab_panel, PINNED_W, 1, bottom_color);
+            tab_edge(&tab_panel, PINNED_W, 1, bottom_color);
         }
         let mut tab_view = View::from(&tab_panel);
         panel.add_child_view(Some(&mut tab_view));
@@ -2466,13 +2670,14 @@ pub fn rebuild(nav: &Nav) {
             pinned: true,
             tab_view,
             close_view: None,
+            regular: None,
         });
         add_gap();
     }
 
     if fit_res.pinned_shown > 0
         && fit_res.normal_shown > 0
-        && let Some(sep) = panel_create(Some(&mut StripPanel::new(nav.clone(), false)))
+        && let Some(sep) = panel_create(None)
     {
         sep.set_to_box_layout(Some(&BoxLayoutSettings {
             horizontal: 1,
@@ -2485,7 +2690,7 @@ pub fn rebuild(nav: &Nav) {
             cross_axis_alignment: AxisAlignment::CENTER,
             ..Default::default()
         }));
-        if let Some(line) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) {
+        if let Some(line) = panel_create(None) {
             let mut line_view = View::from(&line);
             line_view.set_size(Some(&Size {
                 width: 1,
@@ -2509,7 +2714,7 @@ pub fn rebuild(nav: &Nav) {
         let is_dragging = Some(*id) == dragging_tab_id;
         let look = TabAppearance::for_tab(is_active, is_dragging, &pal);
         let tab_width = fit_res.label_width + CLOSE_W;
-        let Some(tab_panel) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) else {
+        let Some(tab_panel) = panel_create(None) else {
             continue;
         };
         tab_panel.set_to_box_layout(Some(&BoxLayoutSettings {
@@ -2518,8 +2723,8 @@ pub fn rebuild(nav: &Nav) {
             cross_axis_alignment: AxisAlignment::STRETCH,
             ..Default::default()
         }));
-        add_tab_edge(nav, &tab_panel, tab_width, look.top_height, look.top_color);
-        let Some(row) = panel_create(Some(&mut StripPanel::new(nav.clone(), false))) else {
+        let top = tab_edge(&tab_panel, tab_width, look.top_height, look.top_color);
+        let Some(row) = panel_create(None) else {
             continue;
         };
         row.set_to_box_layout(Some(&BoxLayoutSettings {
@@ -2609,8 +2814,9 @@ pub fn rebuild(nav: &Nav) {
         let mut row_view = View::from(&row);
         tab_panel.add_child_view(Some(&mut row_view));
         row_view.set_background_color(look.background);
-        if let Some(bottom_color) = look.bottom_border {
-            add_tab_edge(nav, &tab_panel, tab_width, 1, bottom_color);
+        let bottom = tab_edge(&tab_panel, tab_width, 1, pal.border_subtle);
+        if let Some(edge) = &bottom {
+            edge.set_visible(look.bottom_border.is_some().into());
         }
         let mut tab_view = View::from(&tab_panel);
         panel.add_child_view(Some(&mut tab_view));
@@ -2620,6 +2826,13 @@ pub fn rebuild(nav: &Nav) {
             pinned: false,
             tab_view,
             close_view,
+            regular: top.zip(bottom).map(|(top, bottom)| RegularTab {
+                title: button,
+                row: row_view,
+                top,
+                bottom,
+                label_width: fit_res.label_width,
+            }),
         });
         add_gap();
     }
@@ -2782,6 +2995,45 @@ pub fn probe(nav: &Nav, command: &str) {
 
 #[cfg(test)]
 mod fit_tests {
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn only_new_background_web_tabs_use_the_site_hint() {
+        use super::{Pending, background_target};
+        let mut p = Pending {
+            url: "https://example.test/путь".into(),
+            background: true,
+            settings: false,
+            replace_id: None,
+            insert_after_id: Some(3),
+        };
+        assert_eq!(background_target(&p).unwrap().as_bytes(), p.url.as_bytes());
+        p.background = false;
+        assert!(background_target(&p).is_none());
+        p.background = true;
+        p.replace_id = Some(-1);
+        assert!(background_target(&p).is_none());
+        p.replace_id = None;
+        p.settings = true;
+        assert!(background_target(&p).is_none());
+        p.settings = false;
+        for url in [
+            "about:blank",
+            "chrome://settings",
+            "file:///test",
+            "http://a\0b",
+        ] {
+            p.url = url.into();
+            assert!(background_target(&p).is_none());
+        }
+    }
+
+    #[test]
+    fn title_limit_preserves_unicode_and_marks_truncation() {
+        let text = "я".repeat(24);
+        assert_eq!(super::label(&text), text);
+        assert_eq!(super::label(&format!("{text}a")), format!("{text}…"));
+    }
+
     use super::{
         StripFit, clamp_group_target, compute_drop_slot, compute_insert_index,
         compute_pin_destination, fit, fit_strip, pinned_monogram,

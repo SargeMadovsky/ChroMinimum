@@ -6,7 +6,7 @@ const {EventEmitter} = require('node:events');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
-const {observeChild, requireRunning, waitForExit, runDiagnostic} = require('./diagnose-media.cjs');
+const {observeChild, requireRunning, waitForExit, waitForTestPort, runDiagnostic} = require('./diagnose-media.cjs');
 
 test('spawn failure is observed without an unhandled rejection', async () => {
   const child = spawn(path.join(__dirname, 'nonexistent-media-probe.exe'), [], {windowsHide:true});
@@ -28,6 +28,28 @@ test('already completed clean process can be awaited', async () => {
   const state = observeChild(spawn(process.execPath, ['-e', 'process.exit(0)'], {windowsHide:true}));
   await state.done;
   assert.equal(await waitForExit(state, 1000), 0);
+});
+
+test('UI startup accepts a valid port and disposes an unreturned test child on timeout', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cm-port-'));
+  const portFile = path.join(dir, 'DevToolsActivePort');
+  const child = new EventEmitter();
+  let kills = 0;
+  child.kill = () => { kills++; };
+  const state = observeChild(child);
+  try {
+    fs.writeFileSync(portFile, '12345\n/devtools/browser/example');
+    assert.equal(await waitForTestPort(child, state, portFile, 0), 12345);
+    assert.equal(kills, 0);
+    fs.writeFileSync(portFile, '');
+    await assert.rejects(waitForTestPort(child, state, portFile, 0), /startup timeout/);
+    assert.equal(kills, 1);
+    child.emit('exit', 1);
+    await assert.rejects(waitForTestPort(child, state, portFile, 0), /exit=1/);
+    assert.equal(kills, 1);
+  } finally {
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
 });
 
 test('shutdown timeout reports PID without killing a process', async () => {

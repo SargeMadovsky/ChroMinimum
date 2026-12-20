@@ -8,13 +8,13 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path $PSScriptRoot -Parent
+if (-not $Runtime) {
+    throw 'Pass -Runtime with the validated, patched media CEF runtime matching the installer baseline.'
+}
 $taskWork = Join-Path $taskRoot ('.local/installer-build-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $taskWork | Out-Null
 Push-Location $taskRoot
 try {
-    if (-not $Runtime) {
-        throw 'Alpha.8 requires a validated media CEF runtime. Pass -Runtime explicitly; stock CEF is not a compatible substitute.'
-    }
     $taskPayload = "$taskWork/payload"
     if (-not $Launcher) { $Launcher = "$taskRoot/updater/target/release/cm-update.exe" }
     if (-not $OutputDirectory) { $OutputDirectory = "$taskRoot/dist" }

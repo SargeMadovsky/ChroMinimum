@@ -1,9 +1,9 @@
-// Settings page acceptance (D046) with a disposable profile and a loopback
+// Legacy settings page (D046, engines without the D052 section), disposable profile and loopback
 // fixture: the settings tab (D051) from the menu and from a typed address, the page state and CSP, the login prewarm switch against a
 // smoke-only registry key (the real HKCU Run key is compared before and
 // after), the browser-process checks on the API, web pages kept away from
-// chrominimum://, and the engine page links. The launcher path is fake: the
-// update check fails to start it, so no network. No desktop input.
+// chrominimum://, and the engine page links. For patched CEF 158 use
+// test-settings-section.cjs. Release checks are covered by test-about-updates.cjs.
 // Usage: <exe> <new-output-dir>
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const http = require('node:http');
@@ -141,7 +141,7 @@ async function main() {
       title: document.title, version: version.textContent, engine: engine.textContent,
       prewarm: {checked: prewarm.checked, disabled: prewarm.disabled, role: prewarm.getAttribute('role')},
       prewarmUnavailable: !document.getElementById('prewarm-unavailable').hidden,
-      updates: {label: document.getElementById('updates-label').textContent, disabled: document.getElementById('updates-check').disabled},
+      updatesAbsent: !document.querySelector('#updates-label, #updates-check'),
       links: [...document.querySelectorAll('[data-target]')].map(b => b.dataset.target),
     })`);
     record('view', view);
@@ -199,17 +199,9 @@ async function main() {
     assert.equal(off.event, 'settings_api; call=prewarm; on=false; saved=true');
     assert(reloaded.prewarmOn && removed, 'prewarm state round trip');
 
-    // 5. Update check: the fake launcher fails to start; the browser process
-    // pushes the new state to the page (an event, no polling).
-    const label = await settings.page.evaluate("document.getElementById('updates-label').textContent");
-    await settings.page.evaluate("document.getElementById('updates-check').click()");
-    await until('update call', async () => count('settings_api; call=updates') > 0);
-    const after = await until('label pushed', async () => {
-      const l = await settings.page.evaluate("document.getElementById('updates-label').textContent");
-      return l !== label && l;
-    }, 10000).catch(() => null);
-    record('updates', {before: label, after, statuses: log().filter(l => l.startsWith('core_update_status')).slice(-3)});
-    assert(after, 'the settings page shows the update status change');
+    // 5. The old core update UI and endpoint were removed in D065.
+    assert(view.updatesAbsent, 'core update controls must be absent');
+    assert.equal(await status(settings.page, "'api/updates/check', {method: 'POST'}"), 404);
 
     // 6. Only one settings tab; the menu of another tab brings it to the front.
     await activateTab(settings.page, 0);

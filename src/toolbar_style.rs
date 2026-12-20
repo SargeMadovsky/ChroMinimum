@@ -2,7 +2,7 @@
 use crate::theme::{self, CAPTION_WIDTH, Palette, STRIP_HEIGHT, TOOLBAR_BUTTON};
 use cef::*;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Icon {
     Back,
     Forward,
@@ -180,12 +180,22 @@ fn base_background(icon: Icon, pal: &Palette) -> Option<u32> {
     }
 }
 
+// Keep CEF references on the UI thread, and drop them before CefShutdown.
+type ImageKey = (Icon, bool, Palette, usize);
+thread_local! {
+    static IMAGES: std::cell::RefCell<Vec<(ImageKey, Image)>> = const {std::cell::RefCell::new(Vec::new())};
+}
+
+pub fn clear_images() {
+    IMAGES.with_borrow_mut(Vec::clear);
+}
+
 pub fn apply_with_palette(button: &LabelButton, icon: Icon, focused: bool, pal: &Palette) {
     if let Some(bg) = base_background(icon, pal) {
         View::from(button).set_background_color(bg);
     }
     let geom = surface(icon);
-    for (state, bg, fg) in state_colors(icon, focused, pal) {
+    for (index, (state, bg, fg)) in state_colors(icon, focused, pal).into_iter().enumerate() {
         // The bitmap owns both the rounded hover/press pill and the glyph;
         // CEF's square ink-drop and mouse FocusRing stay disabled.
         button.set_text_color(state, fg);
@@ -193,6 +203,17 @@ pub fn apply_with_palette(button: &LabelButton, icon: Icon, focused: bool, pal: 
             button.set_image(state, None);
             continue;
         };
+        let key = (icon, focused, *pal, index);
+        let hit = IMAGES.with_borrow(|cache| {
+            cache
+                .iter()
+                .find(|(k, _)| k == &key)
+                .map(|(_, img)| img.clone())
+        });
+        if let Some(mut image) = hit {
+            button.set_image(state, Some(&mut image));
+            continue;
+        }
         let Some(mut image) = image_create() else {
             continue;
         };
@@ -225,6 +246,12 @@ pub fn apply_with_palette(button: &LabelButton, icon: Icon, focused: bool, pal: 
                 Some(&bitmap),
             );
         }
+        IMAGES.with_borrow_mut(|cache| {
+            if cache.len() >= 160 {
+                cache.clear();
+            }
+            cache.push((key, image.clone()));
+        });
         button.set_image(state, Some(&mut image));
     }
 }

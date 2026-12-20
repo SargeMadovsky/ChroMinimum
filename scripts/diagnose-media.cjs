@@ -28,6 +28,31 @@ function requireRunning(state) {
     state.error?.message || `exit=${state.code}; signal=${state.signal}`}; PID=${state.pid}`);
 }
 
+// Multi-phase UI tests own a disposable child. If startup fails before the
+// phase returns its cleanup function, the caller cannot shut that child down.
+async function waitForTestPort(child, state, portFile, timeoutMs = 120000) {
+  const deadline = Date.now() + timeoutMs;
+  try {
+    for (;;) {
+      requireRunning(state);
+      try {
+        const port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
+        if (Number.isInteger(port) && port > 0 && port <= 65535) return port;
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+      if (Date.now() >= deadline) throw Error(`Test browser startup timeout after ${timeoutMs} ms; PID=${state.pid}`);
+      await delay(100);
+    }
+  } catch (error) {
+    if (!state.finished) {
+      try { child.kill(); } catch {}
+    }
+    state.detach();
+    throw error;
+  }
+}
+
 async function waitForExit(state, timeoutMs) {
   let timer;
   try {
@@ -400,7 +425,7 @@ async function main() {
   }
 }
 
-module.exports = {observeChild, requireRunning, waitForExit, runDiagnostic, buildLaunchArguments};
+module.exports = {observeChild, requireRunning, waitForExit, waitForTestPort, runDiagnostic, buildLaunchArguments};
 if (require.main === module) {
   runDiagnostic(main).catch(error => { console.error(error); process.exitCode = 1; });
 }

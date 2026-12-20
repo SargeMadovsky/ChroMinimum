@@ -3,6 +3,8 @@
 *.py text eol=lf
 *.yml text eol=lf
 *.toml text eol=lf
+# Existing Markdown files use both LF and CRLF. Keep checking actual trailing spaces.
+*.md whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 *.png binary
 *.ico binary
 *.pdf binary

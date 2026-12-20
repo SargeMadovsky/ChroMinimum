@@ -8,7 +8,7 @@ const os = require('node:os');
 const http = require('node:http');
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
-const {observeChild, requireRunning, waitForExit} = require('./diagnose-media.cjs');
+const {observeChild, requireRunning, waitForExit, waitForTestPort} = require('./diagnose-media.cjs');
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const DEEP = `const deep=(sel,root=document)=>{const f=root.querySelector(sel);if(f)return f;for(const e of root.querySelectorAll('*'))if(e.shadowRoot){const r=deep(sel,e.shadowRoot);if(r)return r}return null};`;
@@ -85,11 +85,7 @@ async function launchPhase(exe, data, output, phaseName, url) {
   const count = prefix => log().filter(l => l.startsWith(prefix)).length;
   const last = prefix => log().filter(l => l.startsWith(prefix)).at(-1);
 
-  for (let i = 0; !fs.existsSync(portFile) && i < 1200; i++) {
-    requireRunning(state);
-    await delay(100);
-  }
-  const port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
+  const port = await waitForTestPort(child, state, portFile);
   const pages = async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter(p => p.type === 'page');
   const until = async (what, test, ms = 20000) => {
     for (let t = 0; t < ms; t += 100) {
@@ -159,7 +155,10 @@ async function launchPhase(exe, data, output, phaseName, url) {
       dispose();
     }
   };
+  let disposed = false;
   const dispose = () => {
+    if (disposed) return;
+    disposed = true;
     for (const s of sockets) s.close();
     if (!state.finished) { try { child.kill(); } catch {} }
     state.detach();
@@ -191,13 +190,14 @@ async function main() {
   const phases = [];
 
   try {
-    // Phase 1 & 2: D050 default=none redirect, custom engine validation, alias search,
+    // Phase 1 & 2: inline picker without a default, custom engine validation, alias search,
     // single-word search vs explicit host, and clean shutdown.
     const p1 = await launchPhase(exe, data, output, 'phase1', `${base}/`);
     phases.push(p1);
     const main = await p1.open(`${base}/`);
-    await p1.until('fixture ready', async () => await main.evaluate("document.readyState==='complete'"));
-    await delay(400);
+    // The initial about:blank can already be "complete" before the URL commits.
+    await p1.until('fixture ready', async () => p1.count('main_frame_loaded; status=200') > 0 &&
+      await main.evaluate(`location.href===${JSON.stringify(base + '/')} && document.readyState==='complete' && !!document.querySelector('main')`));
 
     const initialSwitcher = await p1.reportSwitcher(main);
     assert(
@@ -305,9 +305,11 @@ async function main() {
       return p1.last('settings_api; call=search_add');
     };
 
-    // 2. Reject invalid scheme and duplicate alias.
+    // 2. Reject invalid scheme, empty host and duplicate alias.
     const badScheme = await fillAndAdd('BadJs', 'bj', 'javascript:{query}');
     assert(badScheme.includes('ok=false') && badScheme.includes('reason=invalid_url'), badScheme);
+    const noHost = await fillAndAdd('BadHost', 'bh', 'https://:8080/?q={query}');
+    assert(noHost.includes('ok=false') && noHost.includes('reason=invalid_url'), noHost);
     const dupAlias = await fillAndAdd('DupG', 'g', `${base}/dup?q={query}`);
     assert(dupAlias.includes('ok=false') && dupAlias.includes('reason=duplicate_keyword'), dupAlias);
 
@@ -433,14 +435,18 @@ async function main() {
     const p2 = await launchPhase(exe, data, output, 'phase2', `${base}/`);
     phases.push(p2);
     const main2 = await p2.open(`${base}/`);
-    await p2.until('phase2 ready', async () => await main2.evaluate("document.readyState==='complete'"));
-    await delay(400);
+    await p2.until('phase2 ready', async () => p2.count('main_frame_loaded; status=200') > 0 &&
+      await main2.evaluate(`location.href===${JSON.stringify(base + '/')} && document.readyState==='complete' && !!document.querySelector('main')`));
 
     await p2.submitAddress(main2, 'after restart');
     await p2.until('persisted search', async () => await main2.evaluate(
       `location.href===${JSON.stringify(`${base}/search?q=after%20restart`)}&&document.readyState==='complete'`
     ));
 
+    // Leave a one-off selection on this tab, then remove the provider
+    // from the settings tab and reuse its ID before returning.
+    await p2.addressCmd(main2, 'search-switcher-pick:custom-2');
+    assert.match(await p2.reportSwitcher(main2), /override=custom-2;/);
     await p2.menuSettings(main2);
     const settings2 = await p2.open('chrome://settings/chrominimum');
     await p2.until('settings2 rendered', async () => await settings2.evaluate(`(()=>{${DEEP}
@@ -455,6 +461,17 @@ async function main() {
       const r=deep('settings-chrominimum-page')?.shadowRoot;
       return r?.querySelector('#searchDefault')?.selected==='duckduckgo'&&!r?.querySelector('.search-engine-remove[data-id="custom-1"]')?.disabled;
     })()`));
+
+    const replacement = await settings2.evaluate(`(async () => {
+      const post = (path, body) => fetch('chrominimum://settings/api/' + path, {method: 'POST', body});
+      await post('search-remove?id=custom-2');
+      const added = await (await post('search-add', 'Replacement\\nnew\\n' + ${JSON.stringify(base)} + '/new?q={query}')).json();
+      return added.searchEngines.find(e => e.id === 'custom-2')?.name;
+    })()`);
+    assert.equal(replacement, 'Replacement');
+    await p2.probe(settings2, 'activate:0');
+    assert.match(await p2.reportSwitcher(main2), /override=none; default=duckduckgo/);
+    await p2.probe(main2, 'activate:1');
 
     const remBefore = p2.count('settings_api; call=search_remove');
     await settings2.evaluate(`(()=>{${DEEP}deep('settings-chrominimum-page').shadowRoot.querySelector('.search-engine-remove[data-id="custom-1"]').click()})()`);
@@ -498,7 +515,7 @@ async function main() {
   } finally {
     for (const p of phases) p.dispose();
     server.close();
-    fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify({passed: Boolean(results.phase3), results}, null, 2));
+    fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify({passed: Boolean(results.phase4), results}, null, 2));
     try { fs.rmSync(data, {recursive: true, force: true}); } catch {}
   }
   console.log('search-engine: passed');

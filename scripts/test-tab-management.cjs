@@ -7,7 +7,7 @@ const os = require('node:os');
 const http = require('node:http');
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
-const {observeChild, requireRunning, waitForExit} = require('./diagnose-media.cjs');
+const {observeChild, requireRunning, waitForExit, waitForTestPort} = require('./diagnose-media.cjs');
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const DEEP = `const deep=(sel,root=document)=>{const f=root.querySelector(sel);if(f)return f;for(const e of root.querySelectorAll('*'))if(e.shadowRoot){const r=deep(sel,e.shadowRoot);if(r)return r}return null};`;
@@ -62,11 +62,7 @@ async function launch(exe, data, output, name, extraArgs = []) {
   const count = prefix => log().filter(l => l.startsWith(prefix)).length;
   const last = prefix => log().filter(l => l.startsWith(prefix)).at(-1);
 
-  for (let i = 0; !fs.existsSync(portFile) && i < 1200; i++) {
-    requireRunning(state);
-    await delay(100);
-  }
-  const port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
+  const port = await waitForTestPort(child, state, portFile);
   const pages = async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter(p => p.type === 'page');
   const until = async (what, test, ms = 20000) => {
     for (let t = 0; t < ms; t += 100) {
@@ -375,6 +371,7 @@ async function main() {
   } finally {
     server.closeAllConnections();
     server.close();
+    try { fs.rmSync(data, {recursive: true, force: true}); } catch {}
   }
 }
 

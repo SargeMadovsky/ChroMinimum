@@ -3,6 +3,7 @@
 // Usage: node scripts/run-cm158-checks.cjs [all|recheck|measure|full] [--exe PATH] [--runs N]
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const {spawnSync} = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
@@ -12,7 +13,7 @@ const readOpt = (flag, fallback) => {
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
 const suite = args.find(a => ['all', 'recheck', 'measure', 'full'].includes(a)) || 'all';
-const exe = readOpt('--exe', String.raw`C:\Users\Madovsky\ChroMinimumDev\cm158-tabs\chrominimum.exe`);
+const exe = path.resolve(readOpt('--exe', path.join(os.homedir(), 'ChroMinimumDev', 'cm158-tabs', 'chrominimum.exe')));
 const runs = Number(readOpt('--runs', '3'));
 
 if (!fs.existsSync(exe)) {
@@ -23,13 +24,21 @@ if (!fs.existsSync(exe)) {
 const now = new Date();
 const pad = n => String(n).padStart(2, '0');
 const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-const outDir = readOpt('--out', path.join(root, '.local', `cm158-checks-${suite}-${stamp}`));
+const outDir = path.resolve(readOpt('--out', path.join(root, '.local', `cm158-checks-${suite}-${stamp}`)));
 fs.mkdirSync(outDir, {recursive: true});
 console.log(`Output: ${outDir}`);
 
 const allTests = [
   ['tabs', 'scripts/test-tabs.cjs'],
   ['settings-section', 'scripts/test-settings-section.cjs'],
+  ['tab-management', 'scripts/test-tab-management.cjs'],
+  ['new-tab-position', 'scripts/test-new-tab-position.cjs'],
+  ['startup-session', 'scripts/test-startup-session.cjs'],
+  ['search-engine', 'scripts/test-search-engine.cjs'],
+  ['about-updates', 'scripts/test-about-updates.cjs'],
+  ['ui-language', 'scripts/test-ui-language.cjs'],
+  ['shell-reset', 'scripts/test-shell-reset.cjs'],
+  ['default-browser', 'scripts/test-default-browser.cjs'],
   ['popups', 'scripts/test-popups.cjs'],
   ['menu', 'scripts/test-menu.cjs'],
   ['indicators', 'scripts/test-indicators.cjs'],

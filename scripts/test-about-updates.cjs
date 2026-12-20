@@ -8,7 +8,7 @@ const os = require('node:os');
 const http = require('node:http');
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
-const {observeChild, requireRunning, waitForExit} = require('./diagnose-media.cjs');
+const {observeChild, requireRunning, waitForExit, waitForTestPort} = require('./diagnose-media.cjs');
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const UNSAFE_PORTS = new Set([1719, 1720, 1723, 2049, 3659, 4045, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080]);
@@ -83,11 +83,7 @@ async function launch(exe, data, output, name, pageUrl, apiUrl) {
   const count = prefix => log().filter(l => l.startsWith(prefix)).length;
   const last = prefix => log().filter(l => l.startsWith(prefix)).at(-1);
 
-  for (let i = 0; !fs.existsSync(portFile) && i < 1200; i++) {
-    requireRunning(state);
-    await delay(100);
-  }
-  const port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
+  const port = await waitForTestPort(child, state, portFile);
   const pages = async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter(p => p.type === 'page');
   const until = async (what, test, ms = 20000) => {
     for (let t = 0; t < ms; t += 100) {
@@ -110,7 +106,10 @@ async function launch(exe, data, output, name, pageUrl, apiUrl) {
     await page.evaluate(`document.title=${JSON.stringify(`ChroMinimum test menu run:2#${++seq}`)}`);
     await until('about_window_opened', async () => count('about_window_opened') > before, 5000);
   };
+  let cleaned = false;
   const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
     for (const s of sockets) { try { s.close(); } catch {} }
     if (!state.finished) { try { child.kill(); } catch {} }
     state.detach();
@@ -133,6 +132,9 @@ async function main() {
   assert(exe && output, 'Usage: <exe> <new-output-dir>');
   fs.mkdirSync(output);
 
+  const manifest = fs.readFileSync(path.join(__dirname, '..', 'Cargo.toml'), 'utf8');
+  const version = manifest.match(/^version\s*=\s*"([^"]+)"/m)?.[1];
+  assert(version, 'Missing package version in Cargo.toml');
   let mode = 'available';
   let releaseRequests = 0;
   const server = await listenSafe((req, res) => {
@@ -162,9 +164,9 @@ async function main() {
       } else {
         res.end(JSON.stringify([
           {
-            tag_name: 'v0.0.1-alpha.13',
+            tag_name: `v${version}`,
             draft: false,
-            html_url: 'https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.13',
+            html_url: `https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v${version}`,
           },
         ]));
       }

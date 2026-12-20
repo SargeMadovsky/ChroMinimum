@@ -52,7 +52,7 @@ for (const button of document.querySelectorAll('[data-target]')) {
   });
 }
 
-// The browser process signals shell state changes (core update progress).
+// The browser process signals changes to shell settings.
 document.addEventListener('chrominimum-state', refresh);
 // Back from an engine page may restore this page from the back/forward cache.
 window.addEventListener('pageshow', (event) => { if (event.persisted) refresh(); });

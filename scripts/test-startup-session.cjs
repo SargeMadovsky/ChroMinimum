@@ -7,7 +7,7 @@ const os = require('node:os');
 const http = require('node:http');
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
-const {observeChild, requireRunning, waitForExit} = require('./diagnose-media.cjs');
+const {observeChild, requireRunning, waitForExit, waitForTestPort} = require('./diagnose-media.cjs');
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const DEEP = `const deep=(sel,root=document)=>{const f=root.querySelector(sel);if(f)return f;for(const e of root.querySelectorAll('*'))if(e.shadowRoot){const r=deep(sel,e.shadowRoot);if(r)return r}return null};`;
@@ -63,11 +63,7 @@ async function launchPhase(exe, data, output, phaseName) {
   const count = prefix => log().filter(l => l.startsWith(prefix)).length;
   const last = prefix => log().filter(l => l.startsWith(prefix)).at(-1);
 
-  for (let i = 0; !fs.existsSync(portFile) && i < 1200; i++) {
-    requireRunning(state);
-    await delay(100);
-  }
-  const port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
+  const port = await waitForTestPort(child, state, portFile);
   const pages = async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter(p => p.type === 'page');
   const until = async (what, test, ms = 20000) => {
     for (let t = 0; t < ms; t += 100) {
@@ -116,7 +112,10 @@ async function launchPhase(exe, data, output, phaseName) {
     }
     throw Error(`middle click ${id} not delivered`);
   };
+  let disposed = false;
   const dispose = () => {
+    if (disposed) return;
+    disposed = true;
     for (const s of sockets) s.close();
     if (!state.finished) { try { child.kill(); } catch {} }
     state.detach();
@@ -207,6 +206,7 @@ async function main() {
     requests = {};
     {
       const p = await launchPhase(exe, data, output, 'phase2');
+      phases.push(p);
       const tabB = await p.open(`${base}/b`);
       await p.until('/b loaded', async () => await tabB.evaluate("document.readyState==='complete'"));
       await delay(500);
@@ -247,13 +247,37 @@ async function main() {
       await delay(400);
       await p.menuSettings(tabC);
       const settings = await p.open('chrome://settings/chrominimum');
-      await p.until('settings ready', async () => await settings.evaluate(`(()=>{${DEEP}return !!deep('settings-chrominimum-page')?.shadowRoot?.querySelector('#startupMode')})()`));
+      await p.until('saved last-session mode loaded', () => settings.evaluate(`(()=>{${DEEP}return deep('settings-chrominimum-page')?.shadowRoot?.querySelector('#startupMode')?.selected === 'last'})()`));
 
       let beforeApi = p.count('settings_api; call=startup');
       await settings.evaluate(`(()=>{${DEEP}deep('settings-chrominimum-page').shadowRoot.querySelector('cr-radio-button[name="urls"]').click()})()`);
       await p.until('startup=urls saved', async () => p.count('settings_api; call=startup') > beforeApi);
       assert(!fs.existsSync(path.join(data, 'last-session')), 'last-session must be deleted when leaving LastSession');
       await p.until('startupUrlInput rendered', async () => await settings.evaluate(`(()=>{${DEEP}return !!deep('settings-chrominimum-page')?.shadowRoot?.querySelector('#startupUrlInput')})()`));
+
+      // The WebUI sends the entire list. Exercise a list larger than 16 KiB
+      // and make sure rejection of a malformed replacement preserves it.
+      const check = await settings.evaluate(`(async () => {
+        const api = 'chrominimum://settings/api/';
+        const save = body => fetch(api + 'startup-urls', {method: 'POST', body});
+        const mixed = await (await save(['https://', 'http://:8080/', ${JSON.stringify(base)}].join('\\n'))).json();
+        const urls = Array.from({length: 32}, (_, i) =>
+          ${JSON.stringify(base)} + '/long-' + i + '?' + 'x'.repeat(1000));
+        const saved = await (await save(urls.join('\\n'))).json();
+        const oversized = await save('x'.repeat(132000));
+        const malformed = await save(new Uint8Array([255]));
+        const state = await (await fetch(api + 'state', {method: 'POST'})).json();
+        const cleared = await (await save('')).json();
+        return {
+          mixed: mixed.startupUrls,
+          complete: JSON.stringify(saved.startupUrls) === JSON.stringify(urls),
+          oversized: oversized.status,
+          malformed: malformed.status,
+          preserved: JSON.stringify(state.startupUrls) === JSON.stringify(urls),
+          cleared: cleared.startupUrls.length,
+        };
+      })()`);
+      assert.deepEqual(check, {mixed: [base], complete: true, oversized: 413, malformed: 400, preserved: true, cleared: 0});
 
       for (const pathPart of ['/u1', '/u2']) {
         const expected = `${base}${pathPart}`;
@@ -266,19 +290,27 @@ async function main() {
           r.querySelector('#startupUrlAdd').click();
         })()`);
         await p.until(`url ${pathPart} saved`, async () => p.count('settings_api; call=startup_urls') > beforeUrls);
+        // The API log precedes the WebUI response. A second click while
+        // the list is still rendering is ignored by the disabled button.
+        await p.until(`url ${pathPart} rendered`, () => settings.evaluate(`(()=>{${DEEP}
+          const r=deep('settings-chrominimum-page').shadowRoot;
+          return !r.querySelector('#startupUrlAdd').disabled &&
+              [...r.querySelectorAll('.startup-url-text')].some(el=>el.title===${JSON.stringify(expected)});
+        })()`));
       }
       await p.finish(settings);
       const settingsFile = fs.readFileSync(path.join(data, 'shell-settings'), 'utf8');
       assert(settingsFile.includes('startup_mode=urls'), settingsFile);
       assert(settingsFile.includes(`startup_url=${base}/u1`), settingsFile);
       assert(settingsFile.includes(`startup_url=${base}/u2`), settingsFile);
-      results.phase3 = {urlsSaved: true};
+      results.phase3 = {urlsSaved: true, requestChecks: check};
     }
 
     // Phase 4: relaunch in 'urls' mode -> /u1 loads actively, /u2 is deferred; switch back to 'blank' and verify.
     requests = {};
     {
       const p = await launchPhase(exe, data, output, 'phase4');
+      phases.push(p);
       const tabU1 = await p.open(`${base}/u1`);
       await p.until('/u1 loaded', async () => await tabU1.evaluate("document.readyState==='complete'"));
       await delay(400);
@@ -289,7 +321,8 @@ async function main() {
 
       await p.menuSettings(tabU1);
       const settings = await p.open('chrome://settings/chrominimum');
-      await p.until('settings ready', async () => await settings.evaluate(`(()=>{${DEEP}return !!deep('settings-chrominimum-page')?.shadowRoot?.querySelector('#startupMode')})()`));
+      // Before the state response the group still has its initial "blank" value.
+      await p.until('saved URLs mode loaded', () => settings.evaluate(`(()=>{${DEEP}return deep('settings-chrominimum-page')?.shadowRoot?.querySelector('#startupMode')?.selected === 'urls'})()`));
       const beforeApi = p.count('settings_api; call=startup');
       await settings.evaluate(`(()=>{${DEEP}deep('settings-chrominimum-page').shadowRoot.querySelector('cr-radio-button[name="blank"]').click()})()`);
       await p.until('startup=blank saved', async () => p.count('settings_api; call=startup') > beforeApi);
@@ -300,6 +333,7 @@ async function main() {
     // Phase 5: relaunch in 'blank' mode -> opens about:blank.
     {
       const p = await launchPhase(exe, data, output, 'phase5');
+      phases.push(p);
       const blank = await p.open('about:blank');
       await p.until('blank ready', async () => await blank.evaluate("location.href==='about:blank'&&document.readyState==='complete'"));
       assert.deepEqual((await p.pages()).map(x => x.url), ['about:blank']);

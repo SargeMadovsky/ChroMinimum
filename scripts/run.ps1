@@ -1,5 +1,5 @@
 param(
-    [string]$Url = 'about:blank',
+    [string]$Url,
     [string]$PdfPath
 )
 $ErrorActionPreference = 'Stop'
@@ -11,4 +11,5 @@ if ($PdfPath) {
     if ([IO.Path]::GetExtension($taskPdf) -ine '.pdf') { throw 'Choose a PDF file' }
     $Url = ([Uri]$taskPdf).AbsoluteUri
 }
-& $taskExe "--url=$Url"
+# Passing any --url (including about:blank) bypasses session restoration.
+if ($Url) { & $taskExe "--url=$Url" } else { & $taskExe }

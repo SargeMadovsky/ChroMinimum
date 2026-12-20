@@ -1,5 +1,5 @@
 alternate_cdm_storage_id_key="968b476909da4373b08903c28e859454"
-chrome_pgo_phase=0
+chrome_pgo_phase=2
 chrominimum_platform_codecs_only=true
 clang_use_chrome_plugins=false
 disable_fieldtrial_testing_config=true

@@ -40,11 +40,11 @@ pub struct CustomEngine {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct EngineView {
-    pub id: String,
-    pub name: String,
-    pub keyword: String,
-    pub url: String,
+pub struct EngineView<S = String> {
+    pub id: S,
+    pub name: S,
+    pub keyword: S,
+    pub url: S,
     pub custom: bool,
 }
 
@@ -146,7 +146,10 @@ pub fn normalize_template(raw: &str) -> Option<String> {
     if !trimmed.contains("{query}") && !trimmed.contains("%s") {
         return None;
     }
-    Some(trimmed.replace("%s", "{query}"))
+    // Validate the persisted form too. Expanding %s must not make a saved
+    // engine fail validation when shell-settings is read back.
+    let normalized = trimmed.replace("%s", "{query}");
+    (normalized.len() <= MAX_TEMPLATE_LEN).then_some(normalized)
 }
 
 pub fn percent_encode(query: &str) -> String {
@@ -204,27 +207,37 @@ pub fn format_custom_line(engine: &CustomEngine) -> String {
 }
 
 impl SearchConfig {
-    pub fn engines(&self) -> Vec<EngineView> {
-        let mut out = Vec::with_capacity(BUILTIN_ENGINES.len() + self.custom.len());
-        for (id, name, keyword, url) in BUILTIN_ENGINES {
-            out.push(EngineView {
-                id: id.to_owned(),
-                name: name.to_owned(),
-                keyword: keyword.to_owned(),
-                url: url.to_owned(),
+    // Lookups borrow the configuration. Only the menu and settings response
+    // need an owned snapshot that outlives it.
+    fn entries(&self) -> impl Iterator<Item = EngineView<&str>> {
+        let presets = BUILTIN_ENGINES
+            .into_iter()
+            .map(|(id, name, keyword, url)| EngineView {
+                id,
+                name,
+                keyword,
+                url,
                 custom: false,
             });
-        }
-        for engine in &self.custom {
-            out.push(EngineView {
-                id: engine.id.clone(),
-                name: engine.name.clone(),
-                keyword: engine.keyword.clone(),
-                url: engine.url.clone(),
-                custom: true,
-            });
-        }
-        out
+        presets.chain(self.custom.iter().map(|engine| EngineView {
+            id: engine.id.as_str(),
+            name: engine.name.as_str(),
+            keyword: engine.keyword.as_str(),
+            url: engine.url.as_str(),
+            custom: true,
+        }))
+    }
+
+    pub fn engines(&self) -> Vec<EngineView> {
+        self.entries()
+            .map(|e| EngineView {
+                id: e.id.to_owned(),
+                name: e.name.to_owned(),
+                keyword: e.keyword.to_owned(),
+                url: e.url.to_owned(),
+                custom: e.custom,
+            })
+            .collect()
     }
 
     pub fn has_engine(&self, id: &str) -> bool {
@@ -247,21 +260,19 @@ impl SearchConfig {
         if first.is_empty() || query.is_empty() {
             return None;
         }
-        let template = self
-            .engines()
-            .into_iter()
-            .find(|e| !e.keyword.is_empty() && e.keyword.eq_ignore_ascii_case(first))?
-            .url;
-        Some(build_query_url(&template, query))
+        let engine = self
+            .entries()
+            .find(|e| e.keyword.eq_ignore_ascii_case(first))?;
+        Some(build_query_url(engine.url, query))
     }
 
-    pub fn find_engine(&self, id: &str) -> Option<EngineView> {
-        self.engines().into_iter().find(|e| e.id == id)
+    pub fn find_engine(&self, id: &str) -> Option<EngineView<&str>> {
+        self.entries().find(|e| e.id == id)
     }
 
     pub fn query_url_for(&self, id: &str, query: &str) -> Option<String> {
         let engine = self.find_engine(id)?;
-        Some(build_query_url(&engine.url, query.trim()))
+        Some(build_query_url(engine.url, query.trim()))
     }
 
     pub fn default_query_url(&self, query: &str) -> Option<String> {
@@ -272,9 +283,8 @@ impl SearchConfig {
     pub fn has_keyword(&self, keyword: &str) -> bool {
         !keyword.is_empty()
             && self
-                .engines()
-                .iter()
-                .any(|e| !e.keyword.is_empty() && e.keyword.eq_ignore_ascii_case(keyword))
+                .entries()
+                .any(|e| e.keyword.eq_ignore_ascii_case(keyword))
     }
 
     pub fn add_custom(
@@ -291,7 +301,9 @@ impl SearchConfig {
         if self.has_keyword(&keyword) {
             return Err(AddError::DuplicateKeyword);
         }
-        let url = normalize_template(url).ok_or(AddError::InvalidUrl)?;
+        let url = normalize_template(url)
+            .filter(|url| crate::address_input::has_web_host(url))
+            .ok_or(AddError::InvalidUrl)?;
 
         let mut index = 1usize;
         let id = loop {
@@ -322,11 +334,11 @@ impl SearchConfig {
     }
 }
 
-pub fn badge_glyph(engine: Option<&EngineView>) -> String {
+pub fn badge_glyph(engine: Option<&EngineView<&str>>) -> String {
     let Some(engine) = engine else {
         return "?".to_owned();
     };
-    match engine.id.as_str() {
+    match engine.id {
         "google" => "G".to_owned(),
         "yandex" => "Я".to_owned(),
         "bing" => "B".to_owned(),
@@ -453,6 +465,36 @@ mod tests {
         assert!(cfg.remove_custom("custom-1"));
         assert_eq!(cfg.default_id, None);
         assert!(!cfg.remove_custom("custom-1"));
+    }
+
+    #[test]
+    fn new_templates_require_a_host_without_discarding_existing_settings() {
+        let mut cfg = SearchConfig::default();
+        for url in ["https://:8080/?q={query}", "https://user@/?q={query}"] {
+            assert_eq!(
+                cfg.add_custom("Test", "test", url),
+                Err(AddError::InvalidUrl)
+            );
+        }
+        assert!(
+            cfg.add_custom("Test", "test", "http://[::1]:8080/?q=%s")
+                .is_ok()
+        );
+        let old = "custom-2\tLegacy\told\thttps://:8080/?q={query}";
+        assert_eq!(format_custom_line(&parse_custom_line(old).unwrap()), old);
+    }
+
+    #[test]
+    fn template_limit_applies_after_expanding_placeholders() {
+        let prefix = "https://example.test/?q=";
+        let padding = "x".repeat(MAX_TEMPLATE_LEN - prefix.len() - "{query}".len());
+        let accepted = normalize_template(&format!("{prefix}{padding}%s")).unwrap();
+        assert_eq!(accepted.len(), MAX_TEMPLATE_LEN);
+        assert_eq!(
+            normalize_template(&accepted).as_deref(),
+            Some(accepted.as_str())
+        );
+        assert_eq!(normalize_template(&format!("{prefix}{padding}x%s")), None);
     }
 
     #[test]

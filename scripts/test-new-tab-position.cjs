@@ -8,7 +8,7 @@ const os = require('node:os');
 const http = require('node:http');
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
-const {observeChild, requireRunning, waitForExit} = require('./diagnose-media.cjs');
+const {observeChild, requireRunning, waitForExit, waitForTestPort} = require('./diagnose-media.cjs');
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const DEEP = `const deep=(sel,root=document)=>{const f=root.querySelector(sel);if(f)return f;for(const e of root.querySelectorAll('*'))if(e.shadowRoot){const r=deep(sel,e.shadowRoot);if(r)return r}return null};`;
@@ -84,11 +84,7 @@ async function launch(exe, data, output, name, url) {
   const count = prefix => log().filter(l => l.startsWith(prefix)).length;
   const last = prefix => log().filter(l => l.startsWith(prefix)).at(-1);
 
-  for (let i = 0; !fs.existsSync(portFile) && i < 1200; i++) {
-    requireRunning(state);
-    await delay(100);
-  }
-  const port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
+  const port = await waitForTestPort(child, state, portFile);
   const pages = async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter(p => p.type === 'page');
   const until = async (what, test, ms = 20000) => {
     for (let t = 0; t < ms; t += 100) {
@@ -328,7 +324,8 @@ async function main() {
       try {
         const p1 = await p.open(`${base}/p1`);
         await p.until('/p1 ready phase2', async () => await p1.evaluate("document.readyState==='complete'&&!!document.getElementById('p2')"));
-        await delay(200);
+        await p1.call('Page.bringToFront');
+        await p.until('/p1 focused after restart', () => p1.evaluate("document.visibilityState==='visible' && document.hasFocus()"));
 
         let beforeCreated = p.count('tab_created');
         await p.probe(p1, 'new');
@@ -336,6 +333,14 @@ async function main() {
         const p2 = await p.open('about:blank');
         await p2.call('Page.navigate', {url: `${base}/p2`});
         await p.until('/p2 loaded phase2', async () => await p2.evaluate(`location.href===${JSON.stringify(`${base}/p2`)}&&document.readyState==='complete'`));
+        // Page.navigate bypasses the address bar, which can still own focus on a new tab.
+        await p.until('/p2 visible phase2', () => p2.evaluate("document.visibilityState==='visible'"));
+        if (!await p2.evaluate('document.hasFocus()')) {
+          for (const type of ['mousePressed', 'mouseReleased']) {
+            await p2.call('Input.dispatchMouseEvent', {type, x: 100, y: 100, button: 'left', clickCount: 1});
+          }
+        }
+        await p.until('/p2 active phase2', () => p2.evaluate("document.visibilityState==='visible' && document.hasFocus()"));
 
         await p.probe(p2, 'activate:0');
         await p.until('/p1 active before settings phase2', async () => await p1.evaluate("document.visibilityState==='visible'"));
