@@ -2,7 +2,7 @@
 // real menu model and its delegate (without showing the native menu) for zoom,
 // find, print and chrome:// pages; Chrome zoom shortcuts via CDP key events
 // that the page leaves unhandled; "Settings" opens the separate settings
-// window (its page is covered by test-settings.cjs). No desktop input.
+// window. No desktop input.
 // Usage: <exe> <new-output-dir>
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const http = require('node:http');

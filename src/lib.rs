@@ -217,6 +217,8 @@ struct Navigation {
     /// Zoom and mute indicators beside the address field (D049).
     zoom_indicator: Option<LabelButton>,
     mute_indicator: Option<LabelButton>,
+    /// Browser ids of the tabs the user muted.
+    muted: Vec<i32>,
     /// Zoom percent the indicator shows; None while it is hidden.
     zoom_shown: Option<i32>,
     zoom_observer: Option<Registration>,
@@ -770,7 +772,6 @@ fn show_security(nav: &Nav, security: connection_security::State) {
     smoke_event(&format!("connection_security={security:?}"));
 }
 
-/// Points the toolbar and the window title at the active tab (D051).
 fn can_reload_url(url: &str) -> bool {
     !url.is_empty() && url != "about:blank"
 }
@@ -847,6 +848,7 @@ fn sync_blank_canvas(nav: &Nav, browser: Option<&Browser>) {
     }
 }
 
+/// Points the toolbar and the window title at the active tab (D051).
 fn show_active_tab(nav: &Nav) {
     let Some(mut browser) = nav.borrow().browser.clone() else {
         return;
@@ -2135,7 +2137,23 @@ pub fn main_process() -> i32 {
 }
 
 fn run(args: args::Args, sandbox_info: *mut u8) -> i32 {
-    let _ = api_hash(sys::CEF_API_VERSION_LAST, 0);
+    let api = api_hash(sys::CEF_API_VERSION_LAST, 0);
+    #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+    {
+        // The versioned CEF C API is shared by the client SDK and the engine.
+        // Re-check this pin when changing cef-rs or the wrapper headers.
+        const _: () = assert!(sys::CEF_API_VERSION_LAST == 15400);
+        if api.is_null()
+            || unsafe { std::ffi::CStr::from_ptr(api) }
+                != c"726dc73763db22edb289e41af2421a232617f7f4"
+        {
+            return 1;
+        }
+    }
+    #[cfg(not(all(target_os = "windows", target_arch = "x86_64")))]
+    if api.is_null() {
+        return 1;
+    }
     let Some(command) = args.as_cmd_line() else {
         return 1;
     };
@@ -2286,6 +2304,8 @@ fn run(args: args::Args, sandbox_info: *mut u8) -> i32 {
         no_sandbox: 0,
         background_color: 0xFFFFFFFF,
         command_line_args_disabled: 1,
+        // Initial wait after a V8 memory-reduction signal, not a recurring GC.
+        javascript_flags: CefString::from("--gc-memory-reducer-start-delay-ms=5000"),
         chrome_app_icon_id: 1,
         locale: CefString::from(locale),
         root_cache_path: CefString::from(profile.as_ref()),
@@ -2644,8 +2664,8 @@ wrap_task! {
     }
 }
 
-/// The single settings page (D046): a tab of the asking window when it has
-/// tabs (D051), else its own window; asking again brings it to the front.
+/// Shell settings: the engine's own section (D052), else the single settings
+/// window (D046); asking again brings that window to the front.
 fn show_settings_window(nav: Option<&Nav>) {
     // Engines with patch 0019 hold the shell settings as a section of
     // chrome://settings (D052): a tab of this window, else its own window.
@@ -2657,10 +2677,6 @@ fn show_settings_window(nav: Option<&Nav>) {
             let mut task = OpenAside::new(settings_page::SECTION_URL.to_owned(), None, false);
             post_task(ThreadId::UI, Some(&mut task));
         }
-        return;
-    }
-    if tabs::activate_settings() {
-        smoke_event("settings_tab_activated");
         return;
     }
     if let Some(mut browser) = settings_page::browser() {
@@ -2676,9 +2692,6 @@ fn show_settings_window(nav: Option<&Nav>) {
         return;
     }
     if !settings_page::begin_open() {
-        return;
-    }
-    if nav.is_some_and(tabs::open_settings) {
         return;
     }
     let nav = UiRef::new(RefCell::new(Navigation {
@@ -3172,6 +3185,9 @@ wrap_display_handler! {
             refresh_security(&self.nav, browser.as_deref());
         }
         fn on_address_change(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, url: Option<&CefString>) {
+            if frame.as_ref().is_some_and(|f| f.is_main() != 0) {
+                page_indicators::restore_mute(&self.nav, browser.as_deref());
+            }
             if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
             if frame.is_some_and(|f| f.is_main() != 0) {
                 // Pinned CEF emits this after commit, including same-document
@@ -3189,7 +3205,7 @@ wrap_display_handler! {
                 refresh_security(&self.nav, browser.as_deref());
                 sync_blank_canvas(&self.nav, browser.as_deref());
                 nav_history::continue_pending_steps(&self.nav, browser.as_deref(), &committed);
-                page_indicators::page_changed(&self.nav);
+                page_indicators::refresh_zoom(&self.nav);
                 smoke_event("connection_security_address_committed");
             }
         }
@@ -3797,9 +3813,8 @@ wrap_request_handler! {
                 return 1;
             }
             let target = request.as_ref().map(|r| CefString::from(&r.url()).to_string()).unwrap_or_default();
-            let settings = self.nav.borrow().settings
-                || _browser.as_deref().is_some_and(|b| settings_page::is_settings_browser(b.identifier()));
-            // Only the settings window or tab shows chrominimum:// (D046); a typed
+            let settings = self.nav.borrow().settings;
+            // Only the settings window shows chrominimum:// (D046); a typed
             // address is redirected there by navigate().
             if !settings && settings_page::is_internal(&target) {
                 smoke_event("settings_navigation_blocked");
@@ -3809,10 +3824,8 @@ wrap_request_handler! {
             // from an engine page opens a normal window instead.
             if settings && is_web_url(&target) {
                 if _frame.as_ref().is_some_and(|f| f.is_main() != 0) {
-                    if !tabs::open(&self.nav, &target, false) {
-                        let mut task = OpenAside::new(target, None, false);
-                        post_task(ThreadId::UI, Some(&mut task));
-                    }
+                    let mut task = OpenAside::new(target, None, false);
+                    post_task(ThreadId::UI, Some(&mut task));
                     smoke_event("settings_web_link_moved");
                 }
                 return 1;
@@ -3911,10 +3924,6 @@ wrap_life_span_handler! {
             smoke_event("browser_closed");
             if let Some(closed) = _browser.as_deref().map(|b| b.identifier()) {
                 POPUP_BOUNDS.with_borrow_mut(|pending| pending.retain(|(id, _, _)| *id != closed));
-            }
-            if !self.nav.borrow().settings
-                && _browser.as_deref().is_some_and(|b| settings_page::is_settings_browser(b.identifier())) {
-                tabs::settings_closed();
             }
             if self.nav.borrow().tabs.len() == 1 {
                 capture_closing_session(&self.nav);
@@ -4046,11 +4055,14 @@ wrap_load_handler! {
             }
         }
         fn on_load_end(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, status: i32) {
+            if frame.as_ref().is_some_and(|f| f.is_main() != 0) {
+                page_indicators::restore_mute(&self.nav, browser.as_deref());
+            }
             if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
             if let Some(frame) = frame.as_ref() && frame.is_main() != 0 {
                 refresh_security(&self.nav, browser.as_deref());
                 sync_blank_canvas(&self.nav, browser.as_deref());
-                page_indicators::page_changed(&self.nav);
+                page_indicators::refresh_zoom(&self.nav);
                 smoke_event(&format!("main_frame_url={}", CefString::from(&frame.url())));
             }
             if frame.is_some_and(|f| f.is_main() != 0) {

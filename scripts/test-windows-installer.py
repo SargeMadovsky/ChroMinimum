@@ -134,8 +134,9 @@ def main():
             'ChroMinimum-0.0.1-alpha.11-test-setup-x64.exe',
             'ChroMinimum-0.0.1-alpha.12-test-setup-x64.exe',
             'ChroMinimum-0.0.1-alpha.13-test-setup-x64.exe',
+            'ChroMinimum-0.0.1-alpha.14-test-setup-x64.exe',
         }
-    assert a.installer.name == 'ChroMinimum-0.0.1-alpha.14-test-setup-x64.exe', 'Only the current TestInstall build is accepted'
+    assert a.installer.name == 'ChroMinimum-0.0.1-alpha.15-test-setup-x64.exe', 'Only the current TestInstall build is accepted'
     assert read_values(fr'Software\{KEY}\Capabilities') is None, 'Existing test registration must not be overwritten'
     assert read_values(fr'Software\Classes\{KEY}.HTML') is None
     assert read_values(r'Software\Classes\Applications\chrominimum-installer-test.exe') is None
@@ -205,7 +206,7 @@ def main():
                     hashlib.sha256((app / 'core/seed/libcef.dll').read_bytes()).hexdigest(),
                     hashlib.sha256((app / 'core/seed/chrominimum.dll').read_bytes()).hexdigest(),
                 )
-                assert current_runtime != previous_runtime
+                assert all(old != new for old, new in zip(previous_runtime, current_runtime, strict=True))
                 assert (app / 'upgrade-sentinel.txt').read_text() == 'preserve alpha7 test data'
             elif locale == 'en-US':
                 assert (legacy / 'chrominimum.dll').read_bytes() == b'legacy adapter sentinel'

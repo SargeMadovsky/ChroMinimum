@@ -116,12 +116,6 @@ pub fn route(method: &str, url: &str) -> Route {
     }
 }
 
-/// Receiver-side check for API calls (AGENTS.md): the settings browser, its
-/// main frame, and that frame currently showing this page.
-/// The initiator, not the frame's URL: CefFrame::GetURL may still hold the
-/// previous address while the new page's first requests arrive.
-/// chrome://settings is the engine's own privileged page (it changes every
-/// engine setting); web pages cannot claim its origin as initiator.
 /// CEF 158 candidates carry patch 0019; CEF 154 builds do not.
 pub fn engine_has_section(cef_version: &str) -> bool {
     cef_version
@@ -131,6 +125,12 @@ pub fn engine_has_section(cef_version: &str) -> bool {
         .is_some_and(|m| m >= 158)
 }
 
+/// Receiver-side check for API calls (AGENTS.md): the settings browser, its
+/// main frame, and that frame currently showing this page.
+/// The initiator, not the frame's URL: CefFrame::GetURL may still hold the
+/// previous address while the new page's first requests arrive.
+/// chrome://settings is the engine's own privileged page (it changes every
+/// engine setting); web pages cannot claim its origin as initiator.
 pub fn api_allowed(settings_browser: bool, main_frame: bool, initiator: &str) -> bool {
     main_frame && (initiator == ENGINE_SETTINGS || (settings_browser && initiator == ORIGIN))
 }
@@ -314,7 +314,7 @@ pub fn browser() -> Option<Browser> {
     })
 }
 
-pub fn is_settings_browser(id: i32) -> bool {
+fn is_settings_browser(id: i32) -> bool {
     id != 0 && BROWSER_ID.load(Ordering::Relaxed) == id
 }
 

@@ -272,6 +272,17 @@ async function main() {
       assert.match(p.last('tab_muted'), /muted=true/);
       await p.probe(one, 'ctx_menu:2');
       assert(p.last('tabs_ctx_menu').includes('5:true:Включить звук вкладки'));
+      // Chrome unmutes on navigation; the tab must stay muted in the background too.
+      await p.probe(one, 'activate:4');
+      await p.until('/ active', async () => await home.evaluate("document.visibilityState==='visible'"));
+      const oneLoads = requests['/one'];
+      await one.call('Page.reload');
+      await p.until('/one reloaded', async () => requests['/one'] > oneLoads && await one.evaluate("document.readyState==='complete'").catch(() => false));
+      await delay(500);
+      await p.probe(home, 'ctx_menu:2');
+      assert(p.last('tabs_ctx_menu').includes('5:true:Включить звук вкладки'), 'mute must survive a background navigation');
+      await p.probe(home, 'activate:2');
+      await p.until('/one active again', async () => await one.evaluate("document.visibilityState==='visible'"));
       await p.probe(one, 'ctx:2:5');
       assert.match(p.last('tab_muted'), /muted=false/);
 

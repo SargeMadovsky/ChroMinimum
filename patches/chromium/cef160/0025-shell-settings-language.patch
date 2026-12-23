@@ -1,0 +1,510 @@
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
+index bd50df6..9683950 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
+@@ -10,7 +10,8 @@
+ #status:empty,
+ #startupStatus:empty,
+ #searchStatus:empty,
+-#defaultBrowserStatus:empty {
++#defaultBrowserStatus:empty,
++#uiLocaleStatus:empty {
+   display: none;
+ }
+ 
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+index 2205e24..742946d 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+@@ -10,10 +10,16 @@ export function getHtml(this: SettingsChrominimumPageElement) {
+ <settings-section page-title="ChroMinimum">
+   <div class="cr-row first">
+     <div class="flex cr-padded-text" id="prewarmLabel">
+-      <div>Ускорять первый запуск после входа в Windows</div>
++      <div>${this.tr_(
++          'Ускорять первый запуск после входа в Windows',
++          'Speed up first launch after signing in to Windows')}</div>
+       <div class="secondary">${this.state_.prewarmAvailable ?
+-          'После входа в Windows загрузчик один раз читает файлы ядра с диска с низким приоритетом и завершается. Окно не открывается, сеть и профиль не используются.' :
+-          'Доступно в Windows, когда браузер запущен через загрузчик ChroMinimum.'}</div>
++          this.tr_(
++              'После входа в Windows загрузчик один раз читает файлы ядра с диска с низким приоритетом и завершается. Окно не открывается, сеть и профиль не используются.',
++              'After Windows sign-in, the launcher reads core files once with low priority and exits. No window, network, or profile is used.') :
++          this.tr_(
++              'Доступно в Windows, когда браузер запущен через загрузчик ChroMinimum.',
++              'Available on Windows when launched via the ChroMinimum launcher.')}</div>
+     </div>
+     <cr-toggle id="prewarm" aria-labelledby="prewarmLabel"
+         ?checked="${this.state_.prewarmOn}"
+@@ -27,7 +33,8 @@ export function getHtml(this: SettingsChrominimumPageElement) {
+       <div class="secondary">${this.state_.updatesHint}</div>
+     </div>
+     <cr-button id="updatesCheck" ?disabled="${!this.state_.updatesEnabled || this.busy_}"
+-        @click="${this.onUpdatesClick_}">Проверить обновления ядра</cr-button>
++        @click="${this.onUpdatesClick_}">${this.tr_(
++            'Проверить обновления ядра', 'Check for core updates')}</cr-button>
+   </div>
+   <div class="cr-row">
+     <div class="flex cr-padded-text">
+@@ -38,19 +45,24 @@ export function getHtml(this: SettingsChrominimumPageElement) {
+   <div class="cr-row" id="status" role="status">${this.status_}</div>
+ </settings-section>
+ 
+-<settings-section page-title="При запуске">
++<settings-section page-title="${this.tr_('При запуске', 'On startup')}">
+   <div class="cr-row first">
+     <cr-radio-group id="startupMode" class="flex"
+         .selected="${this.state_.startupMode}"
+         @selected-changed="${this.onStartupModeSelectedChanged_}">
+-      <cr-radio-button name="blank" label="Открывать пустую страницу"
++      <cr-radio-button name="blank" label="${this.tr_(
++          'Открывать пустую страницу', 'Open a blank page')}"
+           ?disabled="${this.busy_}">
+       </cr-radio-button>
+-      <cr-radio-button name="last" label="Ранее открытые вкладки"
++      <cr-radio-button name="last" label="${this.tr_(
++          'Ранее открытые вкладки', 'Continue where you left off')}"
+           ?disabled="${this.busy_}">
+-        <div class="secondary">Неактивные вкладки загружаются только при переходе на них (экономия памяти и сети).</div>
++        <div class="secondary">${this.tr_(
++            'Неактивные вкладки загружаются только при переходе на них (экономия памяти и сети).',
++            'Inactive restored tabs load only when clicked (saves memory and network).')}</div>
+       </cr-radio-button>
+-      <cr-radio-button name="urls" label="Заданные страницы"
++      <cr-radio-button name="urls" label="${this.tr_(
++          'Заданные страницы', 'Open a specific set of pages')}"
+           ?disabled="${this.busy_}">
+       </cr-radio-button>
+     </cr-radio-group>
+@@ -63,12 +75,14 @@ export function getHtml(this: SettingsChrominimumPageElement) {
+             <span class="startup-url-text" title="${url}">${url}</span>
+             <cr-button class="startup-url-remove" data-index="${index}"
+                 ?disabled="${this.busy_}"
+-                @click="${this.onRemoveUrlClick_}">Удалить</cr-button>
++                @click="${this.onRemoveUrlClick_}">${this.tr_(
++                    'Удалить', 'Remove')}</cr-button>
+           </div>
+         `)}
+       </div>
+       <div class="startup-url-add">
+-        <cr-input id="startupUrlInput" aria-label="Адрес страницы при запуске"
++        <cr-input id="startupUrlInput" aria-label="${this.tr_(
++            'Адрес страницы при запуске', 'Startup page URL')}"
+             placeholder="https://example.com"
+             .value="${this.newUrl_}"
+             ?disabled="${this.busy_}"
+@@ -76,17 +90,21 @@ export function getHtml(this: SettingsChrominimumPageElement) {
+             @keydown="${this.onNewUrlKeydown_}">
+         </cr-input>
+         <cr-button id="startupUrlAdd" ?disabled="${this.busy_}"
+-            @click="${this.onAddUrlClick_}">Добавить</cr-button>
++            @click="${this.onAddUrlClick_}">${this.tr_(
++                'Добавить', 'Add')}</cr-button>
+       </div>
+     </div>
+   ` : ''}
+   <div class="cr-row" id="startupStatus" role="status">${this.startupStatus_}</div>
+ </settings-section>
+ 
+-<settings-section id="searchSection" page-title="Поиск из адресной строки">
++<settings-section id="searchSection" page-title="${this.tr_(
++    'Поиск из адресной строки', 'Address bar search')}">
+   ${this.state_.searchPrompt ? html`
+     <div class="cr-row search-prompt-banner" id="searchPrompt">
+-      Выберите поисковую систему для поиска из адресной строки. Ваш запрос никуда не отправлялся.
++      ${this.tr_(
++          'Выберите поисковую систему для поиска из адресной строки. Ваш запрос никуда не отправлялся.',
++          'Choose a search engine for address bar queries. Your query was not sent.')}
+     </div>
+   ` : ''}
+   <div class="cr-row first">
+@@ -95,7 +113,9 @@ export function getHtml(this: SettingsChrominimumPageElement) {
+         .selected="${this.state_.searchDefault || 'none'}"
+         @selected-changed="${this.onSearchDefaultSelectedChanged_}">
+       <cr-radio-button name="none"
+-          label="Не выбрана (спрашивать при поиске)"
++          label="${this.tr_(
++              'Не выбрана (спрашивать при поиске)',
++              'Not selected (ask on search)')}"
+           ?disabled="${this.busy_}">
+       </cr-radio-button>
+       ${this.state_.searchEngines.map(engine => html`
+@@ -103,33 +123,40 @@ export function getHtml(this: SettingsChrominimumPageElement) {
+           <cr-radio-button class="flex" name="${engine.id}"
+               label="${engine.name}" ?disabled="${this.busy_}">
+             <div class="secondary">${engine.keyword ?
+-                `Алиас: ${engine.keyword} · ` : ''}${engine.url}</div>
++                `${this.tr_('Алиас', 'Alias')}: ${engine.keyword} · ` :
++                ''}${engine.url}</div>
+           </cr-radio-button>
+           ${engine.custom ? html`
+             <cr-button class="search-engine-remove" data-id="${engine.id}"
+                 ?disabled="${this.busy_}"
+-                @click="${this.onRemoveSearchEngineClick_}">Удалить</cr-button>
++                @click="${this.onRemoveSearchEngineClick_}">${this.tr_(
++                    'Удалить', 'Remove')}</cr-button>
+           ` : ''}
+         </div>
+       `)}
+     </cr-radio-group>
+   </div>
+   <div class="search-add-block">
+-    <div class="secondary search-alias-hint">Для поиска через конкретную систему введите алиас и запрос через пробел (например: g погода, y новости, ddg rust). Подсказки при вводе отключены.</div>
++    <div class="secondary search-alias-hint">${this.tr_(
++        'Для поиска через конкретную систему введите алиас и запрос через пробел (например: g погода, y новости, ddg rust). Подсказки при вводе отключены.',
++        'To search with a specific engine, type its alias and query separated by a space (for example: g weather, ddg rust). Search suggestions are off.')}</div>
+     <div class="search-add-row">
+-      <cr-input id="searchNameInput" aria-label="Название поисковой системы"
+-          placeholder="Название"
++      <cr-input id="searchNameInput" aria-label="${this.tr_(
++          'Название поисковой системы', 'Search engine name')}"
++          placeholder="${this.tr_('Название', 'Name')}"
+           .value="${this.searchName_}"
+           ?disabled="${this.busy_}"
+           @value-changed="${this.onSearchNameInputValueChanged_}">
+       </cr-input>
+-      <cr-input id="searchKeywordInput" aria-label="Алиас"
+-          placeholder="Алиас (например, ex)"
++      <cr-input id="searchKeywordInput" aria-label="${this.tr_(
++          'Алиас', 'Alias')}"
++          placeholder="${this.tr_('Алиас (например, ex)', 'Alias (e.g., ex)')}"
+           .value="${this.searchKeyword_}"
+           ?disabled="${this.busy_}"
+           @value-changed="${this.onSearchKeywordInputValueChanged_}">
+       </cr-input>
+-      <cr-input id="searchUrlInput" aria-label="Шаблон URL"
++      <cr-input id="searchUrlInput" aria-label="${this.tr_(
++          'Шаблон URL', 'URL template')}"
+           placeholder="https://example.com/search?q={query}"
+           .value="${this.searchUrl_}"
+           ?disabled="${this.busy_}"
+@@ -137,13 +164,15 @@ export function getHtml(this: SettingsChrominimumPageElement) {
+           @keydown="${this.onSearchUrlInputKeydown_}">
+       </cr-input>
+       <cr-button id="searchAddButton" ?disabled="${this.busy_}"
+-          @click="${this.onSearchAddButtonClick_}">Добавить</cr-button>
++          @click="${this.onSearchAddButtonClick_}">${this.tr_(
++              'Добавить', 'Add')}</cr-button>
+     </div>
+   </div>
+   <div class="cr-row" id="searchStatus" role="status">${this.searchStatus_}</div>
+ </settings-section>
+ 
+-<settings-section id="defaultBrowserSection" page-title="Браузер по умолчанию">
++<settings-section id="defaultBrowserSection" page-title="${this.tr_(
++    'Браузер по умолчанию', 'Default browser')}">
+   <div class="cr-row first">
+     <div class="flex cr-padded-text">
+       <div id="defaultBrowserLabel">${this.state_.defaultBrowserLabel}</div>
+@@ -151,10 +180,51 @@ export function getHtml(this: SettingsChrominimumPageElement) {
+     </div>
+     <cr-button id="defaultBrowserOpen"
+         ?disabled="${!this.state_.defaultBrowserCanOpen || this.busy_}"
+-        @click="${this.onDefaultBrowserOpenClick_}">Открыть приложения по умолчанию</cr-button>
++        @click="${this.onDefaultBrowserOpenClick_}">${this.tr_(
++            'Открыть приложения по умолчанию', 'Open Default Apps')}</cr-button>
+   </div>
+   <div class="cr-row" id="defaultBrowserStatus" role="status">${this.defaultBrowserStatus_}</div>
+ </settings-section>
++
++<settings-section id="languageSection" page-title="${this.tr_(
++    'Язык интерфейса', 'Interface language')}">
++  <div class="cr-row first">
++    <cr-radio-group id="uiLocale" class="flex"
++        .selected="${this.state_.uiLocalePref}"
++        @selected-changed="${this.onUiLocaleSelectedChanged_}">
++      <cr-radio-button name="auto"
++          label="${this.tr_(
++              'Авто (системный / установщика)',
++              'Auto (system / installer)')}"
++          ?disabled="${this.busy_}">
++      </cr-radio-button>
++      <cr-radio-button name="ru" label="Русский (ru)"
++          ?disabled="${this.busy_ || !this.isLocaleAvailable_('ru')}">
++        ${!this.isLocaleAvailable_('ru') ? html`
++          <div class="secondary">${this.tr_(
++              'Пакет ru.pak не установлен',
++              'Pack ru.pak is not installed')}</div>
++        ` : ''}
++      </cr-radio-button>
++      <cr-radio-button name="en-US" label="English (en-US)"
++          ?disabled="${this.busy_ || !this.isLocaleAvailable_('en-US')}">
++        ${!this.isLocaleAvailable_('en-US') ? html`
++          <div class="secondary">${this.tr_(
++              'Пакет en-US.pak не установлен',
++              'Pack en-US.pak is not installed')}</div>
++        ` : ''}
++      </cr-radio-button>
++    </cr-radio-group>
++  </div>
++  ${this.state_.uiLocaleRestartRequired ? html`
++    <div class="cr-row secondary" id="uiLocaleRestartHint">
++      ${this.tr_(
++          'Изменение языка вступит в силу после перезапуска ChroMinimum.',
++          'Language change will take effect after restarting ChroMinimum.')}
++    </div>
++  ` : ''}
++  <div class="cr-row" id="uiLocaleStatus" role="status">${this.uiLocaleStatus_}</div>
++</settings-section>
+ <!--_html_template_end_-->`;
+   // clang-format on
+ }
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+index 0e66d10..8a56ed6 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+@@ -43,6 +43,10 @@ interface ShellState {
+   defaultBrowserLabel: string;
+   defaultBrowserHint: string;
+   defaultBrowserCanOpen: boolean;
++  uiLocalePref: 'auto'|'en-US'|'ru';
++  uiLocaleActive: 'en-US'|'ru';
++  uiLocaleAvailable: string[];
++  uiLocaleRestartRequired: boolean;
+ }
+ 
+ async function call(path: string, body?: string): Promise<ShellState> {
+@@ -82,6 +86,7 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+       searchKeyword_: {type: String},
+       searchUrl_: {type: String},
+       defaultBrowserStatus_: {type: String},
++      uiLocaleStatus_: {type: String},
+       busy_: {type: Boolean},
+     };
+   }
+@@ -103,6 +108,10 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     defaultBrowserLabel: '…',
+     defaultBrowserHint: '',
+     defaultBrowserCanOpen: false,
++    uiLocalePref: 'auto',
++    uiLocaleActive: 'ru',
++    uiLocaleAvailable: [],
++    uiLocaleRestartRequired: false,
+   };
+   protected accessor status_: string = '';
+   protected accessor startupStatus_: string = '';
+@@ -112,6 +121,7 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+   protected accessor searchKeyword_: string = '';
+   protected accessor searchUrl_: string = '';
+   protected accessor defaultBrowserStatus_: string = '';
++  protected accessor uiLocaleStatus_: string = '';
+   protected accessor busy_: boolean = false;
+   private onState_ = () => this.refresh_();
+   private onWindowFocus_ = () => this.refresh_();
+@@ -131,6 +141,15 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     window.removeEventListener('focus', this.onWindowFocus_);
+   }
+ 
++  protected tr_(ru: string, en: string): string {
++    return this.state_.uiLocaleActive === 'en-US' ? en : ru;
++  }
++
++  protected isLocaleAvailable_(code: string): boolean {
++    return this.state_.uiLocaleAvailable.length === 0 ||
++        this.state_.uiLocaleAvailable.includes(code);
++  }
++
+   private async refresh_() {
+     try {
+       this.state_ = await call('state');
+@@ -141,7 +160,8 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+         });
+       }
+     } catch {
+-      this.status_ = 'Не удалось прочитать настройки.';
++      this.status_ =
++          this.tr_('Не удалось прочитать настройки.', 'Failed to load settings.');
+     }
+   }
+ 
+@@ -151,11 +171,16 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     try {
+       this.state_ = await call(`prewarm?on=${wanted ? 1 : 0}`);
+       this.status_ = this.state_.prewarmOn === wanted ?
+-          (wanted ? 'Ускорение первого запуска включено.' :
+-                    'Ускорение первого запуска выключено.') :
+-          'Не удалось сохранить настройку.';
++          (wanted ? this.tr_(
++                        'Ускорение первого запуска включено.',
++                        'First-launch speedup enabled.') :
++                    this.tr_(
++                        'Ускорение первого запуска выключено.',
++                        'First-launch speedup disabled.')) :
++          this.tr_('Не удалось сохранить настройку.', 'Failed to save setting.');
+     } catch {
+-      this.status_ = 'Не удалось сохранить настройку.';
++      this.status_ =
++          this.tr_('Не удалось сохранить настройку.', 'Failed to save setting.');
+       this.refresh_();
+     }
+     this.busy_ = false;
+@@ -166,7 +191,8 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     try {
+       this.state_ = await call('updates/check');
+     } catch {
+-      this.status_ = 'Не удалось начать проверку.';
++      this.status_ =
++          this.tr_('Не удалось начать проверку.', 'Failed to start check.');
+       this.refresh_();
+     }
+     this.busy_ = false;
+@@ -181,10 +207,14 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     try {
+       this.state_ = await call(`startup?mode=${encodeURIComponent(mode)}`);
+       this.startupStatus_ = this.state_.startupMode === mode ?
+-          'Режим запуска сохранён.' :
+-          'Не удалось сохранить режим запуска.';
++          this.tr_('Режим запуска сохранён.', 'Startup mode saved.') :
++          this.tr_(
++              'Не удалось сохранить режим запуска.',
++              'Failed to save startup mode.');
+     } catch {
+-      this.startupStatus_ = 'Не удалось сохранить режим запуска.';
++      this.startupStatus_ = this.tr_(
++          'Не удалось сохранить режим запуска.',
++          'Failed to save startup mode.');
+       this.refresh_();
+     }
+     this.busy_ = false;
+@@ -213,12 +243,16 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+       this.state_ = await call('startup-urls', payload);
+       if (this.state_.startupUrls.length > previousCount) {
+         this.newUrl_ = '';
+-        this.startupStatus_ = 'Страница добавлена.';
++        this.startupStatus_ = this.tr_('Страница добавлена.', 'Page added.');
+       } else {
+-        this.startupStatus_ = 'Укажите корректный адрес http(s):// или file://.';
++        this.startupStatus_ = this.tr_(
++            'Укажите корректный адрес http(s):// или file://.',
++            'Enter a valid http(s):// or file:// URL.');
+       }
+     } catch {
+-      this.startupStatus_ = 'Не удалось сохранить список страниц.';
++      this.startupStatus_ = this.tr_(
++          'Не удалось сохранить список страниц.',
++          'Failed to save startup pages.');
+       this.refresh_();
+     }
+     this.busy_ = false;
+@@ -234,9 +268,11 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     this.busy_ = true;
+     try {
+       this.state_ = await call('startup-urls', next.join('\n'));
+-      this.startupStatus_ = 'Страница удалена.';
++      this.startupStatus_ = this.tr_('Страница удалена.', 'Page removed.');
+     } catch {
+-      this.startupStatus_ = 'Не удалось сохранить список страниц.';
++      this.startupStatus_ = this.tr_(
++          'Не удалось сохранить список страниц.',
++          'Failed to save startup pages.');
+       this.refresh_();
+     }
+     this.busy_ = false;
+@@ -255,10 +291,14 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+           `search-default?id=${encodeURIComponent(selected)}`);
+       const actual = this.state_.searchDefault || 'none';
+       this.searchStatus_ = actual === selected ?
+-          'Поисковая система сохранена.' :
+-          'Не удалось сохранить поисковую систему.';
++          this.tr_('Поисковая система сохранена.', 'Search engine saved.') :
++          this.tr_(
++              'Не удалось сохранить поисковую систему.',
++              'Failed to save search engine.');
+     } catch {
+-      this.searchStatus_ = 'Не удалось сохранить поисковую систему.';
++      this.searchStatus_ = this.tr_(
++          'Не удалось сохранить поисковую систему.',
++          'Failed to save search engine.');
+       this.refresh_();
+     }
+     this.busy_ = false;
+@@ -289,8 +329,9 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     const url = this.searchUrl_.trim();
+     if (!name || !url || this.busy_) {
+       if (!this.busy_) {
+-        this.searchStatus_ =
+-            'Укажите название и шаблон URL с {query}.';
++        this.searchStatus_ = this.tr_(
++            'Укажите название и шаблон URL с {query}.',
++            'Enter a name and URL template with {query}.');
+       }
+       return;
+     }
+@@ -303,13 +344,17 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+         this.searchName_ = '';
+         this.searchKeyword_ = '';
+         this.searchUrl_ = '';
+-        this.searchStatus_ = 'Поисковая система добавлена.';
+-      } else {
+         this.searchStatus_ =
+-            'Проверьте название, уникальный алиас и шаблон URL с {query}.';
++            this.tr_('Поисковая система добавлена.', 'Search engine added.');
++      } else {
++        this.searchStatus_ = this.tr_(
++            'Проверьте название, уникальный алиас и шаблон URL с {query}.',
++            'Check the name, unique alias, and URL template with {query}.');
+       }
+     } catch {
+-      this.searchStatus_ = 'Не удалось добавить поисковую систему.';
++      this.searchStatus_ = this.tr_(
++          'Не удалось добавить поисковую систему.',
++          'Failed to add search engine.');
+       this.refresh_();
+     }
+     this.busy_ = false;
+@@ -324,9 +369,12 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     try {
+       this.state_ = await call(
+           `search-remove?id=${encodeURIComponent(id)}`);
+-      this.searchStatus_ = 'Поисковая система удалена.';
++      this.searchStatus_ =
++          this.tr_('Поисковая система удалена.', 'Search engine removed.');
+     } catch {
+-      this.searchStatus_ = 'Не удалось удалить поисковую систему.';
++      this.searchStatus_ = this.tr_(
++          'Не удалось удалить поисковую систему.',
++          'Failed to remove search engine.');
+       this.refresh_();
+     }
+     this.busy_ = false;
+@@ -339,11 +387,36 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     this.busy_ = true;
+     try {
+       this.state_ = await call('default-browser/open');
+-      this.defaultBrowserStatus_ =
+-          'Открыты «Приложения по умолчанию» Windows.';
++      this.defaultBrowserStatus_ = this.tr_(
++          'Открыты «Приложения по умолчанию» Windows.',
++          'Opened Windows Default Apps.');
++    } catch {
++      this.defaultBrowserStatus_ = this.tr_(
++          'Не удалось открыть «Приложения по умолчанию» Windows.',
++          'Failed to open Windows Default Apps.');
++      this.refresh_();
++    }
++    this.busy_ = false;
++  }
++
++  protected async onUiLocaleSelectedChanged_(e: CustomEvent<{value: string}>) {
++    const locale = e.detail.value;
++    if (!locale || locale === this.state_.uiLocalePref || this.busy_) {
++      return;
++    }
++    this.busy_ = true;
++    try {
++      this.state_ = await call(
++          `ui-locale?locale=${encodeURIComponent(locale)}`);
++      this.uiLocaleStatus_ = this.state_.uiLocalePref === locale ?
++          this.tr_('Язык интерфейса сохранён.', 'Interface language saved.') :
++          this.tr_(
++              'Не удалось сохранить язык интерфейса.',
++              'Failed to save interface language.');
+     } catch {
+-      this.defaultBrowserStatus_ =
+-          'Не удалось открыть «Приложения по умолчанию» Windows.';
++      this.uiLocaleStatus_ = this.tr_(
++          'Не удалось сохранить язык интерфейса.',
++          'Failed to save interface language.');
+       this.refresh_();
+     }
+     this.busy_ = false;

@@ -1,0 +1,404 @@
+{
+  "schema_version": 1,
+  "status": "windows_x64_alpha_15_prerelease",
+  "cef_version": "160.1.0+g2ac1e63+chromium-160.0.8195.19",
+  "cef_commit": "2ac1e63c992fa2987abb5eb247cd9a2c794cd526",
+  "chromium_commit": "5a8465c2f0d8a642643ed08b19b7070c354b5cad",
+  "args_file": "patches/chromium/cef160/args.gn",
+  "args_sha256": "fcec218237be28662953f43b64e100f89bd28ab2257f002190963f2d60083012",
+  "patches_in_order": [
+    {
+      "patch": "patches/chromium/cef160/0001-no-startup-listaccounts.patch",
+      "sha256": "19a095ef4caf77b928775239c9564bf29701f391d1e5819c72ab011a73f99298"
+    },
+    {
+      "patch": "patches/chromium/cef160/0002-deterministic-midl-name-hash.patch",
+      "sha256": "3ab2a3684779caa61f6be2f9aab790ff4535ba4befd4b8e86596ffc643d3b682"
+    },
+    {
+      "patch": "patches/chromium/cef160/0003-instance-tracer-untrace-reentrancy.patch",
+      "sha256": "95242e30d4b58880665957e7f617f84cfdb96d5c7485e73360b9d79758d984cb"
+    },
+    {
+      "patch": "patches/chromium/cef160/0004-windows-platform-aac.patch",
+      "sha256": "729ef7640124ac726c7efa42e24c8bf9bbfdec7dcfb33230176e8d2678047770"
+    },
+    {
+      "patch": "patches/chromium/cef160/0005-windows-aac-adts-input.patch",
+      "sha256": "a8c871b59e75684b1dbb93fca8cd671e594e6c9bd0109f1fae6c93f4aa55e085"
+    },
+    {
+      "patch": "patches/chromium/cef160/0006-platform-codecs-only-gn.patch",
+      "sha256": "844fa5c2646dae0c55394412deb47b76f8bdbd64d6cef243026fdfab718d6a8a"
+    },
+    {
+      "patch": "patches/chromium/cef160/0007-angle-cross-drive-depfile.patch",
+      "sha256": "f605b2d3b6976114041488af5f4a67d4a154ff2454a22e6018d7d6a31d4be54a"
+    },
+    {
+      "patch": "patches/chromium/cef160/0008-windows-aac-demux-sample-format.patch",
+      "sha256": "c2d418dfe14ea4eacaf968c2d083704da65eb0a5cf0a4a6c34047cce44e0cde1"
+    },
+    {
+      "patch": "patches/chromium/cef160/0009-ffmpeg-adts-demux-only.patch",
+      "sha256": "1ff35df0b97cc849125a6b16bda1824afe84925b3e1a861e116e009456436245"
+    },
+    {
+      "patch": "patches/chromium/cef160/0010-async-audio-file-reader-prototype.patch",
+      "sha256": "92d2fec7cf5b8cbee5e77455411aa46e173ae9252b21fa90704f9503708cccb7"
+    },
+    {
+      "patch": "patches/chromium/cef160/0011-webaudio-platform-aac-prototype.patch",
+      "sha256": "a8422403f0a0791fc368963a8c05a39be6917da06ff6995378444ae3147a9b98"
+    },
+    {
+      "patch": "patches/chromium/cef160/0012-cef-native-external-protocols.patch",
+      "sha256": "7eea6041b57828e1e35bc86d5a2225926d4983b5482e76910ea74783af9e179b"
+    },
+    {
+      "patch": "patches/chromium/cef160/0013-cef-explicit-numeric-protocol.patch",
+      "sha256": "232372c8085bd7303ce205121df596f9a46bc4896b7e9723a068ffa9c5ef4737"
+    },
+    {
+      "patch": "patches/chromium/cef160/0005-download-bubble-anchor.patch",
+      "sha256": "9399202338437fda2955905011115b37129e53eb7ca2d46fca5124f930b4915f"
+    },
+    {
+      "patch": "patches/chromium/cef160/0014-download-progress-ring.patch",
+      "sha256": "26c9221d915581c108da98f1edaeb94049c9f736879a0920b951cf26a2777281"
+    },
+    {
+      "patch": "patches/chromium/cef160/0015-download-history-current-tab.patch",
+      "sha256": "608ed2b066fa6ce21f2a38f754d5ea94a72ffab1ac793fca9b8bfafe82a4f85c"
+    },
+    {
+      "patch": "patches/chromium/cef160/0016-native-security-page.patch",
+      "sha256": "3850fc7c904d13612f3002d741c2b06ab18a22dfbfb111e9b431c8718d9a72d6"
+    },
+    {
+      "patch": "patches/chromium/cef160/0017-certificate-viewer-ui-disposition.patch",
+      "sha256": "7bb11bd97777b4071ded8b2ddd24e5e3031e48ffcdbc2ce4aa514926f82bb771"
+    },
+    {
+      "patch": "patches/chromium/cef160/0018-views-hosted-tabs.patch",
+      "sha256": "49e842e358e398cda21cba5acfbc24b773be8dcda1fb07d23e984538dd85ebd6"
+    },
+    {
+      "patch": "patches/chromium/cef160/0019-shell-settings-section.patch",
+      "sha256": "7268fed7d0dc3634313124c62d3586cff52613c3ea48f483edcfed85d685ca4f"
+    },
+    {
+      "patch": "patches/chromium/cef160/0020-views-tab-strip-wheel.patch",
+      "sha256": "3fff8ed27c294574d5473a7bea70ff99780f94bc9d821921c5923d0623a7d3ec"
+    },
+    {
+      "patch": "patches/chromium/cef160/0021-hide-inapplicable-settings.patch",
+      "sha256": "ae6f6f0ebad61e95edd1a9d6ab75c1ac2cd283ed96edbf9cdefc938d3f41a0bb"
+    },
+    {
+      "patch": "patches/chromium/cef160/0022-shell-settings-startup.patch",
+      "sha256": "5c8fe4b053d21de27a1e948bd72e48bd311ebd81cba3705cf71806a4e15fb8a0"
+    },
+    {
+      "patch": "patches/chromium/cef160/0023-shell-settings-search.patch",
+      "sha256": "b3ca508994050989d58531606eda9dff324431dd4c90bffe45f8c32a8ea4cb59"
+    },
+    {
+      "patch": "patches/chromium/cef160/0024-shell-settings-default-browser.patch",
+      "sha256": "8eba1d5dfe709a4d188cd99bb710cdba28e2776017e331b2b1892fa5116a8f7c"
+    },
+    {
+      "patch": "patches/chromium/cef160/0025-shell-settings-language.patch",
+      "sha256": "05b958c4bfdc5718b14c8596c9e541d77b47b11e4df6ace2506464ab3feff1c3"
+    },
+    {
+      "patch": "patches/chromium/cef160/0026-shell-settings-new-tab-position.patch",
+      "sha256": "572a66ffeb3fea0dac4a220dd5fe3dec27bcd43ce4264d65eaeb1870307ffc41"
+    },
+    {
+      "patch": "patches/chromium/cef160/0027-shell-settings-reset.patch",
+      "sha256": "35884fda02669c1ecbd29183d8db23c1b664b60b52bff7dd72452fa078fa6c8f"
+    },
+    {
+      "patch": "patches/chromium/cef160/0028-shell-settings-remove-core-updates.patch",
+      "sha256": "0a761a69b06befac20af573d5b6055bde136839bf71c48600ef1f0c00868a3a3"
+    },
+    {
+      "patch": "patches/chromium/cef160/0029-background-web-tab.patch",
+      "sha256": "fcf6bf7d92b61392eb4451a1621cfeb2120ec8c71edb7fca70d6816fd689b840"
+    },
+    {
+      "patch": "patches/chromium/cef160/0031-webui-lit-members.patch",
+      "sha256": "5dc9014e0b13e15aee40d5e3256a3718d0d1438fa3b1d2e19e884904f0a72e82"
+    },
+    {
+      "patch": "patches/chromium/cef160/0032-appearance-lit-preference.patch",
+      "sha256": "369342539d9e0a0bd977474b3ad775193b7b3a159907ac8c961d0b5e9fbe1bcd"
+    }
+  ],
+  "webui_branding": {
+    "script": "scripts/brand-webui-logo160.py",
+    "resources": {
+      "resources.pak": 51899,
+      "chrome_100_percent.pak": 11275,
+      "chrome_200_percent.pak": 11275
+    }
+  },
+  "shell_cargo_features": [
+    "windows-platform-codecs"
+  ],
+  "build_targets": [
+    "libcef",
+    "bootstrap",
+    "bootstrapc"
+  ],
+  "local_candidate_pins": {
+    "name": "ChroMinimum-0.0.1-alpha.15",
+    "files": {
+      "chrome_100_percent.pak": "b0756d8631cc7f2ce31b5aecfb67a0be2019e5432f68d91847256866caf0f902",
+      "chrome_200_percent.pak": "1541c3e21fecff1f64984a16d5e8875f1179f7e7f66e1281b2bd89a7ea9d2932",
+      "chrome_elf.dll": "d6220f775be89352a62b9225a08df93e8b5c711fa0e3660912c6719ff23d856b",
+      "chrominimum.dll": "4ffbc30f6503c3964e91903e4e43de492c879c1ccf9fa8801659dc7ee4d18aec",
+      "chrominimum.exe": "a9cd37508c7f8ee61715c5fae03d781bc1986f277dc215676bcaef8c55339fe6",
+      "chrominimum.exe.manifest": "02c70dfd0e5331ece5ac7550fca37e186e579ea405d8c9836e59c2428a66a154",
+      "CREDITS.html": "1420fac927156d24c6025e07e6e3b45f07080687e13ee1a4fa5306482c1d7b8a",
+      "d3dcompiler_47.dll": "f5c95e919b4ffa1ac71049cd45b9f986d2965e6888395ca2806337985334fa56",
+      "dxcompiler.dll": "189d45691f5686002f483e16953f70dfe50962894b16553aa72e5444e6ed373d",
+      "icudtl.dat": "eccdb4c815b98d90dba72c85f156ca3ced5a2625923655f50d8702217951d15c",
+      "libcef.dll": "4da7e895b2e1c8f276947252b539d0e4418d58b33986123941cd83d8c433a4fc",
+      "LICENSE.txt": "2e69c36a7eaa4fa153426eab635c607ea0356cbc7a68a70f42a49e8ab8eb8106",
+      "locales/af.pak": "51b3e474d3b3a0f040f0f2dc951a3b438d122e614729ce678251315b4559701f",
+      "locales/af_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/af_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/af_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/am.pak": "ef5998e52e9aed4800fe319a6c9c7872a670684c6d2fb7c9ab2dc212a9f9eb5a",
+      "locales/am_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/am_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/am_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ar.pak": "11961f59117754ee258c5e63ee5c07790600b3e24c358c11b8dfb1cac35e8c20",
+      "locales/ar_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ar_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ar_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/bg.pak": "b0d4f153d9c87c8c8398bf1cbbf51ca5e6cd9e63b3fa273d588d62912c560451",
+      "locales/bg_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/bg_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/bg_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/bn.pak": "644bfa3a718b27e1b80c8cb356fa71677e2f1eed0e9463128c6eb23e6a8cb3ee",
+      "locales/bn_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/bn_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/bn_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ca.pak": "f901cf7bc26cfcf8f1017e386a1f7d0eb567326c99ab8d0e3ae380edd03e4d8d",
+      "locales/ca_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ca_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ca_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/cs.pak": "a6224f9f009235d6bfc01b7282d89866df1bd703939a110eb9f0755cdf9003cc",
+      "locales/cs_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/cs_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/cs_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/da.pak": "54a421dc8370c2d45179df9fa7bbfb7ac4ead152b202ed0107885c937d1b9aa2",
+      "locales/da_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/da_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/da_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/de.pak": "7140bfa70eb831b8ca0e53ea6aac6c2742403c250a4bead7f67948054d4ac2af",
+      "locales/de_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/de_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/de_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/el.pak": "1543b3b4ad95f9722f9070612a402628a99cc2c8f6276bfaa583555b68897e3a",
+      "locales/el_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/el_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/el_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/en-GB.pak": "3d0252c7c12f153ac3dab2a24b3ec00a86f18086e021297e0bf352a6d3ae43c4",
+      "locales/en-GB_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/en-GB_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/en-GB_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/en-US.pak": "31bff29830d26046b0f0e5a2cc8dc6e45359c175ed9694a3b3a9edb90299c93f",
+      "locales/en-US_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/en-US_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/en-US_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/es-419.pak": "f5c02c09381000aba96e5518b4167f743121b577816b3516803a98a1b88378de",
+      "locales/es-419_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/es-419_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/es-419_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/es.pak": "d6d74c054535769e14de04712ff7fdac40d375bf5cee7fb45d0198b7df366254",
+      "locales/es_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/es_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/es_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/et.pak": "25462886c4065a35fbe7de1aff85e7b4c7af2d3bdbfcb67311401f91a3848398",
+      "locales/et_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/et_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/et_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/fa.pak": "4f20f2dba278b433fb62209fc9b76095fe38af5b6705352b6bf7c673b609b072",
+      "locales/fa_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/fa_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/fa_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/fi.pak": "f4e12f8e7af305f95490200d51569c46e1f7b4473690c42f4b56095fbfcc4f0d",
+      "locales/fi_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/fi_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/fi_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/fil.pak": "b897ee00fcf4516f44306e9f0f941156132c43059a9c227bca5e8f55ff330806",
+      "locales/fil_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/fil_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/fil_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/fr.pak": "99c17714dd4a6f592b567cc051f2923975c808700a700ead79a13d6fa32816b5",
+      "locales/fr_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/fr_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/fr_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/gu.pak": "6896cbc8b82ed5a80c3fbf68c76ac15cc7836c020e8854ac871c5dad8b5a1a62",
+      "locales/gu_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/gu_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/gu_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/he.pak": "99a5bdd8247eb9a22b8770c76959fc9087bd16095d9f161a3ab56d37aef3487c",
+      "locales/he_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/he_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/he_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/hi.pak": "6a6b243f52dcd16b6c4506fdcdbfd192f2c06624758202f3b3e54f702da7dc17",
+      "locales/hi_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/hi_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/hi_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/hr.pak": "a07db3b0d3b21ab68746dc63a458d4c51b212aeaccc18cd6d5e055ef83a40f8a",
+      "locales/hr_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/hr_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/hr_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/hu.pak": "f7469819d055aa96d0d6127026b613b2b08a4563e8bab118c54dbab9b4811370",
+      "locales/hu_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/hu_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/hu_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/id.pak": "89c44d544907c6fb81170ed187b783fcfc0841c677ae3aecc8005597eb81fe29",
+      "locales/id_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/id_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/id_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/it.pak": "1dd284fb75d84291c4a8c71681408f8bfcd98be5a727e01faae4d91d1c480b3a",
+      "locales/it_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/it_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/it_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ja.pak": "8ce38be7b601d0310c859c249cabf1a52ddf98ac519485fe0012ce7557f92adb",
+      "locales/ja_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ja_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ja_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/kn.pak": "03c17a58f0f486f709269e36c9671e781595c09c068bb272a760371830360e18",
+      "locales/kn_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/kn_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/kn_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ko.pak": "8f09dc65570f398cb47eb8372aee094534c68dba3480c8e72676c455d3f5558f",
+      "locales/ko_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ko_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ko_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/lt.pak": "b41376a53a389dc6b1a1379b95255e8d1abe4f024c263e332914428c5d5d8a29",
+      "locales/lt_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/lt_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/lt_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/lv.pak": "374dce84cc53760cd81eef9c45834719eaada17b7a8c56a6f2eebb49eba4b20b",
+      "locales/lv_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/lv_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/lv_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ml.pak": "b3b0249f1c7c49c786e924dcfb7b2457cbdeed84618dd310504577926e8d64fb",
+      "locales/ml_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ml_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ml_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/mr.pak": "b0944fcaee6512edb6a9dcdfbd5f0ea02ad1ce983b4260b95381c3722e59a03d",
+      "locales/mr_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/mr_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/mr_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ms.pak": "a50b01336434a85462e5b60b520f19f3f7870562affcf168a769fd1da1f6aca2",
+      "locales/ms_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ms_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ms_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/nb.pak": "8bc0f6cdcaf54ad9608c0245ea7c16eb6fe8eac1f9f6fc968fe26e1e8788d610",
+      "locales/nb_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/nb_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/nb_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/nl.pak": "621deb97b82730395b5c9941b956b61973061536e67daa09d9b26e4cf61f90ca",
+      "locales/nl_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/nl_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/nl_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/pl.pak": "a1ea951705cbc0ce4b91632243ac13440440b4e25dd8ce0c91550fab39f536e4",
+      "locales/pl_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/pl_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/pl_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/pt-BR.pak": "3d70767bf5b0e55b6fb66e57b98805c554bb1d4270006a8e0d48294df4c63aa5",
+      "locales/pt-BR_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/pt-BR_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/pt-BR_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/pt-PT.pak": "ce838c7486e5ef4293b6ef7e175bd6a0c481593be70c7085bb1f127d9d51f892",
+      "locales/pt-PT_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/pt-PT_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/pt-PT_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ro.pak": "8c6106143a77e752b138a40966a0f4f13091288ad3ceff0fe66c79725d362849",
+      "locales/ro_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ro_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ro_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ru.pak": "3a085e32a02a2df09dd866c02c8e7d9b5bb33710c77091cb2ccf8a5389e9ac7c",
+      "locales/ru_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ru_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ru_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/sk.pak": "a4cd4c1b250526574c82603b27d37b84042cb04d65567b3159b489467ac66897",
+      "locales/sk_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/sk_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/sk_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/sl.pak": "c53dd08161f34d5360c271bea22a1820209094e60403fc1b3aa533aee7b9c546",
+      "locales/sl_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/sl_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/sl_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/sr.pak": "effef4e6b2941d761767d2c49899a57364619e6674ae50b03b87c5d5af0fb953",
+      "locales/sr_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/sr_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/sr_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/sv.pak": "013fea3df80ed25688f321ffb56a8bc81979e06c08e090575566acc75bf286f1",
+      "locales/sv_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/sv_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/sv_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/sw.pak": "022b599d7a4c63b9a81f6560480371d8721287479affe6fcb58da40c204d54fb",
+      "locales/sw_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/sw_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/sw_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ta.pak": "2e9e17279db1818522cc4c17f5011f02119a89a8b33e4b3b23f951cda39a3d77",
+      "locales/ta_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ta_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ta_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/te.pak": "ae27c12ce9805293f8d0575652cf8811ddc1ddd98719f8aea026d9a9bbf0a8aa",
+      "locales/te_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/te_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/te_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/th.pak": "fd0c54d55bd80d2ca7cb5e3e35dcc19c2380a0b70a29a3756ebd59d6c8d63bd7",
+      "locales/th_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/th_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/th_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/tr.pak": "5e871aa6480de3fea93c12f42e8bec3f267847d9b4c78a6b0d472640a8372b27",
+      "locales/tr_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/tr_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/tr_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/uk.pak": "45885433518642500bec4574503ce0590a1eddc6312eab72e2d3f84c7687f330",
+      "locales/uk_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/uk_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/uk_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ur.pak": "a8b23f1f828faaf3c8e125ac1de1445b632623ddc81b5daa22019ae71f38949d",
+      "locales/ur_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ur_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/ur_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/vi.pak": "4f78c30edf7b74cd567a8c05865d829419d63e220d1557fd9c3b20c3c6ca66be",
+      "locales/vi_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/vi_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/vi_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/zh-CN.pak": "1fee3f7d28f33f08c51685bd89fa0bb7961b8507e985ec40c8dcd82e2d76fc47",
+      "locales/zh-CN_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/zh-CN_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/zh-CN_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/zh-TW.pak": "e30caf296926f7e43bdc2d2ee8ba64215cec8564a4a20086550800963714ecb2",
+      "locales/zh-TW_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/zh-TW_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "locales/zh-TW_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
+      "resources.pak": "1b3c6280556cd1d167a8a25c4e83180f2ae027f0faba4ce91ebca2ef5021c8d7",
+      "v8_context_snapshot.bin": "2aef21443cb4bc96fd0a93c6d5987fe53e85228b1ae161ea720df8ebc953d0b9",
+      "vk_swiftshader.dll": "ee29341cd31154a45930c642280cee582555e27dbaf871bace66b167eefaf4fc",
+      "vulkan-1.dll": "927fc93209a6200f53882121c748662c640aae7663a325ab1799af535cc89a3b"
+    }
+  },
+  "notes": [
+    "Windows x64, CEF upstream patches first, PGO phase 2.",
+    "Windows x64 alpha.15, CEF 160 beta."
+  ],
+  "pgo_profile": {
+    "profile": "chrome-win64-8195-1796752649-809db6fe37dd069894c201f326d35afa1df425fb-230054fe333cab1fe1461dd4180557df298fefb5.profdata",
+    "sha256": "1e79922773b7a11bbfbd34cb59c2729ad893b588f4b16c12458d3d03c8212f80"
+  }
+}

@@ -70,7 +70,7 @@ async function main() {
     const title = (page, text) => page.evaluate(`document.title=${JSON.stringify(`${text}#${++n}`)}`);
     const menuSettings = async page => {
       const before = count('menu_command');
-      // A title hook right after load can be lost (as in test-settings); retry.
+      // A title hook right after load can be lost; retry.
       for (let i = 0; ; i++) {
         await title(page, 'ChroMinimum test menu run:32');
         try { await until('menu command', async () => count('menu_command') > before, 3000); break; } catch (e) { if (i === 3) throw e; }
@@ -109,7 +109,24 @@ async function main() {
 
     // 3. Asking again reuses the tab.
     await section.evaluate(`document.title='ChroMinimum test tabs activate:0#${++n}'`);
-    await until('fixture visible', async () => await main.evaluate('document.visibilityState') === 'visible');
+    let lastFixtureState;
+    await until('fixture visible', async () => {
+      try {
+        lastFixtureState = await main.evaluate('document.visibilityState');
+        return lastFixtureState === 'visible';
+      } catch (e) {
+        lastFixtureState = String(e);
+        return false;
+      }
+    }).catch(async error => {
+      const detail = async socket => ({
+        view: await socket.evaluate('({url:location.href,visibility:document.visibilityState,focus:document.hasFocus()})').catch(String),
+        window: await socket.call('Browser.getWindowForTarget').catch(String),
+      });
+      record('activation_timeout', {lastFixtureState, main: await detail(main),
+        settings: await detail(section), activations: count('tab_activated')});
+      throw error;
+    });
     await menuSettings(main);
     await until('section shown again', async () => (await view()).visible === 'visible');
     record('reused', {sections: (await pages()).filter(p => p.url.startsWith('chrome://settings')).length});

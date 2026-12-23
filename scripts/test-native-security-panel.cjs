@@ -12,6 +12,18 @@ const {observeChild, requireRunning, waitForExit} = require('./diagnose-media.cj
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
 
+// Chromium 160 net/base/port_util.cc. Windows may allocate these as ephemeral ports.
+const restricted = new Set([1719, 1720, 1723, 2049, 3659, 4045, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080]);
+
+async function listenFixture(server) {
+  for (let attempt = 0; attempt < 10; ++attempt) {
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    if (!restricted.has(server.address().port)) return;
+    await new Promise(resolve => server.close(resolve));
+  }
+  throw Error('No unrestricted loopback port available');
+}
+
 async function main() {
 
   const [exe, output] = process.argv.slice(2).map(p => path.resolve(p));
@@ -30,7 +42,7 @@ async function main() {
 
   });
 
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await listenFixture(server);
 
   const base = `http://127.0.0.1:${server.address().port}`;
 
@@ -46,7 +58,7 @@ async function main() {
 
   const tlsServer=https.createServer({key:fs.readFileSync(key),cert:fs.readFileSync(cert)},(_req,res)=>{invalidTlsRequests++;res.end('TLS bypass');});
 
-  await new Promise(r=>tlsServer.listen(0,'127.0.0.1',r));
+  await listenFixture(tlsServer);
 
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('CHROMINIMUM_')));
 

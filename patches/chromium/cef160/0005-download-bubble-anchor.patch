@@ -1,0 +1,167 @@
+diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
+index 3dacee3a721f..8a0a40ebdc73 100644
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -732,6 +732,12 @@ if (!is_android) {
+       "//ui/base",
+       "//ui/events",
+     ]
++    if (is_win) {
++      deps += [
++        "//chrome/browser/ui/views/download",
++        "//ui/views",
++      ]
++    }
+     if (is_chromeos) {
+       deps += [
+         "//chrome/browser/ash/boca/on_task",
+diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
+index d9c2776a5796..353378bceb5b 100644
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -87,6 +87,12 @@
+ #include "ui/base/ui_base_features.h"
+ #include "ui/events/keycodes/keyboard_codes.h"
+ 
++#if BUILDFLAG(IS_WIN)
++#include "chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.h"
++#include "ui/views/view.h"
++#include "ui/views/widget/widget.h"
++#endif
++
+ #if BUILDFLAG(IS_CHROMEOS)
+ #include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
+ #include "chrome/browser/glic/selection/selection_toolbar_controller.h"
+@@ -548,6 +554,27 @@ bool BrowserCommandController::ExecuteCommandWithDispositionAndContext(
+   }
+ #endif
+ 
++#if BUILDFLAG(IS_WIN)
++  // CM's native toolbar opts into the download bubble. Keep Chromium's
++  // enabled-state and active-tab checks above, and its Action fallback below.
++  if (id == IDC_SHOW_DOWNLOADS) {
++    auto* view = BrowserView::GetBrowserViewForBrowser(browser_);
++    auto* widget = view ? view->GetWidget() : nullptr;
++    auto* root = widget ? widget->GetRootView() : nullptr;
++    auto* anchor = root ? root->GetViewByID(0x434d4401) : nullptr;
++    if (anchor && anchor->IsDrawn()) {
++      if (auto* downloads = DownloadToolbarUIController::From(browser_)) {
++        if (downloads->IsShowingDetails()) {
++          downloads->HideDetails();
++        } else {
++          downloads->InvokeUI();
++        }
++        return true;
++      }
++    }
++  }
++#endif
++
+   return command_updater_->ExecuteCommandWithDisposition(
+       id, disposition, std::move(context), time_stamp);
+ }
+diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc b/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
+index cbc88d3fcf12..f0cd210c493b 100644
+--- a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
++++ b/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
+@@ -11,9 +11,11 @@ DEFINE_USER_DATA(DownloadToolbarUIController);
+ #include <optional>
+ #include <string>
+ 
++#include "base/command_line.h"
+ #include "base/functional/bind.h"
+ #include "base/i18n/rtl.h"
+ #include "base/location.h"
++#include "base/logging.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/time/time.h"
+@@ -66,6 +68,7 @@ DEFINE_USER_DATA(DownloadToolbarUIController);
+ #include "ui/views/controls/button/button.h"
+ #include "ui/views/controls/image_view.h"
+ #include "ui/views/event_monitor.h"
++#include "ui/views/view.h"
+ #include "ui/views/widget/widget.h"
+ 
+ #if BUILDFLAG(IS_MAC)
+@@ -90,6 +93,21 @@ DownloadButton* GetDownloadsButton(BrowserView* browser_view) {
+   return container ? container->GetDownloadButton() : nullptr;
+ }
+ 
++// Shared opt-in ID with the ChroMinimum CEF Views download button.
++constexpr int kChroMinimumDownloadAnchorViewId = 0x434d4401;
++
++views::View* GetChroMinimumDownloadAnchor(BrowserView* browser_view) {
++  auto* widget = browser_view ? browser_view->GetWidget() : nullptr;
++  auto* root = widget ? widget->GetRootView() : nullptr;
++  return root ? root->GetViewByID(kChroMinimumDownloadAnchorViewId) : nullptr;
++}
++
++bool IsChroMinimumDownloadProbe() {
++  const auto* command = base::CommandLine::ForCurrentProcess();
++  return command->HasSwitch("smoke-test") &&
++         command->HasSwitch("test-chrome-downloads");
++}
++
+ gfx::Insets GetPrimaryViewMargin() {
+   return gfx::Insets::VH(ChromeLayoutProvider::Get()->GetDistanceMetric(
+                              views::DISTANCE_RELATED_CONTROL_VERTICAL),
+@@ -196,7 +214,12 @@ void DownloadToolbarUIController::UpdateDownloadIcon(
+   // Whether to update the icon after processing any changes.
+   bool update_icon = false;
+ 
+-  if (updates.show_animation && show_download_started_animation_) {
++  if (updates.show_animation && GetChroMinimumDownloadAnchor(browser_view_) &&
++      IsChroMinimumDownloadProbe()) {
++    LOG(INFO) << "CM_DOWNLOAD_FLIGHT_SUPPRESSED";
++  }
++  if (updates.show_animation && show_download_started_animation_ &&
++      !GetChroMinimumDownloadAnchor(browser_view_)) {
+     has_pending_download_started_animation_ = true;
+     if (auto* container = GetPinnedToolbarActions(browser_view_)) {
+       container->PostOrQueueActionAfterAnimation(base::BindOnce(
+@@ -524,6 +547,9 @@ void DownloadToolbarUIController::ShowPendingDownloadStartedAnimation() {
+   }
+   CHECK(show_download_started_animation_);
+   has_pending_download_started_animation_ = false;
++  if (GetChroMinimumDownloadAnchor(browser_view_)) {
++    return;
++  }
+   if (!gfx::Animation::ShouldRenderRichAnimation()) {
+     return;
+   }
+@@ -630,6 +656,15 @@ void DownloadToolbarUIController::ShowBubble(
+     return;
+   }
+ 
++  if (auto* anchor = GetChroMinimumDownloadAnchor(browser_view_)) {
++    if (!anchor->IsDrawn()) {
++      return;
++    }
++    pending_bubble_ = true;
++    OnBubbleAnchorAssembled(base::ok(views::BubbleAnchor(anchor)));
++    return;
++  }
++
+   auto* container = GetPinnedToolbarActions(browser_view_);
+   if (!container) {
+     return;
+@@ -740,6 +775,18 @@ void DownloadToolbarUIController::OnBubbleAnchorAssembled(
+   } else {
+     bubble_widget->Show();
+   }
++  if (auto* custom = GetChroMinimumDownloadAnchor(browser_view_);
++      custom && IsChroMinimumDownloadProbe()) {
++    const auto a = custom->GetBoundsInScreen();
++    const auto b = bubble_widget->GetWindowBoundsInScreen();
++    LOG(INFO) << "CM_DOWNLOAD_BUBBLE mode="
++              << (primary_view_mode_ == DownloadBubbleMode::kComplete
++                      ? "complete" : "partial")
++              << " anchor=" << a.x() << "," << a.y() << ","
++              << a.width() << "," << a.height()
++              << " bubble=" << b.x() << "," << b.y() << ","
++              << b.width() << "," << b.height();
++  }
+   bubble_closer_ = std::make_unique<BubbleCloser>(anchor.value(), bubble_widget,
+                                                   weak_factory_.GetWeakPtr());
+ 

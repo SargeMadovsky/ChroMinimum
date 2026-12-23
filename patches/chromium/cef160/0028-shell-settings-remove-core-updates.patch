@@ -1,0 +1,63 @@
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+index 247e18a..122b84b 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+@@ -27,15 +27,6 @@ export function getHtml(this: SettingsChrominimumPageElement) {
+         @change="${this.onPrewarmChange_}">
+     </cr-toggle>
+   </div>
+-  <div class="cr-row">
+-    <div class="flex cr-padded-text">
+-      <div id="updatesLabel">${this.state_.updatesLabel}</div>
+-      <div class="secondary">${this.state_.updatesHint}</div>
+-    </div>
+-    <cr-button id="updatesCheck" ?disabled="${!this.state_.updatesEnabled || this.busy_}"
+-        @click="${this.onUpdatesClick_}">${this.tr_(
+-            'Проверить обновления ядра', 'Check for core updates')}</cr-button>
+-  </div>
+   <div class="cr-row">
+     <div class="flex cr-padded-text">
+       <div>ChroMinimum <span id="version">${this.state_.version}</span></div>
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+index 5f43458..3328153 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+@@ -31,9 +31,6 @@ interface SearchEngine {
+ interface ShellState {
+   prewarmAvailable: boolean;
+   prewarmOn: boolean;
+-  updatesLabel: string;
+-  updatesHint: string;
+-  updatesEnabled: boolean;
+   version: string;
+   engine: string;
+   startupMode: 'blank'|'last'|'urls';
+@@ -99,9 +96,6 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+   protected accessor state_: ShellState = {
+     prewarmAvailable: false,
+     prewarmOn: false,
+-    updatesLabel: '…',
+-    updatesHint: '',
+-    updatesEnabled: false,
+     version: '',
+     engine: '',
+     startupMode: 'blank',
+@@ -194,18 +188,6 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     this.busy_ = false;
+   }
+ 
+-  protected async onUpdatesClick_() {
+-    this.busy_ = true;
+-    try {
+-      this.state_ = await call('updates/check');
+-    } catch {
+-      this.status_ =
+-          this.tr_('Не удалось начать проверку.', 'Failed to start check.');
+-      this.refresh_();
+-    }
+-    this.busy_ = false;
+-  }
+-
+   protected async onStartupModeSelectedChanged_(e: CustomEvent<{value: string}>) {
+     const mode = e.detail.value;
+     if (!mode || mode === this.state_.startupMode || this.busy_) {

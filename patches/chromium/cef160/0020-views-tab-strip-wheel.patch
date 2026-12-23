@@ -1,0 +1,123 @@
+diff --git a/cef/libcef/browser/views/window_impl.cc b/cef/libcef/browser/views/window_impl.cc
+index c2717d8..e08bfdf 100644
+--- a/cef/libcef/browser/views/window_impl.cc
++++ b/cef/libcef/browser/views/window_impl.cc
+@@ -23,6 +23,7 @@
+ #include "ui/base/test/ui_controls.h"
+ #include "ui/compositor/compositor.h"
+ #include "ui/events/blink/web_input_event.h"
++#include "ui/events/event.h"
+ #include "ui/gfx/geometry/rect.h"
+ #include "ui/views/controls/button/menu_button.h"
+ #include "ui/views/controls/menu/menu_runner.h"
+@@ -127,6 +128,52 @@ class CefUnhandledKeyEventHandler : public ui::EventHandler {
+   raw_ptr<aura::Window> window_;
+ };
+ 
++// ChroMinimum (0020): a mouse wheel over the shell tab strip (view id 2002)
++// goes to the window delegate as a private key event. A pre-target handler:
++// the wheel does not reach post-target handlers.
++class CefTabStripWheelHandler : public ui::EventHandler {
++ public:
++  CefTabStripWheelHandler(CefWindowImpl* window_impl, views::Widget* widget)
++      : window_impl_(window_impl),
++        widget_(widget),
++        window_(widget->GetNativeWindow()) {
++    window_->AddPreTargetHandler(this);
++  }
++
++  CefTabStripWheelHandler(const CefTabStripWheelHandler&) = delete;
++  CefTabStripWheelHandler& operator=(const CefTabStripWheelHandler&) = delete;
++
++  ~CefTabStripWheelHandler() override { window_->RemovePreTargetHandler(this); }
++
++  void OnMouseEvent(ui::MouseEvent* event) override {
++    if (event->type() != ui::EventType::kMousewheel) {
++      return;
++    }
++    if (event->target() != window_) {
++      return;
++    }
++    views::View* root = widget_->GetRootView();
++    views::View* view =
++        root ? root->GetEventHandlerForPoint(event->location()) : nullptr;
++    while (view && view->GetID() != 2002) {
++      view = view->parent();
++    }
++    if (!view) {
++      return;
++    }
++    const auto* wheel = event->AsMouseWheelEvent();
++    const int delta = wheel->y_offset() ? wheel->y_offset() : wheel->x_offset();
++    if (delta && window_impl_->OnTabStripWheel(delta)) {
++      event->StopPropagation();
++    }
++  }
++
++ private:
++  raw_ptr<CefWindowImpl> window_impl_;
++  raw_ptr<views::Widget> widget_;
++  raw_ptr<aura::Window> window_;
++};
++
+ #endif  // defined(USE_AURA)
+ 
+ }  // namespace
+@@ -500,6 +547,7 @@ bool CefWindowImpl::CanWidgetClose() {
+ 
+ void CefWindowImpl::OnWindowClosing() {
+ #if defined(USE_AURA)
++  tab_strip_wheel_handler_.reset();
+   unhandled_key_event_handler_.reset();
+ #endif
+ 
+@@ -557,6 +605,19 @@ bool CefWindowImpl::OnKeyboardEvent(const blink::WebKeyboardEvent& event) {
+   return false;
+ }
+ 
++bool CefWindowImpl::OnTabStripWheel(int delta) {
++  if (!delegate()) {
++    return false;
++  }
++  // Private key code 0x434d (not a Windows VK); the wheel delta rides in
++  // native_key_code.
++  CefKeyEvent cef_event;
++  cef_event.type = KEYEVENT_RAWKEYDOWN;
++  cef_event.windows_key_code = 0x434d;
++  cef_event.native_key_code = delta;
++  return delegate()->OnKeyEvent(this, cef_event);
++}
++
+ void CefWindowImpl::ShowMenu(views::MenuButton* menu_button,
+                              CefRefPtr<CefMenuModel> menu_model,
+                              const CefPoint& screen_point,
+@@ -938,6 +999,8 @@ void CefWindowImpl::CreateWidget(gfx::AcceleratedWidget parent_widget) {
+ #if defined(USE_AURA)
+   unhandled_key_event_handler_ =
+       std::make_unique<CefUnhandledKeyEventHandler>(this, widget_);
++  tab_strip_wheel_handler_ =
++      std::make_unique<CefTabStripWheelHandler>(this, widget_);
+ #endif
+ 
+   // The Widget and root View are owned by the native window. Therefore don't
+diff --git a/cef/libcef/browser/views/window_impl.h b/cef/libcef/browser/views/window_impl.h
+index e017c69..6a1faa4 100644
+--- a/cef/libcef/browser/views/window_impl.h
++++ b/cef/libcef/browser/views/window_impl.h
+@@ -139,6 +139,8 @@ class CefWindowImpl
+   // Called for key events that have not been handled by other controls in the
+   // window. Returns true if the event was handled.
+   bool OnKeyboardEvent(const blink::WebKeyboardEvent& event);
++  // ChroMinimum (0020): wheel over the shell tab strip.
++  bool OnTabStripWheel(int delta);
+ 
+   void ShowMenu(views::MenuButton* menu_button,
+                 CefRefPtr<CefMenuModel> menu_model,
+@@ -190,6 +192,7 @@ class CefWindowImpl
+ #if defined(USE_AURA)
+   // Native widget's handler to receive events after the event target.
+   std::unique_ptr<ui::EventHandler> unhandled_key_event_handler_;
++  std::unique_ptr<ui::EventHandler> tab_strip_wheel_handler_;
+ #endif
+ 
+   // True if this window was shown using ShowAsBrowserModalDialog().

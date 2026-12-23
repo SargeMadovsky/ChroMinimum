@@ -1,0 +1,61 @@
+diff --git a/chrome/browser/resources/settings/a11y_page/a11y_page.ts b/chrome/browser/resources/settings/a11y_page/a11y_page.ts
+--- a/chrome/browser/resources/settings/a11y_page/a11y_page.ts
++++ b/chrome/browser/resources/settings/a11y_page/a11y_page.ts
+@@ -161,13 +161,15 @@
+   ];
+   // </if>
+ 
+-  protected accessor hasScreenReader_: boolean = false;
++  private accessor hasScreenReader_: boolean = false;
+ 
+   override connectedCallback() {
+     super.connectedCallback();
+ 
+     const updateScreenReaderState = (hasScreenReader: boolean) => {
+-      this.hasScreenReader_ = hasScreenReader;
++      if (this.hasScreenReader_ !== hasScreenReader) {
++        this.hasScreenReader_ = hasScreenReader;
++      }
+     };
+     this.browserProxy_.getScreenReaderState().then(updateScreenReaderState);
+     this.addWebUiListener(
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+@@ -61,9 +61,9 @@
+   ${this.state_.startupMode === 'urls' ? html`
+     <div class="startup-urls-block">
+       <div id="startupUrlsList">
+-        ${this.state_.startupUrls.map((url, index) => html`
++        ${this.state_.startupUrls.map((item, index) => html`
+           <div class="startup-url-row">
+-            <span class="startup-url-text" title="${url}">${url}</span>
++            <span class="startup-url-text" title="${item}">${item}</span>
+             <cr-button class="startup-url-remove" data-index="${index}"
+                 ?disabled="${this.busy_}"
+                 @click="${this.onRemoveUrlClick_}">${this.tr_(
+@@ -109,16 +109,16 @@
+               'Not selected (ask on search)')}"
+           ?disabled="${this.busy_}">
+       </cr-radio-button>
+-      ${this.state_.searchEngines.map(engine => html`
++      ${this.state_.searchEngines.map(item => html`
+         <div class="search-engine-row">
+-          <cr-radio-button class="flex" name="${engine.id}"
+-              label="${engine.name}" ?disabled="${this.busy_}">
+-            <div class="secondary">${engine.keyword ?
+-                `${this.tr_('Алиас', 'Alias')}: ${engine.keyword} · ` :
+-                ''}${engine.url}</div>
++          <cr-radio-button class="flex" name="${item.id}"
++              label="${item.name}" ?disabled="${this.busy_}">
++            <div class="secondary">${item.keyword ?
++                `${this.tr_('Алиас', 'Alias')}: ${item.keyword} · ` :
++                ''}${item.url}</div>
+           </cr-radio-button>
+-          ${engine.custom ? html`
+-            <cr-button class="search-engine-remove" data-id="${engine.id}"
++          ${item.custom ? html`
++            <cr-button class="search-engine-remove" data-id="${item.id}"
+                 ?disabled="${this.busy_}"
+                 @click="${this.onRemoveSearchEngineClick_}">${this.tr_(
+                     'Удалить', 'Remove')}</cr-button>

@@ -69,8 +69,6 @@ impl Tab {
 pub struct Pending {
     pub url: String,
     pub background: bool,
-    /// The settings page (D046) becomes this tab.
-    pub settings: bool,
     /// Replaces a lazy deferred tab in-place once created.
     pub replace_id: Option<i32>,
     /// Inserts the new tab immediately after this tab id (clamped outside pinned).
@@ -83,13 +81,14 @@ pub struct TabSlot {
     pub pinned: bool,
     pub tab_view: View,
     pub close_view: Option<View>,
-    regular: Option<RegularTab>,
+    model_index: usize,
+    parts: Option<TabParts>,
 }
 
 #[derive(Clone)]
-struct RegularTab {
+struct TabParts {
     title: LabelButton,
-    row: View,
+    row: Option<View>,
     top: View,
     bottom: View,
     label_width: i32,
@@ -103,8 +102,6 @@ pub struct TabHit {
 }
 
 thread_local! {
-    /// The window holding the settings tab, while there is one.
-    static SETTINGS_WINDOW: std::cell::RefCell<Option<Nav>> = const { std::cell::RefCell::new(None) };
     /// Open tabbed windows in creation order so external links reuse the newest one.
     static TABBED_WINDOWS: std::cell::RefCell<Vec<Nav>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -325,15 +322,7 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                     .is_some_and(|last| last.id != state.tabs[n - 2].id)
                 && !state.tabs.iter().any(|t| t.pinned)
         };
-    if pending.as_ref().is_some_and(|p| p.settings) {
-        // Privileges follow this browser's id (settings_page::api_allowed).
-        crate::settings_page::opened(browser);
-        SETTINGS_WINDOW.with_borrow_mut(|w| *w = Some(nav.clone()));
-        if let Some(frame) = browser.main_frame() {
-            frame.load_url(Some(&CefString::from(crate::settings_page::URL)));
-        }
-        smoke_event("settings_tab_opened");
-    } else if let Some(url) = pending.map(|p| p.url).filter(|u| u != "about:blank")
+    if let Some(url) = pending.map(|p| p.url).filter(|u| u != "about:blank")
         && let Some(frame) = browser.main_frame()
     {
         frame.load_url(Some(&CefString::from(url.as_str())));
@@ -367,6 +356,7 @@ pub fn closed(nav: &Nav, browser: &Browser) -> bool {
             return !state.tabs.is_empty();
         };
         state.tabs.remove(index);
+        state.muted.retain(|id| *id != target);
         if state.tabs.is_empty() {
             return false;
         }
@@ -439,7 +429,6 @@ fn materialize_deferred(nav: &Nav, id: i32, url: String) {
         Pending {
             url,
             background: false,
-            settings: false,
             replace_id: Some(id),
             insert_after_id: None,
         },
@@ -484,7 +473,10 @@ pub fn set_title(nav: &Nav, browser: &Browser, title: &str) {
             let Some(slot) = state.tab_slots.iter().find(|s| s.id == target) else {
                 return;
             };
-            slot.regular.as_ref().map(|r| r.title.clone())
+            slot.parts
+                .as_ref()
+                .filter(|_| !slot.pinned)
+                .map(|r| r.title.clone())
         };
         if let Some(button) = title_button {
             let full = CefString::from(if title.is_empty() {
@@ -690,7 +682,6 @@ pub fn open(nav: &Nav, url: &str, background: bool) -> bool {
         Pending {
             url: url.to_owned(),
             background,
-            settings: false,
             replace_id: None,
             insert_after_id,
         },
@@ -704,56 +695,10 @@ pub fn open_after(nav: &Nav, after_id: i32, url: &str, background: bool) -> bool
         Pending {
             url: url.to_owned(),
             background,
-            settings: false,
             replace_id: None,
             insert_after_id: Some(after_id),
         },
     )
-}
-
-/// Opens the settings page as a foreground tab. The caller holds
-/// settings_page::begin_open; it is released here on false.
-pub fn open_settings(nav: &Nav) -> bool {
-    let insert_after_id = default_insert_after_id(nav);
-    let opened = request(
-        nav,
-        Pending {
-            url: "about:blank".to_owned(),
-            background: false,
-            settings: true,
-            replace_id: None,
-            insert_after_id,
-        },
-    );
-    if !opened {
-        crate::settings_page::open_failed();
-    }
-    opened
-}
-
-/// Brings an open settings tab to the front (its window, then the tab).
-pub fn activate_settings() -> bool {
-    let (Some(nav), Some(browser)) = (
-        SETTINGS_WINDOW.with_borrow(Clone::clone),
-        crate::settings_page::browser(),
-    ) else {
-        return false;
-    };
-    let strip = nav.borrow().tab_strip.clone();
-    if let Some(window) = strip.and_then(|p| View::from(&p).window()) {
-        if window.is_minimized() != 0 {
-            window.restore();
-        }
-        window.activate();
-    }
-    activate(&nav, &browser);
-    true
-}
-
-pub fn settings_closed() {
-    crate::settings_page::closed();
-    SETTINGS_WINDOW.with_borrow_mut(|w| *w = None);
-    smoke_event("settings_tab_closed");
 }
 
 /// Shows an engine page (downloads) as a tab: this window's existing one,
@@ -786,7 +731,6 @@ pub fn show_page(nav: &Nav, url: &str) -> bool {
 #[cfg(target_os = "windows")]
 fn background_target(pending: &Pending) -> Option<std::ffi::CString> {
     if !pending.background
-        || pending.settings
         || pending.replace_id.is_some()
         || !(pending.url.starts_with("http://") || pending.url.starts_with("https://"))
     {
@@ -1136,11 +1080,12 @@ pub(crate) fn compute_drop_slot(
 }
 
 pub fn scroll_step(nav: &Nav, delta: i32) {
-    let count = nav.borrow().tabs.len();
     {
         let mut state = nav.borrow_mut();
-        let next = state.tab_scroll as i32 + delta;
-        state.tab_scroll = next.clamp(0, count.saturating_sub(1) as i32) as usize;
+        state.tab_scroll = state
+            .tab_scroll
+            .saturating_add_signed(delta as isize)
+            .min(state.tabs.len().saturating_sub(1));
     }
     rebuild(nav);
 }
@@ -1265,12 +1210,11 @@ fn palette_for_window(window: Option<&Window>) -> theme::Palette {
 }
 
 fn destroy_drag_overlay(nav: &Nav) {
-    let (overlay, size) = {
+    let overlay = {
         let mut state = nav.borrow_mut();
         state.drag_overlay_size = (0, 0);
-        (state.drag_overlay.take(), (0, 0))
+        state.drag_overlay.take()
     };
-    let _ = size;
     if let Some(overlay) = overlay
         && overlay.is_valid() != 0
     {
@@ -1710,7 +1654,7 @@ fn build_context_menu(nav: &Nav, tab_id: i32) -> Option<MenuModel> {
             .is_some_and(|h| h.is_audio_muted() != 0);
         let is_blank = url.is_empty() || url == "about:blank";
         let can_reload = !is_live || !is_blank;
-        let can_duplicate = !is_blank && url != crate::settings_page::URL;
+        let can_duplicate = !is_blank;
         let has_others = state.tabs.iter().any(|t| t.id != tab_id && !t.pinned);
         let has_right = state.tabs.iter().skip(idx + 1).any(|t| !t.pinned);
         (
@@ -1827,7 +1771,7 @@ pub fn execute_context_command(nav: &Nav, tab_id: i32, command_id: i32) {
                     .map(Tab::url)
                     .unwrap_or_default()
             };
-            if !url.is_empty() && url != "about:blank" && url != crate::settings_page::URL {
+            if !url.is_empty() && url != "about:blank" {
                 open_after(nav, tab_id, &url, false);
             }
         }
@@ -1846,6 +1790,7 @@ pub fn execute_context_command(nav: &Nav, tab_id: i32, command_id: i32) {
                 let next_muted = host.is_audio_muted() == 0;
                 host.set_audio_muted(next_muted.into());
                 let muted = host.is_audio_muted() != 0;
+                crate::page_indicators::remember_mute(nav, tab_id, muted);
                 if is_active_tab {
                     crate::page_indicators::sync_mute(nav);
                 }
@@ -1994,6 +1939,15 @@ pub(crate) struct StripFit {
     pub arrows: bool,
 }
 
+impl StripFit {
+    // Model indices remain valid for hit testing even when both groups overflow.
+    fn visible_indices(&self, pinned_count: usize) -> impl Iterator<Item = usize> {
+        let normal_start = pinned_count + self.normal_first;
+        (self.pinned_first..self.pinned_first + self.pinned_shown)
+            .chain(normal_start..normal_start + self.normal_shown)
+    }
+}
+
 /// Which tabs fit in `available` DIP and how wide their titles are.
 /// Returns (first shown, how many, title width, arrows needed). Tabs shrink
 /// down to MIN_LABEL; beyond that a window of tabs scrolls, kept around the
@@ -2011,7 +1965,7 @@ pub(crate) fn fit(
     let unit = MIN_LABEL + CLOSE_W + GAP_W;
     let per =
         |space: i32, n: usize| (space / n as i32 - CLOSE_W - GAP_W).clamp(MIN_LABEL, MAX_LABEL);
-    if count as i32 * unit <= available {
+    if count <= (available.max(0) / unit) as usize {
         return (0, count, per(available, count), false);
     }
     let space = available - 2 * ARROW_W;
@@ -2071,7 +2025,7 @@ pub(crate) fn fit_strip(
     }
     let pinned_unit = PINNED_W + GAP_W;
     if normal_count == 0 {
-        if (pinned_count as i32) * pinned_unit <= available {
+        if pinned_count <= (available.max(0) / pinned_unit) as usize {
             return StripFit {
                 pinned_first: 0,
                 pinned_shown: pinned_count,
@@ -2095,11 +2049,14 @@ pub(crate) fn fit_strip(
     }
 
     let normal_unit = MIN_LABEL + CLOSE_W + GAP_W;
-    let total_needed =
-        (pinned_count as i32) * pinned_unit + PINNED_SEP_W + (normal_count as i32) * normal_unit;
-    if total_needed <= available {
-        let rem = available - (pinned_count as i32) * pinned_unit - PINNED_SEP_W;
-        let label_width = (rem / normal_count as i32 - CLOSE_W - GAP_W).clamp(MIN_LABEL, MAX_LABEL);
+    // Only widths on screen are bounded by i32. A session's total width need
+    // not fit in a CEF coordinate, even when each group fits in a usize.
+    let rem = (available.max(0) as usize)
+        .saturating_sub(PINNED_SEP_W as usize)
+        .saturating_sub(pinned_count.saturating_mul(pinned_unit as usize));
+    if normal_count <= rem / normal_unit as usize {
+        let label_width =
+            ((rem / normal_count) as i32 - CLOSE_W - GAP_W).clamp(MIN_LABEL, MAX_LABEL);
         return StripFit {
             pinned_first: 0,
             pinned_shown: pinned_count,
@@ -2404,51 +2361,76 @@ fn label(title: &str) -> String {
     text
 }
 
-// Only update two intact regular slots. Reordering, dragging, closing,
-// pinned tabs and scrolling into view go through the full layout.
+// Verify both slots before changing any views. Pinned and regular groups
+// have independent visible ranges, so the combined scroll is not an index.
 fn switch_visible(nav: &Nav, old: i32, new: i32) -> Option<()> {
     let (panel, items) = {
         let s = nav.borrow();
         if old == new
             || s.fullscreen
             || s.dragging_tab_id.is_some()
-            || s.tabs.iter().any(|t| t.pinned)
+            || s.browser.as_ref()?.identifier() != new
         {
             return None;
         }
         let get = |id| {
-            let index = s.tab_slots.iter().position(|x| x.id == id)?;
-            let slot = &s.tab_slots[index];
-            if s.tabs.get(s.tab_scroll + index)?.id != id {
+            let slot = s.tab_slots.iter().find(|x| x.id == id)?;
+            let model = s.tabs.get(slot.model_index)?;
+            if model.id != id || model.pinned != slot.pinned || model.browser().is_none() {
                 return None;
             }
-            Some((
-                slot.tab_view.clone(),
-                slot.regular.clone()?,
-                slot.close_view.as_ref()?.as_button()?.as_label_button()?,
-            ))
+            let parts = slot.parts.clone()?;
+            let close = match (slot.pinned, &parts.row, &slot.close_view) {
+                (true, None, None) => None,
+                (false, Some(_), Some(v)) => Some(v.as_button()?.as_label_button()?),
+                _ => return None,
+            };
+            Some((slot.tab_view.clone(), parts, close))
         };
         (s.tab_strip.clone()?, [get(old)?, get(new)?])
     };
-    let window = View::from(&panel).window();
-    let pal = palette_for_window(window.as_ref());
+    let window = View::from(&panel).window()?;
+    let pal = palette_for_window(Some(&window));
+    // The native theme can replace child backgrounds on attachment.
+    // Keep the effective active/inactive styles, including the shared CEF theme.
+    let styles = items.each_ref().map(|(cell, tab, _)| {
+        (
+            cell.background_color(),
+            tab.top.background_color(),
+            View::from(&tab.title).background_color(),
+        )
+    });
+    let border = items[1].1.bottom.background_color();
     for (index, (cell, tab, close)) in items.into_iter().enumerate() {
+        let (bg, top, fill) = styles[1 - index];
+        let (old_bg, old_top, old_fill) = styles[index];
         let active = index == 1;
         let look = TabAppearance::for_tab(active, false, &pal);
         tab.top.set_size(Some(&Size {
-            width: tab.label_width + CLOSE_W,
+            width: tab.label_width + if close.is_some() { CLOSE_W } else { 0 },
             height: look.top_height,
         }));
-        tab.top.set_background_color(look.top_color);
+        if top != old_top {
+            tab.top.set_background_color(top);
+        }
+        if !active && tab.bottom.background_color() != border {
+            tab.bottom.set_background_color(border);
+        }
         tab.bottom.set_visible(look.bottom_border.is_some().into());
-        for (v, width) in [(&tab.title, tab.label_width), (&close, CLOSE_W)] {
+        let paint = |v: &LabelButton, width| {
             let size = Size {
                 width,
                 height: look.row_height,
             };
             v.set_minimum_size(Some(&size));
             v.set_maximum_size(Some(&size));
-            View::from(v).set_background_color(look.background);
+            if old_fill != fill {
+                View::from(v).set_background_color(fill);
+            }
+        };
+        paint(&tab.title, tab.label_width);
+        if let Some(close) = &close {
+            paint(close, CLOSE_W);
         }
         tab.title.set_text_color(
             ButtonState::NORMAL,
@@ -2458,8 +2440,14 @@ fn switch_visible(nav: &Nav, old: i32, new: i32) -> Option<()> {
                 pal.fg_secondary
             },
         );
-        tab.row.set_background_color(look.background);
-        cell.set_background_color(look.background);
+        if old_fill != fill
+            && let Some(row) = tab.row
+        {
+            row.set_background_color(fill);
+        }
+        if old_bg != bg {
+            cell.set_background_color(bg);
+        }
     }
     nav.borrow_mut().tab_reveal = false;
     panel.layout();
@@ -2469,25 +2457,11 @@ fn switch_visible(nav: &Nav, old: i32, new: i32) -> Option<()> {
 
 /// Redraw the strip on structural or theme changes.
 pub fn rebuild(nav: &Nav) {
-    let (panel, tabs, active, fullscreen, scroll, reveal, dragging_tab_id) = {
+    let (panel, fullscreen, scroll, reveal, dragging_tab_id) = {
         let mut state = nav.borrow_mut();
         let reveal = std::mem::take(&mut state.tab_reveal);
-        let tabs: Vec<(i32, String, Option<Image>, bool, String)> = state
-            .tabs
-            .iter()
-            .map(|t| {
-                let url = if t.pinned && t.favicon.is_none() {
-                    t.url()
-                } else {
-                    String::new()
-                };
-                (t.id, t.title.clone(), t.favicon.clone(), t.pinned, url)
-            })
-            .collect();
         (
             state.tab_strip.clone(),
-            tabs,
-            state.browser.as_ref().map(|b| b.identifier()),
             state.fullscreen,
             state.tab_scroll,
             reveal,
@@ -2523,17 +2497,35 @@ pub fn rebuild(nav: &Nav) {
     // DRAG_FREE stays empty right of the tabs: a place to grab the window
     // even when the tabs overflow.
     let available = width - 3 * CAPTION_SIZE.width - 16 - DRAG_FREE - NEW_TAB_W;
-    let active_index = tabs.iter().position(|(id, _, _, _, _)| Some(*id) == active);
-    let pinned_count = tabs.iter().filter(|(_, _, _, pinned, _)| *pinned).count();
-    let normal_count = tabs.len() - pinned_count;
-    let fit_res = fit_strip(
-        pinned_count,
-        normal_count,
-        available,
-        scroll,
-        active_index,
-        reveal,
-    );
+    // Copy only the visible slots before calling Views outside the borrow.
+    let (active, pinned_count, normal_count, fit_res, tabs) = {
+        let state = nav.borrow();
+        let active = state.browser.as_ref().map(|b| b.identifier());
+        let active_index = state.tabs.iter().position(|t| Some(t.id) == active);
+        let pinned_count = state.tabs.iter().filter(|t| t.pinned).count();
+        let normal_count = state.tabs.len() - pinned_count;
+        let fit_res = fit_strip(
+            pinned_count,
+            normal_count,
+            available,
+            scroll,
+            active_index,
+            reveal,
+        );
+        let tabs: Vec<_> = fit_res
+            .visible_indices(pinned_count)
+            .map(|index| {
+                let t = &state.tabs[index];
+                let url = if t.pinned && t.favicon.is_none() {
+                    t.url()
+                } else {
+                    String::new()
+                };
+                (t.id, t.title.clone(), t.favicon.clone(), index, url)
+            })
+            .collect();
+        (active, pinned_count, normal_count, fit_res, tabs)
+    };
     nav.borrow_mut().tab_scroll = if fit_res.pinned_shown < pinned_count {
         fit_res.pinned_first + fit_res.normal_first
     } else {
@@ -2590,9 +2582,7 @@ pub fn rebuild(nav: &Nav) {
         }
     };
 
-    for (id, title, favicon, _, url) in
-        &tabs[fit_res.pinned_first..fit_res.pinned_first + fit_res.pinned_shown]
-    {
+    for (id, title, favicon, model_index, url) in &tabs[..fit_res.pinned_shown] {
         let is_active = Some(*id) == active;
         let is_dragging = Some(*id) == dragging_tab_id;
         let look = TabAppearance::for_tab(is_active, is_dragging, &pal);
@@ -2605,7 +2595,7 @@ pub fn rebuild(nav: &Nav) {
             cross_axis_alignment: AxisAlignment::STRETCH,
             ..Default::default()
         }));
-        tab_edge(&tab_panel, PINNED_W, look.top_height, look.top_color);
+        let top = tab_edge(&tab_panel, PINNED_W, look.top_height, look.top_color);
         let text = if favicon.is_some() {
             String::new()
         } else {
@@ -2659,8 +2649,9 @@ pub fn rebuild(nav: &Nav) {
                 button.set_image(state, Some(&mut icon));
             }
         }
-        if let Some(bottom_color) = look.bottom_border {
-            tab_edge(&tab_panel, PINNED_W, 1, bottom_color);
+        let bottom = tab_edge(&tab_panel, PINNED_W, 1, pal.border_subtle);
+        if let Some(edge) = &bottom {
+            edge.set_visible(look.bottom_border.is_some().into());
         }
         let mut tab_view = View::from(&tab_panel);
         panel.add_child_view(Some(&mut tab_view));
@@ -2670,7 +2661,14 @@ pub fn rebuild(nav: &Nav) {
             pinned: true,
             tab_view,
             close_view: None,
-            regular: None,
+            model_index: *model_index,
+            parts: top.zip(bottom).map(|(top, bottom)| TabParts {
+                title: button,
+                row: None,
+                top,
+                bottom,
+                label_width: PINNED_W,
+            }),
         });
         add_gap();
     }
@@ -2708,8 +2706,7 @@ pub fn rebuild(nav: &Nav) {
         sep_view.set_background_color(pal.bg_strip);
     }
 
-    let normal_start = pinned_count + fit_res.normal_first;
-    for (id, title, favicon, _, _) in &tabs[normal_start..normal_start + fit_res.normal_shown] {
+    for (id, title, favicon, model_index, _) in &tabs[fit_res.pinned_shown..] {
         let is_active = Some(*id) == active;
         let is_dragging = Some(*id) == dragging_tab_id;
         let look = TabAppearance::for_tab(is_active, is_dragging, &pal);
@@ -2826,9 +2823,10 @@ pub fn rebuild(nav: &Nav) {
             pinned: false,
             tab_view,
             close_view,
-            regular: top.zip(bottom).map(|(top, bottom)| RegularTab {
+            model_index: *model_index,
+            parts: top.zip(bottom).map(|(top, bottom)| TabParts {
                 title: button,
-                row: row_view,
+                row: Some(row_view),
                 top,
                 bottom,
                 label_width: fit_res.label_width,
@@ -3002,7 +3000,6 @@ mod fit_tests {
         let mut p = Pending {
             url: "https://example.test/путь".into(),
             background: true,
-            settings: false,
             replace_id: None,
             insert_after_id: Some(3),
         };
@@ -3013,9 +3010,6 @@ mod fit_tests {
         p.replace_id = Some(-1);
         assert!(background_target(&p).is_none());
         p.replace_id = None;
-        p.settings = true;
-        assert!(background_target(&p).is_none());
-        p.settings = false;
         for url in [
             "about:blank",
             "chrome://settings",
@@ -3092,6 +3086,36 @@ mod fit_tests {
             pinned_only.pinned_first <= 7
                 && 7 < pinned_only.pinned_first + pinned_only.pinned_shown
         );
+    }
+
+    #[test]
+    fn visible_model_indices_keep_pinned_and_normal_offsets_separate() {
+        let indices = |pins, scroll| {
+            fit_strip(pins, 9000 - pins, 600, scroll, None, false)
+                .visible_indices(pins)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(indices(2, 42), [0, 1, 44, 45, 46, 47, 48]);
+        // Eleven of forty pins fit beside one normal tab. Scrolling moves
+        // the pinned window first, then advances the normal window.
+        assert_eq!(indices(40, 5), (5..16).chain([40]).collect::<Vec<_>>());
+        assert_eq!(indices(40, 32), (29..40).chain([43]).collect::<Vec<_>>());
+        for pins in [0, 2, 40, 9000] {
+            let last = indices(pins, 9000);
+            assert_eq!(last.last(), Some(&8999));
+            assert!(last.windows(2).all(|pair| pair[0] < pair[1]));
+        }
+    }
+
+    #[test]
+    fn large_model_width_does_not_overflow_screen_coordinates() {
+        let count = i32::MAX as usize + 1;
+        for pins in [0, 2, count - 1, count] {
+            let layout = fit_strip(pins, count - pins, 600, 0, Some(count - 1), true);
+            assert!(layout.arrows);
+            assert!(layout.pinned_shown + layout.normal_shown <= 13);
+            assert_eq!(layout.visible_indices(pins).last(), Some(count - 1));
+        }
     }
 
     #[test]

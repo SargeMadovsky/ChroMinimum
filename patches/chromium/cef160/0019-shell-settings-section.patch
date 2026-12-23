@@ -1,0 +1,341 @@
+diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resources/settings/BUILD.gn
+index f5de261..afb7526 100644
+--- a/chrome/browser/resources/settings/BUILD.gn
++++ b/chrome/browser/resources/settings/BUILD.gn
+@@ -137,6 +137,8 @@ build_webui("build") {
+     "about_page/about_page_browser_proxy.ts",
+     "about_page/about_page.html.ts",
+     "about_page/about_page.ts",
++    "chrominimum_page/chrominimum_page.html.ts",
++    "chrominimum_page/chrominimum_page.ts",
+     "active_timer.ts",
+     "ai_page/ai_info_card.html.ts",
+     "ai_page/ai_info_card.ts",
+@@ -650,6 +652,7 @@ build_webui("build") {
+     "a11y_page/live_caption.css",
+     "a11y_page/live_translate.css",
+     "about_page/about_page.css",
++    "chrominimum_page/chrominimum_page.css",
+     "appearance_page/appearance_fonts_page.css",
+     "appearance_page/appearance_page.css",
+     "appearance_page/appearance_page_index.css",
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
+new file mode 100644
+index 0000000..aebfaec
+--- /dev/null
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
+@@ -0,0 +1,12 @@
++/* ChroMinimum shell settings (D046, D052). */
++
++/* #css_wrapper_metadata_start
++ * #type=style-lit
++ * #import=../settings_shared_lit.css.js
++ * #import=chrome://resources/cr_elements/cr_shared_style_lit.css.js
++ * #include=cr-shared-style-lit settings-shared-lit
++ * #css_wrapper_metadata_end */
++
++#status:empty {
++  display: none;
++}
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+new file mode 100644
+index 0000000..f21d646
+--- /dev/null
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+@@ -0,0 +1,42 @@
++// ChroMinimum shell settings (D046, D052).
++
++import {html} from '//resources/lit/v3_0/lit.rollup.js';
++
++import type {SettingsChrominimumPageElement} from './chrominimum_page.js';
++
++export function getHtml(this: SettingsChrominimumPageElement) {
++  // clang-format off
++  return html`<!--_html_template_start_-->
++<settings-section page-title="ChroMinimum">
++  <div class="cr-row first">
++    <div class="flex cr-padded-text" id="prewarmLabel">
++      <div>Ускорять первый запуск после входа в Windows</div>
++      <div class="secondary">${this.state_.prewarmAvailable ?
++          'После входа в Windows загрузчик один раз читает файлы ядра с диска с низким приоритетом и завершается. Окно не открывается, сеть и профиль не используются.' :
++          'Доступно в Windows, когда браузер запущен через загрузчик ChroMinimum.'}</div>
++    </div>
++    <cr-toggle id="prewarm" aria-labelledby="prewarmLabel"
++        ?checked="${this.state_.prewarmOn}"
++        ?disabled="${!this.state_.prewarmAvailable || this.busy_}"
++        @change="${this.onPrewarmChange_}">
++    </cr-toggle>
++  </div>
++  <div class="cr-row">
++    <div class="flex cr-padded-text">
++      <div id="updatesLabel">${this.state_.updatesLabel}</div>
++      <div class="secondary">${this.state_.updatesHint}</div>
++    </div>
++    <cr-button id="updatesCheck" ?disabled="${!this.state_.updatesEnabled || this.busy_}"
++        @click="${this.onUpdatesClick_}">Проверить обновления ядра</cr-button>
++  </div>
++  <div class="cr-row">
++    <div class="flex cr-padded-text">
++      <div>ChroMinimum <span id="version">${this.state_.version}</span></div>
++      <div class="secondary">CEF ${this.state_.engine}</div>
++    </div>
++  </div>
++  <div class="cr-row" id="status" role="status">${this.status_}</div>
++</settings-section>
++<!--_html_template_end_-->`;
++  // clang-format on
++}
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+new file mode 100644
+index 0000000..2eccb9b
+--- /dev/null
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+@@ -0,0 +1,136 @@
++// ChroMinimum shell settings (D046, D052). The shell core owns these
++// settings; this page only asks it over chrominimum://settings/api, which
++// accepts calls whose initiator is chrome://settings (checked by the core).
++
++import '../settings_page/settings_section.js';
++import 'chrome://resources/cr_elements/cr_button/cr_button.js';
++import 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
++
++import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
++
++import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
++
++import {getCss} from './chrominimum_page.css.js';
++import {getHtml} from './chrominimum_page.html.js';
++
++const API = 'chrominimum://settings/api/';
++
++interface ShellState {
++  prewarmAvailable: boolean;
++  prewarmOn: boolean;
++  updatesLabel: string;
++  updatesHint: string;
++  updatesEnabled: boolean;
++  version: string;
++  engine: string;
++}
++
++async function call(path: string): Promise<ShellState> {
++  const response = await fetch(API + path, {method: 'POST', cache: 'no-store'});
++  if (!response.ok) {
++    throw new Error(`HTTP ${response.status}`);
++  }
++  return response.json();
++}
++
++export class SettingsChrominimumPageElement extends CrLitElement implements
++    SettingsPlugin {
++  static get is() {
++    return 'settings-chrominimum-page';
++  }
++
++  static override get styles() {
++    return getCss();
++  }
++
++  override render() {
++    return getHtml.bind(this)();
++  }
++
++  static override get properties() {
++    return {
++      state_: {type: Object},
++      status_: {type: String},
++      busy_: {type: Boolean},
++    };
++  }
++
++  protected accessor state_: ShellState = {
++    prewarmAvailable: false,
++    prewarmOn: false,
++    updatesLabel: '…',
++    updatesHint: '',
++    updatesEnabled: false,
++    version: '',
++    engine: '',
++  };
++  protected accessor status_: string = '';
++  protected accessor busy_: boolean = false;
++  private onState_ = () => this.refresh_();
++
++  override connectedCallback() {
++    super.connectedCallback();
++    // The core signals shell state changes (core update progress): an
++    // event, not polling.
++    document.addEventListener('chrominimum-state', this.onState_);
++    this.refresh_();
++  }
++
++  override disconnectedCallback() {
++    super.disconnectedCallback();
++    document.removeEventListener('chrominimum-state', this.onState_);
++  }
++
++  private async refresh_() {
++    try {
++      this.state_ = await call('state');
++    } catch {
++      this.status_ = 'Не удалось прочитать настройки.';
++    }
++  }
++
++  protected async onPrewarmChange_(e: Event) {
++    const wanted = (e.target as HTMLInputElement).checked;
++    this.busy_ = true;
++    try {
++      this.state_ = await call(`prewarm?on=${wanted ? 1 : 0}`);
++      this.status_ = this.state_.prewarmOn === wanted ?
++          (wanted ? 'Ускорение первого запуска включено.' :
++                    'Ускорение первого запуска выключено.') :
++          'Не удалось сохранить настройку.';
++    } catch {
++      this.status_ = 'Не удалось сохранить настройку.';
++      this.refresh_();
++    }
++    this.busy_ = false;
++  }
++
++  protected async onUpdatesClick_() {
++    this.busy_ = true;
++    try {
++      this.state_ = await call('updates/check');
++    } catch {
++      this.status_ = 'Не удалось начать проверку.';
++      this.refresh_();
++    }
++    this.busy_ = false;
++  }
++
++  // Shell settings are not part of the engine's settings search.
++  searchContents(query: string) {
++    return Promise.resolve({
++      canceled: false,
++      matchCount: 0,
++      wasClearSearch: query === '',
++    });
++  }
++}
++
++declare global {
++  interface HTMLElementTagNameMap {
++    'settings-chrominimum-page': SettingsChrominimumPageElement;
++  }
++}
++
++customElements.define(
++    SettingsChrominimumPageElement.is, SettingsChrominimumPageElement);
+diff --git a/chrome/browser/resources/settings/route.ts b/chrome/browser/resources/settings/route.ts
+index 6fc01d2..bea768b 100644
+--- a/chrome/browser/resources/settings/route.ts
++++ b/chrome/browser/resources/settings/route.ts
+@@ -227,6 +227,10 @@ function createRoutes(): SettingsRoutes {
+       '/help', 'about', loadTimeData.getString('aboutPageTitle'),
+       'cr:chrome-product');
+ 
++  // ChroMinimum shell settings (D052).
++  r.CHROMINIMUM = r.BASIC.createSection(
++      '/chrominimum', 'chrominimum', 'ChroMinimum', 'cr:settings-filled');
++
+   // Search page.
+   r.SEARCH = r.BASIC.createSection(
+       '/search', 'search', loadTimeData.getString('searchPageTitle'),
+diff --git a/chrome/browser/resources/settings/router.ts b/chrome/browser/resources/settings/router.ts
+index 6694608..69849fa 100644
+--- a/chrome/browser/resources/settings/router.ts
++++ b/chrome/browser/resources/settings/router.ts
+@@ -15,6 +15,7 @@ import {loadTimeData} from './i18n_setup.js';
+  */
+ export interface SettingsRoutes {
+   ABOUT: Route;
++  CHROMINIMUM: Route;
+   ACCESSIBILITY: Route;
+   ADDRESSES: Route;
+   ADVANCED: Route;
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.html.ts b/chrome/browser/resources/settings/settings_main/settings_main.html.ts
+index 59322d5..cabd510 100644
+--- a/chrome/browser/resources/settings/settings_main/settings_main.html.ts
++++ b/chrome/browser/resources/settings/settings_main/settings_main.html.ts
+@@ -22,6 +22,13 @@ ${this.showResetProfileBanner_ ? html`
+ ` : ''}
+ 
+ <cr-view-manager id="switcher" ?show-all="${this.shouldShowAll_()}">
++  <div slot="view" id="chrominimum">
++    ${this.renderPlugin_(this.routes_.CHROMINIMUM) ? html`
++      <settings-chrominimum-page role="main" class="cr-centered-card-container">
++      </settings-chrominimum-page>
++    ` : ''}
++  </div>
++
+   ${this.settingsRefresh2026Enabled_ &&
+           this.showPage_(this.pageVisibility_?.home) ?
+       html`
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.ts b/chrome/browser/resources/settings/settings_main/settings_main.ts
+index bad5130..5b7d944 100644
+--- a/chrome/browser/resources/settings/settings_main/settings_main.ts
++++ b/chrome/browser/resources/settings/settings_main/settings_main.ts
+@@ -10,6 +10,7 @@ import 'chrome://resources/cr_components/managed_footnote/managed_footnote.js';
+ import 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
+ import 'chrome://resources/cr_elements/icons.html.js';
+ import '../about_page/about_page.js';
++import '../chrominimum_page/chrominimum_page.js';
+ import '../ai_page/ai_page_index.js';
+ import '../appearance_page/appearance_page_index.js';
+ import '../autofill_page/autofill_page_index.js';
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.css b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+index b52c976..a87b234 100644
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.css
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+@@ -113,6 +113,15 @@
+   opacity: 0;
+ }
+ 
++/* ChroMinimum shell settings item (D052): the product logo as its icon. */
++.chrominimum-logo {
++  flex-shrink: 0;
++  height: var(--menu-item-icon-size, 20px);
++  margin-inline-end: 16px;
++  pointer-events: none;
++  width: var(--menu-item-icon-size, 20px);
++}
++
+ :host-context([settings-refresh-2026]) #management cr-icon {
+   align-self: flex-start;
+ }
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts b/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts
+index a51a5ea..06800c2 100644
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts
+@@ -15,6 +15,14 @@ export function getHtml(this: SettingsMenuElement) {
+       selectable="a:not(#extensionsLink):not(#managementIcon)"
+       attr-for-selected="href" @iron-activate="${this.onIronActivate_}"
+       @click="${this.onLinkClick_}" selected-attribute="selected">
++    <a role="menuitem" id="chrominimum" href="/chrominimum"
++        class="cr-nav-menu-item menu-item">
++      <img class="chrominimum-logo" alt="" aria-hidden="true"
++          srcset="chrome://theme/current-channel-logo@1x 1x,
++                  chrome://theme/current-channel-logo@2x 2x">
++      <span class="menu-label">ChroMinimum</span>
++      <cr-ripple></cr-ripple>
++    </a>
+     ${this.settingsRefresh2026Enabled_ ? html`
+       <a role="menuitem" id="home" href="/"
+           ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.home)}"
+diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui/webui/settings/settings_ui.cc
+index 114ac1d..249ec35 100644
+--- a/chrome/browser/ui/webui/settings/settings_ui.cc
++++ b/chrome/browser/ui/webui/settings/settings_ui.cc
+@@ -483,6 +483,11 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
+ 
+   webui::SetupWebUIDataSource(html_source, kSettingsResources,
+                               IDR_SETTINGS_SETTINGS_HTML);
++  // ChroMinimum shell settings section (D052) asks the shell core.
++  html_source->OverrideContentSecurityPolicy(
++      network::mojom::CSPDirectiveName::ConnectSrc,
++      "connect-src chrome://resources chrome://theme chrome://webui-test 'self' "
++      "chrominimum://settings;");
+ 
+ #if !BUILDFLAG(OPTIMIZE_WEBUI)
+   html_source->AddResourcePaths(kSettingsSharedResources);

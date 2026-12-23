@@ -19,7 +19,6 @@ const MAX_URL_LEN: usize = 4096;
 const MAX_STARTUP_URLS: usize = 32;
 // The settings page submits the entire list, separated by LF or CRLF.
 pub const MAX_STARTUP_BODY_BYTES: usize = MAX_STARTUP_URLS * (MAX_URL_LEN + 2);
-const MAX_SESSION_TABS: usize = 64;
 const MAX_TITLE_CHARS: usize = 200;
 
 static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
@@ -338,6 +337,9 @@ pub fn parse_session(text: &str) -> Session {
     }
     let mut active = 0usize;
     let mut tabs = Vec::new();
+    // active= indexes the original tab and pin records. It can also appear
+    // after them. A fully valid session needs no extra index allocation.
+    let mut skipped = Vec::new();
     for line in lines {
         let line = line.trim_end_matches(['\r', '\n']);
         if line.trim().is_empty() {
@@ -354,18 +356,24 @@ pub fn parse_session(text: &str) -> Session {
             .or_else(|| line.strip_prefix("tab=").map(|r| (false, r)))
         {
             let (raw_url, raw_title) = rest.split_once('\t').unwrap_or((rest, ""));
-            if is_restorable_url(raw_url) && tabs.len() < MAX_SESSION_TABS {
+            if is_restorable_url(raw_url) {
                 tabs.push(SavedTab {
                     url: raw_url.trim().to_owned(),
                     title: sanitize_title(raw_title),
                     pinned,
                 });
+            } else {
+                skipped.push(tabs.len() + skipped.len());
             }
         } else {
             return Session::default();
         }
     }
-    let (tabs, active) = normalize_session_order(tabs, active);
+    let filtered_active = match skipped.binary_search(&active) {
+        Ok(_) => 0, // The active URL itself was rejected, as in format_session.
+        Err(before) => active - before,
+    };
+    let (tabs, active) = normalize_session_order(tabs, filtered_active);
     Session { active, tabs }
 }
 
@@ -373,7 +381,7 @@ pub fn format_session(session: &Session) -> String {
     let mut filtered = Vec::new();
     let mut mapped_active = None;
     for (idx, t) in session.tabs.iter().enumerate() {
-        if !is_restorable_url(&t.url) || filtered.len() >= MAX_SESSION_TABS {
+        if !is_restorable_url(&t.url) {
             continue;
         }
         if idx == session.active {
@@ -786,6 +794,50 @@ mod tests {
         );
         let missing_default = parse_settings("version=1\nsearch_default=custom-99\n");
         assert_eq!(missing_default.search.default_id, None);
+    }
+
+    #[test]
+    fn large_sessions_keep_the_last_active_tab_and_load_only_that_tab() {
+        use std::fmt::Write as _;
+
+        let settings = ShellSettings {
+            mode: StartupMode::LastSession,
+            ..Default::default()
+        };
+        for count in [1usize, 63, 64, 65, 9000, 9001, 12000] {
+            let last = count - 1;
+            let mut text = format!("version=1\nactive={last}\n");
+            for i in 0..count {
+                let kind = if i < 2 { "pin" } else { "tab" };
+                writeln!(text, "{kind}=https://example.test/{i}\tТест {i}").unwrap();
+            }
+            let session = parse_session(&text);
+            assert_eq!(session.tabs.len(), count);
+            assert_eq!(session.active, last);
+            assert_eq!(format_session(&session), text);
+
+            let plan = resolve_launch_from("", &settings, &session);
+            assert_eq!(plan.active_url, format!("https://example.test/{last}"));
+            assert_eq!(plan.active_pinned, last < 2);
+            assert_eq!(plan.before, session.tabs[..last]);
+            assert!(plan.after.is_empty());
+        }
+    }
+
+    #[test]
+    fn active_record_survives_filtering_then_pinned_reordering() {
+        let records = format!(
+            "tab=https://first.test/\npin=javascript:bad\ntab=https://large.test/{}\n\
+             tab=https://active.test/\npin=https://pinned.test/\ntab=https://last.test/\n",
+            "a".repeat(MAX_URL_LEN)
+        );
+        for (active, expected) in [(3, 2), (4, 0), (5, 3), (1, 1), (2, 1), (99, 1)] {
+            let session = parse_session(&format!("version=1\n{records}active={active}\n"));
+            assert_eq!(session.tabs.len(), 4);
+            assert_eq!(session.active, expected);
+            assert_eq!(session.tabs[2].url, "https://active.test/");
+            assert_eq!(parse_session(&format_session(&session)), session);
+        }
     }
 
     #[test]

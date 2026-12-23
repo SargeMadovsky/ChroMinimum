@@ -1,0 +1,231 @@
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
+index aebfaec..c18f124 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
+@@ -7,6 +7,37 @@
+  * #include=cr-shared-style-lit settings-shared-lit
+  * #css_wrapper_metadata_end */
+ 
+-#status:empty {
++#status:empty,
++#startupStatus:empty {
+   display: none;
+ }
++
++.startup-urls-block {
++  padding: 0 var(--cr-section-padding) 12px var(--cr-section-indent-padding);
++}
++
++.startup-url-row {
++  align-items: center;
++  display: flex;
++  gap: 8px;
++  min-height: var(--cr-section-min-height);
++}
++
++.startup-url-text {
++  flex: 1;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.startup-url-add {
++  align-items: center;
++  display: flex;
++  gap: 8px;
++  padding-top: 8px;
++}
++
++#startupUrlInput {
++  --cr-input-error-display: none;
++  flex: 1;
++}
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+index f21d646..d611214 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+@@ -37,6 +37,51 @@ export function getHtml(this: SettingsChrominimumPageElement) {
+   </div>
+   <div class="cr-row" id="status" role="status">${this.status_}</div>
+ </settings-section>
++
++<settings-section page-title="При запуске">
++  <div class="cr-row first">
++    <cr-radio-group id="startupMode" class="flex"
++        .selected="${this.state_.startupMode}"
++        @selected-changed="${this.onStartupModeSelectedChanged_}">
++      <cr-radio-button name="blank" label="Открывать пустую страницу"
++          ?disabled="${this.busy_}">
++      </cr-radio-button>
++      <cr-radio-button name="last" label="Ранее открытые вкладки"
++          ?disabled="${this.busy_}">
++        <div class="secondary">Неактивные вкладки загружаются только при переходе на них (экономия памяти и сети).</div>
++      </cr-radio-button>
++      <cr-radio-button name="urls" label="Заданные страницы"
++          ?disabled="${this.busy_}">
++      </cr-radio-button>
++    </cr-radio-group>
++  </div>
++  ${this.state_.startupMode === 'urls' ? html`
++    <div class="startup-urls-block">
++      <div id="startupUrlsList">
++        ${this.state_.startupUrls.map((url, index) => html`
++          <div class="startup-url-row">
++            <span class="startup-url-text" title="${url}">${url}</span>
++            <cr-button class="startup-url-remove" data-index="${index}"
++                ?disabled="${this.busy_}"
++                @click="${this.onRemoveUrlClick_}">Удалить</cr-button>
++          </div>
++        `)}
++      </div>
++      <div class="startup-url-add">
++        <cr-input id="startupUrlInput" aria-label="Адрес страницы при запуске"
++            placeholder="https://example.com"
++            .value="${this.newUrl_}"
++            ?disabled="${this.busy_}"
++            @value-changed="${this.onNewUrlValueChanged_}"
++            @keydown="${this.onNewUrlKeydown_}">
++        </cr-input>
++        <cr-button id="startupUrlAdd" ?disabled="${this.busy_}"
++            @click="${this.onAddUrlClick_}">Добавить</cr-button>
++      </div>
++    </div>
++  ` : ''}
++  <div class="cr-row" id="startupStatus" role="status">${this.startupStatus_}</div>
++</settings-section>
+ <!--_html_template_end_-->`;
+   // clang-format on
+ }
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+index 2eccb9b..c8101b3 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+@@ -4,6 +4,9 @@
+ 
+ import '../settings_page/settings_section.js';
+ import 'chrome://resources/cr_elements/cr_button/cr_button.js';
++import 'chrome://resources/cr_elements/cr_input/cr_input.js';
++import 'chrome://resources/cr_elements/cr_radio_button/cr_radio_button.js';
++import 'chrome://resources/cr_elements/cr_radio_group/cr_radio_group.js';
+ import 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
+ 
+ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+@@ -23,10 +26,16 @@ interface ShellState {
+   updatesEnabled: boolean;
+   version: string;
+   engine: string;
++  startupMode: 'blank'|'last'|'urls';
++  startupUrls: string[];
+ }
+ 
+-async function call(path: string): Promise<ShellState> {
+-  const response = await fetch(API + path, {method: 'POST', cache: 'no-store'});
++async function call(path: string, body?: string): Promise<ShellState> {
++  const init: RequestInit = {method: 'POST', cache: 'no-store'};
++  if (body !== undefined) {
++    init.body = body;
++  }
++  const response = await fetch(API + path, init);
+   if (!response.ok) {
+     throw new Error(`HTTP ${response.status}`);
+   }
+@@ -51,6 +60,8 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     return {
+       state_: {type: Object},
+       status_: {type: String},
++      startupStatus_: {type: String},
++      newUrl_: {type: String},
+       busy_: {type: Boolean},
+     };
+   }
+@@ -63,8 +74,12 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     updatesEnabled: false,
+     version: '',
+     engine: '',
++    startupMode: 'blank',
++    startupUrls: [],
+   };
+   protected accessor status_: string = '';
++  protected accessor startupStatus_: string = '';
++  protected accessor newUrl_: string = '';
+   protected accessor busy_: boolean = false;
+   private onState_ = () => this.refresh_();
+ 
+@@ -116,6 +131,76 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     this.busy_ = false;
+   }
+ 
++  protected async onStartupModeSelectedChanged_(e: CustomEvent<{value: string}>) {
++    const mode = e.detail.value;
++    if (!mode || mode === this.state_.startupMode || this.busy_) {
++      return;
++    }
++    this.busy_ = true;
++    try {
++      this.state_ = await call(`startup?mode=${encodeURIComponent(mode)}`);
++      this.startupStatus_ = this.state_.startupMode === mode ?
++          'Режим запуска сохранён.' :
++          'Не удалось сохранить режим запуска.';
++    } catch {
++      this.startupStatus_ = 'Не удалось сохранить режим запуска.';
++      this.refresh_();
++    }
++    this.busy_ = false;
++  }
++
++  protected onNewUrlValueChanged_(e: CustomEvent<{value: string}>) {
++    this.newUrl_ = e.detail.value ?? '';
++  }
++
++  protected onNewUrlKeydown_(e: KeyboardEvent) {
++    if (e.key === 'Enter') {
++      e.preventDefault();
++      this.onAddUrlClick_();
++    }
++  }
++
++  protected async onAddUrlClick_() {
++    const raw = this.newUrl_.trim();
++    if (!raw || this.busy_) {
++      return;
++    }
++    const previousCount = this.state_.startupUrls.length;
++    const payload = [...this.state_.startupUrls, raw].join('\n');
++    this.busy_ = true;
++    try {
++      this.state_ = await call('startup-urls', payload);
++      if (this.state_.startupUrls.length > previousCount) {
++        this.newUrl_ = '';
++        this.startupStatus_ = 'Страница добавлена.';
++      } else {
++        this.startupStatus_ = 'Укажите корректный адрес http(s):// или file://.';
++      }
++    } catch {
++      this.startupStatus_ = 'Не удалось сохранить список страниц.';
++      this.refresh_();
++    }
++    this.busy_ = false;
++  }
++
++  protected async onRemoveUrlClick_(e: Event) {
++    const index = Number((e.currentTarget as HTMLElement).dataset['index']);
++    if (!Number.isInteger(index) || index < 0 ||
++        index >= this.state_.startupUrls.length || this.busy_) {
++      return;
++    }
++    const next = this.state_.startupUrls.filter((_, i) => i !== index);
++    this.busy_ = true;
++    try {
++      this.state_ = await call('startup-urls', next.join('\n'));
++      this.startupStatus_ = 'Страница удалена.';
++    } catch {
++      this.startupStatus_ = 'Не удалось сохранить список страниц.';
++      this.refresh_();
++    }
++    this.busy_ = false;
++  }
++
+   // Shell settings are not part of the engine's settings search.
+   searchContents(query: string) {
+     return Promise.resolve({

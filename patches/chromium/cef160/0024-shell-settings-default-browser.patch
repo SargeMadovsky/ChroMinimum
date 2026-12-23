@@ -1,0 +1,121 @@
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
+index a8e0a11..bd50df6 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
+@@ -9,7 +9,8 @@
+ 
+ #status:empty,
+ #startupStatus:empty,
+-#searchStatus:empty {
++#searchStatus:empty,
++#defaultBrowserStatus:empty {
+   display: none;
+ }
+ 
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+index e927861..2205e24 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+@@ -142,6 +142,19 @@ export function getHtml(this: SettingsChrominimumPageElement) {
+   </div>
+   <div class="cr-row" id="searchStatus" role="status">${this.searchStatus_}</div>
+ </settings-section>
++
++<settings-section id="defaultBrowserSection" page-title="Браузер по умолчанию">
++  <div class="cr-row first">
++    <div class="flex cr-padded-text">
++      <div id="defaultBrowserLabel">${this.state_.defaultBrowserLabel}</div>
++      <div class="secondary" id="defaultBrowserHint">${this.state_.defaultBrowserHint}</div>
++    </div>
++    <cr-button id="defaultBrowserOpen"
++        ?disabled="${!this.state_.defaultBrowserCanOpen || this.busy_}"
++        @click="${this.onDefaultBrowserOpenClick_}">Открыть приложения по умолчанию</cr-button>
++  </div>
++  <div class="cr-row" id="defaultBrowserStatus" role="status">${this.defaultBrowserStatus_}</div>
++</settings-section>
+ <!--_html_template_end_-->`;
+   // clang-format on
+ }
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+index 9395ab1..0e66d10 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+@@ -39,6 +39,10 @@ interface ShellState {
+   searchDefault: string;
+   searchPrompt: boolean;
+   searchEngines: SearchEngine[];
++  defaultBrowserStatus: string;
++  defaultBrowserLabel: string;
++  defaultBrowserHint: string;
++  defaultBrowserCanOpen: boolean;
+ }
+ 
+ async function call(path: string, body?: string): Promise<ShellState> {
+@@ -77,6 +81,7 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+       searchName_: {type: String},
+       searchKeyword_: {type: String},
+       searchUrl_: {type: String},
++      defaultBrowserStatus_: {type: String},
+       busy_: {type: Boolean},
+     };
+   }
+@@ -94,6 +99,10 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     searchDefault: '',
+     searchPrompt: false,
+     searchEngines: [],
++    defaultBrowserStatus: 'not_registered',
++    defaultBrowserLabel: '…',
++    defaultBrowserHint: '',
++    defaultBrowserCanOpen: false,
+   };
+   protected accessor status_: string = '';
+   protected accessor startupStatus_: string = '';
+@@ -102,20 +111,24 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+   protected accessor searchName_: string = '';
+   protected accessor searchKeyword_: string = '';
+   protected accessor searchUrl_: string = '';
++  protected accessor defaultBrowserStatus_: string = '';
+   protected accessor busy_: boolean = false;
+   private onState_ = () => this.refresh_();
++  private onWindowFocus_ = () => this.refresh_();
+ 
+   override connectedCallback() {
+     super.connectedCallback();
+     // The core signals shell state changes (core update progress): an
+     // event, not polling.
+     document.addEventListener('chrominimum-state', this.onState_);
++    window.addEventListener('focus', this.onWindowFocus_);
+     this.refresh_();
+   }
+ 
+   override disconnectedCallback() {
+     super.disconnectedCallback();
+     document.removeEventListener('chrominimum-state', this.onState_);
++    window.removeEventListener('focus', this.onWindowFocus_);
+   }
+ 
+   private async refresh_() {
+@@ -319,6 +332,23 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     this.busy_ = false;
+   }
+ 
++  protected async onDefaultBrowserOpenClick_() {
++    if (!this.state_.defaultBrowserCanOpen || this.busy_) {
++      return;
++    }
++    this.busy_ = true;
++    try {
++      this.state_ = await call('default-browser/open');
++      this.defaultBrowserStatus_ =
++          'Открыты «Приложения по умолчанию» Windows.';
++    } catch {
++      this.defaultBrowserStatus_ =
++          'Не удалось открыть «Приложения по умолчанию» Windows.';
++      this.refresh_();
++    }
++    this.busy_ = false;
++  }
++
+   // Shell settings are not part of the engine's settings search.
+   searchContents(query: string) {
+     return Promise.resolve({

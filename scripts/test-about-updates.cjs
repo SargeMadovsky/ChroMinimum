@@ -102,6 +102,11 @@ async function launch(exe, data, output, name, pageUrl, apiUrl) {
   };
   let seq = 0;
   const openAbout = async page => {
+    // Wait for both the actual fixture and its load notification in the shell.
+    // A newly created document can already report "complete" before navigation.
+    await until('fixture title and main frame', async () =>
+      count('main_frame_loaded; status=200') > 0 &&
+      await page.evaluate("document.readyState==='complete' && document.title==='About fixture'"));
     const before = count('about_window_opened');
     await page.evaluate(`document.title=${JSON.stringify(`ChroMinimum test menu run:2#${++seq}`)}`);
     await until('about_window_opened', async () => count('about_window_opened') > before, 5000);

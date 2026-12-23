@@ -6,7 +6,7 @@
 //! Event-driven, no timers. CEF 154 reports neither zoom changes nor "page is
 //! audible", so zoom follows Chrome's per-site zoom preference (menu,
 //! shortcuts and Ctrl+wheel all write it) plus navigation; mute changes only
-//! through our own commands and stays on for the window until turned off.
+//! through our own commands and stays on for its tab until turned off.
 use crate::{Nav, smoke_event, theme, toolbar_style, zoom_percent};
 use cef::*;
 
@@ -126,31 +126,37 @@ pub fn closed(nav: &Nav) {
 }
 
 wrap_task! {
-    struct MuteSync { nav: Nav }
+    struct MuteSync { nav: Nav, browser: Browser }
     impl Task {
-        fn execute(&self) { keep_muted(&self.nav); }
+        fn execute(&self) { keep_muted(&self.nav, &self.browser); }
     }
 }
 
-/// After a navigation: another site may have another zoom. Mute belongs to
-/// the window, as a tab mute does in Chrome, but Chrome's sound content
-/// setting unmutes on navigation unless the tab strip muted it, so it is
-/// applied again now and once more after the other navigation observers.
-pub fn page_changed(nav: &Nav) {
-    refresh_zoom(nav);
-    keep_muted(nav);
-    let mut task = MuteSync::new(nav.clone());
+/// After a navigation in any tab. Mute belongs to the tab, but Chrome's sound
+/// content setting unmutes on navigation unless the tab strip muted it, so it
+/// is applied again now and once more after the other navigation observers.
+pub fn restore_mute(nav: &Nav, browser: Option<&Browser>) {
+    let Some(browser) = browser else { return };
+    if !nav.borrow().muted.contains(&browser.identifier()) {
+        return;
+    }
+    keep_muted(nav, browser);
+    let mut task = MuteSync::new(nav.clone(), browser.clone());
     post_task(ThreadId::UI, Some(&mut task));
 }
 
-/// The visible mute indicator is the window's wish to stay muted.
-fn keep_muted(nav: &Nav) {
-    let wanted = nav
-        .borrow()
-        .mute_indicator
-        .as_ref()
-        .is_some_and(|b| b.is_visible() != 0);
-    if let Some(host) = host(nav)
+/// Remembers the user's choice for this tab.
+pub fn remember_mute(nav: &Nav, id: i32, muted: bool) {
+    let mut state = nav.borrow_mut();
+    state.muted.retain(|m| *m != id);
+    if muted {
+        state.muted.push(id);
+    }
+}
+
+fn keep_muted(nav: &Nav, browser: &Browser) {
+    let wanted = nav.borrow().muted.contains(&browser.identifier());
+    if let Some(host) = browser.host()
         && wanted
         && host.is_audio_muted() == 0
     {
@@ -218,6 +224,10 @@ pub fn set_muted(nav: &Nav, muted: bool) {
     let Some(host) = host(nav) else { return };
     host.set_audio_muted(muted.into());
     let muted = host.is_audio_muted() != 0;
+    let id = nav.borrow().browser.as_ref().map(|b| b.identifier());
+    if let Some(id) = id {
+        remember_mute(nav, id, muted);
+    }
     sync_mute(nav);
     smoke_event(&format!("audio_muted; muted={muted}"));
 }

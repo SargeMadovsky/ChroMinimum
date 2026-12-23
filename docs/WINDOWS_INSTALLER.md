@@ -1,5 +1,11 @@
 # Windows-инсталлятор
 
+## Windows x64 alpha.15
+
+[Предварительный выпуск](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.15) поставляется в виде полного установщика без подписи издателя. Обновление ручное. Для сборки используется [CEF 160.1.0 beta](../patches/chromium/cef160/README.md) с PGO, 32 патча и библиотека оболочки версии 0.0.1-alpha.15. Контрольные суммы загрузчика и трёх библиотек находятся в [seed-baseline.json](../installer/seed-baseline.json). Проверяйте их до упаковки. Состав комплекта для установки задаёт `scripts/stage-installer.py`.
+
+Проверка обновления с alpha.14 и чистой установки выполняется на версии с параметром Inno Setup `/DTestInstall=1`. Она использует отдельную регистрацию приложения и тот же набор файлов браузера. Запускайте `scripts/test-windows-installer.py` только с тестовыми установщиками.
+
 ## Windows x64 alpha.14
 
 Для подготовки комплекта нужны PGO-сборка CEF 158 с 30 патчами из [рецепта](../patches/chromium/cef158/recipe.json), полные лицензии и библиотека оболочки, собранная с `windows-platform-codecs`. После сверки `scripts/verify-cef158-patches.py --runtime <dir>` и контрольных сумм в [seed-baseline.json](../installer/seed-baseline.json) можно использовать `scripts/build-installer.ps1`. Для проверки обновления используется `-TestInstall` и отдельный идентификатор. [Выпуск v0.0.1-alpha.14](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.14) содержит установщик без подписи, контрольные суммы и исходные материалы.

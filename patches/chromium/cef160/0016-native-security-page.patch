@@ -1,0 +1,240 @@
+diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
+index 8a0a40ebdc73..85730aa2fea8 100644
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -735,6 +735,7 @@ if (!is_android) {
+     if (is_win) {
+       deps += [
+         "//chrome/browser/ui/views/download",
++        "//chrome/browser/ui/views/page_info",
+         "//ui/views",
+       ]
+     }
+diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
+index 353378bceb5b..aa7ca7013f12 100644
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -88,8 +88,20 @@
+ #include "ui/events/keycodes/keyboard_codes.h"
+ 
+ #if BUILDFLAG(IS_WIN)
++#include "base/command_line.h"
++#include "base/functional/callback_helpers.h"
++#include "base/logging.h"
++#include "base/strings/utf_string_conversions.h"
+ #include "chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.h"
++#include "chrome/browser/ui/views/page_info/page_info_bubble_specification.h"
++#include "chrome/browser/ui/views/page_info/page_info_bubble_view.h"
++#include "chrome/browser/ui/views/page_info/page_info_bubble_view_base.h"
++#include "content/public/browser/navigation_controller.h"
++#include "content/public/browser/navigation_entry.h"
++#include "ui/views/bubble/bubble_anchor.h"
++#include "ui/views/controls/label.h"
+ #include "ui/views/view.h"
++#include "ui/views/view_utils.h"
+ #include "ui/views/widget/widget.h"
+ #endif
+ 
+@@ -128,6 +140,97 @@ namespace chrome {
+ 
+ namespace {
+ 
++#if BUILDFLAG(IS_WIN)
++// Browser-process only. CM's Views toolbar supplies the anchor and the
++// command IDs. No renderer binding or public CEF API is added here.
++constexpr int kChroMinimumSecurityAnchor = 0x434d5301;
++constexpr int kChroMinimumSecurityCommand = 0x434d5302;
++constexpr int kChroMinimumSecurityInspect = 0x434d5303;
++
++bool IsChroMinimumSecurityProbe() {
++  const auto* command = base::CommandLine::ForCurrentProcess();
++  return command->HasSwitch("smoke-test") &&
++         command->HasSwitch("test-native-security-panel");
++}
++
++views::View* ChroMinimumSecurityAnchor(BrowserWindowInterface* browser) {
++  auto* view = BrowserView::GetBrowserViewForBrowser(browser);
++  auto* widget = view ? view->GetWidget() : nullptr;
++  auto* root = widget ? widget->GetRootView() : nullptr;
++  return root ? root->GetViewByID(kChroMinimumSecurityAnchor) : nullptr;
++}
++
++void LogChroMinimumSecurityText(const views::View* view) {
++  if (!view) {
++    return;
++  }
++  if (const auto* label = views::AsViewClass<views::Label>(view)) {
++    LOG(INFO) << "CM_SSL_LABEL " << base::UTF16ToUTF8(label->GetText());
++  }
++  for (const auto& child : view->children()) {
++    LogChroMinimumSecurityText(child);
++  }
++}
++
++bool ShowChroMinimumSecurityInfo(BrowserWindowInterface* browser,
++                                base::WeakPtr<views::Widget>& current,
++                                bool inspect_only) {
++  auto* anchor = ChroMinimumSecurityAnchor(browser);
++  auto* contents = browser->GetTabStripModel()->GetActiveWebContents();
++  auto* entry = contents ? contents->GetController().GetVisibleEntry() : nullptr;
++  if (!anchor || !anchor->IsDrawn() || !anchor->GetWidget() || !entry ||
++      entry->IsInitialEntry()) {
++    return false;
++  }
++  if (inspect_only) {
++    if (!IsChroMinimumSecurityProbe() || !current || current->IsClosed()) {
++      return false;
++    }
++    LogChroMinimumSecurityText(current->GetContentsView());
++    LOG(INFO) << "CM_SSL_INSPECT visible=" << current->IsVisible();
++    return true;
++  }
++  if (current && !current->IsClosed()) {
++    auto closing = current;
++    current.reset();
++    closing->CloseWithReason(views::Widget::ClosedReason::kCloseButtonClicked);
++    if (IsChroMinimumSecurityProbe()) {
++      LOG(INFO) << "CM_SSL_CLOSED";
++    }
++    return true;
++  }
++
++  auto specification = PageInfoBubbleSpecification::Builder(
++                           views::BubbleAnchor(anchor),
++                           anchor->GetWidget()->GetNativeWindow(), contents,
++                           entry->GetVirtualURL())
++                           .HideExtendedSiteInfo()
++                           .AddInitializedCallback(base::DoNothing())
++                           .AddPageInfoClosingCallback(base::DoNothing())
++                           .Build();
++  auto* bubble =
++      PageInfoBubbleView::CreatePageInfoBubble(std::move(specification));
++  const bool security_page =
++      static_cast<PageInfoBubbleViewBase*>(bubble)->type() ==
++      PageInfoBubbleViewBase::BUBBLE_PAGE_INFO;
++  if (security_page) {
++    static_cast<PageInfoBubbleView*>(bubble)->OpenSecurityPage();
++  }
++  auto widget = bubble->GetWidget()->GetWeakPtr();
++  current = widget;
++  const bool probe = IsChroMinimumSecurityProbe();
++  const auto bounds = probe ? anchor->GetBoundsInScreen() : gfx::Rect();
++  widget->Show();
++  if (probe && widget && !widget->IsClosed()) {
++    LOG(INFO) << "CM_SSL_OPEN security_page=" << security_page
++              << " anchor=" << bounds.ToString()
++              << " bubble=" << widget->GetWindowBoundsInScreen().ToString();
++    LogChroMinimumSecurityText(widget->GetContentsView());
++  }
++  return true;
++}
++#endif  // BUILDFLAG(IS_WIN)
++
+ bool CanOpenFile(BrowserWindowInterface* browser) {
+   if (browser->GetType() == BrowserWindowInterface::Type::TYPE_DEVTOOLS ||
+       browser->GetType() == BrowserWindowInterface::Type::TYPE_APP ||
+@@ -525,10 +628,24 @@ void BrowserCommandController::ShowCustomizeChromeSidePanel(
+ // BrowserCommandController, CommandUpdater implementation:
+ 
+ bool BrowserCommandController::SupportsCommand(int id) const {
++#if BUILDFLAG(IS_WIN)
++  if (id == kChroMinimumSecurityCommand || id == kChroMinimumSecurityInspect) {
++    return (id != kChroMinimumSecurityInspect || IsChroMinimumSecurityProbe()) &&
++           ChroMinimumSecurityAnchor(browser_);
++  }
++#endif
+   return command_updater_->SupportsCommand(id);
+ }
+ 
+ bool BrowserCommandController::IsCommandEnabled(int id) const {
++#if BUILDFLAG(IS_WIN)
++  if (id == kChroMinimumSecurityCommand || id == kChroMinimumSecurityInspect) {
++    return (id == kChroMinimumSecurityCommand ? cm_security_enabled_
++                                              : cm_inspect_enabled_) &&
++           !IsInLockedFullscreenMode(/*allow_ontask=*/false) &&
++           SupportsCommand(id);
++  }
++#endif
+   return command_updater_->IsCommandEnabled(id);
+ }
+ 
+@@ -555,6 +672,11 @@ bool BrowserCommandController::ExecuteCommandWithDispositionAndContext(
+ #endif
+ 
+ #if BUILDFLAG(IS_WIN)
++  if (id == kChroMinimumSecurityCommand || id == kChroMinimumSecurityInspect) {
++    return ShowChroMinimumSecurityInfo(browser_, cm_security_widget_,
++                                      id == kChroMinimumSecurityInspect);
++  }
++
+   // CM's native toolbar opts into the download bubble. Keep Chromium's
+   // enabled-state and active-tab checks above, and its Action fallback below.
+   if (id == IDC_SHOW_DOWNLOADS) {
+@@ -605,10 +727,24 @@ bool BrowserCommandController::UpdateCommandEnabled(int id, bool state) {
+     return false;
+   }
+ 
++#if BUILDFLAG(IS_WIN)
++  if (id == kChroMinimumSecurityCommand) {
++    cm_security_enabled_ = state;
++    return true;
++  }
++  if (id == kChroMinimumSecurityInspect) {
++    cm_inspect_enabled_ = state && IsChroMinimumSecurityProbe();
++    return true;
++  }
++#endif
+   return command_updater_->UpdateCommandEnabled(id, state);
+ }
+ 
+ void BrowserCommandController::DisableAllCommands() {
++#if BUILDFLAG(IS_WIN)
++  cm_security_enabled_ = false;
++  cm_inspect_enabled_ = false;
++#endif
+   command_updater_->DisableAllCommands();
+ }
+ 
+@@ -836,6 +972,10 @@ void BrowserCommandController::InitCommandState() {
+   command_updater_->UpdateCommandEnabled(
+       IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL,
+       TabsFromOtherDevicesSidePanelCoordinator::IsSupported(profile()));
++#if BUILDFLAG(IS_WIN)
++  cm_security_enabled_ = true;
++  cm_inspect_enabled_ = IsChroMinimumSecurityProbe();
++#endif
+   command_updater_->UpdateCommandEnabled(IDC_SHOW_DOWNLOADS, true);
+   command_updater_->UpdateCommandEnabled(IDC_SHOW_COMMENTS_SIDE_PANEL, true);
+   command_updater_->UpdateCommandEnabled(IDC_FIND_AND_EDIT_MENU, true);
+diff --git a/chrome/browser/ui/browser_command_controller.h b/chrome/browser/ui/browser_command_controller.h
+index ceb71a8f5ef5..28996aa92037 100644
+--- a/chrome/browser/ui/browser_command_controller.h
++++ b/chrome/browser/ui/browser_command_controller.h
+@@ -31,6 +31,12 @@ class BrowserWindow;
+ class BrowserWindowInterface;
+ class Profile;
+ 
++#if BUILDFLAG(IS_WIN)
++namespace views {
++class Widget;
++}
++#endif
++
+ namespace input {
+ struct NativeWebKeyboardEvent;
+ }
+@@ -298,6 +304,14 @@ class BrowserCommandController : public CommandUpdater,
+   // syncs state to ActionItems.
+   std::unique_ptr<CommandActionUpdater> command_updater_;
+ 
++#if BUILDFLAG(IS_WIN)
++  // These two private commands have no Action IDs. Their state is scoped
++  // to the browser window, including its currently open native PageInfo.
++  bool cm_security_enabled_ = false;
++  bool cm_inspect_enabled_ = false;
++  base::WeakPtr<views::Widget> cm_security_widget_;
++#endif
++
+   PrefChangeRegistrar profile_pref_registrar_;
+   PrefChangeRegistrar local_pref_registrar_;
+   std::unique_ptr<base::CallbackListSubscription> glic_enabling_subscription_;

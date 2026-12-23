@@ -1,0 +1,12 @@
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+@@ -217,7 +217,7 @@
+   // </if>
+   private accessor themePolicyColorPref_: PrefObject<number>|undefined =
+       undefined;
+-  protected accessor verticalTabsEnabledPref_: PrefObject<boolean>|undefined =
++  private accessor verticalTabsEnabledPref_: PrefObject<boolean>|undefined =
+       undefined;
+ 
+   // <if expr="is_linux">

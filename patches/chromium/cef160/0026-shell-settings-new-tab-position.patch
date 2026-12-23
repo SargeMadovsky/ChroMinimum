@@ -1,0 +1,119 @@
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
+index 9683950..eadbf72 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
+@@ -11,7 +11,8 @@
+ #startupStatus:empty,
+ #searchStatus:empty,
+ #defaultBrowserStatus:empty,
+-#uiLocaleStatus:empty {
++#uiLocaleStatus:empty,
++#newTabPositionStatus:empty {
+   display: none;
+ }
+ 
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+index 742946d..5330882 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+@@ -225,6 +225,31 @@ export function getHtml(this: SettingsChrominimumPageElement) {
+   ` : ''}
+   <div class="cr-row" id="uiLocaleStatus" role="status">${this.uiLocaleStatus_}</div>
+ </settings-section>
++
++<settings-section id="tabsSection" page-title="${this.tr_('Вкладки', 'Tabs')}">
++  <div class="cr-row first">
++    <cr-radio-group id="newTabPosition" class="flex"
++        .selected="${this.state_.newTabPosition}"
++        @selected-changed="${this.onNewTabPositionSelectedChanged_}">
++      <cr-radio-button name="end"
++          label="${this.tr_(
++              'Открывать новые вкладки в самом конце',
++              'Open new tabs at the end')}"
++          ?disabled="${this.busy_}">
++      </cr-radio-button>
++      <cr-radio-button name="after_active"
++          label="${this.tr_(
++              'Открывать новые вкладки после активной',
++              'Open new tabs after the active tab')}"
++          ?disabled="${this.busy_}">
++        <div class="secondary">${this.tr_(
++            'Закреплённые вкладки всегда остаются слева.',
++            'Pinned tabs always stay on the left.')}</div>
++      </cr-radio-button>
++    </cr-radio-group>
++  </div>
++  <div class="cr-row" id="newTabPositionStatus" role="status">${this.newTabPositionStatus_}</div>
++</settings-section>
+ <!--_html_template_end_-->`;
+   // clang-format on
+ }
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+index 8a56ed6..a1e3bab 100644
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+@@ -47,6 +47,7 @@ interface ShellState {
+   uiLocaleActive: 'en-US'|'ru';
+   uiLocaleAvailable: string[];
+   uiLocaleRestartRequired: boolean;
++  newTabPosition: 'end'|'after_active';
+ }
+ 
+ async function call(path: string, body?: string): Promise<ShellState> {
+@@ -87,6 +88,7 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+       searchUrl_: {type: String},
+       defaultBrowserStatus_: {type: String},
+       uiLocaleStatus_: {type: String},
++      newTabPositionStatus_: {type: String},
+       busy_: {type: Boolean},
+     };
+   }
+@@ -112,6 +114,7 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     uiLocaleActive: 'ru',
+     uiLocaleAvailable: [],
+     uiLocaleRestartRequired: false,
++    newTabPosition: 'end',
+   };
+   protected accessor status_: string = '';
+   protected accessor startupStatus_: string = '';
+@@ -122,6 +125,7 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+   protected accessor searchUrl_: string = '';
+   protected accessor defaultBrowserStatus_: string = '';
+   protected accessor uiLocaleStatus_: string = '';
++  protected accessor newTabPositionStatus_: string = '';
+   protected accessor busy_: boolean = false;
+   private onState_ = () => this.refresh_();
+   private onWindowFocus_ = () => this.refresh_();
+@@ -422,6 +426,32 @@ export class SettingsChrominimumPageElement extends CrLitElement implements
+     this.busy_ = false;
+   }
+ 
++  protected async onNewTabPositionSelectedChanged_(
++      e: CustomEvent<{value: string}>) {
++    const pos = e.detail.value;
++    if (!pos || pos === this.state_.newTabPosition || this.busy_) {
++      return;
++    }
++    this.busy_ = true;
++    try {
++      this.state_ =
++          await call(`new-tab-position?pos=${encodeURIComponent(pos)}`);
++      this.newTabPositionStatus_ = this.state_.newTabPosition === pos ?
++          this.tr_(
++              'Порядок открытия новых вкладок сохранён.',
++              'New tab position saved.') :
++          this.tr_(
++              'Не удалось сохранить настройку вкладок.',
++              'Failed to save tab setting.');
++    } catch {
++      this.newTabPositionStatus_ = this.tr_(
++          'Не удалось сохранить настройку вкладок.',
++          'Failed to save tab setting.');
++      this.refresh_();
++    }
++    this.busy_ = false;
++  }
++
+   // Shell settings are not part of the engine's settings search.
+   searchContents(query: string) {
+     return Promise.resolve({
