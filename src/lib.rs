@@ -7,6 +7,8 @@ mod mac;
 mod address_input;
 mod connection_security;
 mod default_browser;
+#[cfg(target_os = "windows")]
+mod dll_warmup;
 mod external_protocol;
 mod i18n;
 mod nav_history;
@@ -2172,6 +2174,8 @@ fn run(args: args::Args, sandbox_info: *mut u8) -> i32 {
         eprintln!("ChroMinimum requires native Windows x64 build 19041+ for the network sandbox");
         return 1;
     }
+    #[cfg(target_os = "windows")]
+    dll_warmup::start();
     #[cfg(target_os = "windows")]
     let _runtime_lease = match core_updates::runtime_lease() {
         Ok(lease) => lease,
