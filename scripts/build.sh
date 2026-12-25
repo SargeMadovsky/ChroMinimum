@@ -6,4 +6,4 @@ if [[ "$(uname -s)" == Darwin ]]; then
 else
   cargo build --locked --release --lib --bin chrominimum --bin bundle
 fi
-target/release/bundle
+bash scripts/bundle-unix-160.sh

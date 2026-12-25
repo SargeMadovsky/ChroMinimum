@@ -61,7 +61,7 @@ Windows: установка для текущего пользователя, о
 
 ## Собрать
 
-Требуются Rust **1.99.1**, CMake и Ninja. Сценарии ниже и CI собирают отдельный прототип на готовом CEF 154 из закреплённой зависимости. Для воспроизведения Windows alpha.15 нужны [рецепт и патчи CEF 160](patches/chromium/cef160/README.md), соответствующие ресурсы и `windows-platform-codecs`. [Различия сборок](docs/DEVELOPMENT.md).
+Требуются Rust **1.99.1**, CMake и Ninja. Скрипт Windows и соответствующее задание CI собирают прототип на готовом CEF 154. Для воспроизведения Windows alpha.15 нужны [рецепт и патчи CEF 160 из тега](https://github.com/SargeMadovsky/ChroMinimum/blob/v0.0.1-alpha.15/patches/chromium/cef160/README.md), соответствующие ресурсы и `windows-platform-codecs`. [Различия сборок](docs/DEVELOPMENT.md) и [изменения после alpha.15](docs/CEF160_AFTER_ALPHA15.md).
 
 Windows: установите MSVC и Windows SDK по [инструкции](docs/SETUP_WINDOWS.md), затем:
 
@@ -69,7 +69,7 @@ Windows: установите MSVC и Windows SDK по [инструкции](do
 .\scripts\build.ps1 -Release
 ```
 
-Для опубликованных сборок Linux и macOS alpha.15 используйте [исходники сборки 866903f](https://github.com/SargeMadovsky/ChroMinimum/commit/866903f4f6341fc5bf110fd1f803186447461aeb). В этой версии команда ниже упаковывает CEF 160.
+Для Linux x64 и macOS ARM64 команда ниже упаковывает готовый CEF 160. Опубликованные версии alpha.15 собраны из [исходников 866903f](https://github.com/SargeMadovsky/ChroMinimum/commit/866903f4f6341fc5bf110fd1f803186447461aeb).
 
 ```sh
 bash scripts/build.sh

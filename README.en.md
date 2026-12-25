@@ -61,7 +61,7 @@ The **24 October 2026** comparison used early alpha.8 on Chromium 154, before ta
 
 ## Build
 
-Requires Rust **1.99.1**, CMake and Ninja. These scripts and CI build a separate prototype using the pinned prebuilt CEF 154 dependency. Reproducing Windows alpha.15 requires the [CEF 160 recipe and patches](patches/chromium/cef160/README.md), matching resources and `windows-platform-codecs`. [Build differences](docs/DEVELOPMENT.md).
+Requires Rust **1.99.1**, CMake and Ninja. The Windows script and its CI job build a prototype with prebuilt CEF 154. Reproducing Windows alpha.15 requires the [tagged CEF 160 recipe and patches](https://github.com/SargeMadovsky/ChroMinimum/blob/v0.0.1-alpha.15/patches/chromium/cef160/README.md), matching resources and `windows-platform-codecs`. See [build differences](docs/DEVELOPMENT.md) and [changes since alpha.15](docs/CEF160_AFTER_ALPHA15.md).
 
 Windows: install MSVC and Windows SDK using the [setup guide](docs/SETUP_WINDOWS.md), then:
 
@@ -69,7 +69,7 @@ Windows: install MSVC and Windows SDK using the [setup guide](docs/SETUP_WINDOWS
 .\scripts\build.ps1 -Release
 ```
 
-To build the published Linux and macOS alpha.15 versions, use [the source at commit 866903f](https://github.com/SargeMadovsky/ChroMinimum/commit/866903f4f6341fc5bf110fd1f803186447461aeb). At that revision, the command below bundles CEF 160.
+On Linux x64 and macOS ARM64 the command below bundles prebuilt CEF 160. The published alpha.15 builds used [commit 866903f](https://github.com/SargeMadovsky/ChroMinimum/commit/866903f4f6341fc5bf110fd1f803186447461aeb).
 
 ```sh
 bash scripts/build.sh

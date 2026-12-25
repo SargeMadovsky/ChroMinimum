@@ -116,13 +116,15 @@ pub fn route(method: &str, url: &str) -> Route {
     }
 }
 
-/// CEF 158 candidates carry patch 0019; CEF 154 builds do not.
+/// Only the patched Windows engine has section 0019. Stock Unix CEF
+/// needs the standalone settings window even on CEF 160.
 pub fn engine_has_section(cef_version: &str) -> bool {
-    cef_version
-        .split('.')
-        .next()
-        .and_then(|m| m.parse::<u32>().ok())
-        .is_some_and(|m| m >= 158)
+    cfg!(target_os = "windows")
+        && cef_version
+            .split('.')
+            .next()
+            .and_then(|m| m.parse::<u32>().ok())
+            .is_some_and(|m| m >= 158)
 }
 
 /// Receiver-side check for API calls (AGENTS.md): the settings browser, its
@@ -393,7 +395,7 @@ fn current_state() -> State {
         install_locale.as_deref(),
         &available_locales,
     );
-    let mut state = State {
+    let state = State {
         version: env!("CARGO_PKG_VERSION").to_owned(),
         engine: super::cef_version().to_owned(),
         startup_mode: shell.mode.as_str().to_owned(),
@@ -413,13 +415,15 @@ fn current_state() -> State {
         ..Default::default()
     };
     #[cfg(target_os = "windows")]
-    {
+    let state = {
+        let mut state = state;
         if let Some(launcher) = super::core_updates::launcher() {
             state.prewarm_available = true;
             state.prewarm_on =
                 super::login_prewarm::enabled(launcher, super::SMOKE_LOG.get().is_some());
         }
-    }
+        state
+    };
     state
 }
 
@@ -913,9 +917,11 @@ mod tests {
         assert!(!api_allowed(false, false, "chrome://settings"));
         assert!(!api_allowed(false, true, "chrome://settings/"));
         assert!(!api_allowed(false, true, "chrome://downloads"));
-        assert!(engine_has_section(
-            "158.0.3+g8c29be2+chromium-158.0.8127.18"
-        ));
+        assert_eq!(
+            engine_has_section("158.0.3+g8c29be2+chromium-158.0.8127.18"),
+            cfg!(target_os = "windows")
+        );
+        assert_eq!(engine_has_section("160.1.0"), cfg!(target_os = "windows"));
         assert!(!engine_has_section("154.0.1+gabc"));
         assert!(!engine_has_section("unknown"));
         assert!(!api_allowed(true, true, "https://example.com"));

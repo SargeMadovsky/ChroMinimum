@@ -2153,7 +2153,19 @@ fn run(args: args::Args, sandbox_info: *mut u8) -> i32 {
             return 1;
         }
     }
-    #[cfg(not(all(target_os = "windows", target_arch = "x86_64")))]
+    #[cfg(unix)]
+    {
+        const _: () = assert!(sys::CEF_API_VERSION_LAST == 15400);
+        #[cfg(target_os = "linux")]
+        let expected = c"5c8344ae7d7f6421bc801401e35d4dbf6d38e101";
+        #[cfg(target_os = "macos")]
+        let expected = c"e5cd28047fc1f8bbb972e54692fc665040c7f034";
+        if api.is_null() || unsafe { std::ffi::CStr::from_ptr(api) } != expected {
+            eprintln!("Incompatible CEF API 15400");
+            return 1;
+        }
+    }
+    #[cfg(all(target_os = "windows", not(target_arch = "x86_64")))]
     if api.is_null() {
         return 1;
     }
@@ -2281,7 +2293,6 @@ fn run(args: args::Args, sandbox_info: *mut u8) -> i32 {
             shell_settings.ui_locale.as_str()
         ));
         flush_startup_marks();
-        #[cfg(target_os = "windows")]
         {
             // Stable CEF C API (15101+); not exposed by this cef-rs revision.
             unsafe extern "C" {
@@ -3559,6 +3570,11 @@ wrap_task! {
                 }
                 4 if title == "ChroMinimum navigation reloaded" => {
                     smoke_event("reload_button_navigated");
+                    #[cfg(unix)]
+                    {
+                        let mut close = SmokeClose::new(browser.clone());
+                        post_delayed_task(ThreadId::UI, Some(&mut close), 250);
+                    }
                     if cfg!(target_os = "windows") && let Some(window) = field.window() {
                         let original = window.bounds();
                         let mut probe = WindowProbe::new(window, original, 0, browser.clone());

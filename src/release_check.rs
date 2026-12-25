@@ -439,6 +439,9 @@ pub fn start_check(on_done: Box<dyn FnOnce(CheckResult)>) -> Option<ActiveCheck>
     // Keep credentials/cookies off this request; skip caches for a fresh check.
     let flags = sys::cef_urlrequest_flags_t::UR_FLAG_SKIP_CACHE.0
         | sys::cef_urlrequest_flags_t::UR_FLAG_DISABLE_CACHE.0;
+    // The bindings use unsigned enum values on Unix, but CEF takes a C int.
+    #[cfg(unix)]
+    let flags = i32::try_from(flags).ok()?;
     req.set_flags(flags);
     req.set_header_by_name(
         Some(&CefString::from("Accept")),
