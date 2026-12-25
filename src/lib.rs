@@ -506,7 +506,7 @@ wrap_textfield_delegate! {
             // [lock][field][indicators] (AddressFrame) replaces it.
             if let Some(view) = view {
                 view.set_insets(Some(&ADDRESS_INSETS));
-                view.set_background_color(theme::palette(toolbar_base(view, 4)).bg_field);
+                view.set_background_color(theme::palette_for_view(view).bg_field);
             }
         }
     }
@@ -583,12 +583,7 @@ wrap_panel_delegate! {
         }
         fn on_theme_changed(&self, view: Option<&mut View>) {
             let Some(view) = view else { return };
-            let base = view
-                .window()
-                .map(|w| View::from(&w).background_color())
-                .filter(|c| c >> 24 == 0xff)
-                .unwrap_or_else(|| theme::blank_canvas_color(theme::preferred_dark()));
-            view.set_background_color(theme::palette(base).bg_toolbar);
+            view.set_background_color(theme::palette_for_view(view).bg_toolbar);
         }
     }
     impl PanelDelegate {}
@@ -604,22 +599,12 @@ wrap_panel_delegate! {
         }
         fn on_theme_changed(&self, view: Option<&mut View>) {
             if let Some(view) = view {
-                view.set_background_color(theme::palette(toolbar_base(view, 1)).border_subtle);
+                view.set_background_color(theme::palette_for_view(view).border_subtle);
             }
         }
     }
     impl PanelDelegate {}
 }
-
-/// The background of the ancestor `depth` levels up (the toolbar panel).
-pub(crate) fn toolbar_base(view: &View, depth: usize) -> u32 {
-    let mut v = view.parent_view();
-    for _ in 1..depth {
-        v = v.and_then(|p| p.parent_view());
-    }
-    v.map_or(0xff27_2725, |p| p.background_color())
-}
-
 const ADDRESS_INSETS: Insets = Insets {
     top: 4,
     left: 6,
@@ -632,7 +617,7 @@ fn recolor_address_frame(nav: &Nav, focused: bool) {
         return;
     };
     let view = View::from(&frame);
-    let pal = theme::palette(toolbar_base(&view, 1));
+    let pal = theme::palette_for_view(&view);
     view.set_background_color(if focused {
         pal.accent
     } else {
@@ -669,7 +654,6 @@ wrap_panel_delegate! {
             if added != 0 { self.on_theme_changed(view); }
         }
         fn on_theme_changed(&self, view: Option<&mut View>) {
-            // Colours come from our design palette using the toolbar's light/dark polarity.
             let Some(view) = view else { return };
             match self.part {
                 AddressPart::Outer => {
@@ -677,18 +661,14 @@ wrap_panel_delegate! {
                     if focused {
                         recolor_address_frame(&self.nav, true);
                     } else {
-                        view.set_background_color(theme::palette(toolbar_base(view, 1)).border_subtle);
+                        view.set_background_color(theme::palette_for_view(view).border_subtle);
                     }
                 }
                 AddressPart::Inner | AddressPart::Row => {
-                    let depth = match self.part {
-                        AddressPart::Inner => 2,
-                        _ => 3,
-                    };
-                    view.set_background_color(theme::palette(toolbar_base(view, depth)).bg_field);
+                    view.set_background_color(theme::palette_for_view(view).bg_field);
                 }
                 AddressPart::BevelInset => {
-                    view.set_background_color(theme::palette(toolbar_base(view, 3)).bevel_inset);
+                    view.set_background_color(theme::palette_for_view(view).bevel_inset);
                 }
             }
         }
@@ -792,15 +772,7 @@ fn nav_prefers_dark(nav: &Nav, browser: Option<&Browser>) -> bool {
         .and_then(|mut b| browser_view_get_for_browser(Some(&mut b)))
         && let Some(window) = view.window()
     {
-        if let Some(toolbar) = window.view_for_id(NAVIGATION_TOOLBAR_ID)
-            && toolbar.background_color() >> 24 == 0xff
-        {
-            return theme::is_dark_color(toolbar.background_color());
-        }
-        let win_bg = View::from(&window).background_color();
-        if win_bg >> 24 == 0xff {
-            return theme::is_dark_color(win_bg);
-        }
+        return theme::palette_for_window(Some(&window)).is_dark;
     }
     if let Some(strip) = nav.borrow().tab_strip.as_ref() {
         return theme::palette_for_view(&View::from(strip)).is_dark;

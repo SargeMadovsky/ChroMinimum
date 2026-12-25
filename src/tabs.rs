@@ -1154,19 +1154,6 @@ pub fn move_tab_by_cursor(nav: &Nav, id: i32, cursor_x_dip: i32, grab_offset_x: 
     move_tab(nav, id, target_index)
 }
 
-fn palette_for_window(window: Option<&Window>) -> theme::Palette {
-    let toolbar = window.and_then(|w| w.view_for_id(crate::NAVIGATION_TOOLBAR_ID));
-    let base = [
-        toolbar.map(|t| t.background_color()),
-        window.map(|w| View::from(w).background_color()),
-    ]
-    .into_iter()
-    .flatten()
-    .find(|c| c >> 24 == 0xff)
-    .unwrap_or(0xff27_2725);
-    theme::palette(base)
-}
-
 fn destroy_drag_overlay(nav: &Nav) {
     let overlay = {
         let mut state = nav.borrow_mut();
@@ -1327,7 +1314,7 @@ pub fn begin_drag(nav: &Nav, id: i32, grab_offset_x: i32, cursor_x_dip: i32) {
         (window, size)
     };
     if let (Some(window), Some((w, h))) = (window, slot_size) {
-        let pal = palette_for_window(Some(&window));
+        let pal = theme::palette_for_window(Some(&window));
         if let Some(mut ghost_view) = build_drag_ghost(nav, id, w, h, &pal)
             && let Some(overlay) =
                 window.add_overlay_view(Some(&mut ghost_view), DockingMode::CUSTOM, 0)
@@ -2284,7 +2271,7 @@ fn switch_visible(nav: &Nav, old: i32, new: i32) -> Option<()> {
         (s.tab_strip.clone()?, [get(old)?, get(new)?])
     };
     let window = View::from(&panel).window()?;
-    let pal = palette_for_window(Some(&window));
+    let pal = theme::palette_for_window(Some(&window));
     // The native theme can replace child backgrounds on attachment.
     // Keep the effective active/inactive styles, including the shared CEF theme.
     let styles = items.each_ref().map(|(cell, tab, _)| {
@@ -2365,7 +2352,7 @@ pub fn rebuild(nav: &Nav) {
     let Some(panel) = panel else { return };
     let strip = View::from(&panel);
     let window = strip.window();
-    let pal = palette_for_window(window.as_ref());
+    let pal = theme::palette_for_window(window.as_ref());
     let outer = strip.parent_view();
     // CEF panels paint an opaque theme background; colour both levels.
     strip.set_background_color(pal.bg_strip);

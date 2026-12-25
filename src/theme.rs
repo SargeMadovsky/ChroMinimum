@@ -199,28 +199,18 @@ pub fn palette(base_argb: u32) -> Palette {
     }
 }
 
+// CEF can notify children before their parent has repainted. The window
+// already has the new theme, while a view can still have its previous fill.
+pub fn palette_for_window(window: Option<&Window>) -> Palette {
+    let base = window
+        .map(|w| View::from(w).background_color())
+        .filter(|c| c >> 24 == 0xff)
+        .unwrap_or_else(|| blank_canvas_color(preferred_dark()));
+    palette(base)
+}
+
 pub fn palette_for_view(view: &View) -> Palette {
-    let mut current = view.parent_view();
-    let mut base = (view.background_color() >> 24 == 0xff).then_some(view.background_color());
-    if base.is_none() {
-        for _ in 0..5 {
-            let Some(anc) = current else { break };
-            let c = anc.background_color();
-            if c >> 24 == 0xff {
-                base = Some(c);
-                break;
-            }
-            current = anc.parent_view();
-        }
-    }
-    let resolved = base
-        .or_else(|| {
-            view.window()
-                .map(|w| View::from(&w).background_color())
-                .filter(|c| c >> 24 == 0xff)
-        })
-        .unwrap_or(0xff27_2725);
-    palette(resolved)
+    palette_for_window(view.window().as_ref())
 }
 
 fn rounded_box_sdf(
