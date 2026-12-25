@@ -4,11 +4,11 @@
 
 Русский · [English](README.en.md) · [Сайт проекта](https://chrominimum.download/) · [Автор — Сардж Мадовски](https://madovsky.ru/)
 
-ChroMinimum открывает сайты и PDF в простой оболочке. В **Windows alpha.15** есть вкладки, поиск из адресной строки и ленивое восстановление сессии. Оболочка написана преимущественно на Rust; страницы отображает **CEF 160.1.0 beta / Chromium 160.0.8195.19** с патчами проекта.
+ChroMinimum открывает сайты и PDF в простой оболочке. В **Windows alpha.15** есть вкладки, поиск из адресной строки и ленивое восстановление сессии. Оболочка написана преимущественно на Rust. Все три сборки alpha.15 используют **CEF 160.1.0 beta / Chromium 160.0.8195.19**. В Windows применены патчи проекта.
 
-[Скачать Windows x64 alpha.15](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.15) · [Все релизы и контрольные суммы](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Сборка из исходников](#собрать)
+[Скачать alpha.15 для Windows, Linux и macOS](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.15) · [Все релизы и контрольные суммы](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Сборка из исходников](#собрать)
 
-*Архивный скриншот alpha.7. Текущая alpha.15 уже поддерживает вкладки; этот снимок не показывает актуальный интерфейс.*
+*Архивный скриншот alpha.7. В Windows alpha.15 уже есть вкладки. Снимок показывает старый интерфейс.*
 
 ![Архивный скриншот ChroMinimum alpha.7 на Windows](assets/readme/browser.png)
 
@@ -35,14 +35,14 @@ Chromium остаётся полноценным тяжёлым движком. 
 | Платформа | Опубликованная сборка |
 |---|---|
 | Windows x64 | [alpha.15: установщик, лицензии и SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.15) |
-| Linux x64 | [Архивная экспериментальная alpha.2](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.2) |
-| macOS Apple Silicon | [Архивная экспериментальная alpha.2](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.2), без нотарификации |
+| Linux x64 | [alpha.15 для Linux (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.15/ChroMinimum-0.0.1-alpha.15-linux-x64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.15/ChroMinimum-0.0.1-alpha.15-linux-x64.tar.gz.sha256) |
+| macOS Apple Silicon (ARM64) | [alpha.15 для macOS (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.15/ChroMinimum-0.0.1-alpha.15-macos-arm64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.15/ChroMinimum-0.0.1-alpha.15-macos-arm64.tar.gz.sha256) |
 
 Windows: установка для текущего пользователя, отдельный профиль в LocalAppData, выбор языка и регистрация HTML/PDF. Установщик **без подписи Authenticode**. [Состав и ограничения](docs/WINDOWS_INSTALLER.md).
 
 В Windows окно «О программе» запрашивает GitHub Releases и предлагает более новую версию. Обновление выполняется **вручную полным пакетом**, без фонового расписания проверки. [Сетевые обращения и данные](docs/PRIVACY.md).
 
-Linux/macOS не повторяют набор функций alpha.15. Распакуйте архив целиком: Linux — `./run.sh` с системными GTK/NSS/GBM и доступной песочницей; macOS — `chrominimum.app`.
+Сборки для **Linux и macOS** экспериментальные. Они используют стандартный CEF 160. Работа вкладок и восстановления сессии на этих платформах не подтверждена. Распакуйте архив целиком. В Linux запустите `./run.sh` с системными библиотеками GTK, NSS, GBM и доступной песочницей. На macOS откройте `chrominimum.app`. Сборка без нотарификации Apple.
 
 Это альфа-версия на бета-движке. Независимого аудита безопасности не было. Не используйте прототип для важных аккаунтов. Готового API автоматизации и headless-интерфейса для парсеров и кроулеров нет.
 
@@ -69,7 +69,7 @@ Windows: установите MSVC и Windows SDK по [инструкции](do
 .\scripts\build.ps1 -Release
 ```
 
-Linux/macOS:
+Для опубликованных сборок Linux и macOS alpha.15 используйте [исходники сборки 866903f](https://github.com/SargeMadovsky/ChroMinimum/commit/866903f4f6341fc5bf110fd1f803186447461aeb). В этой версии команда ниже упаковывает CEF 160.
 
 ```sh
 bash scripts/build.sh

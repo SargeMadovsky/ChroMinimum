@@ -4,11 +4,11 @@
 
 [Русский](README.md) · English · [Project website](https://chrominimum.download/en/) · [Author — Sarge Madovsky](https://madovsky.com/)
 
-ChroMinimum opens websites and PDFs in a simple shell. **Windows alpha.15** includes tabs, address-bar search and lazy session restore. Most shell code is Rust; pages run on **CEF 160.1.0 beta / Chromium 160.0.8195.19** with project patches.
+ChroMinimum opens websites and PDFs in a simple shell. **Windows alpha.15** includes tabs, address-bar search and lazy session restore. Most of the shell is written in Rust. All three alpha.15 builds use **CEF 160.1.0 beta / Chromium 160.0.8195.19**. The Windows build includes project patches.
 
-[Download Windows x64 alpha.15](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.15) · [All releases and checksums](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Build from source](#build)
+[Download alpha.15 for Windows, Linux and macOS](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.15) · [All releases and checksums](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Build from source](#build)
 
-*Historical alpha.7 screenshot. The current alpha.15 supports tabs; this image does not show its current interface.*
+*Historical alpha.7 screenshot. Windows alpha.15 supports tabs. This image shows an older interface.*
 
 ![Historical ChroMinimum alpha.7 screenshot on Windows](assets/readme/browser.png)
 
@@ -35,14 +35,14 @@ Chromium is still a substantial engine. **An overall memory or speed advantage h
 | Platform | Published build |
 |---|---|
 | Windows x64 | [alpha.15 installer, licences and SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.15) |
-| Linux x64 | [Archived experimental alpha.2](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.2) |
-| macOS Apple Silicon | [Archived experimental alpha.2](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.2), not notarised |
+| Linux x64 | [alpha.15 for Linux (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.15/ChroMinimum-0.0.1-alpha.15-linux-x64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.15/ChroMinimum-0.0.1-alpha.15-linux-x64.tar.gz.sha256) |
+| macOS Apple Silicon (ARM64) | [alpha.15 for macOS (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.15/ChroMinimum-0.0.1-alpha.15-macos-arm64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.15/ChroMinimum-0.0.1-alpha.15-macos-arm64.tar.gz.sha256) |
 
 Windows installs per user, stores its profile separately in LocalAppData, offers language selection and registers HTML/PDF file support. The installer is **not Authenticode-signed**. [Packaging and limitations](docs/WINDOWS_INSTALLER.md).
 
 On Windows, opening About requests GitHub Releases and offers a newer version. Update **manually with the full package**; checks do not run on a background schedule. [Network requests and stored data](docs/PRIVACY.md).
 
-Linux/macOS do not have the alpha.15 feature set. Extract the entire archive: Linux uses `./run.sh` and needs system GTK/NSS/GBM libraries and a working sandbox; macOS uses `chrominimum.app`.
+The experimental **Linux and macOS** builds use stock CEF 160. Tabs and session restore are unverified on these platforms. Extract the entire archive. On Linux, run `./run.sh` with the system GTK, NSS and GBM libraries and a working sandbox. On macOS, open `chrominimum.app`. The app is not notarised by Apple.
 
 This is an alpha release on a beta engine without an independent security audit. Do not use it for important accounts. There is no ready automation API or headless interface for parsers and crawlers.
 
@@ -69,7 +69,7 @@ Windows: install MSVC and Windows SDK using the [setup guide](docs/SETUP_WINDOWS
 .\scripts\build.ps1 -Release
 ```
 
-Linux/macOS:
+To build the published Linux and macOS alpha.15 versions, use [the source at commit 866903f](https://github.com/SargeMadovsky/ChroMinimum/commit/866903f4f6341fc5bf110fd1f803186447461aeb). At that revision, the command below bundles CEF 160.
 
 ```sh
 bash scripts/build.sh
