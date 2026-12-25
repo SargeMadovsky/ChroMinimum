@@ -36,6 +36,10 @@ const BROWSER: &[&str] = &[
     // Disable voluntary diagnostics. Keep certificate, Safe Browsing and
     // component update mechanisms, including authenticated network time.
     "MetricsReporting",
+    // Chromium 160 probes adapters on the GPU main thread two minutes after
+    // startup. Skip only the metrics probe, keeping WebGPU and chrome://gpu.
+    #[cfg(target_os = "windows")]
+    "CollectWebGPUSupportMetrics",
     // CEF 160 needs the local UKM service at startup. Keep it allocated.
     // The browser metrics consent gate in 0034 denies upload consent.
     "DwaFeature",
@@ -198,6 +202,23 @@ mod tests {
             ),
             "Other"
         );
+    }
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn skip_only_the_background_webgpu_probe() {
+        let probe = "CollectWebGPUSupportMetrics";
+        assert_eq!(
+            merge(
+                "WebGPU,CollectWebGPUSupportMetrics<Trial,WebNN",
+                false,
+                false
+            ),
+            "WebGPU,WebNN"
+        );
+        let disabled = merge(probe, false, true);
+        assert_eq!(disabled.split(',').filter(|&f| f == probe).count(), 1);
+        assert!(!disabled.split(',').any(|f| f == "WebGPU"));
+        assert!(!merge("", true, true).split(',').any(|f| f == probe));
     }
     #[test]
     fn disable_once_in_the_right_feature_system() {
