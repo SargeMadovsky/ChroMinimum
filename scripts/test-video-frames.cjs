@@ -15,3 +15,27 @@ test('fixed viewport rejects clipping, scaling and missing initial geometry',()=
  f.environment.fullyVisible=false;assert.equal(summarizeSustained(f).valid,false);f.environment.fullyVisible=true;f.environment.dpr=1.25;assert.equal(summarizeSustained(f).valid,false);
  f.environment.dpr=1;delete f.startEnvironment;assert.equal(summarizeSustained(f).valid,false);
 });
+test('two-minute video covers the launch window and counts gaps crossing its edge',()=>{
+ const {summarizeSustained}=require('./probe-video-sustained.cjs');
+ const f=fixture(), launch=1000000;
+ f.environment={measurementViewport:true,innerWidth:1000,innerHeight:600,dpr:1,visualScale:1,fullyVisible:true};
+ f.startEnvironment={...f.environment};
+ f.reason='measurement-window-complete';
+ // The document began two seconds after launch. The first 10 media seconds are warmup.
+ f.timeOrigin=launch+2000;
+ const samples=f.frameMetrics.samples=[];
+ for(let now=10000;now<=130000;now+=40){
+  if(now===116960||now===117000||now===120000||now===120040||now===120080)continue;
+  samples.push({now,mediaTime:now/1000,focused:true,visibility:'visible'});
+ }
+ const result=summarizeSustained(f,launch);
+ assert.equal(result.valid,true);
+ assert.equal(result.launchWindow.maxCallbackGapMs,120);
+ assert.equal(summarizeSustained(f).launchWindow,undefined);
+ assert.equal(summarizeSustained(f,launch-120000).valid,false);
+ assert.equal(summarizeSustained(f,launch+120000).valid,false);
+ samples.pop();
+ assert.ok(summarizeSustained(f,launch).reasons.includes('observation too short'));
+ delete f.timeOrigin;
+ assert.ok(summarizeSustained(f,launch).reasons.includes('missing 119-121 s launch window'));
+});
