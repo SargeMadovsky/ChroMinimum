@@ -1,0 +1,69 @@
+--- a/content/browser/preloading/preloading_decider.cc
++++ b/content/browser/preloading/preloading_decider.cc
+@@ -36,6 +36,19 @@
+ namespace content {
+
+ namespace {
++
++// CM experiment. Only defer same-origin, same-tab, immediate prerender rules.
++// A hover can release a suggestion, never manufacture a new URL to fetch.
++BASE_FEATURE(kCmHoverOnly, base::FEATURE_DISABLED_BY_DEFAULT);
++
++bool IsCmHoverRule(const blink::mojom::SpeculationCandidate& candidate,
++                   RenderFrameHost& frame) {
++  return candidate.action == blink::mojom::SpeculationAction::kPrerender &&
++         candidate.eagerness == blink::mojom::SpeculationEagerness::kImmediate &&
++         candidate.target_browsing_context_name_hint !=
++             blink::mojom::SpeculationTargetHint::kBlank &&
++         frame.GetLastCommittedOrigin().IsSameOriginWith(candidate.url);
++}
+
+ void OnPrefetchDestroyed(WeakDocumentPtr document, const GURL& url) {
+   PreloadingDecider* preloading_decider =
+@@ -279,6 +292,35 @@
+       /*max_score=*/500,
+       /*buckets=*/100);
+
++  // Keep the immediate value in the standby list until the actual mouse
++  // dwell signal. Pointerdown, focus and viewport predictions do not qualify.
++  if (base::FeatureList::IsEnabled(kCmHoverOnly) &&
++      target_eagerness == blink::mojom::SpeculationEagerness::kModerate &&
++      mouse_data->is_mouse_pointer && render_frame_host().IsActive() &&
++      web_contents->GetPrimaryMainFrame() == &render_frame_host() &&
++      web_contents->GetVisibility() == Visibility::VISIBLE) {
++    const SpeculationCandidateKey key{
++        url, blink::mojom::SpeculationAction::kPrerender};
++    auto it = on_standby_candidates_.find(key);
++    if (it != on_standby_candidates_.end()) {
++      blink::mojom::SpeculationCandidatePtr selected;
++      for (auto& rule : it->second) {
++        if (IsCmHoverRule(*rule, render_frame_host())) {
++          rule->eagerness = blink::mojom::SpeculationEagerness::kModerate;
++          if (!selected) {
++            selected = rule.Clone();
++          }
++        }
++      }
++      if (selected) {
++        EnactRendererSelectedCandidate(
++            std::move(selected),
++            blink::mojom::SpeculationHeuristic::kPointerHover);
++        return;
++      }
++    }
++  }
++
+   // The renderer owns candidate enactment. The browser still receives hover
+   // notifications for the metrics above and for the generic warmups performed
+   // by AnchorElementInteractionHostImpl.
+@@ -419,7 +461,9 @@
+   // to |on_standby_candidates_| to be later considered by the heuristics logic.
+   auto should_mark_as_on_standby = [&](const auto& candidate) {
+     SpeculationCandidateKey key{candidate->url, candidate->action};
+-    if (!IsImmediateSpeculationEagerness(candidate->eagerness) &&
++    if ((!IsImmediateSpeculationEagerness(candidate->eagerness) ||
++         (base::FeatureList::IsEnabled(kCmHoverOnly) &&
++          IsCmHoverRule(*candidate, render_frame_host()))) &&
+         processed_candidates_.find(key) == processed_candidates_.end()) {
+       // A PreloadingPrediction is intentionally not created for these
+       // candidates. Non-immediate rules aren't predictions per se, but a

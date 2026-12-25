@@ -2446,6 +2446,13 @@ wrap_app! {
                 let enable = CefString::from(&command.switch_value(Some(&CefString::from("enable-features")))).to_string();
                 let disable = CefString::from(&command.switch_value(Some(&CefString::from("disable-features")))).to_string();
                 let (enable, disable) = network_sandbox::enforce_features(&enable, &disable);
+                let enable = if enable.is_empty() {
+                    "CmHoverOnly".to_owned()
+                } else if enable.split(',').any(|v| v == "CmHoverOnly") {
+                    enable
+                } else {
+                    format!("{enable},CmHoverOnly")
+                };
                 for (name, value) in [("enable-features", enable), ("disable-features", disable)] {
                     command.remove_switch(Some(&CefString::from(name)));
                     if !value.is_empty() { command.append_switch_with_value(Some(&CefString::from(name)), Some(&CefString::from(value.as_str()))); }
