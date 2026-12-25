@@ -20,6 +20,20 @@
 
 Автономные тесты разбора журнала выполняет `node scripts/test-certificate-evidence.cjs`.
 
+### Проверка Safe Browsing на Windows
+
+Используйте PowerShell 7.4 или новее, Node.js с глобальным WebSocket и доверенный комплект Windows из текущего рецепта CEF 160. [Сценарий запуска](../scripts/test-safe-browsing.ps1) сверяет файлы, создаёт временный профиль и удаляет его после проверки. [Проверка страниц](../scripts/test-safe-browsing.cjs) работает с локальным DevTools. Параметр тестового режима загрузок нужен для штатного тайм-аута 10 минут. Сценарий не скачивает тестовые исполняемые файлы.
+
+Для проверки с проектным ключом включите Safe Browsing API в Google Cloud и ограничьте ключ этим API. Изучите [условия Google](https://developers.google.com/safe-browsing/terms). Введите ключ только в приглашении первой команды. Если защищённый файл уже создан, пропустите эту команду. Не задавайте системную переменную и не включайте NetLog. В Windows защищённый файл доступен процессам текущей учётной записи на этом компьютере.
+
+```powershell
+Read-Host "Safe Browsing API Key" -AsSecureString | Export-Clixml -LiteralPath "$env:LOCALAPPDATA\ChroMinimum-SafeBrowsing.xml" -NoClobber
+./scripts/test-safe-browsing.ps1 -Runtime C:/path/to/runtime -OutputDirectory .local/sb-project
+./scripts/test-safe-browsing.ps1 -Runtime C:/path/to/runtime -OutputDirectory .local/sb-control -Control
+```
+
+Для каждого прогона нужен новый каталог результатов. До первого запроса Chromium ждёт 60–300 секунд. Контроль без ключа подтверждает известный отказ HTTP 400 и пустую базу на этой сборке. При изменении поведения сервера сначала разберите расхождение. В основном прогоне требуются HTTP 200, запись семи непустых списков и успешное уточнение хешей. На [странице проверок Google](https://testsafebrowsing.appspot.com/) проверяем один обычный переход и четыре предупреждения с подтверждением источника в счётчиках Chromium. Проверьте код выхода сценария и `summary.json`. Отдельная проверка репутации файлов в этот результат не входит.
+
 ## Сборка и запуск
 
 После [подготовки Windows](SETUP_WINDOWS.md) выполните из корня проекта:
