@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "windows_x64_alpha_15_prerelease",
+  "status": "windows_x64_development",
   "cef_version": "160.1.0+g2ac1e63+chromium-160.0.8195.19",
   "cef_commit": "2ac1e63c992fa2987abb5eb247cd9a2c794cd526",
   "chromium_commit": "5a8465c2f0d8a642643ed08b19b7070c354b5cad",
@@ -134,6 +134,14 @@
     {
       "patch": "patches/chromium/cef160/0032-appearance-lit-preference.patch",
       "sha256": "369342539d9e0a0bd977474b3ad775193b7b3a159907ac8c961d0b5e9fbe1bcd"
+    },
+    {
+      "patch": "patches/chromium/cef160/0033-remove-browser-ai.patch",
+      "sha256": "7e76d4cfaaff713853ab051950e8641a50674e722432bbacff13cb468986d3b5"
+    },
+    {
+      "patch": "patches/chromium/cef160/0034-cm-lite.patch",
+      "sha256": "094976708fd81f8a7eb3484e46047859b132fbe1aceba424e71ae309355eb919"
     }
   ],
   "webui_branding": {
@@ -153,19 +161,19 @@
     "bootstrapc"
   ],
   "local_candidate_pins": {
-    "name": "ChroMinimum-0.0.1-alpha.15",
+    "name": "ChroMinimum-CEF160-development",
     "files": {
       "chrome_100_percent.pak": "b0756d8631cc7f2ce31b5aecfb67a0be2019e5432f68d91847256866caf0f902",
       "chrome_200_percent.pak": "1541c3e21fecff1f64984a16d5e8875f1179f7e7f66e1281b2bd89a7ea9d2932",
       "chrome_elf.dll": "d6220f775be89352a62b9225a08df93e8b5c711fa0e3660912c6719ff23d856b",
-      "chrominimum.dll": "4ffbc30f6503c3964e91903e4e43de492c879c1ccf9fa8801659dc7ee4d18aec",
+      "chrominimum.dll": "50b4d31e61693e15ee97debc1e5997dd124976f4792a245d15dafb11c7242262",
       "chrominimum.exe": "a9cd37508c7f8ee61715c5fae03d781bc1986f277dc215676bcaef8c55339fe6",
       "chrominimum.exe.manifest": "02c70dfd0e5331ece5ac7550fca37e186e579ea405d8c9836e59c2428a66a154",
       "CREDITS.html": "1420fac927156d24c6025e07e6e3b45f07080687e13ee1a4fa5306482c1d7b8a",
       "d3dcompiler_47.dll": "f5c95e919b4ffa1ac71049cd45b9f986d2965e6888395ca2806337985334fa56",
       "dxcompiler.dll": "189d45691f5686002f483e16953f70dfe50962894b16553aa72e5444e6ed373d",
       "icudtl.dat": "eccdb4c815b98d90dba72c85f156ca3ced5a2625923655f50d8702217951d15c",
-      "libcef.dll": "4da7e895b2e1c8f276947252b539d0e4418d58b33986123941cd83d8c433a4fc",
+      "libcef.dll": "e9955691463815edcf6e752ee703b53dd88b0640732ac53ba4bb745356005829",
       "LICENSE.txt": "2e69c36a7eaa4fa153426eab635c607ea0356cbc7a68a70f42a49e8ab8eb8106",
       "locales/af.pak": "51b3e474d3b3a0f040f0f2dc951a3b438d122e614729ce678251315b4559701f",
       "locales/af_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
@@ -387,7 +395,7 @@
       "locales/zh-TW_FEMININE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
       "locales/zh-TW_MASCULINE.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
       "locales/zh-TW_NEUTER.pak": "ca73097bd968b363b7145e86b64f3c595e533808b0763dc8863a27fc363cfa51",
-      "resources.pak": "1b3c6280556cd1d167a8a25c4e83180f2ae027f0faba4ce91ebca2ef5021c8d7",
+      "resources.pak": "8a50c40aabf16fdfded129912445551ea7741109a4479a876e9644a668f1a8a3",
       "v8_context_snapshot.bin": "2aef21443cb4bc96fd0a93c6d5987fe53e85228b1ae161ea720df8ebc953d0b9",
       "vk_swiftshader.dll": "ee29341cd31154a45930c642280cee582555e27dbaf871bace66b167eefaf4fc",
       "vulkan-1.dll": "927fc93209a6200f53882121c748662c640aae7663a325ab1799af535cc89a3b"
@@ -395,7 +403,7 @@
   },
   "notes": [
     "Windows x64, CEF upstream patches first, PGO phase 2.",
-    "Windows x64 alpha.15, CEF 160 beta."
+    "CEF 160 beta. Apply 0033 before 0034, then use brand-webui-logo160.py to omit 220 unused resources. Pins identify this tested development build."
   ],
   "pgo_profile": {
     "profile": "chrome-win64-8195-1796752649-809db6fe37dd069894c201f326d35afa1df425fb-230054fe333cab1fe1461dd4180557df298fefb5.profdata",

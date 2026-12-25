@@ -1,0 +1,258 @@
+--- a/chrome/browser/component_updater/registration.cc
++++ b/chrome/browser/component_updater/registration.cc
+@@ -210,8 +210,6 @@
+   RegisterWasmTtsEngineComponent(cus, g_browser_process->local_state());
+ #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+ 
+-  RegisterCaptchaProviderComponent(cus);
+-
+   MaybeRegisterPlatformRuntimeComponent(cus);
+ 
+ #if BUILDFLAG(IS_WIN)
+--- a/components/variations/net/variations_http_headers.cc
++++ b/components/variations/net/variations_http_headers.cc
+@@ -124,16 +124,8 @@
+ // rather than `headers`, to be exempted from CORS checks, and to avoid exposing
+ // the header to service workers.
+ bool ShouldAppendVariationsHeader(const GURL& url, InIncognito incognito) {
+-  // Note the criteria for attaching client experiment headers:
+-  // 1. We only transmit to Google owned domains which can evaluate
+-  // experiments.
+-  //    1a. These include hosts which have a standard postfix such as:
+-  //         *.doubleclick.net or *.googlesyndication.com or
+-  //         exactly www.googleadservices.com or
+-  //         international TLD domains *.google.<TLD> or *.youtube.<TLD>.
+-  // 2. Only transmit for non-Incognito profiles.
+-  return incognito == InIncognito::kNo &&
+-         GetUrlValidationResult(url) == URLValidationResult::kShouldAppend;
++  // CM never adds Google field-trial identifiers to outgoing requests.
++  return false;
+ }
+ 
+ // Returns non-empty `std::string` if `variations_headers` has a header value
+--- a/chrome/browser/metrics/chrome_metrics_service_accessor.cc
++++ b/chrome/browser/metrics/chrome_metrics_service_accessor.cc
+@@ -56,7 +56,9 @@
+     return false;
+   }
+ 
+-  return IsMetricsReportingEnabled(local_state);
++  // The CM client does not participate in Chrome usage or crash reporting.
++  // Local counters needed for diagnostics are independent of upload consent.
++  return false;
+ }
+ 
+ // static
+--- a/chrome/browser/page_load_metrics/page_load_metrics_initialize.cc
++++ b/chrome/browser/page_load_metrics/page_load_metrics_initialize.cc
+@@ -334,7 +334,6 @@
+   }
+ #endif
+ 
+-  tracker->AddObserver(std::make_unique<CaptchaMetricsObserver>());
+ }
+ 
+ page_load_metrics::NavigationScenario
+--- a/extensions/browser/updater/extension_downloader.cc
++++ b/extensions/browser/updater/extension_downloader.cc
+@@ -1518,9 +1518,7 @@
+     const GURL& update_url,
+     int request_id,
+     DownloadFetchPriority fetch_priority) {
+-  ManifestFetchData::PingMode ping_mode = ManifestFetchData::NO_PING;
+-  if (update_url.DomainIs(ping_enabled_domain_.c_str()))
+-    ping_mode = ManifestFetchData::PING_WITH_ENABLED_STATE;
++  constexpr auto ping_mode = ManifestFetchData::NO_PING;
+   return new ManifestFetchData(update_url, request_id, brand_code_,
+                                manifest_query_params_, ping_mode,
+                                fetch_priority);
+--- a/components/update_client/ping_manager.cc
++++ b/components/update_client/ping_manager.cc
+@@ -39,64 +39,10 @@
+                            base::OnceClosure callback) {
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+ 
+-  if (events.empty()) {
+-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+-        FROM_HERE, base::BindOnce(std::move(callback)));
+-    return;
+-  }
+-
+-  auto urls(config_->PingUrl());
+-  if (component.requires_network_encryption) {
+-    RemoveUnsecureUrls(&urls);
+-  }
+-
+-  if (urls.empty()) {
+-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+-        FROM_HERE, base::BindOnce(std::move(callback)));
+-    return;
+-  }
+-
+-  // Install IDs are only sent on requests carrying an install event (2).
+-  bool send_install_id = false;
+-  for (const auto& event : events) {
+-    if (event.FindInt("eventtype") == 2) {
+-      send_install_id = true;
+-      break;
+-    }
+-  }
+-
+-  const PersistedData& metadata = *config_->GetPersistedData();
+-  std::vector<protocol_request::App> apps;
+-  apps.push_back(MakeProtocolApp(
+-      component.app_id, component.version, component.ap, component.brand,
+-      send_install_id ? metadata.GetInstallId(component.app_id) : "",
+-      component.lang.empty() ? config_->GetLang() : component.lang,
+-      metadata.GetInstallDate(component.app_id), component.install_source,
+-      component.install_location, component.installer_attributes,
+-      metadata.GetCohort(component.app_id),
+-      metadata.GetCohortHint(component.app_id),
+-      metadata.GetCohortName(component.app_id), component.channel,
+-      component.disabled_reasons, /*cached_hashes=*/{},
+-      std::nullopt /* update check */, {} /* data */, std::nullopt /* ping */,
+-      std::move(events)));
+-  base::MakeRefCounted<RequestSender>(config_->GetNetworkFetcherFactory())
+-      ->Send(
+-          urls, {},
+-          config_->GetProtocolHandlerFactory()->CreateSerializer()->Serialize(
+-              MakeProtocolRequest(
+-                  !config_->IsPerUserInstall(), session_id,
+-                  config_->GetProdId(),
+-                  config_->GetBrowserVersion().GetString(),
+-                  config_->GetChannel(), config_->GetOSLongName(),
+-                  config_->GetDeviceFormFactor(),
+-                  config_->GetDownloadPreference(),
+-                  config_->IsMachineExternallyManaged(),
+-                  config_->ExtraRequestParams(), {}, std::move(apps))),
+-          false,
+-          base::BindOnce([](base::OnceClosure callback, int error,
+-                            const std::string& response,
+-                            int retry_after_sec) { std::move(callback).Run(); },
+-                         std::move(callback)));
++  // A completed install or uninstall is not a network event in CM.
++  // Keep the updater's asynchronous completion and queue ordering.
++  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++      FROM_HERE, std::move(callback));
+ }
+ 
+ }  // namespace update_client
+--- a/components/update_client/protocol_serializer_json.cc
++++ b/components/update_client/protocol_serializer_json.cc
+@@ -11,6 +11,7 @@
+ #include "base/check.h"
+ #include "base/command_line.h"
+ #include "base/json/json_writer.h"
++#include "base/logging.h"
+ #include "base/values.h"
+ #include "build/branding_buildflags.h"
+ #include "build/build_config.h"
+@@ -59,22 +60,7 @@
+   if (!request.dlpref.empty()) {
+     request_node.Set("dlpref", request.dlpref);
+   }
+-  if (request.domain_joined) {
+-    request_node.Set("domainjoined", *request.domain_joined);
+-  }
+-
+-  // HW platform information.
+-  base::DictValue hw_node;
+-  hw_node.Set("physmemory", static_cast<int>(request.hw.physmemory));
+-  hw_node.Set("sse", request.hw.sse);
+-  hw_node.Set("sse2", request.hw.sse2);
+-  hw_node.Set("sse3", request.hw.sse3);
+-  hw_node.Set("sse41", request.hw.sse41);
+-  hw_node.Set("sse42", request.hw.sse42);
+-  hw_node.Set("ssse3", request.hw.ssse3);
+-  hw_node.Set("avx", request.hw.avx);
+-  request_node.Set("hw", std::move(hw_node));
+-
++  // Keep targeting and signed update checks, omit machine inventory.
+   // OS version and platform information.
+   base::DictValue os_node;
+   os_node.Set("platform", request.os.platform);
+@@ -126,12 +112,6 @@
+     if (!app.lang.empty()) {
+       app_node.Set("lang", app.lang);
+     }
+-    if (app.install_date != kDateUnknown) {
+-      app_node.Set("installdate", app.install_date);
+-    }
+-    if (!app.install_id.empty()) {
+-      app_node.Set("iid", app.install_id);
+-    }
+     if (!app.install_source.empty()) {
+       app_node.Set("installsource", app.install_source);
+     }
+@@ -218,38 +198,11 @@
+       }
+     }
+ 
+-    if (app.ping) {
+-      const auto& ping = *app.ping;
+-      base::DictValue ping_node;
+-      if (!ping.ping_freshness.empty()) {
+-        ping_node.Set("ping_freshness", ping.ping_freshness);
+-      }
+-
+-      // Output "ad" or "a" only if the this app has been seen 'active'.
+-      if (ping.date_last_active) {
+-        ping_node.Set("ad", *ping.date_last_active);
+-      } else if (ping.days_since_last_active_ping) {
+-        ping_node.Set("a", *ping.days_since_last_active_ping);
+-      }
+-
+-      // Output "rd" if valid or "r" as a last resort roll call metric.
+-      if (ping.date_last_roll_call) {
+-        ping_node.Set("rd", *ping.date_last_roll_call);
+-      } else {
+-        ping_node.Set("r", ping.days_since_last_roll_call);
+-      }
+-      app_node.Set("ping", std::move(ping_node));
+-    }
+-
+-    if (app.events) {
+-      base::ListValue event_nodes;
+-      for (const auto& event : *app.events) {
+-        CHECK(!event.empty());
+-        event_nodes.Append(event.Clone());
+-      }
+-      app_node.Set("events", std::move(event_nodes));
+-    }
+-
++    // No activity/roll-call ping or event data in a version check.
++    // Check the final dictionary after all optional installer attributes.
++    for (const char* field : {"iid", "installdate", "ping", "events"}) {
++      app_node.Remove(field);
++    }
+     app_nodes.Append(std::move(app_node));
+   }
+ 
+@@ -257,6 +210,27 @@
+     request_node.Set("apps", std::move(app_nodes));
+   }
+ 
++  request_node.Remove("hw");
++  request_node.Remove("domainjoined");
++  request_node.Remove("updaters");
++  // NetLog is enabled only by CM's explicit test mode. Log counts, no values.
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch("log-net-log")) {
++    size_t fields = request_node.contains("hw") +
++                    request_node.contains("domainjoined") +
++                    request_node.contains("updaters");
++    size_t checks = 0;
++    if (const auto* apps = request_node.FindList("apps")) {
++      for (const auto& value : *apps) {
++        const auto& app = value.GetDict();
++        checks += app.contains("updatecheck");
++        for (const char* key : {"iid", "installdate", "ping", "events"}) {
++          fields += app.contains(key);
++        }
++      }
++    }
++    LOG(WARNING) << "CM component checks=" << checks
++                 << " optional_reporting_fields=" << fields;
++  }
+   root_node.Set("request", std::move(request_node));
+ 
+   std::string msg;

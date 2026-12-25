@@ -1,0 +1,222 @@
+//! Browser feature policy. Component registration is also removed in CEF 160.
+use cef::{CefString, CommandLine, ImplCommandLine};
+
+// Origin trials can check base::FeatureList independently of Blink runtime flags.
+const WEB_AI: &[&str] = &[
+    "AIDecisionModelAPI",
+    "AIDecisionModelAPIForWorkers",
+    "AIEmbeddingsAPI",
+    "AIEmbeddingsAPIForWorkers",
+    "AIPromptAPI",
+    "AIPromptAPIForWorkers",
+    "AIPromptAPIMultimodalInput",
+    "AIPromptAPIParams",
+    "AIPromptAPIToolUse",
+    "AIProofreadingAPI",
+    "AIRewriterAPI",
+    "AIRewriterAPIForWorkers",
+    "AISummarizationAPI",
+    "AISummarizationAPIForWorkers",
+    "AIWriterAPI",
+    "AIWriterAPIForWorkers",
+    "TranslationAPI",
+    "TranslationAPIForWorkers",
+    "LanguageDetectionAPI",
+    "LanguageDetectionAPIForWorkers",
+];
+
+const BROWSER: &[&str] = &[
+    // Keep the existing restrictions on crowdsourcing and lock sampling.
+    // RecordLockAcquisitionTime can recurse into the allocator on CEF 154.
+    "AutofillServerCommunication",
+    "RecordLockAcquisitionTime",
+    // CM has its own search provider. Chromium must not warm Google's TLS
+    // connection at start. Leave ordinary site requests and DNS intact.
+    "PreconnectToSearch",
+    // Disable voluntary diagnostics. Keep certificate, Safe Browsing and
+    // component update mechanisms, including authenticated network time.
+    "MetricsReporting",
+    // CEF 160 needs the local UKM service at startup. Keep it allocated.
+    // The browser metrics consent gate in 0034 denies upload consent.
+    "DwaFeature",
+    "PrivateMetricsFeature",
+    "EnableStructuredMetrics",
+    "ChromeStructuredMetrics",
+    "IncidentReportingEnableUpload",
+    "OptimizationHintsFetchingSRP",
+    "OptimizationGuideProactivePersonalizedHintsFetching",
+    "OptimizationGuideHintsBatchUpdateForActiveTabsAndTopHosts",
+    // Gemini, the AI search provider and its component extensions.
+    "StarterPackExpansion",
+    "ContextualTasksContext",
+    "ContextualTasksContextLibrary",
+    "LiveCaptionSpeechRecognitionSmallExpertModel",
+    "PassageEmbedder",
+    "MlUrlScoring",
+    "UrlScoringModel",
+    "AimEnabled",
+    "Aim3pEntrypoint",
+    "AimEligibilityComponentExtension",
+    "AiModeStartPack",
+    "ApiGlicPrivate",
+    "ApiContextualTasksPrivate",
+    "ApiContextualTasksPrivateAba",
+    "Glic",
+    "GlicActor",
+    "ComposeEligible",
+    "CustomizeChromeWallpaperSearch",
+    "OnDeviceAiDefaultEnabled",
+    "ModelQualityLogging",
+    "AutofillModelPredictions",
+    "AutofillAiUsePrivateAi",
+    // No suggestion index for our custom address field. Disable the individual
+    // permission predictors, keeping the shared security component updater.
+    "OmniboxOnDeviceHeadProviderIncognito",
+    "OmniboxOnDeviceHeadProviderNonIncognito",
+    "PermissionOnDeviceNotificationPredictions",
+    "PermissionOnDeviceGeolocationPredictions",
+    "PermissionPredictionsV2",
+    "PermissionsAIv4",
+    // Keep normal debugging and inspection.
+    "DevToolsConsoleInsights",
+    "DevToolsConsoleInsightsTeasers",
+    "DevToolsFreestyler",
+    "DevToolsGlobalAiButton",
+    "DevToolsAiCodeCompletion",
+    "DevToolsAiCodeCompletionStyles",
+    "DevToolsAiCodeGeneration",
+    "DevToolsAiGeneratedTimelineLabels",
+    "DevToolsAiAssistanceFileAgent",
+    "DevToolsAiAssistanceNetworkAgent",
+    "DevToolsAiAssistancePerformanceAgent",
+    "DevToolsAiAssistanceAccessibilityAgent",
+    "DevToolsAiAssistanceStorageAgent",
+    "DevToolsAiAssistanceContextSelectionAgent",
+    "DevToolsAiNaturalLanguageInterface",
+    "DevToolsAiOriginTrialsApis",
+];
+
+fn merge(list: &str, blink: bool, disable: bool) -> String {
+    let browser = if blink { &[][..] } else { BROWSER };
+    let mut keep: Vec<_> = list
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .filter(|item| {
+            let name = item
+                .trim_start_matches('*')
+                .split(['<', ':'])
+                .next()
+                .unwrap();
+            !browser.contains(&name) && !WEB_AI.contains(&name)
+        })
+        .collect();
+    if disable {
+        keep.extend_from_slice(browser);
+        keep.extend_from_slice(WEB_AI);
+    }
+    keep.join(",")
+}
+
+pub fn apply(command: &CommandLine) {
+    for name in [
+        "enable-domain-reliability",
+        "force-enable-metrics-reporting",
+    ] {
+        command.remove_switch(Some(&CefString::from(name)));
+    }
+    let off = CefString::from("disable-domain-reliability");
+    if command.has_switch(Some(&off)) == 0 {
+        command.append_switch(Some(&off));
+    }
+    for (name, blink, disable) in [
+        ("enable-features", false, false),
+        ("disable-features", false, true),
+        ("enable-blink-features", true, false),
+        ("disable-blink-features", true, true),
+    ] {
+        let key = CefString::from(name);
+        let previous = CefString::from(&command.switch_value(Some(&key))).to_string();
+        let current = merge(&previous, blink, disable);
+        if previous == current {
+            continue;
+        }
+        command.remove_switch(Some(&key));
+        if !current.is_empty() {
+            command.append_switch_with_value(Some(&key), Some(&CefString::from(current.as_str())));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn remove_only_named_overrides_and_keep_security_and_codecs() {
+        assert_eq!(
+            merge(
+                "Glic<Trial,AIPromptAPI:x/y,*ApiGlicPrivate,GlicOther,NetworkServiceSandbox,ChroMinimumPlatformAudioFirst",
+                false,
+                false
+            ),
+            "GlicOther,NetworkServiceSandbox,ChroMinimumPlatformAudioFirst"
+        );
+        assert_eq!(
+            merge("AIWriterAPI,WebGPU,WebNN", true, false),
+            "WebGPU,WebNN"
+        );
+    }
+    #[test]
+    fn keep_security_and_regular_user_navigation() {
+        let disabled = merge("", false, true);
+        let items: Vec<_> = disabled.split(',').collect();
+        for name in [
+            "PreconnectToSearch",
+            "MetricsReporting",
+            "ChromeStructuredMetrics",
+        ] {
+            assert!(items.contains(&name));
+        }
+        for name in [
+            "Ukm",
+            "NetworkTimeServiceQuerying",
+            "CertVerificationNetworkTime",
+            "SafeBrowsing",
+            "OptimizationHints",
+            "OptimizationTargetPrediction",
+            "NetworkServiceSandbox",
+            "DeviceBoundSessions",
+        ] {
+            assert!(!items.contains(&name));
+            assert_eq!(merge(name, false, false), name);
+        }
+        assert_eq!(
+            merge(
+                "PreconnectToSearch:startup_delay_ms/50,MetricsReporting<Trial,Other",
+                false,
+                false
+            ),
+            "Other"
+        );
+    }
+    #[test]
+    fn disable_once_in_the_right_feature_system() {
+        for blink in [false, true] {
+            let flags = merge("Other<Trial,Glic,AIPromptAPI,AIPromptAPI", blink, true);
+            assert_eq!(merge(&flags, blink, true), flags);
+            let items: Vec<_> = flags.split(',').collect();
+            assert_eq!(items[0], "Other<Trial");
+            for f in WEB_AI {
+                assert_eq!(items.iter().filter(|x| *x == f).count(), 1);
+            }
+            assert_eq!(items.contains(&"ApiGlicPrivate"), !blink);
+            for f in [
+                "NetworkServiceSandbox",
+                "SafeBrowsing",
+                "PredictionModelComponentDelivery",
+            ] {
+                assert!(!items.contains(&f));
+            }
+        }
+    }
+}

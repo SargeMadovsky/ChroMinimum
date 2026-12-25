@@ -3,7 +3,8 @@
 cr-toolbar (downloads, settings, passwords, history, ...) shows
 //resources/images/chrome_logo_dark.svg in the dark theme and
 chrome://theme/current-channel-logo (IDR_PRODUCT_LOGO_32) in the light one.
-Replaces exactly these three resources; every other resource stays byte-equal.
+Also removes the unused UI resources from patch 0033. All retained payloads
+except the three logos must stay byte-equal.
 Never alters DLLs or the input packs. Usage:
   brand-webui-logo160.py --chromium-src DIR --input-dir DIR --output-dir NEW_DIR
 """
@@ -39,6 +40,37 @@ def png(source, size):
     return out.getvalue()
 
 
+def removed_ui_resources(directory):
+    """The CEF 160 WebUIs and component extensions disconnected by patch 0033."""
+    groups = {'IDR_GLIC_EXTENSION_': 2, 'IDR_AIM_ELIGIBILITY_EXTENSION_': 3,
+              'IDR_CONTEXTUAL_TASKS_EXTENSION_': 13,
+              'IDR_ON_DEVICE_INTERNALS_': 19, 'IDR_ON_DEVICE_TRANSLATION_INTERNALS_': 4,
+              'IDR_PRIVATE_AI_INTERNALS_': 5, 'IDR_GLIC_EXPERIMENTAL_OPT_IN_': 5,
+              'IDR_AUTOFILL_ML_INTERNALS_': 11, 'IDR_OPTIMIZATION_GUIDE_INTERNALS_': 6,
+              'IDR_ACTOR_INTERNALS_': 4, 'IDR_BROWSER_ACTUATOR_INTERNALS_': 5,
+              'IDR_CONTEXTUAL_CUEING_INTERNALS_': 6, 'IDR_COMPOSE_': 18,
+              'IDR_AI_OVERLAY_DIALOG_': 25, 'IDR_LENS_UNTRUSTED_': 79,
+              'IDR_GLIC_UNTRUSTED_': 9, 'IDR_ACTOR_OVERLAY_': 6}
+    removed = {}
+    rows = (directory / 'resources.pak.info').read_text(encoding='utf8').splitlines()
+    for row in rows:
+        symbol, number, _ = row.split(',', 2)
+        if symbol.startswith(tuple(groups)):
+            rid = int(number)
+            if rid in removed:
+                raise ValueError(f'Duplicate AI resource id: {rid}')
+            removed[rid] = symbol
+    for prefix, expected in groups.items():
+        count = sum(name.startswith(prefix) for name in removed.values())
+        if count != expected:
+            raise ValueError(f'Review CEF resources for {prefix}: expected {expected}, found {count}')
+    for row in rows:
+        symbol, number, _ = row.split(',', 2)
+        if int(number) in removed and removed[int(number)] != symbol:
+            raise ValueError(f'Resource id shared with a retained UI: {symbol}')
+    return removed
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--chromium-src', type=Path, required=True)
@@ -67,6 +99,7 @@ def main():
         'chrome_100_percent.pak': (PRODUCT_LOGO_32, png(big, 32)),
         'chrome_200_percent.pak': (PRODUCT_LOGO_32, png(big, 64)),
     }
+    removed = removed_ui_resources(args.input_dir)
     args.output_dir.mkdir(parents=True)
     report = {'logo_svg_sha256': sha(svg), 'packs': {}}
     for name, (rid, data) in plan.items():
@@ -79,11 +112,16 @@ def main():
         if rid == PRODUCT_LOGO_32 and not old.startswith(b'\x89PNG'):
             raise ValueError(f'{name}: product logo is not a PNG')
         resources = dict(pack.resources)
+        if name == 'resources.pak':
+            if not removed.keys() <= resources.keys() or rid in removed:
+                raise ValueError('Mismatch between resources.pak and its symbol map')
+            for key in removed:
+                del resources[key]
+            report['removed_resources'] = removed
         resources[rid] = data
         result = data_pack.WriteDataPackToString(resources, pack.encoding)
         checked = data_pack.ReadDataPackFromString(result)
-        changed = [k for k in pack.resources if pack.resources[k] != checked.resources[k]]
-        if set(pack.resources) != set(checked.resources) or changed != [rid]:
+        if checked.encoding != pack.encoding or checked.resources != resources or old == data:
             raise ValueError(f'{name}: unexpected resource changes')
         (args.output_dir / name).write_bytes(result)
         report['packs'][name] = dict(resource_id=rid, input_sha256=sha(original), output_sha256=sha(result),

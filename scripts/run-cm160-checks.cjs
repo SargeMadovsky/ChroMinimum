@@ -31,6 +31,7 @@ console.log(`Output: ${outDir}`);
 
 const allTests = [
   ['tabs', 'scripts/test-tabs.cjs'],
+  ['no-browser-ai', 'scripts/test-no-browser-ai.cjs'],
   ['settings-section', 'scripts/test-settings-section.cjs'],
   ['tab-management', 'scripts/test-tab-management.cjs'],
   ['new-tab-position', 'scripts/test-new-tab-position.cjs'],

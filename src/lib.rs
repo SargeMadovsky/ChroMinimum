@@ -5,6 +5,7 @@
 mod mac;
 
 mod address_input;
+mod browser_features;
 mod connection_security;
 mod default_browser;
 #[cfg(target_os = "windows")]
@@ -2370,18 +2371,8 @@ wrap_app! {
                 && let Some(command) = command.as_ref() {
                 command.append_switch_with_value(Some(&CefString::from("vmodule")), Some(&CefString::from("account_reconcilor=2,gaia_auth_fetcher=2,identity_manager=2,gaia_cookie_manager_service=2,sync_session_durations_metrics_recorder=2")));
             }
-            // Chromium 154's AimEligibilityService constructor returns before
-            // scheduling requests or observing identity changes when disabled.
             if let Some(command) = command.as_ref() {
-                let disabled = CefString::from(&command.switch_value(Some(&CefString::from("disable-features")))).to_string();
-                // Disable crowdsourcing queries/uploads, not local form input or
-                // the password store. Chromium checks this before either request.
-                // CEF 154 non-official builds enable raw_ptr instance tracing.
-                // Lock timing's sampler can allocate recursively through that
-                // tracer and BoringSSL; keep allocator checks and omit timing.
-                let disabled = if disabled.is_empty() { "AimEnabled,AutofillServerCommunication,RecordLockAcquisitionTime".to_owned() } else { format!("{disabled},AimEnabled,AutofillServerCommunication,RecordLockAcquisitionTime") };
-                command.remove_switch(Some(&CefString::from("disable-features")));
-                command.append_switch_with_value(Some(&CefString::from("disable-features")), Some(&CefString::from(disabled.as_str())));
+                browser_features::apply(command);
             }
             if self.smoke && std::env::args().any(|arg| arg == "--test-cdp")
                 && let Some(command) = command.as_ref() {
@@ -2404,6 +2395,9 @@ wrap_app! {
             // Restore only our parsed target for ProcessSingleton's relaunch IPC.
             if process_type.is_none_or(|kind| kind.to_string().is_empty())
                 && let Some(command) = command.as_ref() {
+                // Only the browser selects children for automatic stack sampling.
+                // Explicit DevTools profiling is independent of this switch.
+                command.append_switch(Some(&CefString::from("disable-stack-profiler")));
                 if !self.url.is_empty() {
                     command.append_switch_with_value(Some(&CefString::from("url")), Some(&CefString::from(self.url.as_str())));
                 }

@@ -1,0 +1,467 @@
+--- a/components/on_device_translation/translation_manager_util.cc
++++ b/components/on_device_translation/translation_manager_util.cc
+@@ -162,8 +162,8 @@
+ 
+ bool IsTranslatorAllowed(content::BrowserContext* browser_context) {
+   CHECK(browser_context);
+-  return user_prefs::UserPrefs::Get(browser_context)
+-      ->GetBoolean(prefs::kTranslatorAPIAllowed);
++  // CM does not expose on-device translation to renderers.
++  return false;
+ }
+ 
+ std::optional<std::string> GetBestFitLanguageCode(
+--- a/chrome/browser/on_device_translation/installer_impl.cc
++++ b/chrome/browser/on_device_translation/installer_impl.cc
+@@ -425,27 +425,11 @@
+ }
+ 
+ bool OnDeviceTranslationInstallerImpl::IsSupported() const {
+-#if BUILDFLAG(IS_ANDROID)
+-  // Automotive devices have tight memory and storage limits for on-device
+-  // translation. Holds when a Finch trial or command-line flag enables
+-  // `kTranslationAPI` over the default disable override in
+-  // `ChromeBrowserFieldTrials`.
+-  if (base::android::device_info::is_automotive()) {
+-    return false;
+-  }
+-#endif  // BUILDFLAG(IS_ANDROID)
+-  const size_t min_physical_memory_mb =
+-      kTranslationAPIMinPhysicalMemoryMB.Get();
+-  if (min_physical_memory_mb > 0 &&
+-      base::SysInfo::AmountOfTotalPhysicalMemory() <
+-          base::MiB(min_physical_memory_mb)) {
+-    return false;
+-  }
+-  return library_source_->IsSupported();
++  return false;
+ }
+ 
+ bool OnDeviceTranslationInstallerImpl::IsInit() const {
+-  return !library_source_->GetLibraryPath().empty();
++  return false;
+ }
+ 
+ void OnDeviceTranslationInstallerImpl::Init(
+@@ -506,28 +490,7 @@
+ 
+ void OnDeviceTranslationInstallerImpl::InstallLanguagePack(
+     LanguagePackKey language_pack) {
+-  if (language_packs_from_command_line_.has_value()) {
+-    if (!language_packs_from_command_line_->contains(language_pack)) {
+-      LOG(ERROR) << "Language pack not found in the command line.";
+-      return;
+-    }
+-
+-    notifier_->OnLanguagePackInstalled(language_pack);
+-    return;
+-  }
+-
+-  if (language_pack_updates_in_progress_.contains(language_pack)) {
+-    // A download of the pack runs. Don't check the connection again: a short
+-    // offline moment, for example a network handover, must not fail a download
+-    // that continues.
+-    return;
+-  }
+-  if (!language_pack_checks_in_progress_.insert(language_pack).second) {
+-    return;
+-  }
+-  CheckOnline(base::BindOnce(
+-      &OnDeviceTranslationInstallerImpl::OnLanguagePackOnlineChecked,
+-      weak_ptr_factory_.GetWeakPtr(), language_pack));
++  notifier_->NotifyLanguagePackInstallFailed(language_pack, InstallError::kFailed);
+ }
+ 
+ void OnDeviceTranslationInstallerImpl::OnLanguagePackOnlineChecked(
+--- a/chrome/browser/speech/speech_recognition_small_expert_model_installer.cc
++++ b/chrome/browser/speech/speech_recognition_small_expert_model_installer.cc
+@@ -207,18 +207,7 @@
+     local_state->ClearPref(prefs::kSpeechRecognitionSmallExpertModelPath);
+   }
+ 
+-#if BUILDFLAG(USE_ON_DEVICE_MODEL_SERVICE)
+-  auto global_state =
+-      optimization_guide::OptimizationGuideGlobalState::CreateOrGet();
+-  if (global_state) {
+-    const std::string use_case = optimization_guide::ToUseCaseName(kFeature);
+-    auto& capability = global_state->on_device_capability();
+-    auto* manifest_state =
+-        static_cast<optimization_guide::ManifestBrokerState*>(&capability);
+-    manifest_state->SetUseCaseRequested(use_case, false);
+-  }
+-#endif
+-
++  // CM has no speech model to uninstall. Do not downcast its capability.
+   TeardownSpeechRecognitionSmallExpertModel();
+ 
+   base::ThreadPool::PostTask(
+--- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
++++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+@@ -269,8 +269,6 @@
+   map.AddWebUIConfig(std::make_unique<AccessibilityUIConfig>());
+   map.AddWebUIConfig(std::make_unique<AutofillInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<BluetoothInternalsUIConfig>());
+-  map.AddWebUIConfig(
+-      std::make_unique<browser_actuator::BrowserActuatorInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<chrome_urls::ChromeUrlsUIConfig>());
+ #if BUILDFLAG(ENABLE_CEF)
+   map.AddWebUIConfig(std::make_unique<ChromeUILicenseConfig>());
+@@ -278,10 +276,8 @@
+   map.AddWebUIConfig(std::make_unique<chromeos::DeviceLogUIConfig>());
+   map.AddWebUIConfig(std::make_unique<CrashesUIConfig>());
+   map.AddWebUIConfig(std::make_unique<commerce::CommerceInternalsUIConfig>());
+-  map.AddWebUIConfig(std::make_unique<ActorInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<ComponentsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<ContextHubUIConfig>());
+-  map.AddWebUIConfig(std::make_unique<ContextualTasksUIConfig>());
+   map.AddWebUIConfig(
+       std::make_unique<security_interstitials::ConnectionHelpUIConfig>());
+   map.AddWebUIConfig(
+@@ -294,8 +290,6 @@
+   map.AddWebUIConfig(std::make_unique<DownloadInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<FamilyLinkUserInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<FlagsUIConfig>());
+-  map.AddWebUIConfig(std::make_unique<glic::GlicExperimentalOptInUIConfig>());
+-  map.AddWebUIConfig(std::make_unique<glic::GlicUIConfig>());
+   map.AddWebUIConfig(std::make_unique<GCMInternalsUIConfig>());
+   map.AddWebUIConfig(
+       std::make_unique<
+@@ -312,12 +306,9 @@
+   map.AddWebUIConfig(std::make_unique<notebooks::NotebooksInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<NTPTilesInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<OmniboxInternalsUIConfig>());
+-  map.AddWebUIConfig(std::make_unique<OptimizationGuideInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<PasswordManagerInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<PolicyUIConfig>());
+   map.AddWebUIConfig(std::make_unique<PredictorsUIConfig>());
+-  map.AddWebUIConfig(
+-      std::make_unique<private_ai::PrivateAiInternalsUIConfig>());
+   map.AddWebUIConfig(
+       std::make_unique<
+           security_interstitials::KnownInterceptionDisclosureUIConfig>());
+@@ -364,16 +355,11 @@
+   map.AddWebUIConfig(std::make_unique<media_router::CastFeedbackUIConfig>());
+ #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   map.AddWebUIConfig(std::make_unique<media_router::AccessCodeCastUIConfig>());
+-  map.AddWebUIConfig(std::make_unique<actor::ui::ActorOverlayUIConfig>());
+   map.AddWebUIConfig(std::make_unique<AppServiceInternalsUIConfig>());
+-  map.AddWebUIConfig(std::make_unique<AutofillMlInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<BookmarksSidePanelUIConfig>());
+   map.AddWebUIConfig(std::make_unique<BookmarksUIConfig>());
+   map.AddWebUIConfig(std::make_unique<ColorPipelineInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<CommentsSidePanelUIConfig>());
+-  map.AddWebUIConfig(
+-      std::make_unique<
+-          contextual_cueing_internals::ContextualCueingInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<craft::CraftUIConfig>());
+   map.AddWebUIConfig(
+       std::make_unique<critical_actions::CriticalActionsInternalsUIConfig>());
+@@ -401,8 +387,6 @@
+   map.AddWebUIConfig(std::make_unique<OmniboxEverywhereUIConfig>());
+   map.AddWebUIConfig(std::make_unique<OmniboxPopupUIConfig>());
+   map.AddWebUIConfig(std::make_unique<OrganizerPanelUIConfig>());
+-  map.AddWebUIConfig(
+-      std::make_unique<on_device_internals::OnDeviceInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<PageActionInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<PasswordManagerUIConfig>());
+   map.AddWebUIConfig(std::make_unique<ProfileInternalsUIConfig>());
+@@ -464,10 +448,6 @@
+   map.AddWebUIConfig(std::make_unique<WhatsNewUIConfig>());
+ #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+ 
+-#if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION) && !BUILDFLAG(IS_CHROMEOS)
+-  map.AddWebUIConfig(std::make_unique<OnDeviceTranslationInternalsUIConfig>());
+-#endif  // BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION) && !BUILDFLAG(IS_CHROMEOS)
+-
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
+     BUILDFLAG(IS_ANDROID)
+   map.AddWebUIConfig(std::make_unique<SandboxInternalsUIConfig>());
+--- a/chrome/browser/ui/webui/chrome_untrusted_web_ui_configs.cc
++++ b/chrome/browser/ui/webui/chrome_untrusted_web_ui_configs.cc
+@@ -74,25 +74,9 @@
+ 
+ #if defined(TOOLKIT_VIEWS)
+   map.AddUntrustedWebUIConfig(
+-      std::make_unique<lens::LensOverlayUntrustedUIConfig>());
+-  map.AddUntrustedWebUIConfig(
+-      std::make_unique<lens::LensSidePanelUntrustedUIConfig>());
+-  map.AddUntrustedWebUIConfig(
+       std::make_unique<ReadAnythingUIUntrustedConfig>());
+   map.AddUntrustedWebUIConfig(std::make_unique<DataSharingUIConfig>());
+-
+-#if BUILDFLAG(ENABLE_COMPOSE)
+-  map.AddUntrustedWebUIConfig(std::make_unique<ComposeUIUntrustedConfig>());
+-#endif  // BUILDFLAG(ENABLE_COMPOSE)
+-
+-  map.AddUntrustedWebUIConfig(
+-      std::make_unique<glic::SelectionOverlayUntrustedUIConfig>());
+ #endif  // defined(TOOLKIT_VIEWS)
+-
+-#if defined(TOOLKIT_VIEWS) || BUILDFLAG(IS_DESKTOP_ANDROID)
+-  map.AddUntrustedWebUIConfig(
+-      std::make_unique<ttc::AiOverlayDialogUntrustedUIConfig>());
+-#endif  // defined(TOOLKIT_VIEWS) || BUILDFLAG(IS_DESKTOP_ANDROID)
+ 
+ #if BUILDFLAG(ENABLE_PRINT_PREVIEW)
+   map.AddUntrustedWebUIConfig(
+--- a/chrome/browser/extensions/component_loader.cc
++++ b/chrome/browser/extensions/component_loader.cc
+@@ -817,10 +817,9 @@
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+   }
+ 
+-  AddAimEligibilityExtension();
++  // CM has no browser assistant. Never install its component extensions,
++  // even during the first launch of a new profile.
+   AddNewTabPageExtension();
+-  AddGlicExtension();
+-  AddContextualTasksExtension();
+ 
+ // http://crbug.com/41070702
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_CHROMEOS)
+--- a/chrome/browser/component_updater/registration.cc
++++ b/chrome/browser/component_updater/registration.cc
+@@ -155,9 +155,8 @@
+ #endif  // BUILDFLAG(ENABLE_WIDEVINE_CDM_COMPONENT)
+ 
+   RegisterSubresourceFilterComponent(cus);
+-  RegisterOnDeviceHeadSuggestComponent(
+-      cus, g_browser_process->GetApplicationLocale());
+-  RegisterOptimizationHintsComponent(cus);
++  // CM uses its own address field. No Google suggestion index or
++  // Optimization Hints payload. Keep security component updates intact.
+   RegisterTrustTokenKeyCommitmentsComponentIfTrustTokensEnabled(cus);
+   RegisterPrivateVerificationTokensComponentIfEnabled(cus);
+   RegisterActorSafetyListsComponent(cus, base::OnceClosure());
+@@ -199,24 +198,7 @@
+   RegisterRealTimeUrlChecksAllowlistComponent(cus);
+ #endif  // BUIDLFLAG(IS_ANDROID)
+ 
+-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+-  ManageScreenAIComponentRegistration(cus, g_browser_process->local_state());
+-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+-
+   RegisterCommerceHeuristicsComponent(cus);
+-
+-#if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
+-  // TODO(crbug.com/364795294): Support other platforms.
+-  RegisterTranslateKitComponent(cus, g_browser_process->local_state(),
+-                                /*force_install=*/false,
+-                                /*registered_callback=*/base::OnceClosure(),
+-                                /*on_ready_callback=*/base::DoNothing());
+-  RegisterTranslateKitLanguagePackComponentsForUpdate(
+-      cus, g_browser_process->local_state(),
+-      /*resume_unfinished_downloads=*/!BUILDFLAG(IS_ANDROID));
+-  RegisterTranslateKitLanguagePackComponentsForAutoDownload(
+-      cus, g_browser_process->local_state());
+-#endif  // BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
+ 
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+     BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+@@ -238,8 +220,6 @@
+ 
+   base::FilePath path;
+   if (base::PathService::Get(chrome::DIR_USER_DATA, &path)) {
+-    ManageAIEmbeddingsComponentRegistration(cus,
+-                                            g_browser_process->local_state());
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+     ManageComponentExtensionRegistrations(cus);
+ #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+--- a/chrome/browser/component_updater/screen_ai_component_installer.cc
++++ b/chrome/browser/component_updater/screen_ai_component_installer.cc
+@@ -144,11 +144,8 @@
+   if (!install_state->MayTryDownload()) {
+     return;
+   }
+-  install_state->SetState(screen_ai::ScreenAIInstallState::State::kDownloading);
+-
+-  auto installer = base::MakeRefCounted<ComponentInstaller>(
+-      std::make_unique<ScreenAIComponentInstallerPolicy>());
+-  installer->Register(cus, base::OnceClosure());
++  // A direct OCR request must also complete without installing ScreenAI.
++  install_state->SetState(screen_ai::ScreenAIInstallState::State::kDownloadFailed);
+ }
+ 
+ }  // namespace component_updater
+--- a/chrome/browser/optimization_guide/model_execution/optimization_guide_global_state.cc
++++ b/chrome/browser/optimization_guide/model_execution/optimization_guide_global_state.cc
+@@ -5,6 +5,10 @@
+ #include "chrome/browser/optimization_guide/model_execution/optimization_guide_global_state.h"
+ 
+ #include <memory>
++#include <optional>
++#include "components/optimization_guide/core/model_execution/on_device_features.h"
++#include "mojo/public/cpp/bindings/receiver_set.h"
++#include "mojo/public/cpp/bindings/remote.h"
+ 
+ #include "base/command_line.h"
+ #include "base/files/file_path.h"
+@@ -173,19 +177,110 @@
+ ChromePredictionManager::~ChromePredictionManager() = default;
+ 
+ #if BUILDFLAG(USE_ON_DEVICE_MODEL_SERVICE)
++// CM keeps Safe Browsing's optional local scam check. Do not create its
++// manifest monitor or profile hardware until that check asks for a model.
++// General clients get the default unsupported OnDeviceCapability behavior.
++class ProtectionCapability final : public OnDeviceCapability,
++                                   public mojom::ModelBroker {
++ public:
++  explicit ProtectionCapability(on_device_model::ServiceClient::LaunchFn launch)
++      : launch_(std::move(launch)) {}
++
++  std::unique_ptr<OnDeviceSession> StartSession(
++      mojom::OnDeviceFeature feature,
++      const SessionConfigParams& config,
++      base::WeakPtr<OptimizationGuideLogger> logger) override {
++    if (feature != kProtection) {
++      return nullptr;
++    }
++    return Broker().StartSession(feature, config, std::move(logger));
++  }
++
++  OnDeviceModelEligibilityReason GetOnDeviceModelEligibility(
++      mojom::OnDeviceFeature feature) override {
++    return feature == kProtection
++               ? Broker().GetOnDeviceModelEligibility(feature)
++               : OnDeviceModelEligibilityReason::kFeatureNotEnabled;
++  }
++
++  void GetOnDeviceModelEligibilityAsync(
++      mojom::OnDeviceFeature feature,
++      const on_device_model::Capabilities& capabilities,
++      base::OnceCallback<void(OnDeviceModelEligibilityReason)> cb) override {
++    if (feature != kProtection) {
++      std::move(cb).Run(OnDeviceModelEligibilityReason::kFeatureNotEnabled);
++      return;
++    }
++    Broker().GetOnDeviceModelEligibilityAsync(feature, capabilities,
++                                               std::move(cb));
++  }
++
++  void AddOnDeviceModelAvailabilityChangeObserver(
++      mojom::OnDeviceFeature feature,
++      OnDeviceModelAvailabilityObserver* observer) override {
++    if (feature == kProtection) {
++      Broker().AddOnDeviceModelAvailabilityChangeObserver(feature, observer);
++    }
++  }
++
++  void RemoveOnDeviceModelAvailabilityChangeObserver(
++      mojom::OnDeviceFeature feature,
++      OnDeviceModelAvailabilityObserver* observer) override {
++    if (feature == kProtection && broker_) {
++      broker_->RemoveOnDeviceModelAvailabilityChangeObserver(feature, observer);
++    }
++  }
++
++  void BindModelBroker(mojo::PendingReceiver<mojom::ModelBroker> receiver)
++      override {
++    if (broker_) {
++      receivers_.Add(this, std::move(receiver));
++    }
++  }
++
++ private:
++  static constexpr auto kProtection = mojom::OnDeviceFeature::kScamDetection;
++
++  ManifestBrokerState& Broker() {
++    if (!broker_) {
++      broker_ = std::make_unique<ManifestBrokerState>(
++          *g_browser_process->local_state(), CreateManifestDelegate(), launch_,
++          g_browser_process->component_updater());
++      broker_->performance_classifier().ListenForPerformanceClassAvailable(
++          base::BindOnce(&ChromeOnDeviceModelServiceController::
++                             RegisterPerformanceClassSyntheticTrial));
++      broker_->performance_classifier().ScheduleEvaluation();
++      remote_.Bind(broker_->BindAndPassRemoteBroker());
++    }
++    return *broker_;
++  }
++
++  // The desktop protection path uses RequestAssetsFor and StartSession.
++  // Never expose the general broker, its debug interface or model control.
++  void RequestAssetsFor(const std::string& use_case) override {
++    if (use_case == ToUseCaseName(kProtection)) {
++      remote_->RequestAssetsFor(use_case);
++    }
++  }
++  void Subscribe(mojom::ModelSubscriptionOptionsPtr,
++                 mojo::PendingRemote<mojom::ModelSubscriber>) override {}
++  void GetConfig(mojom::OnDeviceFeature, GetConfigCallback callback) override {
++    std::move(callback).Run(std::nullopt);
++  }
++  void AddModelDownloadProgressObserver(
++      const std::string&,
++      mojo::PendingRemote<on_device_model::mojom::DownloadObserver>) override {}
++
++  on_device_model::ServiceClient::LaunchFn launch_;
++  std::unique_ptr<ManifestBrokerState> broker_;
++  mojo::Remote<mojom::ModelBroker> remote_;
++  mojo::ReceiverSet<mojom::ModelBroker> receivers_;
++};
++
+ OptimizationGuideGlobalState::OptimizationGuideGlobalState(
+     LaunchServiceCallback launch_service_callback) {
+-  auto manifest_broker_state = std::make_unique<ManifestBrokerState>(
+-      *g_browser_process->local_state(), CreateManifestDelegate(),
+-      launch_service_callback, g_browser_process->component_updater());
+-
+-  manifest_broker_state->performance_classifier()
+-      .ListenForPerformanceClassAvailable(
+-          base::BindOnce(&ChromeOnDeviceModelServiceController::
+-                             RegisterPerformanceClassSyntheticTrial));
+-  manifest_broker_state->performance_classifier().ScheduleEvaluation();
+-
+-  on_device_capability_ = std::move(manifest_broker_state);
++  on_device_capability_ = std::make_unique<ProtectionCapability>(
++      std::move(launch_service_callback));
+ }
+ #else  // !BUILDFLAG(USE_ON_DEVICE_MODEL_SERVICE)
+ OptimizationGuideGlobalState::OptimizationGuideGlobalState() {
+--- a/components/optimization_guide/core/model_execution/model_execution_manager.cc
++++ b/components/optimization_guide/core/model_execution/model_execution_manager.cc
+@@ -134,6 +134,12 @@
+   }
+ }
+ 
++// Leave dedicated protection requests subject to Chromium's existing policy.
++bool IsProtectionRequest(ModelBasedCapabilityKey feature) {
++  return feature == ModelBasedCapabilityKey::kScamDetection ||
++         feature == ModelBasedCapabilityKey::kGeminiAntiscamProtection;
++}
++
+ bool IsEligibleForPrivateAI(ModelBasedCapabilityKey feature) {
+   switch (feature) {
+     case ModelBasedCapabilityKey::kContextualCueing:
+@@ -208,6 +214,9 @@
+ void ModelExecutionManager::PrewarmModelExecution(
+     ModelBasedCapabilityKey feature) {
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
++  if (!IsProtectionRequest(feature)) {
++    return;
++  }
+   MaybePreconnectSockets(feature);
+   if (!IsAccessTokenRequiredForFeature(feature) || !identity_manager_ ||
+       !identity_manager_->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
+@@ -256,6 +265,21 @@
+     return;
+   }
+ 
++  // Fail asynchronously before preconnect, credentials or request logging.
++  if (!IsProtectionRequest(feature)) {
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE,
++        base::BindOnce(
++            std::move(callback),
++            OptimizationGuideModelExecutionResult(
++                base::unexpected(OptimizationGuideModelExecutionError::
++                                     FromModelExecutionError(
++                                         ModelExecutionError::kGenericFailure)),
++                nullptr),
++            nullptr));
++    return;
++  }
++
+   if (service_type == ModelExecutionServiceType::kDefault &&
+       base::FeatureList::IsEnabled(
+           features::internal::kPreconnectSocketsOnExecuteModel)) {
