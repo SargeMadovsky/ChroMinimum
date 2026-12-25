@@ -304,7 +304,7 @@ impl<'a> JsonParser<'a> {
                     _ => self.skip_value(1)?,
                 },
                 "draft" => match self.peek() {
-                    Some(b't' | b'f') => entry.draft = self.parse_bool()?,
+                    Some(b't' | b'f') => entry.draft = Some(self.parse_bool()?),
                     _ => self.skip_value(1)?,
                 },
                 _ => self.skip_value(1)?,
@@ -325,30 +325,29 @@ impl<'a> JsonParser<'a> {
 struct RawRelease {
     tag_name: Option<String>,
     html_url: Option<String>,
-    draft: bool,
+    draft: Option<bool>,
+}
+
+fn release_version(tag: &str) -> Option<semver::Version> {
+    let tag = tag.trim();
+    semver::Version::parse(tag.strip_prefix(['v', 'V']).unwrap_or(tag)).ok()
 }
 
 pub fn parse_latest_release(json: &str, current_version: &str) -> Result<CheckResult, ()> {
-    let current = semver::Version::parse(current_version.trim().trim_start_matches(['v', 'V']))
-        .map_err(|_| ())?;
+    let current = release_version(current_version).ok_or(())?;
     let mut parser = JsonParser::new(json);
     parser.expect(b'[')?;
-    let mut best: Option<(semver::Version, Release)> = None;
+    let mut best: Option<(semver::Version, Option<String>)> = None;
     if parser.peek() != Some(b']') {
         loop {
             let raw = parser.parse_release_object()?;
-            if !raw.draft
-                && let Some(tag) = raw.tag_name.as_deref()
-                && let Ok(ver) = semver::Version::parse(tag.trim().trim_start_matches(['v', 'V']))
-                // SemVer build metadata does not indicate a newer release.
-                && ver.cmp_precedence(&current).is_gt()
-                && best.as_ref().is_none_or(|(best_ver, _)| ver.cmp_precedence(best_ver).is_gt())
+            if raw.draft == Some(false)
+                && let Some(ver) = raw.tag_name.as_deref().and_then(release_version)
+                && best
+                    .as_ref()
+                    .is_none_or(|(best_ver, _)| ver.cmp_precedence(best_ver).is_gt())
             {
-                let release = Release {
-                    version: ver.to_string(),
-                    url: sanitize_release_url(raw.html_url.as_deref()),
-                };
-                best = Some((ver, release));
+                best = Some((ver, raw.html_url));
             }
             match parser.peek().ok_or(())? {
                 b',' => parser.pos += 1,
@@ -362,13 +361,35 @@ pub fn parse_latest_release(json: &str, current_version: &str) -> Result<CheckRe
     if parser.pos != parser.bytes.len() {
         return Err(());
     }
-    Ok(match best {
-        Some((_, release)) => CheckResult::Available(release),
-        None => CheckResult::UpToDate,
-    })
+    // An empty or unusable response cannot confirm the installed version.
+    let (version, url) = best.ok_or(())?;
+    // SemVer build metadata does not indicate a newer release.
+    if version.cmp_precedence(&current).is_gt() {
+        Ok(CheckResult::Available(Release {
+            version: version.to_string(),
+            url: sanitize_release_url(url.as_deref()),
+        }))
+    } else {
+        Ok(CheckResult::UpToDate)
+    }
 }
 
 type DoneCallback = crate::UiRef<RefCell<Option<Box<dyn FnOnce(CheckResult)>>>>;
+
+fn finish_check(on_done: &DoneCallback, outcome: CheckResult) {
+    let Some(callback) = on_done.borrow_mut().take() else {
+        return;
+    };
+    match &outcome {
+        CheckResult::UpToDate => super::smoke_event("about_update_check; status=up_to_date"),
+        CheckResult::Available(rel) => super::smoke_event(&format!(
+            "about_update_check; status=available; version={}; url={}",
+            rel.version, rel.url
+        )),
+        CheckResult::Failed => super::smoke_event("about_update_check; status=failed"),
+    }
+    callback(outcome);
+}
 
 wrap_urlrequest_client! {
     struct ReleaseClient {
@@ -416,22 +437,29 @@ wrap_urlrequest_client! {
                 }
                 _ => CheckResult::Failed,
             };
-            match &outcome {
-                CheckResult::UpToDate => super::smoke_event("about_update_check; status=up_to_date"),
-                CheckResult::Available(rel) => super::smoke_event(&format!(
-                    "about_update_check; status=available; version={}; url={}",
-                    rel.version, rel.url
-                )),
-                CheckResult::Failed => super::smoke_event("about_update_check; status=failed"),
-            }
-            if let Some(callback) = self.on_done.borrow_mut().take() {
-                callback(outcome);
-            }
+            finish_check(&self.on_done, outcome);
         }
     }
 }
 
 pub fn start_check(on_done: Box<dyn FnOnce(CheckResult)>) -> Option<ActiveCheck> {
+    start_check_with(on_done, create_check)
+}
+
+fn start_check_with(
+    on_done: Box<dyn FnOnce(CheckResult)>,
+    create: impl FnOnce(DoneCallback) -> Option<ActiveCheck>,
+) -> Option<ActiveCheck> {
+    // CEF cannot notify the client if it fails to create the request.
+    let callback = crate::UiRef::new(RefCell::new(Some(on_done)));
+    let check = create(callback.clone());
+    if check.is_none() {
+        finish_check(&callback, CheckResult::Failed);
+    }
+    check
+}
+
+fn create_check(on_done: DoneCallback) -> Option<ActiveCheck> {
     let mut req = request_create()?;
     let url = endpoint_url();
     req.set_method(Some(&CefString::from("GET")));
@@ -454,11 +482,7 @@ pub fn start_check(on_done: Box<dyn FnOnce(CheckResult)>) -> Option<ActiveCheck>
         Some(&CefString::from(ua.as_str())),
         1,
     );
-    let mut client = ReleaseClient::new(
-        RefCell::new(Vec::new()),
-        RefCell::new(false),
-        crate::UiRef::new(RefCell::new(Some(on_done))),
-    );
+    let mut client = ReleaseClient::new(RefCell::new(Vec::new()), RefCell::new(false), on_done);
     let created = urlrequest_create(Some(&mut req), Some(&mut client), None)?;
     Some(ActiveCheck {
         request: Some(created),
@@ -468,6 +492,18 @@ pub fn start_check(on_done: Box<dyn FnOnce(CheckResult)>) -> Option<ActiveCheck>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reports_failure_when_request_creation_fails() {
+        let result = crate::UiRef::new(RefCell::new(None));
+        let observed = result.clone();
+        let check = start_check_with(
+            Box::new(move |status| *observed.borrow_mut() = Some(status)),
+            |_| None,
+        );
+        assert!(check.is_none());
+        assert_eq!(result.take(), Some(CheckResult::Failed));
+    }
 
     #[test]
     fn finds_newer_prerelease_and_stable_ignoring_drafts() {
@@ -520,9 +556,24 @@ mod tests {
             Ok(CheckResult::UpToDate)
         );
         assert_eq!(
-            parse_latest_release("[]", "0.0.1-alpha.10"),
+            parse_latest_release(json, "0.0.1-alpha.11"),
             Ok(CheckResult::UpToDate)
         );
+    }
+
+    #[test]
+    fn requires_a_published_version_to_confirm_update_status() {
+        for json in [
+            "",
+            "[]",
+            "[{}]",
+            r#"[{"tag_name":"v9.0.0","draft":true}]"#,
+            r#"[{"tag_name":"1.0.0"},{"tag_name":"1.0.0","draft":"false"}]"#,
+            r#"[{"draft":false},{"tag_name":null,"draft":false}]"#,
+            r#"[{"tag_name":"nightly","draft":false},{"tag_name":"vv1.0.0","draft":false}]"#,
+        ] {
+            assert_eq!(parse_latest_release(json, "1.0.0"), Err(()), "{json}");
+        }
     }
 
     #[test]

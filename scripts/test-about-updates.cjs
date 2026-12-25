@@ -1,6 +1,6 @@
 // End-to-end test for on-demand release check in the About window (D065):
-// zero network traffic before About opens, prerelease/stable detection while
-// ignoring drafts, up-to-date status, failure handling, and clean close.
+// no release requests before About opens, prerelease detection while ignoring
+// drafts, up-to-date status, unusable responses, and clean close.
 // Usage: node scripts/test-about-updates.cjs <exe> <new-output-dir>
 const fs = require('node:fs');
 const path = require('node:path');
@@ -122,8 +122,10 @@ async function launch(exe, data, output, name, pageUrl, apiUrl) {
   };
   const finish = async page => {
     try {
-      await page.evaluate(`document.title=${JSON.stringify(`ChroMinimum test tabs close_window#${++seq}`)}`);
+      // The target can disappear before DevTools sends a reply.
+      page.evaluate(`document.title=${JSON.stringify(`ChroMinimum test tabs close_window#${++seq}`)}`).catch(() => {});
       assert.equal(await waitForExit(state, 20000), 0);
+      assert.equal(count('tabs_probe; close_window;'), 1, `${name}: missing close command`);
       assert(log().includes('shutdown_complete'), `${name}: missing shutdown_complete`);
     } finally {
       cleanup();
@@ -140,6 +142,27 @@ async function main() {
   const manifest = fs.readFileSync(path.join(__dirname, '..', 'Cargo.toml'), 'utf8');
   const version = manifest.match(/^version\s*=\s*"([^"]+)"/m)?.[1];
   assert(version, 'Missing package version in Cargo.toml');
+  const responses = {
+    available: [
+      {
+        tag_name: 'v99.0.0',
+        draft: true,
+        html_url: 'https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v99.0.0',
+        author: {html_url: 'https://github.com/other'},
+      },
+      {
+        tag_name: 'v9.9.9-beta.1',
+        draft: false,
+        prerelease: true,
+        html_url: 'https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v9.9.9-beta.1',
+      },
+    ],
+    current: [{tag_name: `v${version}`, draft: false}],
+    older: [{tag_name: 'v0.0.0', draft: false}],
+    empty_list: [],
+    drafts: [{tag_name: 'v99.0.0', draft: true}],
+    unusable_tags: [{tag_name: 'nightly', draft: false}, {draft: false}],
+  };
   let mode = 'available';
   let releaseRequests = 0;
   const server = await listenSafe((req, res) => {
@@ -151,30 +174,7 @@ async function main() {
         return;
       }
       res.writeHead(200, {'Content-Type': 'application/json; charset=utf-8'});
-      if (mode === 'available') {
-        res.end(JSON.stringify([
-          {
-            tag_name: 'v99.0.0',
-            draft: true,
-            html_url: 'https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v99.0.0',
-            author: {html_url: 'https://github.com/other'},
-          },
-          {
-            tag_name: 'v9.9.9-beta.1',
-            draft: false,
-            prerelease: true,
-            html_url: 'https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v9.9.9-beta.1',
-          },
-        ]));
-      } else {
-        res.end(JSON.stringify([
-          {
-            tag_name: `v${version}`,
-            draft: false,
-            html_url: `https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v${version}`,
-          },
-        ]));
-      }
+      res.end(mode === 'empty_body' ? '' : JSON.stringify(responses[mode]));
       return;
     }
     res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
@@ -212,39 +212,29 @@ async function main() {
       }
     }
 
-    // Phase 2: up-to-date when latest release matches current version.
-    mode = 'up_to_date';
-    releaseRequests = 0;
-    {
-      const p = await launch(exe, data, output, 'phase2', `${base}/`, `${base}/releases`);
+    for (const [scenario, expected] of [
+      ['current', 'up_to_date'],
+      ['error', 'failed'],
+      ['empty_list', 'failed'],
+      ['drafts', 'failed'],
+      ['unusable_tags', 'failed'],
+      ['empty_body', 'failed'],
+      ['older', 'up_to_date'],
+    ]) {
+      mode = scenario;
+      releaseRequests = 0;
+      const p = await launch(exe, data, output, scenario, `${base}/`, `${base}/releases`);
       try {
         const page = await p.open(`${base}/`);
-        await p.until('fixture loaded phase2', async () => await page.evaluate("document.readyState==='complete'"));
         await p.openAbout(page);
-        await p.until('about check up_to_date', async () => p.count('about_update_check;') > 0, 10000);
-        const line2 = p.last('about_update_check;');
-        assert.equal(line2, 'about_update_check; status=up_to_date', line2);
+        await p.until('about check completed', async () => p.count('about_update_check;') > 0, 10000);
+        const line = p.last('about_update_check;');
         await p.finish(page);
-        results.phase2 = {line2, releaseRequests};
-      } finally {
-        p.cleanup();
-      }
-    }
-
-    // Phase 3: HTTP 500 produces failed status cleanly.
-    mode = 'error';
-    releaseRequests = 0;
-    {
-      const p = await launch(exe, data, output, 'phase3', `${base}/`, `${base}/releases`);
-      try {
-        const page = await p.open(`${base}/`);
-        await p.until('fixture loaded phase3', async () => await page.evaluate("document.readyState==='complete'"));
-        await p.openAbout(page);
-        await p.until('about check failed', async () => p.count('about_update_check;') > 0, 10000);
-        const line3 = p.last('about_update_check;');
-        assert.equal(line3, 'about_update_check; status=failed', line3);
-        await p.finish(page);
-        results.phase3 = {line3, releaseRequests};
+        // The CEF 160 URL request retries a 5xx twice, with one completion.
+        assert.equal(releaseRequests, scenario === 'error' ? 3 : 1, `${scenario}: unexpected request count`);
+        assert.equal(p.count('about_update_check;'), 1, `${scenario}: expected a single result`);
+        assert.equal(line, `about_update_check; status=${expected}`, `${scenario}: ${line}`);
+        results[scenario] = {line, releaseRequests};
       } finally {
         p.cleanup();
       }
