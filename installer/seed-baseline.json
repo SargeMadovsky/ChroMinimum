@@ -5,7 +5,7 @@
   "media_codecs": true,
   "files": {
     "chrominimum.exe": "a9cd37508c7f8ee61715c5fae03d781bc1986f277dc215676bcaef8c55339fe6",
-    "chrominimum.dll": "a699c364b736e33a86a99b49c6e5935100f7372326d4027e520faeaa9186e57c",
+    "chrominimum.dll": "643a157735ef449c52a5c40574b0f3a79155de7b07f853111584c03f7804dccb",
     "libcef.dll": "e9955691463815edcf6e752ee703b53dd88b0640732ac53ba4bb745356005829",
     "chrome_elf.dll": "d6220f775be89352a62b9225a08df93e8b5c711fa0e3660912c6719ff23d856b"
   }

@@ -387,6 +387,9 @@ async function main() {
       results.phase5 = {blankRestored: true};
     }
 
+    const recovery = path.join(output, 'recovery');
+    fs.mkdirSync(recovery);
+    await testRecovery(exe, data, recovery, base);
     fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify({passed: true, results}, null, 2));
     console.log('startup-session: passed');
   } finally {
