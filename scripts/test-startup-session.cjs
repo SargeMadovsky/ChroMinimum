@@ -1,6 +1,6 @@
 // End-to-end test for shell startup modes and lazy session restoration (D058),
 // using a disposable TEMP data dir and a loopback HTTP fixture.
-// Usage: node scripts/test-startup-session.cjs <exe> <new-output-dir>
+// Usage: node scripts/test-startup-session.cjs <exe> <new-output-dir> [--recovery-only]
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -133,9 +133,51 @@ async function launchPhase(exe, data, output, phaseName) {
   return {pages, until, open, probe, menuSettings, middleClick, count, last, finish, dispose};
 }
 
+// Closing a recovery window must not discard data the browser could not read.
+// Use the same temporary profile, normal window close and on-disk checks as
+// the startup-mode tests. Keep all cases in the report, including failures.
+async function testRecovery(exe, data, output, base) {
+  const settingsPath = path.join(data, 'shell-settings');
+  const sessionPath = path.join(data, 'last-session');
+  const last = 'version=1\nstartup_mode=last\n';
+  const previous = `version=1\nactive=0\npin=${base}/a\tA\ntab=${base}/b\tB\n`;
+  const cases = [
+    ['invalid-session', last, previous.replace('active=0', 'active=invalid')],
+    ['unknown-settings', last.replace('version=1', 'version=9'), previous],
+    ['bad-encoding', last, Buffer.from([0xff, 0xfe, 0x01])],
+    ['settings-at-close', last, previous],
+    ['empty-session', last, 'version=1\nactive=0\n'],
+  ];
+  const results = {};
+  for (const [name, settings, session] of cases) {
+    fs.writeFileSync(settingsPath, settings);
+    fs.writeFileSync(sessionPath, session);
+    const p = await launchPhase(exe, data, output, name);
+    const atClose = name === 'settings-at-close';
+    const expectedSettings = atClose ? 'version=1\nstartup_mode=unknown\n' : settings;
+    try {
+      const page = await p.open(atClose ? base + '/a' : 'about:blank');
+      await p.until('main document ready', () => page.evaluate("document.readyState==='complete'"));
+      if (atClose) fs.writeFileSync(settingsPath, expectedSettings);
+      await p.finish(page);
+    } finally {
+      p.dispose();
+    }
+    const exists = fs.existsSync(sessionPath);
+    results[name] = {
+      settings: fs.readFileSync(settingsPath, 'utf8') === expectedSettings,
+      session: name === 'empty-session' ? !exists : exists && fs.readFileSync(sessionPath).equals(Buffer.from(session)),
+    };
+  }
+  const passed = Object.values(results).every(r => r.settings && r.session);
+  fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify({passed, results}, null, 2));
+  assert(passed, JSON.stringify(results));
+  console.log('startup-session recovery: passed');
+}
+
 async function main() {
   const [exe, output] = process.argv.slice(2).map(p => path.resolve(p));
-  assert(exe && output, 'Usage: <exe> <new-output-dir>');
+  assert(exe && output, 'Usage: <exe> <new-output-dir> [--recovery-only]');
   fs.mkdirSync(output);
 
   let requests = {};
@@ -155,6 +197,10 @@ async function main() {
   const phases = [];
 
   try {
+    if (process.argv.includes('--recovery-only')) {
+      await testRecovery(exe, data, output, base);
+      return;
+    }
     // Phase 1: default blank startup, switch to 'last', open /a /b /c + settings, activate /b, close window.
     {
       const p = await launchPhase(exe, data, output, 'phase1');

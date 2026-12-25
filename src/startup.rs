@@ -6,7 +6,7 @@
 //! browser window closes and is deleted immediately if the mode leaves
 //! `LastSession`.
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Mutex, OnceLock,
         atomic::{AtomicU8, Ordering},
@@ -22,7 +22,16 @@ pub const MAX_STARTUP_BODY_BYTES: usize = MAX_STARTUP_URLS * (MAX_URL_LEN + 2);
 const MAX_TITLE_CHARS: usize = 200;
 
 static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
-static IO_LOCK: Mutex<()> = Mutex::new(());
+// A fallback blank window is not evidence that the previous session was empty.
+// Keep the failure until an explicit clear, even if the file becomes readable.
+#[derive(Default)]
+struct SessionState {
+    restore_failed: bool,
+}
+
+static IO_LOCK: Mutex<SessionState> = Mutex::new(SessionState {
+    restore_failed: false,
+});
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum StartupMode {
@@ -211,10 +220,10 @@ pub fn fallback_title(url: &str) -> String {
     }
 }
 
-pub fn parse_settings(text: &str) -> ShellSettings {
+fn parse_settings(text: &str) -> Option<ShellSettings> {
     let mut lines = text.lines();
     if lines.next().map(str::trim) != Some("version=1") {
-        return ShellSettings::default();
+        return None;
     }
     let mut settings = ShellSettings::default();
     for line in lines {
@@ -223,10 +232,7 @@ pub fn parse_settings(text: &str) -> ShellSettings {
             continue;
         }
         if let Some(mode) = line.strip_prefix("startup_mode=") {
-            let Some(parsed) = StartupMode::parse(mode) else {
-                return ShellSettings::default();
-            };
-            settings.mode = parsed;
+            settings.mode = StartupMode::parse(mode)?;
         } else if let Some(url) = line.strip_prefix("startup_url=") {
             if is_restorable_url(url) && settings.urls.len() < MAX_STARTUP_URLS {
                 settings.urls.push(url.trim().to_owned());
@@ -245,21 +251,14 @@ pub fn parse_settings(text: &str) -> ShellSettings {
                 settings.search.custom.push(engine);
             }
         } else if let Some(raw_locale) = line.strip_prefix("ui_locale=") {
-            let Some(parsed) = crate::i18n::LocalePref::parse(raw_locale) else {
-                return ShellSettings::default();
-            };
-            settings.ui_locale = parsed;
-        } else if let Some(raw_pos) = line.strip_prefix("new_tab_position=") {
-            let Some(parsed) = NewTabPosition::parse(raw_pos) else {
-                return ShellSettings::default();
-            };
-            settings.new_tab_position = parsed;
+            settings.ui_locale = crate::i18n::LocalePref::parse(raw_locale)?;
         } else {
-            return ShellSettings::default();
+            let raw_pos = line.strip_prefix("new_tab_position=")?;
+            settings.new_tab_position = NewTabPosition::parse(raw_pos)?;
         }
     }
     settings.search.sanitize_default();
-    settings
+    Some(settings)
 }
 
 pub fn format_settings(settings: &ShellSettings) -> String {
@@ -330,10 +329,10 @@ fn normalize_session_order(tabs: Vec<SavedTab>, active: usize) -> (Vec<SavedTab>
     (pinned, active_slot)
 }
 
-pub fn parse_session(text: &str) -> Session {
+fn parse_session(text: &str) -> Option<Session> {
     let mut lines = text.lines();
     if lines.next().map(str::trim) != Some("version=1") {
-        return Session::default();
+        return None;
     }
     let mut active = 0usize;
     let mut tabs = Vec::new();
@@ -346,10 +345,7 @@ pub fn parse_session(text: &str) -> Session {
             continue;
         }
         if let Some(raw_active) = line.strip_prefix("active=") {
-            let Ok(parsed) = raw_active.trim().parse::<usize>() else {
-                return Session::default();
-            };
-            active = parsed;
+            active = raw_active.trim().parse().ok()?;
         } else if let Some((pinned, rest)) = line
             .strip_prefix("pin=")
             .map(|r| (true, r))
@@ -366,15 +362,20 @@ pub fn parse_session(text: &str) -> Session {
                 skipped.push(tabs.len() + skipped.len());
             }
         } else {
-            return Session::default();
+            return None;
         }
+    }
+    // Keep restoring valid records in mixed sessions. A file in which every
+    // record was rejected must not be mistaken for an intentional empty list.
+    if tabs.is_empty() && !skipped.is_empty() {
+        return None;
     }
     let filtered_active = match skipped.binary_search(&active) {
         Ok(_) => 0, // The active URL itself was rejected, as in format_session.
         Err(before) => active - before,
     };
     let (tabs, active) = normalize_session_order(tabs, filtered_active);
-    Session { active, tabs }
+    Some(Session { active, tabs })
 }
 
 pub fn format_session(session: &Session) -> String {
@@ -407,55 +408,61 @@ pub fn format_session(session: &Session) -> String {
     out
 }
 
-fn write_atomic(path: &std::path::Path, content: &str) -> bool {
+fn write_atomic(path: &Path, content: &str) -> bool {
     let temporary = path.with_extension("tmp");
-    if std::fs::write(&temporary, content).is_ok() {
-        return std::fs::rename(temporary, path).is_ok();
+    if std::fs::write(&temporary, content).is_ok() && std::fs::rename(&temporary, path).is_ok() {
+        return true;
     }
+    let _ = std::fs::remove_file(temporary);
     false
 }
 
-fn load_settings_unlocked() -> ShellSettings {
-    let Some(dir) = DATA_DIR.get() else {
-        let settings = ShellSettings::default();
-        cache_new_tab_position(settings.new_tab_position);
-        return settings;
-    };
-    let settings = std::fs::read_to_string(dir.join(SETTINGS_FILE))
-        .ok()
-        .map(|s| parse_settings(&s))
+// Missing files are normal on first launch. Other errors must not authorize
+// overwriting settings or deleting a session based on synthetic defaults.
+fn read_or_default<T: Default>(path: PathBuf, parse: fn(&str) -> Option<T>) -> Option<T> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => parse(&text),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Some(T::default()),
+        Err(_) => None,
+    }
+}
+
+fn read_settings(dir: &Path) -> Option<ShellSettings> {
+    read_or_default(dir.join(SETTINGS_FILE), parse_settings)
+}
+
+pub fn load_settings() -> ShellSettings {
+    let _guard = IO_LOCK.lock().unwrap();
+    let settings = data_dir()
+        .and_then(|dir| read_settings(dir))
         .unwrap_or_default();
     cache_new_tab_position(settings.new_tab_position);
     settings
 }
 
-fn load_session_unlocked() -> Session {
-    let Some(dir) = DATA_DIR.get() else {
-        return Session::default();
-    };
-    std::fs::read_to_string(dir.join(SESSION_FILE))
-        .ok()
-        .map(|s| parse_session(&s))
-        .unwrap_or_default()
-}
-
-pub fn load_settings() -> ShellSettings {
-    let _guard = IO_LOCK.lock().unwrap();
-    load_settings_unlocked()
-}
-
 pub fn set_mode(mode: StartupMode) -> bool {
-    let _guard = IO_LOCK.lock().unwrap();
+    let mut state = IO_LOCK.lock().unwrap();
     let Some(dir) = DATA_DIR.get() else {
         return false;
     };
-    let mut settings = load_settings_unlocked();
+    set_mode_in(dir, mode, &mut state)
+}
+
+fn set_mode_in(dir: &Path, mode: StartupMode, state: &mut SessionState) -> bool {
+    let Some(mut settings) = read_settings(dir) else {
+        return false;
+    };
     settings.mode = mode;
-    let saved = write_atomic(&dir.join(SETTINGS_FILE), &format_settings(&settings));
-    if saved && mode != StartupMode::LastSession {
-        let _ = std::fs::remove_file(dir.join(SESSION_FILE));
+    if !write_atomic(&dir.join(SETTINGS_FILE), &format_settings(&settings)) {
+        return false;
     }
-    saved
+    if mode != StartupMode::LastSession {
+        if !clear_file(&dir.join(SESSION_FILE)) {
+            return false;
+        }
+        state.restore_failed = false;
+    }
+    true
 }
 
 pub fn set_urls_from_lines(body: &str) -> (bool, usize, usize) {
@@ -480,7 +487,9 @@ pub fn set_urls_from_lines(body: &str) -> (bool, usize, usize) {
         }
     }
     let accepted = urls.len();
-    let mut settings = load_settings_unlocked();
+    let Some(mut settings) = read_settings(dir) else {
+        return (false, accepted, rejected);
+    };
     settings.urls = urls;
     let saved = write_atomic(&dir.join(SETTINGS_FILE), &format_settings(&settings));
     (saved, accepted, rejected)
@@ -497,7 +506,9 @@ pub fn set_ui_locale(pref: crate::i18n::LocalePref) -> bool {
             return false;
         }
     }
-    let mut settings = load_settings_unlocked();
+    let Some(mut settings) = read_settings(dir) else {
+        return false;
+    };
     settings.ui_locale = pref;
     write_atomic(&dir.join(SETTINGS_FILE), &format_settings(&settings))
 }
@@ -507,7 +518,9 @@ pub fn set_new_tab_position(pos: NewTabPosition) -> bool {
     let Some(dir) = DATA_DIR.get() else {
         return false;
     };
-    let mut settings = load_settings_unlocked();
+    let Some(mut settings) = read_settings(dir) else {
+        return false;
+    };
     settings.new_tab_position = pos;
     let saved = write_atomic(&dir.join(SETTINGS_FILE), &format_settings(&settings));
     if saved {
@@ -521,7 +534,9 @@ pub fn set_search_default(id: Option<&str>) -> bool {
     let Some(dir) = DATA_DIR.get() else {
         return false;
     };
-    let mut settings = load_settings_unlocked();
+    let Some(mut settings) = read_settings(dir) else {
+        return false;
+    };
     settings.search.default_id = match id.map(str::trim) {
         None | Some("") | Some("none") => None,
         Some(valid) if settings.search.has_engine(valid) => Some(valid.to_owned()),
@@ -539,7 +554,9 @@ pub fn add_custom_search_engine(
     let Some(dir) = DATA_DIR.get() else {
         return Ok(false);
     };
-    let mut settings = load_settings_unlocked();
+    let Some(mut settings) = read_settings(dir) else {
+        return Ok(false);
+    };
     settings.search.add_custom(name, keyword, url)?;
     Ok(write_atomic(
         &dir.join(SETTINGS_FILE),
@@ -552,7 +569,9 @@ pub fn remove_custom_search_engine(id: &str) -> bool {
     let Some(dir) = DATA_DIR.get() else {
         return false;
     };
-    let mut settings = load_settings_unlocked();
+    let Some(mut settings) = read_settings(dir) else {
+        return false;
+    };
     if !settings.search.remove_custom(id) {
         return false;
     }
@@ -560,24 +579,27 @@ pub fn remove_custom_search_engine(id: &str) -> bool {
 }
 
 pub fn save_session(session: &Session) {
-    let _guard = IO_LOCK.lock().unwrap();
-    let Some(dir) = DATA_DIR.get() else {
-        return;
-    };
-    if load_settings_unlocked().mode != StartupMode::LastSession {
-        let _ = std::fs::remove_file(dir.join(SESSION_FILE));
+    let state = IO_LOCK.lock().unwrap();
+    if let Some(dir) = DATA_DIR.get() {
+        save_session_in(dir, session, &state);
+    }
+}
+
+fn save_session_in(dir: &Path, session: &Session, state: &SessionState) {
+    if state.restore_failed || read_settings(dir).is_none_or(|s| s.mode != StartupMode::LastSession)
+    {
         return;
     }
     let path = dir.join(SESSION_FILE);
     let formatted = format_session(session);
     if !formatted.contains("\ntab=") && !formatted.contains("\npin=") {
-        let _ = std::fs::remove_file(path);
+        clear_file(&path);
         return;
     }
     let _ = write_atomic(&path, &formatted);
 }
 
-fn remove_if_exists(path: &std::path::Path) -> bool {
+fn remove_if_exists(path: &Path) -> bool {
     match std::fs::remove_file(path) {
         Ok(()) => true,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => true,
@@ -585,26 +607,29 @@ fn remove_if_exists(path: &std::path::Path) -> bool {
     }
 }
 
-pub fn reset_all_in(dir: &std::path::Path) -> bool {
-    let settings = dir.join(SETTINGS_FILE);
-    let settings_tmp = settings.with_extension("tmp");
-    let session = dir.join(SESSION_FILE);
-    let session_tmp = session.with_extension("tmp");
-    let ok_settings = remove_if_exists(&settings);
-    let _ = remove_if_exists(&settings_tmp);
-    let ok_session = remove_if_exists(&session);
-    let _ = remove_if_exists(&session_tmp);
+fn clear_file(path: &Path) -> bool {
+    let removed = remove_if_exists(path);
+    remove_if_exists(&path.with_extension("tmp")) && removed
+}
+
+fn reset_all_in(dir: &Path) -> bool {
+    let ok_settings = clear_file(&dir.join(SETTINGS_FILE));
+    let ok_session = clear_file(&dir.join(SESSION_FILE));
     cache_new_tab_position(NewTabPosition::End);
     ok_settings && ok_session
 }
 
 pub fn reset_all() -> bool {
-    let _guard = IO_LOCK.lock().unwrap();
+    let mut state = IO_LOCK.lock().unwrap();
     let Some(dir) = DATA_DIR.get() else {
         cache_new_tab_position(NewTabPosition::End);
         return false;
     };
-    reset_all_in(dir)
+    let cleared = reset_all_in(dir);
+    if cleared {
+        state.restore_failed = false;
+    }
+    cleared
 }
 
 pub fn resolve_launch_from(
@@ -685,10 +710,22 @@ pub fn resolve_launch_from(
 }
 
 pub fn resolve_launch(cli_url: &str) -> LaunchPlan {
-    let _guard = IO_LOCK.lock().unwrap();
-    let settings = load_settings_unlocked();
+    let mut state = IO_LOCK.lock().unwrap();
+    if let Some(dir) = DATA_DIR.get() {
+        return resolve_launch_in(dir, cli_url, &mut state);
+    }
+    resolve_launch_from(cli_url, &ShellSettings::default(), &Session::default())
+}
+
+fn resolve_launch_in(dir: &Path, cli_url: &str, state: &mut SessionState) -> LaunchPlan {
+    let settings = read_settings(dir);
+    state.restore_failed = settings.is_none();
+    let settings = settings.unwrap_or_default();
+    cache_new_tab_position(settings.new_tab_position);
     let session = if cli_url.trim().is_empty() && settings.mode == StartupMode::LastSession {
-        load_session_unlocked()
+        let loaded = read_or_default(dir.join(SESSION_FILE), parse_session);
+        state.restore_failed = loaded.is_none();
+        loaded.unwrap_or_default()
     } else {
         Session::default()
     };
@@ -768,31 +805,20 @@ mod tests {
         };
         let encoded = format_settings(&settings);
         assert!(encoded.contains("new_tab_position=after_active\n"));
-        assert_eq!(parse_settings(&encoded), settings);
+        assert_eq!(parse_settings(&encoded), Some(settings));
         let default_encoded = format_settings(&ShellSettings::default());
         assert!(!default_encoded.contains("new_tab_position="));
-        assert_eq!(parse_settings(""), ShellSettings::default());
-        assert_eq!(
-            parse_settings("version=99\nstartup_mode=last\n"),
-            ShellSettings::default()
-        );
-        assert_eq!(
-            parse_settings("version=1\nstartup_mode=bogus\n"),
-            ShellSettings::default()
-        );
-        assert_eq!(
-            parse_settings("version=1\nui_locale=fr\n"),
-            ShellSettings::default()
-        );
-        assert_eq!(
-            parse_settings("version=1\nnew_tab_position=middle\n"),
-            ShellSettings::default()
-        );
-        assert_eq!(
-            parse_settings("version=1\nunknown=1\n"),
-            ShellSettings::default()
-        );
-        let missing_default = parse_settings("version=1\nsearch_default=custom-99\n");
+        for invalid in [
+            "",
+            "version=99\nstartup_mode=last\n",
+            "version=1\nstartup_mode=bogus\n",
+            "version=1\nui_locale=fr\n",
+            "version=1\nnew_tab_position=middle\n",
+            "version=1\nunknown=1\n",
+        ] {
+            assert_eq!(parse_settings(invalid), None);
+        }
+        let missing_default = parse_settings("version=1\nsearch_default=custom-99\n").unwrap();
         assert_eq!(missing_default.search.default_id, None);
     }
 
@@ -811,7 +837,7 @@ mod tests {
                 let kind = if i < 2 { "pin" } else { "tab" };
                 writeln!(text, "{kind}=https://example.test/{i}\tТест {i}").unwrap();
             }
-            let session = parse_session(&text);
+            let session = parse_session(&text).unwrap();
             assert_eq!(session.tabs.len(), count);
             assert_eq!(session.active, last);
             assert_eq!(format_session(&session), text);
@@ -832,11 +858,11 @@ mod tests {
             "a".repeat(MAX_URL_LEN)
         );
         for (active, expected) in [(3, 2), (4, 0), (5, 3), (1, 1), (2, 1), (99, 1)] {
-            let session = parse_session(&format!("version=1\n{records}active={active}\n"));
+            let session = parse_session(&format!("version=1\n{records}active={active}\n")).unwrap();
             assert_eq!(session.tabs.len(), 4);
             assert_eq!(session.active, expected);
             assert_eq!(session.tabs[2].url, "https://active.test/");
-            assert_eq!(parse_session(&format_session(&session)), session);
+            assert_eq!(parse_session(&format_session(&session)), Some(session));
         }
     }
 
@@ -857,12 +883,12 @@ mod tests {
                 },
             ],
         };
-        let parsed = parse_session(&format_session(&session));
+        let parsed = parse_session(&format_session(&session)).unwrap();
         assert_eq!(parsed.active, 1);
         assert_eq!(parsed.tabs[0].title, "Tab A with controls");
         assert_eq!(parsed.tabs[1].url, "http://b.test/");
 
-        let out_of_range = parse_session("version=1\nactive=9\ntab=https://a.test/\tA\n");
+        let out_of_range = parse_session("version=1\nactive=9\ntab=https://a.test/\tA\n").unwrap();
         assert_eq!(out_of_range.active, 0);
         assert_eq!(out_of_range.tabs.len(), 1);
         assert!(!out_of_range.tabs[0].pinned);
@@ -898,7 +924,7 @@ mod tests {
         let encoded = format_session(&session);
         assert!(encoded.contains("\npin=https://pin-1.test/\tPin 1\n"));
         assert!(encoded.contains("\ntab=https://normal-2.test/\tNormal 2\n"));
-        let decoded = parse_session(&encoded);
+        let decoded = parse_session(&encoded).unwrap();
         assert_eq!(decoded.active, 3);
         assert_eq!(
             decoded
@@ -926,7 +952,7 @@ mod tests {
         let encoded_only = format_session(&pinned_only);
         assert!(encoded_only.contains("\npin="));
         assert!(!encoded_only.contains("\ntab="));
-        assert_eq!(parse_session(&encoded_only), pinned_only);
+        assert_eq!(parse_session(&encoded_only), Some(pinned_only));
     }
 
     #[test]
@@ -999,14 +1025,92 @@ mod tests {
         assert_eq!(blank.active_url, "about:blank");
     }
 
-    #[test]
-    fn reset_all_in_removes_settings_and_session_and_resets_cache() {
+    fn test_directory(name: &str) -> PathBuf {
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = std::env::temp_dir().join(format!("chrominimum-reset-test-{unique}"));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = std::env::temp_dir().join(format!("chrominimum-{name}-test-{unique}"));
+        std::fs::create_dir(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn failed_restore_preserves_files_even_after_a_transient_read_error() {
+        let dir = test_directory("restore");
+        let settings = dir.join(SETTINGS_FILE);
+        let session = dir.join(SESSION_FILE);
+        let last = "version=1\nstartup_mode=last\n";
+        let original = "version=1\nactive=0\npin=https://saved.test/\n";
+        let other = parse_session("version=1\nactive=0\ntab=https://other.test/\n").unwrap();
+        let mut state = SessionState::default();
+        for (prefs, tabs) in [
+            ("version=2\nstartup_mode=last\n", original),
+            (last, "version=1\nactive=?\ntab=https://saved.test/\n"),
+            (last, "version=1\nactive=0\ntab=javascript:bad\n"),
+            (last, ""),
+        ] {
+            std::fs::write(&settings, prefs).unwrap();
+            std::fs::write(&session, tabs).unwrap();
+            let plan = resolve_launch_in(&dir, "", &mut state);
+            assert_eq!(plan.active_url, "about:blank");
+            assert!(state.restore_failed);
+            save_session_in(&dir, &Session::default(), &state);
+            assert_eq!(std::fs::read_to_string(&settings).unwrap(), prefs);
+            assert_eq!(std::fs::read_to_string(&session).unwrap(), tabs);
+            std::fs::write(&settings, last).unwrap();
+            std::fs::write(&session, original).unwrap();
+            save_session_in(&dir, &other, &state);
+            assert_eq!(std::fs::read_to_string(&session).unwrap(), original);
+        }
+        // An explicit clear releases protection for a fresh opt-in.
+        assert!(set_mode_in(&dir, StartupMode::Blank, &mut state));
+        assert!(!session.exists());
+        assert!(set_mode_in(&dir, StartupMode::LastSession, &mut state));
+        save_session_in(&dir, &other, &state);
+        assert_eq!(
+            std::fs::read_to_string(&session).unwrap(),
+            format_session(&other)
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn session_deletion_requires_valid_settings_and_reports_io_errors() {
+        let dir = test_directory("clear");
+        let settings = dir.join(SETTINGS_FILE);
+        let session = dir.join(SESSION_FILE);
+        let mut state = SessionState::default();
+        assert!(set_mode_in(&dir, StartupMode::LastSession, &mut state));
+        let plan = resolve_launch_in(&dir, "", &mut state);
+        assert_eq!(plan.active_url, "about:blank");
+        assert!(!state.restore_failed);
+        let empty = Session::default();
+        std::fs::write(&session, format_session(&empty)).unwrap();
+        std::fs::write(&settings, [0xff]).unwrap();
+        save_session_in(&dir, &empty, &state);
+        assert!(session.is_file());
+        assert!(!set_mode_in(&dir, StartupMode::Blank, &mut state));
+        assert_eq!(std::fs::read(&settings).unwrap(), [0xff]);
+        std::fs::write(&settings, "version=1\nstartup_mode=last\n").unwrap();
+        save_session_in(&dir, &empty, &state);
+        assert!(!session.exists());
+
+        // A directory is never a readable session or a deletable session file.
+        std::fs::create_dir(&session).unwrap();
+        resolve_launch_in(&dir, "", &mut state);
+        assert!(state.restore_failed);
+        assert!(!set_mode_in(&dir, StartupMode::Blank, &mut state));
+        assert!(session.is_dir());
+        std::fs::remove_dir(&session).unwrap();
+        std::fs::create_dir(session.with_extension("tmp")).unwrap();
+        assert!(!set_mode_in(&dir, StartupMode::Blank, &mut state));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn reset_all_in_removes_settings_and_session_and_resets_cache() {
+        let dir = test_directory("reset");
         let settings_path = dir.join(SETTINGS_FILE);
         let session_path = dir.join(SESSION_FILE);
         std::fs::write(
