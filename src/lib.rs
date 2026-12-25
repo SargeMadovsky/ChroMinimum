@@ -450,7 +450,7 @@ wrap_button_delegate! {
                                 let as_tab = self.nav.borrow().tabs_enabled;
                                 self.nav.borrow_mut().downloads_as_tab = as_tab;
                                 host.execute_chrome_command(id, WindowOpenDisposition::CURRENT_TAB);
-                            } else if !tabs::show_page(&self.nav, DOWNLOADS_URL) { navigate(&self.nav, DOWNLOADS_URL); }
+                            } else { show_downloads(&self.nav); }
                         }
                     },
                     _ if loading => browser.stop_load(),
@@ -1095,6 +1095,7 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
 const MENU_ABOUT: i32 = 2;
 /// Opens the ChroMinimum settings window (D046).
 const MENU_SETTINGS: i32 = 32;
+const MENU_DOWNLOADS: i32 = 33;
 const MENU_ZOOM: [(i32, ZoomCommand); 3] = [
     (10, ZoomCommand::IN),
     (11, ZoomCommand::OUT),
@@ -1112,7 +1113,7 @@ const MENU_CHROME: [(i32, &std::ffi::CStr, &str, &str); 4] = [
     ),
     (23, c"IDC_OPEN_FILE", "Открыть файл…", "Open file…"),
 ];
-/// Chrome pages open in this page, as downloads do; Back returns.
+/// These Chrome pages open in place. Back returns to the previous page.
 const MENU_PAGES: [(i32, &str, &str, &str); 2] = [
     (30, "chrome://history/", "История", "History"),
     (
@@ -1172,6 +1173,11 @@ fn fill_browser_menu(model: &MenuModel, nav: &Nav) {
         model.set_accelerator(id, key, 0, 1, 0);
     }
     model.add_separator();
+    model.add_item(
+        MENU_DOWNLOADS,
+        Some(&CefString::from(i18n::t("Загрузки", "Downloads"))),
+    );
+    model.set_accelerator(MENU_DOWNLOADS, i32::from(b'J'), 0, 1, 0);
     for (id, _, ru, en) in MENU_PAGES {
         model.add_item(id, Some(&CefString::from(i18n::t(ru, en))));
     }
@@ -1189,6 +1195,11 @@ fn fill_browser_menu(model: &MenuModel, nav: &Nav) {
 fn run_menu_command(nav: &Nav, id: i32) {
     if id == page_indicators::MENU_MUTE {
         page_indicators::toggle_mute(nav);
+        smoke_event(&format!("menu_command; id={id}"));
+        return;
+    }
+    if id == MENU_DOWNLOADS {
+        show_downloads(nav);
         smoke_event(&format!("menu_command; id={id}"));
         return;
     }
@@ -2638,6 +2649,12 @@ const SETTINGS_WINDOW_SIZE: Size = Size {
 
 const DOWNLOADS_URL: &str = "chrome://downloads/";
 
+fn show_downloads(nav: &Nav) {
+    if !tabs::show_page(nav, DOWNLOADS_URL) {
+        navigate(nav, DOWNLOADS_URL);
+    }
+}
+
 wrap_task! {
     struct ShowDownloadsTab { nav: Nav }
     impl Task {
@@ -3048,7 +3065,7 @@ wrap_window_delegate! {
                 }
             }
             if command_id == 1003 {
-                if !tabs::show_page(&self.nav, DOWNLOADS_URL) { navigate(&self.nav, DOWNLOADS_URL); }
+                show_downloads(&self.nav);
                 return 1;
             }
             if command_id == 1001 {

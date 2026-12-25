@@ -95,6 +95,7 @@ async function main() {
     assert(!initial['3'], 'the login prewarm switch lives on the settings page (D046)');
     for (const id of ['10', '11', '20', '21', '23']) assert(initial[id].enabled, `menu item ${id} disabled on a web page`);
     assert.equal(initial['12'].label, 'Сбросить масштаб (100%)');
+    assert.deepEqual(initial['33'], {enabled: true, checked: false, label: 'Загрузки'});
 
     // 2. Zoom through the menu uses Chrome's zoom steps.
     const r100 = await ratio();
@@ -128,6 +129,7 @@ async function main() {
     if (!ctrl0) { await menu('run:12'); await waitRatio('zoom reset', r => Math.abs(r - r100) < 0.01); }
 
     // 4. Find: Chrome's find bar takes focus from the page (indirect evidence).
+    // A synthetic CDP event can miss the native Ctrl+F accelerator on Windows.
     const findOpens = async open => {
       await main.call('Page.bringToFront');
       await until('page focused', async () => await main.evaluate('document.hasFocus()'), 3000).catch(() => false);
@@ -144,7 +146,13 @@ async function main() {
       const preview = await until('print preview', async () => (await targets()).find(t => t.url.startsWith('chrome://print')), 20000).catch(() => null);
       if (!preview) return {opened: false};
       const printer = await connect(preview.webSocketDebuggerUrl);
-      await until('preview ready', async () => await printer.evaluate("document.readyState==='complete'").catch(() => false), 10000).catch(() => {});
+      // The initial document may be complete before the preview has mounted.
+      // Avoid dispatching Escape into that document or an unfocused dialog.
+      await until('preview ready', async () => printer.evaluate(`
+        location.href.startsWith('chrome://print/') && document.readyState === 'complete' &&
+        !document.documentElement.classList.contains('loading') &&
+        !!document.querySelector('print-preview-app')?.shadowRoot && document.hasFocus()
+      `).catch(() => false), 10000);
       // The dialog closes on key down and its target goes away without a reply.
       printer.call('Input.dispatchKeyEvent', {type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27}).catch(() => {});
       const closed = await until('print preview closed', async () => !(await targets()).some(t => t.url.startsWith('chrome://print')), 10000).then(() => true, () => false);
@@ -183,6 +191,16 @@ async function main() {
     const save = (await until('save enabled', async () => { const i = (await items())['22']; return i.enabled && i; }, 5000).catch(() => null)) || (await items())['22'];
     record('save_page_after_navigation', save);
     assert(save.enabled, 'Save page must be enabled on a loaded web page');
+
+    // Downloads is reachable even before the first file has been downloaded.
+    assert.equal(await menu('run:33'), 'menu_command; id=33');
+    const downloads = await until('downloads tab', async () => (await pages()).find(p => p.url === 'chrome://downloads/'));
+    record('page_33', (await pages()).map(p => p.url));
+    assert.equal(await main.evaluate('location.href'), base, 'Downloads must not replace the page');
+    const dl = await connect(downloads.webSocketDebuggerUrl);
+    await dl.call('Page.close').catch(() => {});
+    dl.close();
+    await until('downloads closed', async () => !(await pages()).some(p => p.url === 'chrome://downloads/'));
   } finally {
     try { await main?.call('Page.close'); } catch {}
     main?.close();
