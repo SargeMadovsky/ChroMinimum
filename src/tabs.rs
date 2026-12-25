@@ -73,6 +73,8 @@ pub struct Pending {
     pub replace_id: Option<i32>,
     /// Inserts the new tab immediately after this tab id (clamped outside pinned).
     pub insert_after_id: Option<i32>,
+    /// Close these tabs only once a deferred survivor has its own WebContents.
+    pub close_after_restore: Vec<i32>,
 }
 
 /// Screen hit-test metadata for one rendered tab slot in the strip.
@@ -322,7 +324,11 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                     .is_some_and(|last| last.id != state.tabs[n - 2].id)
                 && !state.tabs.iter().any(|t| t.pinned)
         };
-    if let Some(url) = pending.map(|p| p.url).filter(|u| u != "about:blank")
+    let (url, close_after_restore) = pending
+        .map(|p| (p.url, p.close_after_restore))
+        .unwrap_or_default();
+    if !url.is_empty()
+        && url != "about:blank"
         && let Some(frame) = browser.main_frame()
     {
         frame.load_url(Some(&CefString::from(url.as_str())));
@@ -337,8 +343,14 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
     if !background {
         // OnAfterCreated runs inside Chrome's tab insertion: focusing the
         // tab now would re-enter the TabStripModel. Activate afterwards.
-        let mut task = TabAction::new(nav.clone(), 7, browser.identifier());
-        post_task(ThreadId::UI, Some(&mut task));
+        if close_after_restore.is_empty() {
+            let mut task = TabAction::new(nav.clone(), 7, browser.identifier());
+            post_task(ThreadId::UI, Some(&mut task));
+        } else {
+            let mut task =
+                CloseAfterRestore::new(nav.clone(), browser.identifier(), close_after_restore);
+            post_task(ThreadId::UI, Some(&mut task));
+        }
     }
     true
 }
@@ -415,7 +427,7 @@ pub fn activate(nav: &Nav, browser: &Browser) {
     smoke_event(&format!("tab_activated; id={}", browser.identifier()));
 }
 
-fn materialize_deferred(nav: &Nav, id: i32, url: String) {
+fn materialize_deferred(nav: &Nav, id: i32, url: String, close_after_restore: Vec<i32>) {
     if nav
         .borrow()
         .pending_tabs
@@ -431,6 +443,7 @@ fn materialize_deferred(nav: &Nav, id: i32, url: String) {
             background: false,
             replace_id: Some(id),
             insert_after_id: None,
+            close_after_restore,
         },
     );
 }
@@ -446,7 +459,7 @@ pub fn activate_id(nav: &Nav, id: i32) {
     };
     match kind {
         Some(TabKind::Live(browser)) => activate(nav, &browser),
-        Some(TabKind::Deferred { url }) => materialize_deferred(nav, id, url),
+        Some(TabKind::Deferred { url }) => materialize_deferred(nav, id, url, Vec::new()),
         None => {}
     }
 }
@@ -684,6 +697,7 @@ pub fn open(nav: &Nav, url: &str, background: bool) -> bool {
             background,
             replace_id: None,
             insert_after_id,
+            close_after_restore: Vec::new(),
         },
     )
 }
@@ -697,6 +711,7 @@ pub fn open_after(nav: &Nav, after_id: i32, url: &str, background: bool) -> bool
             background,
             replace_id: None,
             insert_after_id: Some(after_id),
+            close_after_restore: Vec::new(),
         },
     )
 }
@@ -806,82 +821,25 @@ pub fn close(browser: &Browser) {
 }
 
 pub fn close_id(nav: &Nav, id: i32) {
-    enum ClosePlan {
-        DeferredRemoved(usize),
-        ReuseLive { browser: Browser, url: String },
-        CloseLive(Browser),
-    }
-    let plan = {
-        let mut state = nav.borrow_mut();
+    let neighbor = {
+        let state = nav.borrow();
         let Some(index) = state.tabs.iter().position(|t| t.id == id) else {
             return;
         };
-        match state.tabs[index].kind.clone() {
-            TabKind::Deferred { .. } => {
-                state.tabs.remove(index);
-                state.closing_session = None;
-                ClosePlan::DeferredRemoved(state.tabs.len())
-            }
-            TabKind::Live(browser) => {
-                let other_live = state
-                    .tabs
-                    .iter()
-                    .enumerate()
-                    .any(|(i, t)| i != index && matches!(t.kind, TabKind::Live(_)));
-                if !other_live && state.tabs.len() > 1 {
-                    let raw_neighbor = if index + 1 < state.tabs.len() {
-                        index + 1
-                    } else {
-                        index - 1
-                    };
-                    let (url, title, pinned) = match &state.tabs[raw_neighbor].kind {
-                        TabKind::Deferred { url } => (
-                            url.clone(),
-                            state.tabs[raw_neighbor].title.clone(),
-                            state.tabs[raw_neighbor].pinned,
-                        ),
-                        TabKind::Live(_) => unreachable!(),
-                    };
-                    state.tabs.remove(index);
-                    let neighbor = if raw_neighbor > index {
-                        raw_neighbor - 1
-                    } else {
-                        raw_neighbor
-                    };
-                    state.tabs[neighbor] = Tab {
-                        id: browser.identifier(),
-                        kind: TabKind::Live(browser.clone()),
-                        title,
-                        favicon_url: None,
-                        favicon: None,
-                        pinned,
-                        draft_address: None,
-                        search_override_id: None,
-                    };
-                    state.browser = Some(browser.clone());
-                    state.tab_reveal = true;
-                    state.closing_session = None;
-                    ClosePlan::ReuseLive { browser, url }
-                } else {
-                    ClosePlan::CloseLive(browser)
-                }
-            }
-        }
+        // Prefer the next tab, then the previous one at the right edge.
+        state
+            .tabs
+            .get(index + 1)
+            .or_else(|| index.checked_sub(1).and_then(|i| state.tabs.get(i)))
+            .map(|tab| tab.id)
     };
-    match plan {
-        ClosePlan::DeferredRemoved(count) => {
-            smoke_event(&format!("tab_closed; count={count}"));
-            rebuild(nav);
+    if let Some(keep_id) = neighbor {
+        close_many(nav, keep_id, &[id]);
+    } else {
+        let browser = nav.borrow().tabs.first().and_then(|t| t.browser().cloned());
+        if let Some(browser) = browser {
+            close(&browser);
         }
-        ClosePlan::ReuseLive { browser, url } => {
-            if let Some(frame) = browser.main_frame() {
-                frame.load_url(Some(&CefString::from(url.as_str())));
-            }
-            crate::show_active_tab(nav);
-            rebuild(nav);
-            smoke_event(&format!("tab_closed; count={}", nav.borrow().tabs.len()));
-        }
-        ClosePlan::CloseLive(browser) => close(&browser),
     }
 }
 
@@ -1495,135 +1453,69 @@ pub fn drag_scroll_direction(nav: &Nav, dip: &Point) -> i32 {
     0
 }
 
+wrap_task! {
+    struct CloseAfterRestore { nav: Nav, survivor: i32, targets: Vec<i32> }
+    impl Task {
+        fn execute(&self) {
+            // OnAfterCreated runs inside Chrome's tab insertion. Let it unwind
+            // before changing focus or dispatching any beforeunload handlers.
+            let browser = self.nav.borrow().tabs.iter()
+                .find(|t| t.id == self.survivor).and_then(|t| t.browser().cloned());
+            if let Some(browser) = browser {
+                activate(&self.nav, &browser);
+                close_many(&self.nav, self.survivor, &self.targets);
+            }
+        }
+    }
+}
+
 fn close_many(nav: &Nav, keep_id: i32, target_ids: &[i32]) {
     if target_ids.is_empty() {
         return;
     }
-    enum Plan {
-        Standard {
-            deferred_removed: bool,
-            live_to_close: Vec<Browser>,
-            new_len: usize,
-        },
-        ReuseLive {
-            reused: Browser,
-            url: String,
-            live_to_close: Vec<Browser>,
-            new_len: usize,
-        },
-    }
-    let plan = {
+    let (live, removed, count) = {
         let mut state = nav.borrow_mut();
-        let active_id = state.browser.as_ref().map(|b| b.identifier());
-        let surviving_has_live = state
+        if !state
             .tabs
             .iter()
-            .any(|t| !target_ids.contains(&t.id) && matches!(t.kind, TabKind::Live(_)));
-        if surviving_has_live {
-            let live_to_close: Vec<Browser> = state
+            .any(|t| t.browser().is_some() && !target_ids.contains(&t.id))
+        {
+            // Navigating the last live tab in place would leak its history,
+            // sessionStorage and mute state into a different restored tab.
+            // Leave all originals intact if the new tab cannot be created.
+            let Some(TabKind::Deferred { url }) = state
                 .tabs
                 .iter()
-                .filter(|t| target_ids.contains(&t.id))
-                .filter_map(|t| t.browser().cloned())
-                .collect();
-            let before_len = state.tabs.len();
-            state
-                .tabs
-                .retain(|t| !target_ids.contains(&t.id) || matches!(t.kind, TabKind::Live(_)));
-            let deferred_removed = state.tabs.len() != before_len;
-            state.closing_session = None;
-            Plan::Standard {
-                deferred_removed,
-                live_to_close,
-                new_len: state.tabs.len(),
-            }
-        } else {
-            let mut live_targets: Vec<Browser> = state
-                .tabs
-                .iter()
-                .filter(|t| target_ids.contains(&t.id))
-                .filter_map(|t| t.browser().cloned())
-                .collect();
-            if live_targets.is_empty() {
-                return;
-            }
-            // Prefer keeping the currently active Browser when reusing for a deferred survivor.
-            let reuse_pos = active_id
-                .and_then(|aid| live_targets.iter().position(|b| b.identifier() == aid))
-                .unwrap_or(0);
-            let reused = live_targets.remove(reuse_pos);
-            let reused_id = reused.identifier();
-            state
-                .tabs
-                .retain(|t| !target_ids.contains(&t.id) && t.id != reused_id);
-            let survivor_idx = state.tabs.iter().position(|t| t.id == keep_id).or_else(|| {
-                state
-                    .tabs
-                    .iter()
-                    .position(|t| matches!(t.kind, TabKind::Deferred { .. }))
-            });
-            let Some(idx) = survivor_idx else {
+                .find(|t| t.id == keep_id && !target_ids.contains(&t.id))
+                .map(|t| t.kind.clone())
+            else {
                 return;
             };
-            let (url, title, pinned) = match &state.tabs[idx].kind {
-                TabKind::Deferred { url } => (
-                    url.clone(),
-                    state.tabs[idx].title.clone(),
-                    state.tabs[idx].pinned,
-                ),
-                TabKind::Live(_) => unreachable!(),
-            };
-            state.tabs[idx] = Tab {
-                id: reused.identifier(),
-                kind: TabKind::Live(reused.clone()),
-                title,
-                favicon_url: None,
-                favicon: None,
-                pinned,
-                draft_address: None,
-                search_override_id: None,
-            };
-            state.browser = Some(reused.clone());
-            state.tab_reveal = true;
-            state.closing_session = None;
-            Plan::ReuseLive {
-                reused,
-                url,
-                live_to_close: live_targets,
-                new_len: state.tabs.len(),
-            }
+            drop(state);
+            materialize_deferred(nav, keep_id, url, target_ids.to_vec());
+            return;
         }
+        let mut live = Vec::new();
+        let before = state.tabs.len();
+        state.tabs.retain(|t| {
+            if !target_ids.contains(&t.id) {
+                return true;
+            }
+            if let Some(browser) = t.browser() {
+                live.push(browser.clone());
+                return true; // Only OnBeforeClose removes live tabs.
+            }
+            false
+        });
+        state.closing_session = None;
+        (live, state.tabs.len() != before, state.tabs.len())
     };
-    match plan {
-        Plan::Standard {
-            deferred_removed,
-            live_to_close,
-            new_len,
-        } => {
-            if deferred_removed {
-                smoke_event(&format!("tab_closed; count={new_len}"));
-                rebuild(nav);
-            }
-            for browser in live_to_close {
-                close(&browser);
-            }
-        }
-        Plan::ReuseLive {
-            reused,
-            url,
-            live_to_close,
-            new_len,
-        } => {
-            if let Some(frame) = reused.main_frame() {
-                frame.load_url(Some(&CefString::from(url.as_str())));
-            }
-            crate::show_active_tab(nav);
-            rebuild(nav);
-            smoke_event(&format!("tab_closed; count={new_len}"));
-            for browser in live_to_close {
-                close(&browser);
-            }
-        }
+    if removed {
+        smoke_event(&format!("tab_closed; count={count}"));
+        rebuild(nav);
+    }
+    for browser in live {
+        close(&browser);
     }
 }
 
@@ -1757,7 +1649,9 @@ pub fn execute_context_command(nav: &Nav, tab_id: i32, command_id: i32) {
             };
             match target {
                 Some(ReloadKind::Live(b)) => b.reload(),
-                Some(ReloadKind::Deferred(url)) => materialize_deferred(nav, tab_id, url),
+                Some(ReloadKind::Deferred(url)) => {
+                    materialize_deferred(nav, tab_id, url, Vec::new())
+                }
                 None => {}
             }
         }
@@ -3002,6 +2896,7 @@ mod fit_tests {
             background: true,
             replace_id: None,
             insert_after_id: Some(3),
+            close_after_restore: Vec::new(),
         };
         assert_eq!(background_target(&p).unwrap().as_bytes(), p.url.as_bytes());
         p.background = false;

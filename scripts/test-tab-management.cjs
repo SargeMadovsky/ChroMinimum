@@ -331,15 +331,16 @@ async function main() {
     }
 
     // Phase 2: relaunch without --url -> pinned /one is deferred (0 HTTP fetches), /three is live;
-    // closing /three reuses live browser for /one preserving pinned=true; pinned-only session stays saved.
+    // closing /three must preserve the pinned slot without sharing /three's browsing context.
     const sessionBefore = fs.readFileSync(path.join(data, 'last-session'), 'utf8');
     assert(sessionBefore.includes(`pin=${base}/one`), sessionBefore);
     assert(sessionBefore.includes(`tab=${base}/three`), sessionBefore);
     assert(sessionBefore.includes('active=1'), sessionBefore);
 
-    requests = {};
-    {
-      const p = await launch(exe, data, output, 'phase2');
+    for (const [phase, command] of [['phase2', 'close:1'], ['others', 'ctx:0:7'], ['right', 'ctx:0:8']]) {
+      requests = {};
+      if (phase !== 'phase2') fs.writeFileSync(path.join(data, 'last-session'), sessionBefore);
+      const p = await launch(exe, data, output, phase);
       try {
       const three = await p.open(`${base}/three`);
       await p.until('/three loaded', async () => await three.evaluate("document.readyState==='complete'"));
@@ -358,22 +359,33 @@ async function main() {
       assert(menuDeferred.includes('4:true:Открепить вкладку'), menuDeferred);
       assert(menuDeferred.includes('5:false:Выключить звук вкладки'), menuDeferred);
 
-      // Close the only live tab (/three) -> reuses browser for deferred pinned /one.
+      await three.evaluate("sessionStorage.setItem('only-three','private-to-three')");
+      await p.probe(three, 'ctx:1:5');
+      assert.match(p.last('tab_muted'), /muted=true/);
       const beforeClosed = p.count('tab_closed');
-      await p.probe(three, 'close:1');
-      await p.until('/one reused and loaded', async () => {
-        if (p.count('tab_closed') <= beforeClosed) return false;
-        return await three.evaluate(`location.href===${JSON.stringify(`${base}/one`)}&&document.readyState==='complete'`).catch(() => false);
-      });
-      const listAfterReuse = await p.probe(three, 'list');
-      assert.match(listAfterReuse, /count=1; active=Some\(0\); strip_visible=true; live=1; deferred=0; pinned=1; order=P:.*\/one/);
+      await p.probe(three, command);
+      await p.until('old tab closed', async () => p.count('tab_closed') > beforeClosed);
+      const one = await p.open(`${base}/one`);
+      await p.until('/one active', async () => await one.evaluate("!document.hidden && document.readyState==='complete'"));
+      const listAfter = await p.probe(one, 'list');
+      assert.match(listAfter, /count=1; active=Some\(0\); strip_visible=true; live=1; deferred=0; pinned=1; order=P:.*\/one/);
+      const {entries} = await one.call('Page.getNavigationHistory');
+      await p.probe(one, 'ctx_menu:0');
+      const isolated = {
+        storage: await one.evaluate("sessionStorage.getItem('only-three')"),
+        previousTabInHistory: entries.some(e => e.url === `${base}/three`),
+        muted: p.last('tabs_ctx_menu').includes('5:true:Включить звук вкладки'),
+      };
+      console.log(phase, isolated);
+      assert.deepEqual(isolated, {storage:null, previousTabInHistory:false, muted:false});
+      assert.equal(requests['/one'], 1);
 
-      await p.finish(three);
+      await p.finish(one);
       const sessionPinnedOnly = fs.readFileSync(path.join(data, 'last-session'), 'utf8');
       assert(sessionPinnedOnly.includes('active=0'), sessionPinnedOnly);
       assert(sessionPinnedOnly.includes(`pin=${base}/one`), 'pinned-only session must be saved');
       assert(!sessionPinnedOnly.includes('tab='), sessionPinnedOnly);
-      results.phase2 = {listInitial, listAfterReuse};
+      results[phase] = {listInitial, listAfter, isolated};
       } finally { p.cleanup(); }
     }
 
