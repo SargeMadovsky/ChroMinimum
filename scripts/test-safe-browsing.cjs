@@ -148,7 +148,7 @@ function verify(report) {
     assert.equal(count('SafeBrowsing.V4Update.Network.Result', 400), 1);
     return;
   }
-  assert.equal(report.mode, 'project');
+  assert(['packaged', 'project'].includes(report.mode));
   assert.equal(update.http, 200);
   assert(update.bytes > 0);
   assert.equal(count('SafeBrowsing.V4Update.Network.Result', 200), 1);
@@ -173,7 +173,7 @@ function verify(report) {
 }
 
 async function main([work, output, mode]) {
-  assert(['project', 'control'].includes(mode), 'Use test-safe-browsing.ps1');
+  assert(['packaged', 'project', 'control'].includes(mode), 'Use test-safe-browsing.ps1');
   const file = path.join(output, 'summary.json');
   assert(!fs.existsSync(file));
   const started = Date.now();
@@ -197,7 +197,7 @@ async function main([work, output, mode]) {
     console.log('HTTP', report.update.http, 'database bytes', report.update.bytes);
     report.counters = await counters(call);
     save();
-    if (mode === 'project' && report.update.http === 200 && report.update.bytes > 0) {
+    if (mode !== 'control' && report.update.http === 200 && report.update.bytes > 0) {
       await visitTests(client, tests => { report.tests = tests; save(); });
       report.counters = await counters(call);
       save();

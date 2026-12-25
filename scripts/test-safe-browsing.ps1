@@ -1,10 +1,11 @@
 # PowerShell 7.4+ on Windows. Keep the API key out of argv, logs and the parent environment.
 #Requires -Version 7.4
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName='Packaged')]
 param(
     [Parameter(Mandatory)][string]$Runtime,
     [Parameter(Mandatory)][string]$OutputDirectory,
-    [switch]$Control
+    [Parameter(ParameterSetName='Project', Mandatory)][switch]$ProjectKey,
+    [Parameter(ParameterSetName='Control', Mandatory)][switch]$Control
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,7 +36,10 @@ foreach ($name in @($launch.Environment.Keys)) {
         [void]$launch.Environment.Remove($name)
     }
 }
-if (!$Control) {
+# Default to the same key-free environment as a user's fresh installation.
+# A successful developer run must never be mistaken for a packaged build.
+$secret = $null
+if ($ProjectKey) {
     $secret = Import-Clixml -LiteralPath (Join-Path $env:LOCALAPPDATA 'ChroMinimum-SafeBrowsing.xml')
     if ($secret -isnot [Security.SecureString] -or !$secret.Length) {
         throw 'Expected a non-empty SecureString.'
@@ -46,7 +50,7 @@ $launch.Environment['CHROMINIMUM_DATA_DIR'] = $work
 try {
     New-Item -ItemType Directory -Path $report | Out-Null
     try {
-        if (!$Control) {
+        if ($ProjectKey) {
             $launch.Environment['GOOGLE_API_KEY'] = ([Net.NetworkCredential]::new('', $secret)).Password.Trim()
             if (!$launch.Environment['GOOGLE_API_KEY']) { throw 'Empty API key.' }
         }
@@ -56,7 +60,7 @@ try {
         if ($secret) { $secret.Dispose() }
     }
 
-    $mode = if ($Control) { 'control' } else { 'project' }
+    $mode = if ($Control) { 'control' } elseif ($ProjectKey) { 'project' } else { 'packaged' }
     & $node "$PSScriptRoot/test-safe-browsing.cjs" $work $report $mode
     $passed = $LASTEXITCODE -eq 0
     if (!$browser.WaitForExit(15000) -or $browser.ExitCode -ne 0 -or
