@@ -23,6 +23,7 @@ mod tabs;
 mod tabs_prototype;
 mod theme;
 mod toolbar_style;
+mod ubo_toolbar;
 mod window_hook;
 mod window_state;
 
@@ -1070,6 +1071,7 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     download_button.set_visible(0);
     let mut view = View::from(&download_button);
     panel.add_child_view(Some(&mut view));
+    ubo_toolbar::add_if_available(nav, &panel);
     let mut delegate = BrowserMenuButton::new(nav.clone());
     let menu_button = menu_button_create(Some(&mut delegate), Some(&CefString::from("")))?;
     let menu_label = i18n::t("Меню", "Menu");
@@ -2936,6 +2938,7 @@ wrap_window_delegate! {
                 let mut toolbar = View::from(&toolbar);
                 toolbar.set_id(NAVIGATION_TOOLBAR_ID);
                 window.add_child_view_at(Some(&mut toolbar), 0);
+                ubo_toolbar::attach(&self.nav, window);
                 let mut divider_delegate = ToolbarDivider::new();
                 if let Some(divider) = panel_create(Some(&mut divider_delegate)) {
                     let mut divider = View::from(&divider);

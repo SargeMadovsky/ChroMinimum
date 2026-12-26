@@ -1,0 +1,308 @@
+--- a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
++++ b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+@@ -3,9 +3,21 @@
+ // found in the LICENSE file.
+
+ #include "cef/libcef/browser/chrome/chrome_browser_host_impl.h"
+
++#include "base/functional/bind.h"
++#include "base/memory/weak_ptr.h"
++#include "base/scoped_observation.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/utf_string_conversions.h"
++#include "chrome/browser/extensions/extension_action_dispatcher.h"
++#include "chrome/browser/extensions/extension_action_runner.h"
++#include "chrome/browser/extensions/extension_view_host.h"
++#include "chrome/browser/extensions/extension_view_host_factory.h"
+ #include "chrome/browser/tab_contents/tab_util.h"
++#include "chrome/browser/ui/extensions/icon_with_badge_image_source.h"
++#include "chrome/browser/ui/views/extensions/extension_popup.h"
++#include "components/sessions/content/session_tab_helper.h"
+ #include "content/public/browser/site_instance.h"
+ #include "base/logging.h"
+ #include "base/notimplemented.h"
+ #include "base/strings/string_util.h"
+@@ -30,11 +42,254 @@
+ #include "chrome/browser/ui/views/frame/multi_contents_view.h"
+ #include "chrome/common/pref_names.h"
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/web_contents.h"
++#include "extensions/browser/extension_action.h"
++#include "extensions/browser/extension_action_icon_factory.h"
++#include "extensions/browser/extension_action_manager.h"
++#include "extensions/browser/extension_host_observer.h"
++#include "extensions/browser/extension_registry.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
++#include "ui/base/models/image_model.h"
++#include "ui/color/color_provider_manager.h"
++#include "ui/gfx/image/image_skia.h"
++#include "ui/native_theme/native_theme.h"
++#include "ui/views/border.h"
++#include "ui/views/controls/button/menu_button.h"
++#include "ui/views/controls/button/menu_button_controller.h"
++#include "ui/views/view_utils.h"
+ #include "url/url_constants.h"
+
+ namespace {
++// ChroMinimum lab. The toolbar supplies only an empty Views anchor. Never
++// accept an extension ID, popup URL, tab ID or a grant request from the shell.
++constexpr int kCmUboButtonId = 0x434d5501;
++constexpr int kCmAttachUbo = 0x434d5502;
++
++bool IsCmUboWindow(Browser* browser) {
++  return browser && !browser->GetProfile()->IsOffTheRecord() &&
++         extensions::cm_ubo_lab::IsProfile(browser->GetProfile()->GetPath());
++}
++
++// Owned by the menu button callback. One instance per window, even when the
++// first tab closes. The native popup owns its host, focus and dismissal.
++class CmUboButton final : public extensions::ExtensionRegistryObserver,
++                          public extensions::ExtensionActionDispatcher::Observer,
++                          public extensions::ExtensionActionIconFactory::Observer,
++                          public extensions::ExtensionHostObserver,
++                          public TabStripModelObserver {
++ public:
++  CmUboButton(Browser* browser, views::MenuButton* button)
++      : browser_(browser->GetWeakPtr()), button_(button) {
++    auto* profile = browser->GetProfile();
++    auto* registry = extensions::ExtensionRegistry::Get(profile);
++    registry_.Observe(registry);
++    dispatcher_.Observe(extensions::ExtensionActionDispatcher::Get(profile));
++    browser->GetTabStripModel()->AddObserver(this);
++    for (const auto& extension : registry->enabled_extensions()) {
++      if (extensions::cm_ubo_lab::IsPackage(*extension)) {
++        OnExtensionLoaded(profile, extension.get());
++        break;
++      }
++    }
++  }
++  ~CmUboButton() override = default;
++
++  void Press() {
++    if (popup_.IsObserving()) {
++      popup_.GetSource()->Close();
++      return;
++    }
++    auto* contents = ActiveContents();
++    auto* extension = EnabledExtension();
++    if (!contents || !extension || !button_->IsDrawn() ||
++        contents->GetBrowserContext() != browser_->GetProfile()) {
++      return;
++    }
++    const int tab_id = sessions::SessionTabHelper::IdForTab(contents).id();
++    auto* action = Action(*extension);
++    auto* runner =
++        extensions::ExtensionActionRunner::GetForWebContents(contents);
++    if (tab_id <= 0 || !action || !runner || !action->GetIsVisible(tab_id) ||
++        action->GetPopupUrl(tab_id) !=
++            extension->GetResourceURL("popup-fenix.html")) {
++      return;
++    }
++    // Respect Chromium's handling of blocked actions and withheld permissions.
++    // Running a blocked action can consume the click or change the active tab.
++    if (runner->RunAction(extension, /*grant_tab_permissions=*/true) !=
++            extensions::ExtensionAction::ShowAction::kShowPopup ||
++        ActiveContents() != contents || EnabledExtension() != extension) {
++      return;
++    }
++    // uBO accepts tabId directly. Do not query a last-focused window, use
++    // intab mode, or create an ordinary tab for the popup.
++    const auto url = extension->GetResourceURL(
++        "popup-fenix.html?tabId=" + base::NumberToString(tab_id));
++    auto host = extensions::ExtensionViewHostFactory::CreatePopupHost(
++        *extension, url, browser_.get());
++    if (!host) {
++      return;
++    }
++    popup_.Observe(host.get());
++    pressed_ = button_->button_controller()->TakeLock();
++    ExtensionPopup::ShowPopup(browser_.get(), std::move(host),
++                              views::BubbleAnchor(button_.get()),
++                              views::BubbleBorder::TOP_RIGHT,
++                              PopupShowAction::kShow, ShowPopupCallback());
++  }
++
++ private:
++  content::WebContents* ActiveContents() const {
++    return browser_ ? browser_->GetTabStripModel()->GetActiveWebContents()
++                    : nullptr;
++  }
++
++  const extensions::Extension* EnabledExtension() const {
++    if (!browser_ || !registry_.IsObserving() || extension_id_.empty()) {
++      return nullptr;
++    }
++    auto* extension =
++        registry_.GetSource()->enabled_extensions().GetByID(extension_id_);
++    return extension && extensions::cm_ubo_lab::IsPackage(*extension)
++               ? extension
++               : nullptr;
++  }
++
++  extensions::ExtensionAction* Action(const extensions::Extension& extension) {
++    return extensions::ExtensionActionManager::Get(browser_->GetProfile())
++        ->GetExtensionAction(extension);
++  }
++
++  void OnExtensionLoaded(content::BrowserContext* context,
++                         const extensions::Extension* extension) override {
++    if (!browser_ || context != browser_->GetProfile() ||
++        !extensions::cm_ubo_lab::IsPackage(*extension)) {
++      return;
++    }
++    if (auto* action = Action(*extension)) {
++      extension_id_ = extension->id();
++      icons_ = std::make_unique<extensions::ExtensionActionIconFactory>(
++          extension, action, this);
++      Refresh();
++    }
++  }
++
++  void OnExtensionUnloaded(content::BrowserContext* context,
++                           const extensions::Extension* extension,
++                           extensions::UnloadedExtensionReason reason) override {
++    if (extension_id_ == extension->id()) {
++      icons_.reset();
++      extension_id_.clear();
++      button_->SetVisible(false);
++      button_->SetImageModel(views::Button::STATE_NORMAL, ui::ImageModel());
++    }
++  }
++
++  void OnShutdown(extensions::ExtensionRegistry* registry) override {
++    registry_.Reset();
++    icons_.reset();
++  }
++
++  void OnShuttingDown() override { dispatcher_.Reset(); }
++
++  void OnTabStripModelDestroyed(TabStripModel* model) override {
++    browser_.reset();
++  }
++
++  void OnTabStripModelChanged(TabStripModel* model,
++                              const TabStripModelChange& change,
++                              const TabStripSelectionChange& selection) override {
++    if (selection.active_tab_changed()) {
++      Refresh();
++    }
++  }
++
++  void OnExtensionHostDestroyed(extensions::ExtensionHost* host) override {
++    popup_.Reset();
++    pressed_.reset();
++  }
++
++  void OnIconUpdated() override { Refresh(); }
++
++  void OnExtensionActionUpdated(extensions::ExtensionAction* action,
++                                content::WebContents* contents,
++                                content::BrowserContext* context) override {
++    if (browser_ && action && context == browser_->GetProfile() &&
++        action->extension_id() == extension_id_ &&
++        (!contents || contents == ActiveContents())) {
++      Refresh();
++    }
++  }
++
++  void Refresh() {
++    auto* contents = ActiveContents();
++    auto* extension = EnabledExtension();
++    auto* action = extension ? Action(*extension) : nullptr;
++    if (!icons_ || !contents || !action) {
++      button_->SetVisible(false);
++      return;
++    }
++    const int tab = sessions::SessionTabHelper::IdForTab(contents).id();
++    constexpr gfx::Size size(28, 28);
++    auto source = std::make_unique<IconWithBadgeImageSource>(
++        size, base::BindRepeating(
++                  [](base::WeakPtr<content::WebContents> wc) {
++                    return wc ? &wc->GetColorProvider()
++                              : ui::ColorProviderManager::Get().GetColorProviderFor(
++                                    ui::NativeTheme::GetInstanceForNativeUi()
++                                        ->GetColorProviderKey(nullptr));
++                  }, contents->GetWeakPtr()));
++    source->SetIcon(icons_->GetIcon(tab));
++    const auto badge = action->GetDisplayBadgeText(tab);
++    if (!badge.empty()) {
++      source->SetBadge(std::make_unique<IconWithBadgeImageSource::Badge>(
++          badge, action->GetBadgeTextColor(tab),
++          action->GetBadgeBackgroundColor(tab)));
++    }
++    button_->SetImageModel(views::Button::STATE_NORMAL,
++                           ui::ImageModel::FromImageSkia(
++                               gfx::ImageSkia(std::move(source), size)));
++    const auto title = action->GetTitle(tab);
++    button_->SetTooltipText(title.empty() ? u"uBlock Origin"
++                                           : base::UTF8ToUTF16(title));
++    button_->SetEnabled(tab > 0 && action->GetIsVisible(tab) &&
++                        action->HasPopup(tab));
++    button_->SetVisible(true);
++  }
++
++  base::WeakPtr<BrowserWindowInterface> browser_;
++  const raw_ptr<views::MenuButton> button_;
++  extensions::ExtensionId extension_id_;
++  std::unique_ptr<extensions::ExtensionActionIconFactory> icons_;
++  std::unique_ptr<views::MenuButtonController::PressedLock> pressed_;
++  base::ScopedObservation<extensions::ExtensionRegistry,
++                          extensions::ExtensionRegistryObserver>
++      registry_{this};
++  base::ScopedObservation<extensions::ExtensionActionDispatcher,
++                          extensions::ExtensionActionDispatcher::Observer>
++      dispatcher_{this};
++  base::ScopedObservation<extensions::ExtensionHost,
++                          extensions::ExtensionHostObserver>
++      popup_{this};
++};
++
++void AttachCmUbo(Browser* browser, ChromeBrowserView* view) {
++  auto* widget = view ? view->GetWidget() : nullptr;
++  auto* root = widget ? widget->GetRootView() : nullptr;
++  auto* button = root ? views::AsViewClass<views::MenuButton>(
++                            root->GetViewByID(kCmUboButtonId))
++                      : nullptr;
++  if (!button) {
++    return;
++  }
++  button->SetBorder(views::CreateEmptyBorder(0));
++  button->SetImageCentered(true);
++  button->SetCallback(base::BindRepeating(
++      &CmUboButton::Press,
++      base::Owned(std::make_unique<CmUboButton>(browser, button))));
++}
++
+ // ChroMinimum private command: open about:blank as a tab of this window.
+ constexpr int kChroMinimumNewBlankTab = 0x434d5304;
+ }  // namespace
+
+@@ -367,8 +622,12 @@
+   NOTIMPLEMENTED();
+ }
+
+ bool ChromeBrowserHostImpl::CanExecuteChromeCommand(int command_id) {
++  if (command_id == kCmAttachUbo) {
++    return CEF_CURRENTLY_ON_UIT() && is_views_hosted_ &&
++           IsCmUboWindow(browser_);
++  }
+   if (command_id == kChroMinimumNewBlankTab) {
+     return CEF_CURRENTLY_ON_UIT() && browser_;
+   }
+   // Verify that this method is being called on the UI thread.
+@@ -390,8 +649,15 @@
+   if (!CEF_CURRENTLY_ON_UIT()) {
+     CEF_POST_TASK(CEF_UIT,
+                   base::BindOnce(&ChromeBrowserHostImpl::ExecuteChromeCommand,
+                                  this, command_id, disposition));
++    return;
++  }
++
++  if (command_id == kCmAttachUbo) {
++    if (CanExecuteChromeCommand(command_id)) {
++      AttachCmUbo(browser_, chrome_browser_view());
++    }
+     return;
+   }
+
+   // ChroMinimum: a blank tab without the New Tab Page and its network use.
