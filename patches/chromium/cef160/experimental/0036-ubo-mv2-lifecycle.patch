@@ -397,10 +397,20 @@ new file mode 100644
  #include "extensions/common/permissions/permissions_data.h"
  #include "extensions/common/switches.h"
  #include "extensions/common/utils/extension_utils.h"
-@@ -76,6 +84,66 @@
+@@ -76,6 +84,75 @@
  base::TimeDelta kEventAckMetricTimeLimit = base::Minutes(5);
 
  namespace {
++
++// Only a live document of the active web page. No prerender, BFCache,
++// fenced frames or embedded documents of a privileged top-level page.
++bool IsUboLabDocument(content::RenderFrameHost* frame) {
++  return frame && frame->IsRenderFrameLive() && frame->IsActive() &&
++         !frame->IsNestedWithinFencedFrame() &&
++         frame->GetMainFrame()->IsInPrimaryMainFrame() &&
++         frame->GetMainFrame()->GetLastCommittedURL().SchemeIsHTTPOrHTTPS() &&
++         frame->GetLastCommittedURL().SchemeIsHTTPOrHTTPS();
++}
 +
 +// Acknowledge dispatch of this document's real webNavigation.onCommitted.
 +// uBO sends tabs.executeScript synchronously from that event. Send a marker
@@ -409,7 +419,7 @@ new file mode 100644
 +void SendUboCommitAck(content::WeakDocumentPtr document,
 +                      const ExtensionId& id) {
 +  auto* frame = document.AsRenderFrameHostIfValid();
-+  if (!frame || !frame->IsInPrimaryMainFrame() || !frame->IsRenderFrameLive()) {
++  if (!IsUboLabDocument(frame)) {
 +    return;
 +  }
 +  auto* contents = content::WebContents::FromRenderFrameHost(frame);
@@ -442,14 +452,13 @@ new file mode 100644
 +  }
 +  const auto* details = event.args()[0].GetIfDict();
 +  const auto* id = details ? details->FindString("documentId") : nullptr;
-+  if (!id || details->FindInt("frameId") != 0) {
++  if (!id) {
 +    return;
 +  }
 +  auto* frame = ExtensionApiFrameIdMap::Get()->GetRenderFrameHostByDocumentId(
 +      ExtensionApiFrameIdMap::DocumentIdFromString(*id));
-+  if (!frame || frame->GetBrowserContext() != context ||
-+      !frame->IsInPrimaryMainFrame() ||
-+      !frame->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
++  if (!IsUboLabDocument(frame) || frame->GetBrowserContext() != context ||
++      details->FindInt("frameId") != ExtensionApiFrameIdMap::GetFrameId(frame)) {
 +    return;
 +  }
 +  ack = base::BindOnce(
@@ -464,7 +473,7 @@ new file mode 100644
 
  using ListenerSet = ListenerRegistrationPhaseMap::ListenerSet;
  using PhaseState = ListenerRegistrationPhaseMap::State;
-@@ -1560,6 +1628,10 @@
+@@ -1560,6 +1637,10 @@
      callback = base::DoNothing();
    }
 
@@ -569,7 +578,7 @@ new file mode 100644
  #include "third_party/blink/public/web/web_console_message.h"
  #include "third_party/blink/public/web/web_document.h"
  #include "third_party/blink/public/web/web_document_loader.h"
-@@ -48,6 +59,97 @@
+@@ -48,6 +59,111 @@
  namespace extensions {
 
  namespace {
@@ -614,12 +623,26 @@ new file mode 100644
 +                     int tab_id,
 +                     base::WeakPtr<ExtensionFrameHelper> helper) {
 +  auto* web_frame = frame->GetWebFrame();
-+  if (!web_frame || !web_frame->IsOutermostMainFrame()) {
++  if (!web_frame) {
 +    return;
 +  }
 +  const auto* cmd = base::CommandLine::ForCurrentProcess();
 +  if (!cmd->HasSwitch(cm_ubo_lab::kRendererHint)) {
 +    return;
++  }
++  // A permitted HTML iframe has its own onCommitted and document token.
++  // The top frame may be remote under site isolation.
++  if (!web_frame->IsOutermostMainFrame()) {
++    auto* top = web_frame->Top();
++    if (!top || !top->IsOutermostMainFrame() ||
++        web_frame->IsInFencedFrameTree() ||
++        web_frame->GetSecurityOrigin().IsOpaque()) {
++      return;
++    }
++    const auto scheme = top->GetSecurityOrigin().Protocol().Utf8();
++    if (scheme != "http" && scheme != "https") {
++      return;
++    }
 +  }
 +  auto doc = web_frame->GetDocument();
 +  const GURL url(loader->GetUrl());
@@ -667,7 +690,7 @@ new file mode 100644
 
  base::LazyInstance<std::set<const ExtensionFrameHelper*>>::DestructorAtExit
      g_frame_helpers = LAZY_INSTANCE_INITIALIZER;
-@@ -372,6 +474,11 @@
+@@ -372,6 +488,11 @@
  void ExtensionFrameHelper::ReadyToCommitNavigation(
      blink::WebDocumentLoader* document_loader) {
    blink::WebLocalFrame* web_frame = render_frame()->GetWebFrame();
@@ -679,7 +702,7 @@ new file mode 100644
    // New window created by chrome.app.window.create() must not start parsing the
    // document immediately. The chrome.app.window.create() callback (if any)
    // needs to be called prior to the new window's 'load' event. The parser will
-@@ -475,6 +582,14 @@
+@@ -475,6 +596,14 @@
                                           const std::string& module_name,
                                           const std::string& function_name,
                                           base::ListValue args) {
