@@ -8,16 +8,18 @@ const {setTimeout: delay} = require('node:timers/promises');
 const {observeChild, waitForTestPort, waitForExit} = require('./diagnose-media.cjs');
 
 const [exe, out, packages] = process.argv.slice(2, 5).map(x => path.resolve(x));
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--diagnostic-csp] [--lab]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--lab]');
 for (const flag of process.argv.slice(6)) {
-  assert((['--extended','--trace','--access','--wait-cache'].includes(flag) && process.argv[5]==='ubo') ||
+  assert((['--extended','--trace','--access','--wait-cache','--navigation'].includes(flag) && process.argv[5]==='ubo') ||
     (flag==='--diagnostic-csp' && process.argv[5]==='ubo' && process.argv.slice(6).includes('--extended')) ||
     (flag==='--inspect' && process.argv[5]==='ubo-demo') ||
+    (flag==='--ru' && ['ubo','ubo-control','ubo-off','ubo-other-profile'].includes(process.argv[5])) ||
     (flag==='--lab' && ['matrix','tm'].includes(process.argv[5])) ||
     (flag==='--measure' && ['ubo','ubo-control','ubo-off'].includes(process.argv[5])), 'Unsupported option '+flag);
 }
 const stock = path.basename(exe).toLowerCase() === 'cefclient.exe';
 const lab = process.argv.slice(6).includes('--lab');
+const locale = process.argv[5]==='ubo-demo' || process.argv.slice(6).includes('--ru') ? 'ru' : 'en-US';
 assert(!stock || !lab, 'The lab flag requires CM');
 assert(stock || path.basename(exe).toLowerCase() === 'chrominimum.exe');
 fs.mkdirSync(out);
@@ -102,11 +104,15 @@ async function run(origin, step, options = {}) {
   if (options.beforeLaunch) options.beforeLaunch(env,record);
   const smokeLog = path.join(data,'smoke.log');
   const offset = fs.existsSync(smokeLog) ? fs.statSync(smokeLog).size : 0;
-  const args = options.preview ? ['--smoke-test','--test-cef-locale=ru']
-    : options.startup ? ['--smoke-test','--test-startup-marks','--test-cef-locale=en-US']
+  const args = options.preview ? ['--smoke-test']
+    : options.startup ? ['--smoke-test','--test-startup-marks']
     : stock ? ['--use-views', '--cache-path=' + profile, '--remote-debugging-port=0',
     '--remote-debugging-address=127.0.0.1','--disable-default-apps', '--lang=en-US']
-    : ['--smoke-test','--test-cdp','--test-menu','--test-tabs','--test-cef-locale=en-US'];
+    : ['--smoke-test','--test-cdp','--test-menu','--test-tabs'];
+  if (!stock) {
+    record.locale = locale;
+    args.push('--test-cef-locale='+locale);
+  }
   // CM extends the smoke window to ten minutes with --test-menu. This
   // does not enable DevTools, which has a separate switch.
   const inspect = options.preview && process.argv.slice(6).includes('--inspect');
@@ -141,10 +147,10 @@ async function run(origin, step, options = {}) {
     record.version = (await page.call('Browser.getVersion')).product;
     assert.match(record.version, /\/160\.0\.8195\.19$/);
     await waitFor(()=>page.evaluate('document.title === "Local extensions test" && document.readyState === "complete"'), 'loopback ready',35000);
-    const go = async url => {
+    const go = async (url,finalUrl=url) => {
       await page.call('Page.navigate', {url},30000);
-      await waitFor(() => page.evaluate('location.href === ' + JSON.stringify(url) +
-        ' && document.readyState === "complete"'),url,30000);
+      await waitFor(() => page.evaluate('location.href === ' + JSON.stringify(finalUrl) +
+        ' && document.readyState === "complete"'),finalUrl,30000);
     };
     const webui = async () => {
       await go('chrome://extensions/');

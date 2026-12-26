@@ -77,9 +77,12 @@ addEventListener('load', async () => {
   write('xhr', replies.join(' / '));
   show();
   window.replies = replies;
-  if ('${phase}'.startsWith('boot-')) {
+  if ('${phase}'.startsWith('boot-') || '${phase}'.includes('-frame-')) {
     setTimeout(() => {
       const row = (${readPage.toString()})();
+      if (window.top !== window) {
+        row.embedded = {parent:new URL(document.referrer).hostname,child:location.hostname};
+      }
       fetch('/report?p=${phase}&v='+encodeURIComponent(JSON.stringify(row)));
     },800);
   }
@@ -97,6 +100,23 @@ function serve(hits,reports,modifiers,builtinRequests,beforeResponse) {
     };
     if (pathname === '/') return send('text/html','<!doctype html><title>Local extensions test</title>');
     if (phase && /^[a-z-]+$/.test(phase)) {
+      if (pathname==='/redirect' && phase.includes('-redirect-')) {
+        const host = phase.endsWith('-ip') ? '127.0.0.1' : 'localhost';
+        res.writeHead(302,{'Cache-Control':'no-store',
+          Location:'http://'+host+':'+req.socket.localPort+'/probe?p='+phase});
+        return res.end();
+      }
+      if (pathname==='/frames') {
+        const one = searchParams.get('ip');
+        const two = searchParams.get('dns');
+        if (!one || !two || ![one,two].every(p=>/^head-(?:target|other)-frame-[a-z-]+$/.test(p))) {
+          return res.writeHead(400).end();
+        }
+        const frame = (host,p) => '<iframe src="http://'+host+':'+req.socket.localPort+
+          '/probe?p='+p+'"></iframe>';
+        return send('text/html','<!doctype html><title>Embedded documents</title>'+
+          frame('127.0.0.1',one)+frame('localhost',two));
+      }
       if (pathname === '/probe' && phase.startsWith('stream-')) {
         // Deliver the same fixture in two pieces, with no script in the
         // first piece. The ordinary /probe test still arrives in one piece.
@@ -162,7 +182,7 @@ function serve(hits,reports,modifiers,builtinRequests,beforeResponse) {
         modifiers.push({phase,tracking:searchParams.get('cmTracking'),content:searchParams.get('cmContent')});
         return send('text/plain','received');
       }
-      if (pathname === '/report' && phase.startsWith('boot-') && !reports.has(phase)) {
+      if (pathname === '/report' && (phase.startsWith('boot-') || phase.includes('-frame-')) && !reports.has(phase)) {
         reports.set(phase,searchParams.get('v'));
         return send('text/plain','ok');
       }
@@ -368,7 +388,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       assert.equal(row.control,1);
     });
   }
-  async function visit(ctx,phase,filtered,host=origin) {
+  async function visit(ctx,phase,filtered,host=origin,redirectFrom) {
     const {go,page,record} = ctx;
     const failures = [];
     const requests = new Map();
@@ -382,7 +402,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     });
     await page.call('Network.enable');
     try {
-      await go(host + '/probe?p=' + phase);
+      const target = host + '/probe?p=' + phase;
+      await go(redirectFrom ? redirectFrom+'/redirect?p='+phase : target,target);
       await waitFor(()=>page.evaluate('!!window.replies'),'fixture '+phase,15000);
       if (filtered) {
         await waitFor(()=>page.evaluate('document.querySelector(".cm-lab-promoted").getClientRects().length===0 && '+
@@ -398,6 +419,33 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     } finally {
       stop();
       await page.call('Network.disable');
+    }
+  }
+  async function navigationCases(ctx,stage,active) {
+    if (!process.argv.slice(6).includes('--navigation')) return;
+    const other = origin.replace('127.0.0.1','localhost');
+    const prefix = ok=>'head-'+(ok?'target':'other');
+    await visit(ctx,prefix(false)+'-redirect-'+stage+'-dns',false,other,origin);
+    await visit(ctx,prefix(active)+'-redirect-'+stage+'-ip',active,origin,other);
+    // Both child frames have first-party resources. One uses its parent's
+    // origin, the other crosses sites. They each report to their own server.
+    for (const [outer,host] of [['ip',origin],['dns',other]]) {
+      const key = stage+'-'+outer;
+      const ip = prefix(active)+'-frame-'+key+'-ip';
+      const dns = prefix(false)+'-frame-'+key+'-dns';
+      await ctx.go(host+'/frames?p='+key+'&ip='+ip+'&dns='+dns);
+      for (const [phase,child,filtered] of [[ip,origin,active],[dns,other,false]]) {
+        const reply = await waitFor(()=>reports.get(phase),'frame report '+phase,15000);
+        const row = {phase,received:hits.filter(h=>h.phase===phase).map(h=>h.asset).sort(),
+          ...JSON.parse(reply)};
+        (ctx.record.pages ||= []).push(row);
+        log(row);
+        checkAfterAll(phase,()=>{
+          assert.deepEqual(row.embedded,{parent:new URL(host).hostname,child:new URL(child).hostname});
+          assertPage(row,filtered);
+        });
+      }
+      await capture(ctx.page,'frames-'+key);
     }
   }
   async function verifyDispatch(ctx,phase) {
@@ -449,7 +497,10 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   async function rejected(ctx,folder) {
     const item = await ctx.install(folder);
     assert.equal(item,undefined,'Unexpected MV2 acceptance');
-    assert.match(ctx.record.install.at(-1).result,/unsupported manifest version/i);
+    const expected = ctx.record.locale==='ru'
+      ? 'Не удалось установить расширение, так как в нем используется неподдерживаемая версия манифеста.'
+      : 'Cannot install extension because it uses an unsupported manifest version.';
+    assert.equal(ctx.record.install.at(-1).result,expected);
   }
   async function modifiers(ctx,phase,filtered,serverPolicy=false) {
     const {page,record} = ctx;
@@ -553,6 +604,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     const start = performance.now();
     const snapshot = () => bg.evaluate(`({
       document:document.readyState, init:!!self.µBlock, ready:self.µBlock?.readyToFilter,
+      uiLanguage:chrome.i18n.getUILanguage(),
       lists:self.µBlock?.selectedFilterLists?.length,
       easyList:self.µBlock?.selectedFilterLists?.includes('easylist'),
       listener:chrome.webRequest.onBeforeRequest.hasListeners()
@@ -562,6 +614,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       return ctx.record.initialized.ready && ctx.record.initialized.listener;
     },'uBO filter engine and blocking listener',60000);
     ctx.record.initialized.waitMs = Math.round(performance.now()-start);
+    assert.equal(ctx.record.initialized.uiLanguage.split('-')[0],ctx.record.locale.split('-')[0]);
     log(ctx.record.initialized);
     return bg;
   }
@@ -690,15 +743,24 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       await launch(true,async ctx=>{
         await ctx.webui();
         await installUbo(ctx);
+        // Wait for the settings page to apply its asynchronous reply.
+        await waitFor(()=>ctx.page.evaluate(`(()=>{
+          const d = document.querySelector('#iframe')?.contentDocument;
+          return ['collapseBlocked','showIconBadge'].every(name =>
+            d?.querySelector('[data-setting-name="'+name+'"]')?.checked);
+        })()`),'default dashboard values',15000);
+        await ctx.page.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+        ctx.record.dashboardDefaults = true;
         await capture(ctx.page,'dashboard');
       });
-      // The preview has the ordinary 30-second smoke timeout and no DevTools.
+      // The preview has no DevTools. CM closes it after 30s or 10min.
       await launch(true,null,null,base()+'dashboard.html#settings.html');
       return;
     }
     const {mv2} = require('./extension-fixtures.cjs')(data);
     await launch(mode!=='ubo-off',async ctx=>{
       await visit(ctx,'baseline',false);
+      await navigationCases(ctx,'before',false);
       await modifiers(ctx,'baseline',false);
       if (extended) await modifiers(ctx,'origin-baseline',false,true);
       await builtins(ctx,'baseline',false);
@@ -726,6 +788,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       ctx.record.listenerReady = await bg.evaluate('chrome.webRequest.onBeforeRequest.hasListeners()');
       assert(ctx.record.listenerReady);
       await modifiers(ctx,'filtered',true);
+      await navigationCases(ctx,'installed',true);
       tokens(ctx);
       await visit(ctx,'other-host',false,origin.replace('127.0.0.1','localhost'));
       assert.equal((await inspect(ctx)).state,'ENABLED');
@@ -774,6 +837,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       }
       await settings(ctx,bg,false);
       await verifyDispatch(ctx,'after-restart');
+      await navigationCases(ctx,'restart',true);
       if (extended) {
         await builtins(ctx,'restart',true);
         const other = origin.replace('127.0.0.1','localhost');
@@ -817,10 +881,12 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       });
       await launch(true,async ctx=>{
         await visit(ctx,'withheld-restart',false);
+        await navigationCases(ctx,'withheld',false);
         await modifiers(ctx,'withheld-restart',false);
         await changeHostAccess(ctx,'ON_CLICK','ON_ALL_SITES');
         await background(ctx);
         await visit(ctx,'host-access-restored',true);
+        await navigationCases(ctx,'restored',true);
         await modifiers(ctx,'host-access-restored',true);
       });
     }
@@ -837,6 +903,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       await ctx.page.evaluate('chrome.management.setEnabled("'+id+'",false)');
       await waitFor(async()=>(await ctx.items()).find(x=>x.id===id)?.state==='DISABLED','disable');
       await visit(ctx,'disabled',false);
+      await navigationCases(ctx,'disabled',false);
       await modifiers(ctx,'disabled',false);
       if (extended) await modifiers(ctx,'origin-disabled',false,true);
       await builtins(ctx,'disabled',false);
