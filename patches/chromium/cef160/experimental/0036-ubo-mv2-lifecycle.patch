@@ -561,7 +561,15 @@ new file mode 100644
  #include "extensions/renderer/script_context.h"
  #include "extensions/renderer/script_context_set.h"
  #include "extensions/renderer/script_injection_manager.h"
-@@ -48,6 +58,96 @@
+@@ -32,6 +42,7 @@
+ #include "third_party/blink/public/platform/scheduler/web_agent_group_scheduler.h"
+ #include "third_party/blink/public/platform/web_isolated_world_info.h"
+ #include "third_party/blink/public/platform/web_security_origin.h"
++#include "third_party/blink/public/platform/web_url_response.h"
+ #include "third_party/blink/public/web/web_console_message.h"
+ #include "third_party/blink/public/web/web_document.h"
+ #include "third_party/blink/public/web/web_document_loader.h"
+@@ -48,6 +59,97 @@
  namespace extensions {
 
  namespace {
@@ -602,6 +610,7 @@ new file mode 100644
 +}
 +
 +void MaybeWaitForUbo(content::RenderFrame* frame,
++                     blink::WebDocumentLoader* loader,
 +                     int tab_id,
 +                     base::WeakPtr<ExtensionFrameHelper> helper) {
 +  auto* web_frame = frame->GetWebFrame();
@@ -613,10 +622,10 @@ new file mode 100644
 +    return;
 +  }
 +  auto doc = web_frame->GetDocument();
-+  const GURL url(doc.Url());
-+  auto* loader = web_frame->GetDocumentLoader();
-+  if (!url.SchemeIsHTTPOrHTTPS() || doc.IsPrerendering() || !loader ||
-+      loader->HasUnreachableURL()) {
++  const GURL url(loader->GetUrl());
++  if (!url.SchemeIsHTTPOrHTTPS() || doc.IsPrerendering() ||
++      loader->HasUnreachableURL() ||
++      loader->GetWebResponse().MimeType().Utf8() != "text/html") {
 +    return;
 +  }
 +  TRACE_EVENT_INSTANT("extensions", "CMUboLab.Document");
@@ -658,7 +667,19 @@ new file mode 100644
 
  base::LazyInstance<std::set<const ExtensionFrameHelper*>>::DestructorAtExit
      g_frame_helpers = LAZY_INSTANCE_INITIALIZER;
-@@ -475,6 +575,14 @@
+@@ -372,6 +474,11 @@
+ void ExtensionFrameHelper::ReadyToCommitNavigation(
+     blink::WebDocumentLoader* document_loader) {
+   blink::WebLocalFrame* web_frame = render_frame()->GetWebFrame();
++  // Wait before CreateParserPostCommit preloads response bytes. Blocking at
++  // DidClearWindowObject is too late for data already in the HTML parser.
++  MaybeWaitForUbo(render_frame(), document_loader, tab_id(),
++                  weak_ptr_factory_.GetWeakPtr());
++
+   // New window created by chrome.app.window.create() must not start parsing the
+   // document immediately. The chrome.app.window.create() callback (if any)
+   // needs to be called prior to the new window's 'load' event. The parser will
+@@ -475,6 +582,14 @@
                                           const std::string& module_name,
                                           const std::string& function_name,
                                           base::ListValue args) {
@@ -673,12 +694,3 @@ new file mode 100644
    extension_dispatcher_->InvokeModuleSystemMethod(
        render_frame(), extension_id, module_name, function_name, args);
  }
-@@ -595,6 +703,8 @@
-   // SetAllowsCrossBrowsingInstanceFrameLookup() just sets a bool to true on the
-   // SecurityOrigin.
-
-+  MaybeWaitForUbo(render_frame(), tab_id(), weak_ptr_factory_.GetWeakPtr());
-+
-   // Grant cross browsing instance frame lookup if we are an extension. This
-   // should match the conditions in FindFrame.
-   content::RenderFrame* frame = render_frame();
