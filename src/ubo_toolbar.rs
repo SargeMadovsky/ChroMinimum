@@ -1,13 +1,15 @@
-//! Experimental CEF 160 patch 0037 owns the action, image and popup.
-//! The shell provides a hidden anchor only in the isolated MV2 lab.
+//! Empty Views anchors for the native CEF 160 extensions menu (0039).
+//! Only the isolated lab asks Chromium to bind actions to these controls.
 use crate::{Nav, SMOKE_LOG, theme};
 use cef::*;
 
 const ANCHOR: i32 = 0x434d5501;
+// Keep this range in sync with kCmFirstPin and kCmPinCount.
+const PINS: std::ops::Range<i32> = 0x434d5510..0x434d5516;
 const ATTACH: i32 = 0x434d5502;
 
 wrap_menu_button_delegate! {
-    struct UboAnchor {}
+    struct ExtensionAnchor {}
     impl ViewDelegate {
         fn on_theme_changed(&self, view: Option<&mut View>) {
             if let Some(view) = view {
@@ -26,14 +28,19 @@ pub fn add_if_available(nav: &Nav, panel: &Panel) {
     {
         return;
     }
-    let mut delegate = UboAnchor::new();
+    for id in PINS.chain(std::iter::once(ANCHOR)) {
+        add_anchor(panel, id);
+    }
+}
+
+fn add_anchor(panel: &Panel, id: i32) {
+    let mut delegate = ExtensionAnchor::new();
     let Some(button) = menu_button_create(Some(&mut delegate), Some(&CefString::from(""))) else {
         return;
     };
-    button.set_id(ANCHOR);
+    button.set_id(id);
     button.set_visible(0);
     button.set_focusable(1);
-    button.set_accessible_name(Some(&CefString::from("uBlock Origin")));
     let label = LabelButton::from(&button);
     label.set_horizontal_alignment(HorizontalAlignment::CENTER);
     label.set_minimum_size(Some(&Size {

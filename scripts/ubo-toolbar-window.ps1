@@ -45,6 +45,12 @@ public static class CmTestWindow {
     [DllImport("user32", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
     [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32")] public static extern bool IsIconic(IntPtr h);
+    [DllImport("user32")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int height, int flags);
+    public static void Narrow(IntPtr h, int pid) {
+        var r = Bounds(h);
+        if (!Valid(h,pid) || !SetWindowPos(h,IntPtr.Zero,0,0,(int)(660*GetDpiForWindow(h)/96),r.Height,0x16))
+            throw new Exception("Test resize failed");
+    }
     [DllImport("user32")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32")] static extern IntPtr WindowFromPoint(Point pt);
@@ -62,6 +68,14 @@ public static class CmTestWindow {
         var s = new StringBuilder(128);
         GetClassName(h,s,s.Capacity);
         return id==pid && IsWindowVisible(h) && s.ToString().StartsWith("Chrome_WidgetWin_");
+    }
+    public static IntPtr[] Others(IntPtr main, int pid) {
+        var a = new List<IntPtr>();
+        EnumWindows((h,l) => {
+            if (h!=main && Valid(h,pid)) a.Add(h);
+            return true;
+        },IntPtr.Zero);
+        return a.ToArray();
     }
     public static IntPtr[] Owned(IntPtr owner, int pid) {
         var a = new List<IntPtr>();
@@ -121,6 +135,11 @@ public static class CmTestWindow {
             !PostMessage(h,middle?0x208:0x202,0,pos))
             throw new Exception("Test click failed");
     }
+    public static void MenuKey(IntPtr h, int pid, int key) {
+        if (!Valid(h,pid) || !(key==13 || key==27 || key==39 || key==40) ||
+            !PostMessage(h,0x100,key,1) || !PostMessage(h,0x101,key,unchecked((int)0xc0000001)))
+            throw new Exception("Test menu key failed");
+    }
     public static void Escape(IntPtr h, int pid) {
         if (!Valid(h,pid) || !PostMessage(h,0x100,27,65537) || !PostMessage(h,0x101,27,unchecked((int)0xc0010001)))
             throw new Exception("Test key failed");
@@ -156,6 +175,8 @@ function Invoke-TestAction($request) {
         }
     }
     $controls = @()
+    $extensions = @()
+    $mv3 = @()
     foreach ($item in $elements) {
         $node = $item.Current
         $box = $node.BoundingRectangle
@@ -167,6 +188,8 @@ function Invoke-TestAction($request) {
             bounds=(Get-TestBounds $box);name=$node.Name}
         # uBO updates the accessible title when the count changes.
         if ($node.Name -match '^uBlock Origin\b') { $controls += $info }
+        if ($node.Name -in 'Extensions','Расширения') { $extensions += $info }
+        if ($node.Name -eq 'CM mv3') { $mv3 += $info }
     }
     $owned = @([CmTestWindow]::Owned($main,$BrowserId) | Where-Object {
         $r = [CmTestWindow]::Bounds($_)
@@ -175,7 +198,28 @@ function Invoke-TestAction($request) {
     $children = @()
     foreach ($child in $owned) { $children += ,(Get-TestBounds ([CmTestWindow]::Bounds($child))) }
     $result = @{main=(Get-TestBounds $rect);dpi=[CmTestWindow]::GetDpiForWindow($main)
-        address=$address;controls=$controls;children=$children}
+        address=$address;controls=$controls;children=$children;extensions=$extensions;mv3=$mv3}
+    if ($request.action -eq 'menus') {
+        $result.menus = @()
+        $windows = @([CmTestWindow]::Others($main,$BrowserId))
+        $result.foreground = [CmTestWindow]::GetForegroundWindow() -eq $main
+        foreach ($w in $windows) {
+            $root = [Windows.Automation.AutomationElement]::FromHandle($w)
+            $nodes = @()
+            foreach ($e in $root.FindAll([Windows.Automation.TreeScope]::Descendants,
+                    [Windows.Automation.Condition]::TrueCondition)) {
+                $v = $e.Current
+                if (!$v.BoundingRectangle.IsEmpty -and $v.Name) {
+                    $nodes += @{name=$v.Name;type=$v.ControlType.ProgrammaticName;enabled=$v.IsEnabled}
+                }
+            }
+            $result.menus += @{items=$nodes;bounds=(Get-TestBounds ([CmTestWindow]::Bounds($w)))}
+            if ($request.frame -match '^[a-z0-9-]+$') {
+                $file = Join-Path $Output ($request.frame+'-'+$result.menus.Count)
+                [CmTestWindow]::Save($w,$BrowserId,$file,[IntPtr]::Zero)
+            }
+        }
+    }
     if ($owned.Count -eq 1) {
         $result.popupForeground = [CmTestWindow]::GetForegroundWindow() -eq $owned[0]
     }
@@ -192,6 +236,15 @@ function Invoke-TestAction($request) {
     }
     switch ($request.action) {
         'probe' {}
+        'menus' {}
+        'narrow' { [CmTestWindow]::Narrow($main,$BrowserId) }
+        'key' { [CmTestWindow]::MenuKey($main,$BrowserId,[int]$request.point) }
+        { $_ -in 'extensions','mv3' } {
+            $buttons = $result[$request.action]
+            if ($buttons.Count -ne 1 -or !$buttons[0].enabled) { throw 'Expected one active test button' }
+            $b = $buttons[0].bounds
+            [CmTestWindow]::Click($main,$BrowserId,($b[0]+$b[2]/2),($b[1]+$b[3]/2),$false)
+        }
         'click' {
             if ($controls.Count -ne 1 -or !$controls[0].enabled) { throw 'Expected one active uBlock Origin toolbar button' }
             $b = $controls[0].bounds

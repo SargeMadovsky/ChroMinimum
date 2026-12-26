@@ -689,7 +689,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     if (info.state==='DISABLED') assert(!info.views.includes('EXTENSION_BACKGROUND_PAGE'));
     return info;
   }
-  async function background(ctx) {
+  async function background(ctx,expectedHosts='all') {
     const bg = await ctx.target(t=>t.type==='background_page' && t.url===base()+'background.html','uBO background');
     const state = ctx.record.background = await bg.evaluate(`new Promise(resolve=>{
       const m=chrome.runtime.getManifest();
@@ -702,7 +702,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     assert.equal(state.version,'1.78.2');
     assert.equal(state.id,id);
     assert(state.permissions.includes('webRequestBlocking') && state.permissions.includes('storage'));
-    assert(state.origins.includes('<all_urls>'));
+    if (expectedHosts==='all') assert(state.origins.includes('<all_urls>'));
+    else assert.deepEqual(state.origins.filter(h=>h!=='chrome://favicon/*').sort(),expectedHosts);
     // On a fresh install the page may exist before uBO has connected its
     // message handlers. Never delay either restart probe on this condition.
     const start = performance.now();
@@ -854,7 +855,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   async function runCases() {
     if (toolbar) {
       return require('./ubo-toolbar160.cjs')({
-        mode,launch,boot,origin,installUbo,settings,background,visit,assertPage,readPage,
+        mode,launch,boot,origin,installUbo,settings,background,visit,assertPage,readPage,data,
         waitFor,base,log,out,paintIfHidden,capture,checkAfterAll,reports,results,
       });
     }

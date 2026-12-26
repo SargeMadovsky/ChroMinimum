@@ -8,6 +8,7 @@ param(
     [ValidatePattern('^[0-9a-f]{64}$')][string]$EngineSha256 = '681f9e1f9004839f400206b50cdb84c2a9563722f0a1a8b31fc5d4ff27848751',
     [ValidatePattern('^[0-9a-f]{64}$')][string]$ShellSha256 = '321dcd3387b7bc0adb095c3d9719ebc8e4ddbc1bad1548e0c19b7d08c8829e51',
     [Parameter(ParameterSetName='Check')][switch]$Check,
+    [Parameter(ParameterSetName='CheckMenu')][switch]$CheckMenu,
     [Parameter(ParameterSetName='Inspect')][switch]$Inspect,
     [Parameter(ParameterSetName='Brief')][switch]$Brief,
     [Parameter(ParameterSetName='VerifyOnly',Mandatory)][switch]$VerifyOnly
@@ -47,12 +48,12 @@ if ($VerifyOnly) {
     return
 }
 $lab = (New-Item -Path $Trials -ItemType Directory -Force).FullName
-$mode = if ($Check) { 'ubo-toolbar' } else { 'ubo-toolbar-demo' }
+$mode = if ($CheckMenu) { 'ubo-toolbar-menu' } elseif ($Check) { 'ubo-toolbar' } else { 'ubo-toolbar-demo' }
 $runFlags = @('--check-shell')
-if ($Check) { $runFlags += '--ru' }
+if ($Check -or $CheckMenu) { $runFlags += '--ru' }
 elseif (!$Brief) { $runFlags += '--inspect' }
 Write-Output 'Одноразовый профиль. uBO может загрузить списки фильтров из сети. Стенд сам выберет каталог проверенного пакета.'
-if (!$Check) {
+if (!$Check -and !$CheckMenu) {
     Write-Output 'После установки откроется локальная страница. Кнопка uBO находится слева от меню. Щёлкните средней кнопкой по ссылке «Второй сайт», чтобы открыть ещё одну вкладку.'
     if (!$Brief) { Write-Output 'Окно закроется через 10 минут или при закрытии вручную.' }
 }
@@ -76,4 +77,4 @@ for ($attempt = 1; $attempt -le 2; $attempt++) {
     }
     throw "Проверка не пройдена. Данные сохранены в $trial"
 }
-if ($Check) { Write-Output "Проверка пройдена. Результаты и снимки сохранены в $trial" }
+if ($Check -or $CheckMenu) { Write-Output "Проверка пройдена. Результаты и снимки сохранены в $trial" }

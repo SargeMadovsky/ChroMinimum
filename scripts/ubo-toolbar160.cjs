@@ -69,7 +69,7 @@ function popupState() {
 }
 
 module.exports = async function toolbar({
-  mode,launch,boot,origin,installUbo,settings,background,visit,assertPage,readPage,
+  mode,launch,boot,origin,installUbo,settings,background,visit,assertPage,readPage,data,
   waitFor,base,log,out,paintIfHidden,capture,checkAfterAll,reports,results,
 }) {
   const demo = mode==='ubo-toolbar-demo';
@@ -327,6 +327,19 @@ module.exports = async function toolbar({
     log({presentation:results.presentation});
     return;
   }
+  if (mode==='ubo-toolbar-menu') {
+    return require('./extensions-menu160.cjs')({
+      data,launch,setup,origin,peer,visit,background,popup,closed,waitFor,log,
+      window:(ctx,steps)=>withWindow(ctx,out,steps),
+    });
+  }
+  if (mode==='ubo-toolbar-empty') {
+    // Same lab switch and pages on the two binaries, no installed extensions.
+    await boot('boot-empty-first',true,false);
+    await boot('boot-empty-repeat',true,false);
+    await boot('boot-empty-off',false,false);
+    return;
+  }
   if (mode==='ubo-toolbar-startup') {
     // Identical setup and first navigations for both builds. Never start
     // UI Automation or attach DevTools to the measured processes.
@@ -384,7 +397,9 @@ module.exports = async function toolbar({
   }
   let emptyWidth;
   const hidden = async (native,name)=>{
-    const width = await checkButton(native,name,false);
+    const menu = (await native()).extensions.length;
+    if (name==='no-opt-in') assert.equal(menu,0);
+    const width = await checkButton(native,name,false) - 36*menu;
     if (emptyWidth===undefined) emptyWidth=width;
     assert(Math.abs(width-emptyWidth)<=2,'hidden action must release the toolbar space');
   };
@@ -401,7 +416,8 @@ module.exports = async function toolbar({
     assert.deepEqual(ctx.record.domains,['','127.0.0.1','127.0.0.2']);
     const a = await navigate(ctx,bg,'installed',origin,true);
     const width = await checkButton(native,'installed',!control);
-    assert(Math.abs(width-emptyWidth-(control?0:36))<=2,'address field width');
+    const menu = (await native()).extensions.length;
+    assert(Math.abs(width-emptyWidth-36*menu-(control?0:36))<=2,'address field width');
     if (!control) {
       await show(ctx,native,bg,a,'first',false);
       await closed(native,bg,'escape');
