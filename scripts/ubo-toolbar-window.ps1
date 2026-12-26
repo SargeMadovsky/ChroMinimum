@@ -176,6 +176,9 @@ function Invoke-TestAction($request) {
     foreach ($child in $owned) { $children += ,(Get-TestBounds ([CmTestWindow]::Bounds($child))) }
     $result = @{main=(Get-TestBounds $rect);dpi=[CmTestWindow]::GetDpiForWindow($main)
         address=$address;controls=$controls;children=$children}
+    if ($owned.Count -eq 1) {
+        $result.popupForeground = [CmTestWindow]::GetForegroundWindow() -eq $owned[0]
+    }
     if ($Preview) {
         $result.foreground = [CmTestWindow]::GetForegroundWindow() -eq $main
         $result.centerVisible = [CmTestWindow]::OnTop($main)

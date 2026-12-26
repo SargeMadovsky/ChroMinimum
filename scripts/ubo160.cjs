@@ -52,14 +52,27 @@ h1{font-size:29px;margin-bottom:18px}
 article{padding:13px 17px;margin:10px 0}
 section{padding:8px 0}
 code{font-size:14px}`:''}
+${toolbar?`
+body{font-size:16px}
+main{max-width:674px;margin:30px 0 30px max(4vw,calc(50vw - 497px));padding:0 20px}
+@media(min-width:860px){main{width:calc(100vw - 460px)}}
+h1{font-size:34px;margin-bottom:14px}
+p{margin:8px 0}
+a{color:#145796}
+article{padding:14px 20px}
+section{padding:7px 0;gap:10px}
+code{white-space:normal;text-align:right}
+#network{font-weight:600;color:#00655e}
+@media(max-height:650px){main{margin-top:16px}section{padding:5px 0}}`:''}
 </style>
 <main><header>${caption}</header>
 <h1>${title}</h1>
-${toolbar ? `<p>${ru ? 'Нажмите на щит uBlock Origin рядом с меню. После смены режима обновите страницу.' :
-  'Click the uBlock Origin shield beside the menu. Reload after changing protection.'}</p>
-<a style="color:#145796" href="http://${host==='127.0.0.2'?'127.0.0.1':'127.0.0.2'}:${port}/probe?p=toolbar-demo-${host==='127.0.0.2'?'ip':'peer'}">${ru?'Второй сайт':'Second site'}</a>
- · ${ru?'Средняя кнопка мыши откроет его в новой вкладке':'Middle-click to open in a new tab'}` : ''}
-<article class="cm-lab-allowed"><strong>${ru?'Контрольный элемент':'Control element'}</strong> &nbsp; ${ru?'Виден на обеих страницах':'Visible on every page'}</article>
+${toolbar ? `<p>${ru ? 'Нажмите на щит рядом с меню. После смены защиты обновите страницу.' :
+  'Click the shield beside the menu. Reload after changing protection.'}</p>
+<p><a href="http://${host==='127.0.0.2'?'127.0.0.1':'127.0.0.2'}:${port}/probe?p=toolbar-demo-${host==='127.0.0.2'?'ip':'peer'}">${ru?'Второй сайт':'Second site'}</a>
+ · ${ru?'Средняя кнопка мыши откроет его в новой вкладке':'Middle-click to open in a new tab'}</p>
+<article class="cm-lab-allowed"><span id="network" aria-live="polite">${ru?'Проверяем запросы…':'Checking requests…'}</span></article>` :
+`<article class="cm-lab-allowed"><strong>${ru?'Контрольный элемент':'Control element'}</strong> &nbsp; ${ru?'Виден на обеих страницах':'Visible on every page'}</article>`}
 <article class="cm-lab-promoted"><b>${ru?'Рекламный блок':'Cosmetic filter target'}</b> &nbsp; ${ru?'Цель косметического фильтра':'Visible before filtering'}</article>
 <article>
 <section>${ru?'Скрипт':'Script'} <code id="js"></code></section>
@@ -94,6 +107,9 @@ addEventListener('load', async () => {
   write('keys', Object.keys(window.parsed).join(' / '));
   write('js', window.executed.join(' / '));
   write('xhr', replies.join(' / '));
+  ${toolbar?`const completed = window.executed.length + replies.filter(x => x === 'allow' || x === 'deny').length;
+  write('network', ${ru?"'Успешные проверочные запросы · ' + completed + ' из 4'":
+    "'Successful test requests · ' + completed + ' of 4'"});`:''}
   show();
   window.replies = replies;
   if ('${phase}' === 'toolbar-demo-ip') {
@@ -838,7 +854,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   async function runCases() {
     if (toolbar) {
       return require('./ubo-toolbar160.cjs')({
-        mode,launch,boot,origin,installUbo,settings,background,visit,assertPage,
+        mode,launch,boot,origin,installUbo,settings,background,visit,assertPage,readPage,
         waitFor,base,log,out,paintIfHidden,capture,checkAfterAll,reports,results,
       });
     }

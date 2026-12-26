@@ -58,7 +58,7 @@ function popupState() {
   const x = bounds && bounds.x+bounds.width/2;
   const y = bounds && bounds.y+bounds.height/2;
   return {
-    count:1,url:panel.location.href,
+    count:1,url:panel.location.href,focused:d.hasFocus(),visibility:d.visibilityState,
     host:Array.from(d.querySelectorAll('#hostname > span'),s=>s.textContent).join('').trim(),
     visible:d.readyState==='complete' && !d.body.classList.contains('loading') &&
       panel.getComputedStyle(d.body).opacity==='1' && !!button?.contains(d.elementFromPoint(x,y)),
@@ -69,7 +69,7 @@ function popupState() {
 }
 
 module.exports = async function toolbar({
-  mode,launch,boot,origin,installUbo,settings,background,visit,assertPage,
+  mode,launch,boot,origin,installUbo,settings,background,visit,assertPage,readPage,
   waitFor,base,log,out,paintIfHidden,capture,checkAfterAll,reports,results,
 }) {
   const demo = mode==='ubo-toolbar-demo';
@@ -110,9 +110,17 @@ module.exports = async function toolbar({
     }
     return (state.main[2]-state.address[2])*96/state.dpi;
   }
+  async function completedRequests(ctx,filtered) {
+    const text = await ctx.page.evaluate('document.getElementById("network").textContent');
+    const count = filtered ? 2 : 4;
+    assert(text.endsWith(' · '+count+(ctx.record.locale==='ru'?' из 4':' of 4')),text);
+    return count;
+  }
   async function navigate(ctx,bg,phase,site,filtered) {
     await visit(ctx,'toolbar-'+phase+(site===origin?'-ip':'-peer'),filtered,site);
-    assertPage(ctx.record.pages.at(-1),filtered);
+    const page = ctx.record.pages.at(-1);
+    assertPage(page,filtered);
+    page.completed = await completedRequests(ctx,filtered);
     const tab = await selected(bg,url(phase,site));
     const expected = filtered ? '2' : '';
     const view = {phase,id:tab.id,expected,first:await counters(bg,tab.id)};
@@ -130,6 +138,42 @@ module.exports = async function toolbar({
       assert.equal(view.final.blocked,filtered?2:0);
     });
     return tab;
+  }
+
+  async function clickInPopup(target,point) {
+    for (const type of ['mousePressed','mouseReleased']) {
+      await target.call('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});
+    }
+  }
+  async function refreshFromPopup(ctx,target,bg,tab,wasOff,row) {
+    const point = await waitFor(()=>target.evaluate(`(()=>{
+      const btn=document.querySelector('body.needReload #refresh');
+      if (!btn) return false;
+      const r=btn.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+      return btn.contains(document.elementFromPoint(x,y)) && {x,y};
+    })()`),'uBO refresh action',6000);
+    const phase = new URL(tab.url).searchParams.get('p');
+    const others = await tabs(bg);
+    const start = results.http.length;
+    const time = await ctx.page.evaluate('performance.timeOrigin');
+    await clickInPopup(target,point);
+    // An actual document reload must come from the extension, with no
+    // Page.navigate or page script acting on its behalf.
+    await waitFor(()=>ctx.page.evaluate('performance.timeOrigin>'+time+
+      ' && document.readyState==="complete" && !!window.replies').catch(()=>false),
+    'popup reloaded selected tab',15000);
+    if (wasOff) await waitFor(()=>ctx.page.evaluate(
+      'document.querySelector(".cm-lab-promoted").getClientRects().length===0 && '+
+      '!document.querySelector("#gate").classList.contains("cm-gated")'),'new filters');
+    await delay(300);
+    row.reload = {phase,received:results.http.slice(start).filter(h=>h.phase===phase).map(h=>h.asset).sort(),
+      ...await ctx.page.evaluate('('+readPage.toString()+')()')};
+    log({reload:row.reload});
+    assertPage(row.reload,wasOff);
+    row.reload.completed = await completedRequests(ctx,wasOff);
+    assert.deepEqual(await tabs(bg),others);
+    await waitFor(async()=>(await badge(bg,tab.id))===(wasOff?'2':''),'badge after popup reload',9000);
+    row.reloadedBadge = await badge(bg,tab.id);
   }
 
   async function show(ctx,native,bg,tab,name,off,change=false,count=2) {
@@ -172,9 +216,7 @@ module.exports = async function toolbar({
     try {
       row.frameRequests = await paintIfHidden(target);
       await capture(target,name+'-contents');
-      for (const type of ['mousePressed','mouseReleased']) {
-        await target.call('Input.dispatchMouseEvent',{type,...panel.point,button:'left',clickCount:1});
-      }
+      await clickInPopup(target,panel.point);
       await waitFor(async()=>{
         row.after = await popup(bg);
         row.trusted = await stored(bg);
@@ -183,12 +225,91 @@ module.exports = async function toolbar({
       assert.deepEqual(row.trusted,off?[]:[hostname]);
       assert.deepEqual(await tabs(bg),before);
       log({name,trusted:row.trusted});
+      await refreshFromPopup(ctx,target,bg,tab,off,row);
     } finally { target.close(); }
   }
   async function closed(native,bg,how) {
+    if (how==='escape') {
+      const ready = await waitFor(async()=>{
+        const panel = await popup(bg);
+        return panel.count===1 && panel.focused && panel.visibility==='visible' && panel;
+      },'popup keyboard focus before Escape',4500);
+      assert.equal(ready.focused,true);
+    }
     if (how) await native(how);
     await waitFor(async()=>(await popup(bg)).count===0,'popup closed by '+(how||'tab switch'),6000);
     await waitFor(async()=>(await native()).children.length===0,'native window destroyed');
+  }
+
+  async function openPeer(ctx,native,bg,a) {
+    // Exercise exactly the link offered by the manual preview.
+    const link = await ctx.page.evaluate(`(()=>{
+      const a = document.querySelector('a[href]');
+      const r = a.getBoundingClientRect();
+      return {url:a.href,x:devicePixelRatio*(r.x+r.width/2),
+        bottom:devicePixelRatio*(innerHeight-r.y-r.height/2)};
+    })()`);
+    assert.equal(link.url,url('demo',peer));
+    await native('link',null,link);
+    const second = await ctx.target(t=>t.type==='page' && t.url===link.url,'second CM tab');
+    await selected(bg,a.url);
+    await command(ctx.page,'activate:1');
+    await selected(bg,link.url);
+    const peerCtx = {...ctx,page:second,go:async dest=>{
+      await second.call('Page.navigate',{url:dest});
+      await waitFor(()=>second.evaluate('location.href==='+JSON.stringify(dest)+
+        ' && document.readyState==="complete"'),'second CM site',20000);
+    }};
+    return {second,peerCtx};
+  }
+  function frameProbe() {
+    return new Promise(resolve=>{
+      const calls = [];
+      const cancelled = requestAnimationFrame(t=>calls.push(['cancelled',t]));
+      cancelAnimationFrame(cancelled);
+      requestAnimationFrame(t=>{
+        calls.push(['first',t]);
+        requestAnimationFrame(t=>calls.push(['next',t]));
+      });
+      requestAnimationFrame(t=>calls.push(['same',t]));
+      setTimeout(()=>resolve({calls,timeline:document.timeline.currentTime}),600);
+    });
+  }
+  async function lateInBackground(ctx,native,bg,a) {
+    const {second,peerCtx} = await openPeer(ctx,native,bg,a);
+    const b = await navigate(peerCtx,bg,'active',peer,true);
+    assert.equal(b.win,a.win);
+    assert.notEqual(b.id,a.id);
+    await ctx.page.evaluate('document.title=location.hostname');
+    const before = await tabs(bg);
+    const response = await ctx.page.evaluate('fetch("/cm-lab-deny-data?p=toolbar-hidden")'+
+      '.then(r=>r.text()).catch(e=>e.name)');
+    assert.equal(response,'TypeError');
+    await delay(2000);
+    assert(!results.http.some(h=>h.phase==='toolbar-hidden'));
+    assert.deepEqual(await tabs(bg),before);
+    const activeTitle = (await native('probe','still-second')).controls[0].name;
+    const hidden = ctx.record.late.hidden = {
+      back:{id:a.id,store:await counters(bg,a.id),badge:await badge(bg,a.id)},
+      front:{id:b.id,store:await counters(bg,b.id),badge:await badge(bg,b.id),activeTitle},
+    };
+    log(hidden);
+    checkAfterAll('late-hidden',()=>{
+      assert.equal(hidden.back.store.blocked,6);
+      assert.equal(hidden.front.store.blocked,2);
+      assert.equal(hidden.back.store.pending,false);
+      assert.equal(hidden.front.store.pending,false);
+      assert.equal(hidden.back.badge,'6');
+      assert.equal(hidden.front.badge,'2');
+      assert.equal(activeTitle,'uBlock Origin (2)');
+    });
+    await show(ctx,native,bg,b,'still-second-panel',false);
+    await command(second,'activate:0');
+    await selected(bg,a.url);
+    await closed(native,bg);
+    await second.evaluate('document.title=location.hostname');
+    await show(ctx,native,bg,a,'back-to-first',false,false,6);
+    await closed(native,bg,'escape');
   }
 
   const setup = async ctx=>{
@@ -234,18 +355,29 @@ module.exports = async function toolbar({
         assert.equal(response,'TypeError');
         await delay(2000);
         const observation = {phase,expected:3+i,...await read()};
+        if (!control) observation.title = (await native()).controls[0].name;
         ctx.record.late.events.push(observation);
         log(observation);
         assert(!results.http.some(h=>h.phase===phase),'late request reached the server');
         checkAfterAll(phase,()=>{
           assert.equal(observation.store.blocked,3+i);
           assert.equal(observation.badge,String(3+i));
+          if (!control) assert.equal(observation.title,'uBlock Origin ('+(3+i)+')');
         });
       }
       await checkButton(native,'late-badge',!control);
       if (!control) {
         await show(ctx,native,bg,tab,'late-panel',false,false,5);
         await closed(native,bg,'escape');
+        const frame = ctx.record.late.frame = await bg.evaluate('('+frameProbe.toString()+')()');
+        log(frame);
+        checkAfterAll('background-frame',()=>{
+          assert.deepEqual(frame.calls.map(c=>c[0]),['first','same','next']);
+          assert(frame.calls[0][1]>0 && frame.calls[0][1]===frame.calls[1][1]);
+          assert(frame.calls[2][1]>frame.calls[0][1] && frame.timeline>=frame.calls[2][1]);
+          for (const e of ctx.record.late.events) assert.equal(e.store.pending,false);
+        });
+        await lateInBackground(ctx,native,bg,tab);
       }
     }));
     return;
@@ -279,24 +411,7 @@ module.exports = async function toolbar({
     const bg = await background(ctx);
     const a = await navigate(ctx,bg,'primary',origin,true);
     await checkButton(native,'restored',!control);
-    // Exercise exactly the link offered by the manual preview.
-    const link = await ctx.page.evaluate(`(()=>{
-      const a = document.querySelector('a[href]');
-      const r = a.getBoundingClientRect();
-      return {url:a.href,x:devicePixelRatio*(r.x+r.width/2),
-        bottom:devicePixelRatio*(innerHeight-r.y-r.height/2)};
-    })()`);
-    assert.equal(link.url,url('demo',peer));
-    await native('link',null,link);
-    const second = await ctx.target(t=>t.type==='page' && t.url===link.url,'second CM tab');
-    await selected(bg,a.url);
-    await command(ctx.page,'activate:1');
-    await selected(bg,link.url);
-    const peerCtx = {...ctx,page:second,go:async dest=>{
-      await second.call('Page.navigate',{url:dest});
-      await waitFor(()=>second.evaluate('location.href==='+JSON.stringify(dest)+
-        ' && document.readyState==="complete"'),'second CM site',20000);
-    }};
+    const {second,peerCtx} = await openPeer(ctx,native,bg,a);
     const b = await navigate(peerCtx,bg,'second',peer,true);
     assert.equal(b.win,a.win);
     assert.notEqual(b.id,a.id);
