@@ -2,7 +2,7 @@ diff --git a/extensions/common/chrominimum_ubo_lab.h b/extensions/common/chromin
 new file mode 100644
 --- /dev/null
 +++ b/extensions/common/chrominimum_ubo_lab.h
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,59 @@
 +// ChroMinimum test build only. The external runner verifies the CRX and
 +// unpacked files before launch. No manifest field is proof of authorship.
 +#ifndef EXTENSIONS_COMMON_CHROMINIMUM_UBO_LAB_H_
@@ -36,16 +36,24 @@ new file mode 100644
 +         path == root.AppendASCII("profile-smoke").AppendASCII("Default");
 +}
 +
-+inline bool IsPackage(const Extension& extension) {
++inline bool MatchesManifest(const Extension& extension) {
 +  return extension.manifest_version() == 2 &&
 +         extension.GetType() == Manifest::Type::kExtension &&
 +         extension.location() == mojom::ManifestLocation::kUnpacked &&
 +         !(extension.creation_flags() & Extension::INSTALLED_VIA_CDP) &&
 +         extension.name() == "uBlock Origin" &&
 +         extension.VersionString() == "1.78.2" &&
-+         extension.public_key().empty() && !Root().empty() &&
++         extension.public_key().empty();
++}
++
++inline bool IsPackage(const Extension& extension) {
++  return MatchesManifest(extension) && !Root().empty() &&
 +         extension.path() == Root().AppendASCII("ubo-1.78.2");
 +}
++
++// A scheduling hint for Windows renderers, whose sandbox filters their
++// environment. It cannot admit an extension or grant a host permission.
++inline constexpr char kRendererHint[] = "cm-ubo-lab-extension";
 +
 +// Browser-to-renderer control only. Never forwarded to a JS module.
 +inline constexpr char kModule[] = "cmUboLab";
@@ -91,9 +99,54 @@ new file mode 100644
    if (extensions::GetViewType(web_contents) ==
            extensions::mojom::ViewType::kExtensionPopup &&
        !CefBrowserHostBase::GetBrowserForHost(rfh)) {
+--- a/cef/libcef/browser/chrome/chrome_content_browser_client_cef.cc
++++ b/cef/libcef/browser/chrome/chrome_content_browser_client_cef.cc
+@@ -34,7 +34,9 @@
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/common/chrome_paths.h"
+ #include "chrome/common/chrome_switches.h"
++#include "components/crx_file/id_util.h"
+ #include "components/performance_manager/embedder/performance_manager_registry.h"
++#include "content/public/browser/browser_context.h"
+ #include "content/public/browser/client_certificate_delegate.h"
+ #include "content/public/browser/navigation_throttle.h"
+ #include "content/public/browser/render_process_host.h"
+@@ -43,6 +45,7 @@
+ #include "content/public/browser/render_widget_host_view.h"
+ #include "content/public/browser/weak_document_ptr.h"
+ #include "content/public/common/content_switches.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "net/ssl/ssl_cert_request_info.h"
+ #include "net/ssl/ssl_private_key.h"
+ #include "third_party/blink/public/common/web_preferences/web_preferences.h"
+@@ -242,6 +245,24 @@
+     int child_process_id) {
+   ChromeContentBrowserClient::AppendExtraCommandLineSwitches(command_line,
+                                                              child_process_id);
++
++  // Windows deliberately filters the renderer environment. Send just the
++  // unpacked ID for parser scheduling, never a profile path or credentials.
++  // Admission and the event recipient check remain in the browser process.
++  namespace lab = extensions::cm_ubo_lab;
++  if (!lab::Root().empty() &&
++      command_line->GetSwitchValueASCII(switches::kProcessType) ==
++          switches::kRendererProcess) {
++    auto* host = content::RenderProcessHost::FromID(child_process_id);
++    auto* context = host ? host->GetBrowserContext() : nullptr;
++    if (context && !context->IsOffTheRecord() &&
++        lab::IsProfile(context->GetPath())) {
++      const auto path = lab::Root().AppendASCII("ubo-1.78.2");
++      command_line->AppendSwitchASCII(lab::kRendererHint,
++                                      crx_file::id_util::GenerateIdForPath(path));
++      LOG(WARNING) << "[CM uBO lab] renderer hint";
++    }
++  }
+
+   // Necessary to populate DIR_USER_DATA in sub-processes.
+   // See resource_util.cc GetUserDataPath.
 --- a/chrome/browser/extensions/user_script_listener.cc
 +++ b/chrome/browser/extensions/user_script_listener.cc
-@@ -7,27 +7,179 @@
+@@ -7,27 +7,185 @@
  #include <memory>
 
  #include "base/functional/bind.h"
@@ -138,7 +191,9 @@ new file mode 100644
 +
 +// The renderer for the first HTTP page can otherwise outrun a persistent
 +// background page, even after ExtensionSystem::ready(). In the pinned uBO,
-+// webRequest.start() installs onHeadersReceived after loading all filter lists.
++// an early onHeadersReceived hook handles DNS prefetch before the lists are
++// ready. start.js subscribes to runtime.onUpdateAvailable only after the
++// scriptlet engine, frame manager and network filtering have started.
 +class UboStartupThrottle final : public NavigationThrottle,
 +                                 public EventRouter::Observer,
 +                                 public ExtensionRegistryObserver {
@@ -163,6 +218,8 @@ new file mode 100644
 +    registry_.Observe(ExtensionRegistry::Get(context));
 +    router_->RegisterObserver(this, "webRequest.onBeforeRequest");
 +    router_->RegisterObserver(this, "webRequest.onHeadersReceived");
++    router_->RegisterObserver(this, "webNavigation.onCommitted");
++    router_->RegisterObserver(this, "runtime.onUpdateAvailable");
 +    // Always check again after the tasks attached to ExtensionSystem::ready().
 +    system->ready().Post(
 +        FROM_HERE, base::BindOnce(&UboStartupThrottle::CheckAfterRegistration,
@@ -202,7 +259,9 @@ new file mode 100644
 +    auto* registry = ExtensionRegistry::Get(context);
 +    for (const auto& e : registry->enabled_extensions()) {
 +      if (cm_ubo_lab::IsPackage(*e)) {
-+        return HasListener(context, e->id(), "webRequest.onBeforeRequest") &&
++        return HasListener(context, e->id(), "runtime.onUpdateAvailable") &&
++               HasListener(context, e->id(), "webNavigation.onCommitted") &&
++               HasListener(context, e->id(), "webRequest.onBeforeRequest") &&
 +               HasListener(context, e->id(), "webRequest.onHeadersReceived");
 +      }
 +    }
@@ -273,7 +332,7 @@ new file mode 100644
 
  class UserScriptListener::Throttle : public NavigationThrottle {
   public:
-@@ -98,6 +250,15 @@
+@@ -98,6 +256,15 @@
 
  void UserScriptListener::CreateAndAddNavigationThrottle(
      content::NavigationThrottleRegistry& registry) {
@@ -291,7 +350,15 @@ new file mode 100644
    }
 --- a/extensions/browser/event_router.cc
 +++ b/extensions/browser/event_router.cc
-@@ -31,24 +31,30 @@
+@@ -20,6 +20,7 @@
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
++#include "base/logging.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "base/notreached.h"
+@@ -31,24 +32,30 @@
  #include "content/public/browser/browser_task_traits.h"
  #include "content/public/browser/browser_thread.h"
  #include "content/public/browser/child_process_security_policy.h"
@@ -322,7 +389,7 @@ new file mode 100644
  #include "extensions/common/constants.h"
  #include "extensions/common/extension.h"
  #include "extensions/common/extension_api.h"
-@@ -61,6 +67,7 @@
+@@ -61,6 +68,7 @@
  #include "extensions/common/manifest_handlers/incognito_info.h"
  #include "extensions/common/mojom/context_type.mojom.h"
  #include "extensions/common/mojom/event_dispatcher.mojom.h"
@@ -330,7 +397,7 @@ new file mode 100644
  #include "extensions/common/permissions/permissions_data.h"
  #include "extensions/common/switches.h"
  #include "extensions/common/utils/extension_utils.h"
-@@ -76,6 +83,65 @@
+@@ -76,6 +84,66 @@
  base::TimeDelta kEventAckMetricTimeLimit = base::Minutes(5);
 
  namespace {
@@ -356,6 +423,7 @@ new file mode 100644
 +  auto* observer = ExtensionWebContentsObserver::GetForWebContents(contents);
 +  auto* remote = observer ? observer->GetLocalFrame(frame) : nullptr;
 +  if (remote) {
++    LOG(WARNING) << "[CM uBO lab] commit ack sent";
 +    base::ListValue args;
 +    args.Append(frame->GetDocumentToken().ToString());
 +    remote->MessageInvoke(id, cm_ubo_lab::kModule, cm_ubo_lab::kCommitAck,
@@ -396,7 +464,7 @@ new file mode 100644
 
  using ListenerSet = ListenerRegistrationPhaseMap::ListenerSet;
  using PhaseState = ListenerRegistrationPhaseMap::State;
-@@ -1560,6 +1626,10 @@
+@@ -1560,6 +1628,10 @@
      callback = base::DoNothing();
    }
 
@@ -460,8 +528,11 @@ new file mode 100644
  }
 --- a/extensions/renderer/extension_frame_helper.cc
 +++ b/extensions/renderer/extension_frame_helper.cc
-@@ -10,20 +10,28 @@
+@@ -8,22 +8,32 @@
+ #include <set>
+
  #include "base/auto_reset.h"
++#include "base/command_line.h"
  #include "base/containers/map_util.h"
  #include "base/feature_list.h"
 +#include "base/functional/bind.h"
@@ -471,6 +542,7 @@ new file mode 100644
 +#include "base/task/sequenced_task_runner.h"
 +#include "base/time/time.h"
  #include "base/timer/elapsed_timer.h"
++#include "base/trace_event/trace_event.h"
  #include "content/public/renderer/render_frame.h"
  #include "extensions/common/api/messaging/message.h"
  #include "extensions/common/api/messaging/port_id.h"
@@ -489,7 +561,7 @@ new file mode 100644
  #include "extensions/renderer/script_context.h"
  #include "extensions/renderer/script_context_set.h"
  #include "extensions/renderer/script_injection_manager.h"
-@@ -48,6 +56,84 @@
+@@ -48,6 +58,96 @@
  namespace extensions {
 
  namespace {
@@ -519,6 +591,11 @@ new file mode 100644
 +    return;
 +  }
 +  state->waiting = false;
++  if (timeout) {
++    TRACE_EVENT_INSTANT("extensions", "CMUboLab.ParserTimeout");
++  } else {
++    TRACE_EVENT_INSTANT("extensions", "CMUboLab.ParserAck");
++  }
 +  LOG(WARNING) << "[CM uBO lab] parser " << (timeout ? "timeout" : "ack");
 +  // ResumeParser may re-enter JS and destroy the frame.
 +  web_frame->GetDocumentLoader()->ResumeParser();
@@ -528,7 +605,11 @@ new file mode 100644
 +                     int tab_id,
 +                     base::WeakPtr<ExtensionFrameHelper> helper) {
 +  auto* web_frame = frame->GetWebFrame();
-+  if (!web_frame->IsOutermostMainFrame() || cm_ubo_lab::Root().empty()) {
++  if (!web_frame || !web_frame->IsOutermostMainFrame()) {
++    return;
++  }
++  const auto* cmd = base::CommandLine::ForCurrentProcess();
++  if (!cmd->HasSwitch(cm_ubo_lab::kRendererHint)) {
 +    return;
 +  }
 +  auto doc = web_frame->GetDocument();
@@ -538,9 +619,11 @@ new file mode 100644
 +      loader->HasUnreachableURL()) {
 +    return;
 +  }
++  TRACE_EVENT_INSTANT("extensions", "CMUboLab.Document");
++  const auto id = cmd->GetSwitchValueASCII(cm_ubo_lab::kRendererHint);
 +  for (const auto& extension :
 +       *RendererExtensionRegistry::Get()->GetMainThreadExtensionSet()) {
-+    if (!cm_ubo_lab::IsPackage(*extension) ||
++    if (extension->id() != id || !cm_ubo_lab::MatchesManifest(*extension) ||
 +        extension->permissions_data()->GetPageAccess(url, tab_id, nullptr) !=
 +            PermissionsData::PageAccess::kAllowed) {
 +      continue;
@@ -555,6 +638,7 @@ new file mode 100644
 +    state->document = token;
 +    state->id = extension->id();
 +    frame->SetUserData(&kUboParserState, std::move(state));
++    TRACE_EVENT_INSTANT("extensions", "CMUboLab.BlockParser");
 +    loader->BlockParser();
 +    // An extension crash or missing event must not hang the page. This task
 +    // is harmless if the ACK arrived, the document changed or the frame died.
@@ -574,7 +658,7 @@ new file mode 100644
 
  base::LazyInstance<std::set<const ExtensionFrameHelper*>>::DestructorAtExit
      g_frame_helpers = LAZY_INSTANCE_INITIALIZER;
-@@ -475,6 +561,14 @@
+@@ -475,6 +575,14 @@
                                           const std::string& module_name,
                                           const std::string& function_name,
                                           base::ListValue args) {
@@ -589,7 +673,7 @@ new file mode 100644
    extension_dispatcher_->InvokeModuleSystemMethod(
        render_frame(), extension_id, module_name, function_name, args);
  }
-@@ -595,6 +689,8 @@
+@@ -595,6 +703,8 @@
    // SetAllowsCrossBrowsingInstanceFrameLookup() just sets a bool to true on the
    // SecurityOrigin.
 

@@ -53,6 +53,7 @@ strong{color:#00655e}code{font-size:15px}b{font-weight:600}
 <script>
 window.cmLabPolicy = false;
 window.initialPolicy = window.cmLabPolicy;
+${process.argv.slice(6).includes('--trace') ? "performance.mark('CMFirstInline');" : ''}
 window.executed = [];
 </script>
 <script src="/cm-lab-allow.js?p=${phase}"></script>
@@ -392,16 +393,26 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     if (!process.argv.slice(6).includes('--trace')) return visit(ctx,phase,true);
     const {page,record} = ctx;
     const events = [];
+    const ordering = [];
+    const selected = new Set([
+      'CMFirstInline', 'DocumentLoader::CommitData', 'HTMLDocumentParser::CommitPreloadedData',
+      'ScriptInjection', 'ScriptInjection execution world', 'ParseHTML', 'EvaluateScript',
+    ]);
     let done = false;
     const stop = page.observe((method,p)=>{
       if (method==='Tracing.tracingComplete') done = true;
       if (method!=='Tracing.dataCollected') return;
       for (const event of p.value) {
-        if (event.name?.startsWith('CMUboLab.')) events.push({name:event.name.slice(9),ts:event.ts});
+        if (event.name?.startsWith('CMUboLab.')) {
+          events.push({name:event.name.slice(9),ts:event.ts,pid:event.pid});
+        } else if (selected.has(event.name)) {
+          ordering.push({name:event.name,ts:event.ts,pid:event.pid});
+        }
       }
     });
     try {
-      await page.call('Tracing.start',{categories:'extensions',transferMode:'ReportEvents'},15000);
+      await page.call('Tracing.start',{categories:'extensions,blink,blink.user_timing,devtools.timeline',
+        transferMode:'ReportEvents'},15000);
       try {
         await visit(ctx,phase,true);
       } finally {
@@ -414,10 +425,14 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     // Never save the full trace. The timing deltas are relative to document creation.
     events.sort((a,b)=>a.ts-b.ts);
     const trace = {phase,events:events.map(e=>({name:e.name,us:e.ts-events[0].ts}))};
+    trace.order = ordering.filter(e=>e.pid===events[0]?.pid).sort((a,b)=>a.ts-b.ts)
+      .map(e=>({name:e.name,us:e.ts-events[0].ts}));
     (record.traces ||= []).push(trace);
     log(trace);
     checkAfterAll('trace-'+phase,()=>{
       assert.deepEqual(trace.events.map(e=>e.name),['Document','BlockParser','ParserAck']);
+      const mark = trace.order.find(e=>e.name==='CMFirstInline');
+      assert(mark && mark.us>=trace.events.at(-1).us,'first page script ran before parser ACK');
     });
   }
   async function rejected(ctx,folder) {
