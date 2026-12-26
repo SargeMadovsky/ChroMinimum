@@ -19,8 +19,13 @@ const rules = [
 ].join('\n');
 const assets = ['allow.js','deny.js','allow-data','deny-data'];
 function fixture(phase) {
+  const early = phase.startsWith('head-') ? `<script>
+window.cmLabPolicy = false;
+window.cmHead = {flag:window.cmLabPolicy,
+  parsed:JSON.parse('{"cmLabKeep":1,"cmLabDrop":2}')};
+</script>` : '';
   return `<!doctype html><html lang="en"><meta charset="utf-8">
-<title>Local extensions test</title>
+${early}<title>Local extensions test</title>
 <style>
 body{margin:0;background:#f3f6fa;color:#1c3043;font:18px/1.55 "Segoe UI",sans-serif}
 main{max-width:750px;margin:7vh auto;padding:0 30px}
@@ -136,7 +141,7 @@ function readPage() {
   return {
     executed:window.executed, replies:window.replies,
     target:inspect('.cm-lab-promoted'), control:inspect('.cm-lab-allowed'),
-    initial:window.initialPolicy, late:window.cmLabPolicy,
+    initial:window.initialPolicy, late:window.cmLabPolicy, head:window.cmHead,
     parsed:window.parsed, unmatched:window.unmatched,
     gated:document.querySelector('#gate').classList.contains('cm-gated'),
     sibling:document.querySelector('#sibling').classList.contains('cm-gated'),
@@ -144,6 +149,10 @@ function readPage() {
 }
 function assertPage(row,filtered) {
   assert.deepEqual(row.received,assets.filter(a=>!filtered || a.startsWith('allow')).sort());
+  if (row.failures) {
+    assert.deepEqual(row.failures.map(f=>f.asset).sort(),filtered ? ['deny-data','deny.js'] : []);
+    for (const f of row.failures) assert.equal(f.error,'net::ERR_BLOCKED_BY_CLIENT');
+  }
   assert.deepEqual(row.executed,filtered ? ['allow'] : ['allow','deny']);
   assert.deepEqual(row.replies,['allow',filtered ? 'TypeError' : 'deny']);
   assert.deepEqual(row.target,filtered ? {display:'none',rects:0} : {display:'block',rects:1});
@@ -154,6 +163,9 @@ function assertPage(row,filtered) {
   assert.equal(row.gated,!filtered);
   assert.equal(row.sibling,true);
   assert.equal(row.initial,filtered,'set at first inline script');
+  if (row.phase.startsWith('head-')) {
+    assert.deepEqual(row.head,{flag:filtered,parsed:row.parsed},'both scriptlets before the first script in head');
+  }
 }
 
 // No writes to extension storage or to the background's internal objects.
@@ -203,6 +215,29 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       record.optIn = enabled;
       if (enabled) env.CHROMINIMUM_MV2_LAB_ROOT = data;
     },
+    afterExit(record) {
+      // CEF truncates its log on restart. Preserve each process locally and
+      // export counts only. A timer releasing a parser is not a successful ACK.
+      const cef = path.join(data,'cef.log');
+      if (!fs.existsSync(cef)) return;
+      const lines = fs.readFileSync(cef,'utf8').split(/\r?\n/);
+      fs.copyFileSync(cef,path.join(data,'cef-'+results.runs.length+'.log'),fs.constants.COPYFILE_EXCL);
+      const count = str=>lines.filter(l=>l.includes('[CM uBO lab] '+str)).length;
+      const life = record.lifecycle = {
+        deferred:count('navigation deferred'),resumed:count('navigation resumed'),
+        timeouts:count('extension startup timeout'),acks:count('parser ack'),
+        parserTimeouts:count('parser timeout'),
+        infoTimeouts:lines.filter(l=>/browser_info_manager\.cc.*time.?out/i.test(l)).length,
+      };
+      log(life);
+      const phase = 'lifecycle-'+results.runs.length;
+      checkAfterAll(phase,()=>{
+        assert.equal(life.timeouts,0);
+        assert.equal(life.parserTimeouts,0);
+        assert.equal(life.deferred,life.resumed);
+        if (!record.optIn) assert.equal(life.acks+life.deferred,0);
+      });
+    },
   });
   async function boot(phase,enabled,filtered) {
     // The very first navigation is the probe. No CDP, dashboard, warm-up
@@ -214,7 +249,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
         ...JSON.parse(reply)};
       record.pages = [row];
       log(row);
-      if (process.argv[6]==='--measure') {
+      if (process.argv.slice(6).includes('--measure')) {
         record.sample = JSON.parse(execFileSync('python',['-B',path.join(__dirname,'sample-ubo160.py'),
           String(pid)],{encoding:'utf8',windowsHide:true,timeout:15000}));
         log(record.sample);
@@ -304,6 +339,9 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       'manifest:x.manifestErrors.map(e=>e.message),runtime:x.runtimeErrors.map(e=>e.message)}))');
     (ctx.record.observations ||= []).push(info);
     log(info);
+    assert.deepEqual(info.runtime,[]);
+    if (info.state==='ENABLED') assert(info.views.includes('EXTENSION_BACKGROUND_PAGE'));
+    if (info.state==='DISABLED') assert(!info.views.includes('EXTENSION_BACKGROUND_PAGE'));
     return info;
   }
   async function background(ctx) {
@@ -386,6 +424,64 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       '!!document.querySelector("#iframe").contentDocument.querySelector("#storageUsed")'),'uBO ready',45000);
     return bg;
   }
+  async function toggleSite(ctx,bg,turnOff) {
+    // Use uBO's own in-tab panel format. This does not exercise the toolbar.
+    const state = {turnOff};
+    (ctx.record.siteSwitch ||= []).push(state);
+    const tab = await bg.evaluate('new Promise(resolve=>chrome.tabs.query({},tabs=>{' +
+      'const t=tabs.find(t=>t.url==='+JSON.stringify(await ctx.page.evaluate('location.href'))+');' +
+      'resolve(t&&{id:t.id,win:t.windowId})}))');
+    assert(Number.isInteger(tab?.id));
+    const panelUrl = base()+'popup-fenix.html?tabId='+tab.id+'&intab=1';
+    const created = await bg.evaluate('new Promise(resolve=>chrome.tabs.create({active:true,url:'+
+      JSON.stringify(panelUrl)+'},t=>resolve({win:t?.windowId,error:chrome.runtime.lastError?.message})))');
+    assert(!created.error && Number.isInteger(created.win), created.error);
+    state.separateWindow = created.win!==tab.win;
+    const panel = await ctx.target(t=>t.type==='page' && t.url===panelUrl,'in-tab site panel');
+    const stored = () => bg.evaluate('new Promise(resolve=>chrome.storage.local.get("netWhitelist",x=>'+
+      'resolve(Array.isArray(x.netWhitelist)&&x.netWhitelist.includes("127.0.0.1"))))');
+    try {
+      await panel.call('Page.bringToFront');
+      // The hostname contains a soft hyphen between its subdomain and domain.
+      const name = 'Array.from(document.querySelectorAll("#hostname > span"),' +
+        'part=>part.textContent).join("").trim()';
+      state.hostname = await waitFor(async()=>{
+        const host = await panel.evaluate(name);
+        return host==='127.0.0.1' && host;
+      },'site panel hostname',15000);
+      const point = await waitFor(()=>panel.evaluate(`(()=>{
+        const button = document.querySelector('#switch');
+        if (!button || document.body.classList.contains('loading') ||
+            getComputedStyle(document.body).opacity!=='1') return null;
+        const rect = button.getBoundingClientRect();
+        const x = rect.x+rect.width/2, y = rect.y+rect.height/2;
+        return button.contains(document.elementFromPoint(x,y)) ? {x,y} : null;
+      })()`),'visible site switch',10000);
+      state.visible = true;
+      state.counter = await panel.evaluate(`document.querySelector(
+        '[data-i18n^="popupBlockedOnThisPage"] + span')?.textContent.trim()`);
+      state.offBefore = await panel.evaluate('document.body.classList.contains("off")');
+      state.allowedBefore = await stored();
+      assert.equal(state.offBefore,!turnOff);
+      assert.equal(state.allowedBefore,!turnOff);
+      await capture(panel,turnOff?'panel-blocking':'panel-allowed');
+      for (const type of ['mousePressed','mouseReleased']) {
+        await panel.call('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});
+      }
+      await waitFor(async()=>(await stored())===turnOff,'persisted trusted site',12000);
+      state.offAfter = await panel.evaluate('document.body.classList.contains("off")');
+      state.allowedAfter = await stored();
+      log(state);
+      assert.equal(state.offAfter,turnOff);
+      assert.equal(state.allowedAfter,turnOff);
+    } catch (e) {
+      await capture(panel,'panel-error').catch(()=>{});
+      throw e;
+    } finally {
+      await panel.call('Page.close',{},3000).catch(()=>{});
+      await ctx.page.call('Page.bringToFront');
+    }
+  }
   async function runCases() {
     if (mode==='ubo-demo') {
       await launch(true,async ctx=>{
@@ -434,12 +530,28 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       await modifiers(ctx,'restart',true);
       const bg = await background(ctx);
       await settings(ctx,bg,false);
+      await visit(ctx,'after-restart',true);
+      if (process.argv.slice(6).includes('--extended')) {
+        const other = origin.replace('127.0.0.1','localhost');
+        for (const token of ['a','b','c']) {
+          await visit(ctx,'head-other-'+token,false,other);
+          await visit(ctx,'head-target-'+token,true);
+        }
+        await toggleSite(ctx,bg,true);
+        await visit(ctx,'site-allowed',false);
+        await modifiers(ctx,'site-allowed',false);
+        await toggleSite(ctx,bg,false);
+        await visit(ctx,'site-restored',true);
+        await modifiers(ctx,'site-restored',true);
+      }
       assert.equal((await inspect(ctx)).state,'ENABLED');
     });
     await boot('boot-active',true,true);
     await launch(false,async ctx=>{
       await visit(ctx,'opt-out',false);
-      assert.equal((await inspect(ctx)).state,'DISABLED');
+      const item = await inspect(ctx);
+      assert.equal(item.state,'DISABLED');
+      assert.equal(item.reasons.unsupportedManifestVersion,true);
     });
     await launch(true,async ctx=>{
       assert.equal((await inspect(ctx)).state,'ENABLED');
@@ -452,7 +564,9 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     });
     await launch(true,async ctx=>{
       await visit(ctx,'disabled-restart',false);
-      assert.equal((await inspect(ctx)).state,'DISABLED');
+      const item = await inspect(ctx);
+      assert.equal(item.state,'DISABLED');
+      assert.equal(item.reasons.unsupportedManifestVersion,false);
     });
     await boot('boot-disabled',true,false);
   }

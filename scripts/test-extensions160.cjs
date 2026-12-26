@@ -8,7 +8,11 @@ const {setTimeout: delay} = require('node:timers/promises');
 const {observeChild, waitForTestPort, waitForExit} = require('./diagnose-media.cjs');
 
 const [exe, out, packages] = process.argv.slice(2, 5).map(x => path.resolve(x));
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm|ubo|ubo-control|ubo-off|ubo-demo] [--measure]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm|ubo|ubo-control|ubo-off|ubo-demo] [--measure] [--extended]');
+for (const flag of process.argv.slice(6)) {
+  assert((flag==='--extended' && process.argv[5]==='ubo') ||
+    (flag==='--measure' && ['ubo','ubo-control','ubo-off'].includes(process.argv[5])), 'Unsupported option '+flag);
+}
 const stock = path.basename(exe).toLowerCase() === 'cefclient.exe';
 assert(stock || path.basename(exe).toLowerCase() === 'chrominimum.exe');
 fs.mkdirSync(out);
@@ -191,10 +195,11 @@ async function run(origin, step, options = {}) {
     }
     log({exit:record.exit, shutdown:record.shutdown});
     assert(record.shutdown && record.exit === 0);
+    if (options.afterExit) options.afterExit(record);
     if (options.network && !options.preview) {
       const file = path.join(data,'netlog.json');
       record.network = options.network(JSON.parse(fs.readFileSync(file,'utf8')));
-      fs.renameSync(file,path.join(data,'netlog-'+results.runs.length+'.json'));
+      fs.copyFileSync(file,path.join(data,'netlog-'+results.runs.length+'.json'),fs.constants.COPYFILE_EXCL);
       log(record.network);
     }
   }
@@ -457,4 +462,9 @@ async function main() {
     server.close();
   }
 }
-main().catch(e => {results.error=e.message; log(results); console.error(e); process.exitCode=1;});
+main().catch(e => {
+  results.error = e.message;
+  log({failure:e.message});
+  console.error(e);
+  process.exitCode = 1;
+});
