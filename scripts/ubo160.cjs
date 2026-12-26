@@ -9,7 +9,7 @@ const http = require('node:http');
 const {randomInt} = require('node:crypto');
 const {setTimeout: delay} = require('node:timers/promises');
 
-const rules = [
+const baseRules = [
   '/cm-lab-deny.js$script,domain=127.0.0.1',
   '/cm-lab-deny-data$xhr,domain=127.0.0.1',
   '127.0.0.1##.cm-lab-promoted',
@@ -20,19 +20,21 @@ const rules = [
   "/cm-lab-policy$domain=127.0.0.1,csp=img-src 'none'",
 ].join('\n');
 const assets = ['allow.js','deny.js','allow-data','deny-data'];
-function fixture(phase) {
+function fixture(phase,port) {
   const early = phase.startsWith('head-') ? `<script>
 window.cmLabPolicy = false;
 window.cmHead = {flag:window.cmLabPolicy,
   parsed:JSON.parse('{"cmLabKeep":1,"cmLabDrop":2}')};
 </script>` : '';
   const embedded = phase.includes('-frame-');
-  const ru = embedded && process.argv.slice(6).includes('--ru');
-  const title = embedded ? (phase.endsWith('-ip') ? '127.0.0.1' : 'localhost') : 'Local extension test';
-  const caption = embedded ? (ru ? 'Вложенная страница' : 'Embedded document')
+  const toolbar = phase.startsWith('toolbar-');
+  const ru = (embedded || toolbar) && (process.argv[5]==='ubo-toolbar-demo' || process.argv.slice(6).includes('--ru'));
+  const host = phase.endsWith('-peer') ? '127.0.0.2' : '127.0.0.1';
+  const title = toolbar ? host : embedded ? (phase.endsWith('-ip') ? '127.0.0.1' : 'localhost') : 'Local extension test';
+  const caption = toolbar ? 'ChroMinimum &nbsp; / &nbsp; uBlock Origin' : embedded ? (ru ? 'Вложенная страница' : 'Embedded document')
     : 'ChroMinimum &nbsp; / &nbsp; CEF 160 &nbsp; / &nbsp; '+phase;
   return `<!doctype html><html lang="${ru?'ru':'en'}"><meta charset="utf-8">
-${early}<title>Local extensions test</title>
+${early}<title>${toolbar ? host : 'Local extensions test'}</title>
 <style>
 body{margin:0;background:#f3f6fa;color:#1c3043;font:18px/1.55 "Segoe UI",sans-serif}
 main{max-width:750px;margin:7vh auto;padding:0 30px}
@@ -53,6 +55,10 @@ code{font-size:14px}`:''}
 </style>
 <main><header>${caption}</header>
 <h1>${title}</h1>
+${toolbar ? `<p>${ru ? 'Нажмите на щит uBlock Origin рядом с меню. После смены режима обновите страницу.' :
+  'Click the uBlock Origin shield beside the menu. Reload after changing protection.'}</p>
+<a style="color:#145796" href="http://${host==='127.0.0.2'?'127.0.0.1':'127.0.0.2'}:${port}/probe?p=toolbar-demo-${host==='127.0.0.2'?'ip':'peer'}">${ru?'Второй сайт':'Second site'}</a>
+ · ${ru?'Средняя кнопка мыши откроет его в новой вкладке':'Middle-click to open in a new tab'}` : ''}
 <article class="cm-lab-allowed"><strong>${ru?'Контрольный элемент':'Control element'}</strong> &nbsp; ${ru?'Виден на обеих страницах':'Visible on every page'}</article>
 <article class="cm-lab-promoted"><b>${ru?'Рекламный блок':'Cosmetic filter target'}</b> &nbsp; ${ru?'Цель косметического фильтра':'Visible before filtering'}</article>
 <article>
@@ -90,6 +96,20 @@ addEventListener('load', async () => {
   write('xhr', replies.join(' / '));
   show();
   window.replies = replies;
+  if ('${phase}' === 'toolbar-demo-ip') {
+    const report = stage => {
+      const card = document.querySelector('.cm-lab-allowed');
+      const snapshot = {visibility:document.visibilityState,focus:document.hasFocus(),
+        width:innerWidth,height:innerHeight,paint:performance.getEntriesByType('paint').map(p=>p.name),
+        cardVisible:card.getClientRects().length===1,background:getComputedStyle(document.body).backgroundColor,
+        elapsed:Math.round(performance.now())};
+      fetch('/report?p=toolbar-demo-'+stage+'&v='+encodeURIComponent(JSON.stringify(snapshot)));
+    };
+    report('load');
+    document.addEventListener('visibilitychange',()=>report('visibility'));
+    requestAnimationFrame(()=>requestAnimationFrame(()=>report('frame')));
+    setTimeout(()=>report('later'),2000);
+  }
   if ('${phase}'.startsWith('boot-') || '${phase}'.includes('-frame-')) {
     setTimeout(() => {
       const row = (${readPage.toString()})();
@@ -152,7 +172,7 @@ function serve(hits,reports,modifiers,builtinRequests,beforeResponse) {
         setTimeout(()=>res.end(body.slice(cut)),phase==='stream-short' ? 12 : 120);
         return;
       }
-      if (pathname === '/probe') return send('text/html',fixture(phase));
+      if (pathname === '/probe') return send('text/html',fixture(phase,req.socket.localPort));
       // EasyList exempts 127.0.0.1 from generic hiding. The uBO lists
       // replace the generic .ad-slot rule with a more specific rule.
       // Both synthetic classes match on the other loopback.
@@ -207,7 +227,8 @@ function serve(hits,reports,modifiers,builtinRequests,beforeResponse) {
         modifiers.push({phase,tracking:searchParams.get('cmTracking'),content:searchParams.get('cmContent')});
         return send('text/plain','received');
       }
-      if (pathname === '/report' && (phase.startsWith('boot-') || phase.includes('-frame-')) && !reports.has(phase)) {
+      if (pathname === '/report' && (phase.startsWith('boot-') || phase.includes('-frame-') ||
+          phase.startsWith('toolbar-demo-')) && !reports.has(phase)) {
         reports.set(phase,searchParams.get('v'));
         return send('text/plain','ok');
       }
@@ -271,6 +292,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   log({variant:results.variant});
   prepare(diagnostic ? '--stage-ubo-diagnostic' : '--stage-ubo',dir);
   results.mode = mode;
+  const toolbar = mode.startsWith('ubo-toolbar');
+  const rules = toolbar ? baseRules + '\n' + baseRules.replaceAll('127.0.0.1','127.0.0.2') : baseRules;
   results.rules = rules.split('\n');
   const hits = results.http = [];
   const reports = new Map();
@@ -291,7 +314,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     server.listen(randomInt(18000,28000),'127.0.0.1',resolve);
   });
   const origin = 'http://127.0.0.1:' + server.address().port;
-  const peer = extended ? serve(hits,reports,results.modifiers,results.builtinRequests,beforeResponse) : null;
+  const peer = extended || toolbar ? serve(hits,reports,results.modifiers,results.builtinRequests,beforeResponse) : null;
   if (peer) {
     try {
       await new Promise((resolve,reject)=>{
@@ -693,15 +716,15 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       'dashboard settings',45000);
     const before = await read(checked('showIconBadge'));
     const config = record.config = {before};
-    assert.equal(before,edit);
-    if (edit) {
+    assert.equal(before,edit || toolbar);
+    if (edit && !toolbar) {
       await read('d.querySelector(\'[data-setting-name="showIconBadge"]\').click()');
       await waitFor(async()=>(await storage()).showIconBadge===false,'storage write',12000);
     }
     config.badge = await read(checked('showIconBadge'));
     config.storage = await storage();
-    assert.equal(config.badge,false);
-    assert.equal(config.storage.showIconBadge,false);
+    assert.equal(config.badge,toolbar);
+    if (!toolbar) assert.equal(config.storage.showIconBadge,false);
     await capture(page,edit?'settings':'settings-restart');
     await page.evaluate('document.querySelector(\'button[data-pane="1p-filters.html"]\').click()');
     const editor = 'd.querySelector("#userFilters .CodeMirror").CodeMirror';
@@ -813,6 +836,12 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     }
   }
   async function runCases() {
+    if (toolbar) {
+      return require('./ubo-toolbar160.cjs')({
+        mode,launch,boot,origin,installUbo,settings,background,visit,assertPage,
+        waitFor,base,log,out,paintIfHidden,capture,checkAfterAll,reports,results,
+      });
+    }
     if (mode==='ubo-demo') {
       await launch(true,async ctx=>{
         await ctx.webui();

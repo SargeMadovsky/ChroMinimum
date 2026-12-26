@@ -1,0 +1,216 @@
+# Inspect only the native CM smoke window launched by test-extensions160.cjs.
+# No global input, desktop capture, or changes to the user's mouse position.
+param(
+    [Parameter(Mandatory=$true)][int]$BrowserId,
+    [Parameter(Mandatory=$true)][string]$Exe,
+    [Parameter(Mandatory=$true)][string]$Output,
+    [switch]$Preview
+)
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$browser = Get-Process -Id $BrowserId
+function Assert-TestBrowser {
+    if ($browser.HasExited -or $browser.Path -ne $Exe -or $browser.ProcessName -ne 'chrominimum') {
+        throw 'Expected the same test browser'
+    }
+}
+Assert-TestBrowser
+$cmd = (Get-CimInstance Win32_Process -Filter "ProcessId=$BrowserId").CommandLine
+foreach ($flag in '--smoke-test','--test-menu') {
+    if (!$cmd -or !$cmd.Contains($flag)) { throw 'Expected a CM UI test process' }
+}
+if ($Preview) {
+    if ($cmd.Contains('--test-cdp') -or $cmd -notmatch '--url=http://127\.0\.0\.1:\d+/probe\?p=toolbar-demo-ip\b') {
+        throw 'Expected the isolated preview without DevTools'
+    }
+} elseif (!$cmd.Contains('--test-tabs') -or !$cmd.Contains('--test-cdp')) {
+    throw 'Expected the isolated tab test'
+}
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase,System.Drawing
+$references = @('System.Collections','System.Drawing.Primitives','System.Drawing.Common')
+foreach ($lib in 'System.Private.Windows.GdiPlus','System.Private.Windows.Core') {
+    if (Test-Path -LiteralPath (Join-Path $PSHOME "$lib.dll")) { $references += $lib }
+}
+Add-Type -ReferencedAssemblies $references -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+public static class CmTestWindow {
+    delegate bool Each(IntPtr h, IntPtr l);
+    [DllImport("user32")] static extern bool EnumWindows(Each f, IntPtr l);
+    [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out int id);
+    [DllImport("user32", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32")] public static extern bool IsIconic(IntPtr h);
+    [DllImport("user32")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32")] static extern IntPtr WindowFromPoint(Point pt);
+    [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr h, int kind);
+    [DllImport("user32")] static extern IntPtr GetWindow(IntPtr h, int cmd);
+    [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out Rectangle r);
+    [DllImport("user32")] static extern bool ScreenToClient(IntPtr h, ref Point p);
+    [DllImport("user32")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
+    [DllImport("user32")] static extern bool PostMessage(IntPtr h, int m, int w, int l);
+    [DllImport("user32")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
+    [DllImport("user32")] public static extern uint GetDpiForWindow(IntPtr h);
+    public static bool Valid(IntPtr h, int pid) {
+        int id;
+        GetWindowThreadProcessId(h, out id);
+        var s = new StringBuilder(128);
+        GetClassName(h,s,s.Capacity);
+        return id==pid && IsWindowVisible(h) && s.ToString().StartsWith("Chrome_WidgetWin_");
+    }
+    public static IntPtr[] Owned(IntPtr owner, int pid) {
+        var a = new List<IntPtr>();
+        EnumWindows((h,l) => {
+            if (Valid(h,pid) && GetWindow(h,4)==owner) a.Add(h);
+            return true;
+        },IntPtr.Zero);
+        return a.ToArray();
+    }
+    public static Rectangle Bounds(IntPtr h) {
+        Rectangle r;
+        if (!GetWindowRect(h,out r)) throw new Exception("Window bounds missing");
+        return Rectangle.FromLTRB(r.X,r.Y,r.Width,r.Height);
+    }
+    public static bool OnTop(IntPtr h) {
+        var r = Bounds(h);
+        var p = new Point(r.X+r.Width/2,r.Y+r.Height/2);
+        return GetAncestor(WindowFromPoint(p),2)==h;
+    }
+    static Bitmap Read(IntPtr h, int pid) {
+        if (!Valid(h,pid)) throw new Exception("Window closed");
+        var r = Bounds(h);
+        var b = new Bitmap(r.Width,r.Height,PixelFormat.Format24bppRgb);
+        try {
+            using (var g = Graphics.FromImage(b)) {
+                var dc = g.GetHdc();
+                try {
+                    if (!PrintWindow(h,dc,2)) throw new Exception("PrintWindow failed");
+                } finally {g.ReleaseHdc(dc);}
+            }
+            return b;
+        } catch { b.Dispose(); throw; }
+    }
+    public static void Save(IntPtr h, int pid, string file, IntPtr popup) {
+        using (var b = Read(h,pid)) {
+            b.Save(file+".png",ImageFormat.Png);
+            if (popup==IntPtr.Zero) return;
+            // PrintWindow omits owned windows. Also save both HWNDs in
+            // their observed positions without reading the desktop.
+            var r = Bounds(h);
+            var p = Bounds(popup);
+            using (var panel = Read(popup,pid)) {
+                panel.Save(file+"-popup.png",ImageFormat.Png);
+                using (var g = Graphics.FromImage(b)) {
+                    g.DrawImageUnscaled(panel,p.X-r.X,p.Y-r.Y);
+                }
+            }
+            b.Save(file+"-window.png",ImageFormat.Png);
+        }
+    }
+    public static void Click(IntPtr h, int pid, int x, int y, bool middle) {
+        var p = new Point(x,y);
+        if (!Valid(h,pid) || !Bounds(h).Contains(p) || !ScreenToClient(h,ref p))
+            throw new Exception("Bad click target");
+        int pos = (p.Y<<16) | (p.X & 65535);
+        if (!PostMessage(h,0x200,0,pos) || !PostMessage(h,middle?0x207:0x201,middle?16:1,pos) ||
+            !PostMessage(h,middle?0x208:0x202,0,pos))
+            throw new Exception("Test click failed");
+    }
+    public static void Escape(IntPtr h, int pid) {
+        if (!Valid(h,pid) || !PostMessage(h,0x100,27,65537) || !PostMessage(h,0x101,27,unchecked((int)0xc0010001)))
+            throw new Exception("Test key failed");
+    }
+}
+'@
+[void][CmTestWindow]::SetThreadDpiAwarenessContext([IntPtr](-4))
+$browser.Refresh()
+$main = $browser.MainWindowHandle
+if ($Preview -and [CmTestWindow]::Valid($main,$BrowserId)) {
+    # Ask for normal activation once. Windows may refuse it.
+    [void][CmTestWindow]::SetForegroundWindow($main)
+}
+$match = [Windows.Automation.PropertyCondition]::new(
+    [Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
+$editMatch = [Windows.Automation.PropertyCondition]::new(
+    [Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Edit)
+function Get-TestBounds($b) {
+    return @([int]$b.X,[int]$b.Y,[int]$b.Width,[int]$b.Height)
+}
+function Invoke-TestAction($request) {
+    Assert-TestBrowser
+    if (![CmTestWindow]::Valid($main,$BrowserId)) { throw 'Test window closed' }
+    $rect = [CmTestWindow]::Bounds($main)
+    $owner = [Windows.Automation.AutomationElement]::FromHandle($main)
+    $elements = $owner.FindAll([Windows.Automation.TreeScope]::Descendants, $match)
+    $address = $null
+    foreach ($edit in $owner.FindAll([Windows.Automation.TreeScope]::Descendants, $editMatch)) {
+        $b = $edit.Current.BoundingRectangle
+        if (!$b.IsEmpty -and $b.Width -gt 150 -and $b.Y -lt $rect.Y + 90 * [CmTestWindow]::GetDpiForWindow($main) / 96) {
+            $address = Get-TestBounds $b
+            break
+        }
+    }
+    $controls = @()
+    foreach ($item in $elements) {
+        $node = $item.Current
+        $box = $node.BoundingRectangle
+        if ($node.IsOffscreen -or $box.IsEmpty -or $box.Width -lt 1 -or $box.Height -lt 1) { continue }
+        $scale = [CmTestWindow]::GetDpiForWindow($main) / 96
+        if ($box.Y -gt $rect.Y + 74*$scale -or $box.Y -lt $rect.Y + 34*$scale -or
+            $box.Height -gt 41*$scale -or $box.Width -gt 100*$scale) { continue }
+        $info = @{type=$node.ControlType.ProgrammaticName;enabled=$node.IsEnabled
+            bounds=(Get-TestBounds $box);name=$node.Name}
+        # uBO updates the accessible title when the count changes.
+        if ($node.Name -match '^uBlock Origin\b') { $controls += $info }
+    }
+    $owned = @([CmTestWindow]::Owned($main,$BrowserId) | Where-Object {
+        $r = [CmTestWindow]::Bounds($_)
+        $r.Width -ge 160 -and $r.Height -ge 120
+    })
+    $children = @()
+    foreach ($child in $owned) { $children += ,(Get-TestBounds ([CmTestWindow]::Bounds($child))) }
+    $result = @{main=(Get-TestBounds $rect);dpi=[CmTestWindow]::GetDpiForWindow($main)
+        address=$address;controls=$controls;children=$children}
+    if ($Preview) {
+        $result.foreground = [CmTestWindow]::GetForegroundWindow() -eq $main
+        $result.centerVisible = [CmTestWindow]::OnTop($main)
+        $result.minimized = [CmTestWindow]::IsIconic($main)
+    }
+    if ($request.frame) {
+        if ($request.frame -notmatch '^[a-z0-9-]+$') { throw 'Invalid frame name' }
+        $base = Join-Path $Output $request.frame
+        $popup = if ($owned.Count -eq 1) { $owned[0] } else { [IntPtr]::Zero }
+        [CmTestWindow]::Save($main,$BrowserId,$base,$popup)
+    }
+    switch ($request.action) {
+        'probe' {}
+        'click' {
+            if ($controls.Count -ne 1 -or !$controls[0].enabled) { throw 'Expected one active uBlock Origin toolbar button' }
+            $b = $controls[0].bounds
+            [CmTestWindow]::Click($main,$BrowserId,($b[0]+$b[2]/2),($b[1]+$b[3]/2),$false)
+        }
+        'link' {
+            $x = $rect.X + $request.point.x
+            $y = $rect.Bottom - $request.point.bottom
+            if ($y -lt $rect.Y + 77*$result.dpi/96) { throw 'Expected a link within the page' }
+            $result.point = @($x,$y)
+            [CmTestWindow]::Click($main,$BrowserId,$x,$y,$true)
+        }
+        'escape' {
+            if ($owned.Count -ne 1) { throw 'Expected only the native popup' }
+            [CmTestWindow]::Escape($owned[0],$BrowserId)
+        }
+        default { throw 'Unsupported test action' }
+    }
+    return $result
+}
+while ($null -ne ($line = [Console]::ReadLine())) {
+    try { $value = Invoke-TestAction ($line | ConvertFrom-Json) }
+    catch { $value = @{error=$_.Exception.Message;line=$_.InvocationInfo.ScriptLineNumber} }
+    [Console]::WriteLine(($value | ConvertTo-Json -Depth 6 -Compress))
+}

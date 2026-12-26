@@ -8,19 +8,22 @@ const {setTimeout: delay} = require('node:timers/promises');
 const {observeChild, waitForTestPort, waitForExit} = require('./diagnose-media.cjs');
 
 const [exe, out, packages] = process.argv.slice(2, 5).map(x => path.resolve(x));
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--lab]');
+const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup'];
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+toolbarModes.join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab]');
+if (process.argv[5]==='ubo-toolbar-startup') assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
 for (const flag of process.argv.slice(6)) {
   assert((['--extended','--trace','--access','--wait-cache','--navigation'].includes(flag) && process.argv[5]==='ubo') ||
+    (flag==='--late' && ['ubo-toolbar','ubo-toolbar-control'].includes(process.argv[5])) ||
     (flag==='--diagnostic-csp' && process.argv[5]==='ubo' && process.argv.slice(6).includes('--extended')) ||
-    (flag==='--inspect' && process.argv[5]==='ubo-demo') ||
-    (flag==='--check-shell' && ['ubo','ubo-demo'].includes(process.argv[5])) ||
-    (flag==='--ru' && ['ubo','ubo-control','ubo-off','ubo-other-profile'].includes(process.argv[5])) ||
+    (flag==='--inspect' && ['ubo-demo','ubo-toolbar-demo'].includes(process.argv[5])) ||
+    (flag==='--check-shell' && ['ubo','ubo-demo',...toolbarModes].includes(process.argv[5])) ||
+    (flag==='--ru' && ['ubo','ubo-control','ubo-off','ubo-other-profile',...toolbarModes].includes(process.argv[5])) ||
     (flag==='--lab' && ['matrix','tm'].includes(process.argv[5])) ||
-    (flag==='--measure' && ['ubo','ubo-control','ubo-off'].includes(process.argv[5])), 'Unsupported option '+flag);
+    (flag==='--measure' && ['ubo','ubo-control','ubo-off','ubo-toolbar-startup'].includes(process.argv[5])), 'Unsupported option '+flag);
 }
 const stock = path.basename(exe).toLowerCase() === 'cefclient.exe';
 const lab = process.argv.slice(6).includes('--lab');
-const locale = process.argv[5]==='ubo-demo' || process.argv.slice(6).includes('--ru') ? 'ru' : 'en-US';
+const locale = ['ubo-demo','ubo-toolbar-demo'].includes(process.argv[5]) || process.argv.slice(6).includes('--ru') ? 'ru' : 'en-US';
 assert(!stock || !lab, 'The lab flag requires CM');
 assert(stock || path.basename(exe).toLowerCase() === 'chrominimum.exe');
 fs.mkdirSync(out);
@@ -492,7 +495,7 @@ async function tampermonkey(origin) {
 }
 async function main() {
   results.mode = mode;
-  if (['ubo','ubo-control','ubo-off','ubo-other-profile','ubo-demo'].includes(mode)) {
+  if (['ubo','ubo-control','ubo-off','ubo-other-profile','ubo-demo',...toolbarModes].includes(mode)) {
     assert(!stock, 'The experimental run requires the CM smoke profile');
     return require('./ubo160.cjs')({run,waitFor,results,data,out,packages,log,mode});
   }
