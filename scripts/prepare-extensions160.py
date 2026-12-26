@@ -40,7 +40,21 @@ def unpack(folder, name, target):
         print(name, len(archive.infolist()), PACKAGES[name][1])
 
 
-def check_ubo(folder, target):
+def diagnostic_traffic(data):
+    """One pinned, unsigned test variant. Never change the CRX or original copy."""
+    if hashlib.sha256(data).hexdigest() != '9598d9a668dc1fe31bcff54521df3858e4cbbe6e0a2d486110963ee55f6d3c9d':
+        raise ValueError('Unexpected traffic.js input')
+    # In 1.78.2 the tab still describes the previous document while response
+    # headers are filtered. Apply the root request's existing trust decision.
+    old = b'    if ( pageStore.isTrusted(fctxt) ) { return; }'
+    new = '    if ( isRootDoc ? µb.isTrustedSite(fctxt.url) : pageStore.isTrusted(fctxt) ) { return; }'.encode('utf-8')
+    changed = data.replace(old, new, 1)
+    if hashlib.sha256(changed).hexdigest() != '9b2590732e231942d2645d1f8e11e6b221577af08c2b24269b6e56cb5d34c02b':
+        raise ValueError('Unexpected diagnostic result')
+    return changed
+
+
+def check_ubo(folder, target, *, diagnostic=False):
     # Reject redirection, changed payloads and extra files, including before
     # restarting a profile whose developer-mode extension is already installed.
     if target.resolve(strict=True) != target:
@@ -57,7 +71,12 @@ def check_ubo(folder, target):
             for name in files:
                 file = Path(parent) / name
                 rel = file.relative_to(target).as_posix()
-                if rel not in expected or file.read_bytes() != archive.read(rel):
+                if rel not in expected:
+                    raise ValueError('Unexpected or modified uBO file')
+                payload = archive.read(rel)
+                if diagnostic and rel == 'js/traffic.js':
+                    payload = diagnostic_traffic(payload)
+                if file.read_bytes() != payload:
                     raise ValueError('Unexpected or modified uBO file')
                 expected.remove(rel)
         if expected:
@@ -74,6 +93,8 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--stage-ubo', type=Path)
     mode.add_argument('--check-ubo', type=Path)
+    mode.add_argument('--stage-ubo-diagnostic', type=Path)
+    mode.add_argument('--check-ubo-diagnostic', type=Path)
     args = parser.parse_args()
     root = args.folder.resolve(strict=True)
     if args.stage_ubo:
@@ -81,6 +102,16 @@ if __name__ == '__main__':
         check_ubo(root, args.stage_ubo.absolute())
     elif args.check_ubo:
         check_ubo(root, args.check_ubo.absolute())
+    elif args.stage_ubo_diagnostic:
+        target = args.stage_ubo_diagnostic.absolute()
+        unpack(root, 'ubo', target)
+        check_ubo(root, target)
+        path = target / 'js/traffic.js'
+        path.write_bytes(diagnostic_traffic(path.read_bytes()))
+        check_ubo(root, target, diagnostic=True)
+        print('Diagnostic copy only. Modified js/traffic.js, not the original uBO payload.')
+    elif args.check_ubo_diagnostic:
+        check_ubo(root, args.check_ubo_diagnostic.absolute(), diagnostic=True)
     else:
         for package in PACKAGES:
             unpack(root, package, root / package)

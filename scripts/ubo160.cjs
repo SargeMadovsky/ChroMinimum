@@ -1,4 +1,5 @@
-// Test the real, unmodified MV2 package through CM's smoke profile only.
+// Test the unmodified MV2 package through CM's smoke profile. An explicit
+// --diagnostic-csp run tests a separate pinned one-line variant for comparison.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -85,7 +86,7 @@ addEventListener('load', async () => {
 </script></html>`;
 }
 
-function serve(hits,reports,modifiers) {
+function serve(hits,reports,modifiers,builtinRequests,beforeResponse) {
   return http.createServer((req,res) => {
     const {pathname,searchParams} = new URL(req.url,'http://127.0.0.1/');
     const phase = searchParams.get('p');
@@ -96,9 +97,38 @@ function serve(hits,reports,modifiers) {
     if (pathname === '/') return send('text/html','<!doctype html><title>Local extensions test</title>');
     if (phase && /^[a-z-]+$/.test(phase)) {
       if (pathname === '/probe') return send('text/html',fixture(phase));
-      if (pathname === '/cm-lab-policy') {
-        // No CSP in the response or in the markup.
-        return send('text/html',`<!doctype html><title>Response policy</title>
+      // EasyList exempts 127.0.0.1 from generic hiding. The uBO lists
+      // replace the generic .ad-slot rule with a more specific rule.
+      // Both synthetic classes match on the other loopback.
+      // Run it before writing any filters into uBO. No real ad code.
+      if (pathname === '/builtin') {
+        return send('text/html',`<!doctype html><meta charset="utf-8">
+          <title>Default filters</title><body>
+          <div class="cm-control-slot">Control element</div>
+          <div class="ad-slot">Static test element</div>
+          <div class="ad_banner">Static banner</div>
+          <script>window.executed=[]</script>
+          <script src="/cm-control-script.js?p=${phase}"></script>
+          <script src="/admanager.js?p=${phase}"></script>
+          <script>
+          addEventListener('load',()=>{
+            for (const cls of ['ad-slot','ad_banner']) {
+              const el = document.createElement('div');
+              el.className=cls;
+              el.textContent='Added after load';
+              document.body.append(el);
+            }
+          });
+          </script>`);
+      }
+      if (pathname==='/admanager.js' || pathname==='/cm-control-script.js') {
+        builtinRequests.push({phase,pathname});
+        return send('application/javascript','window.executed.push('+JSON.stringify(pathname)+')');
+      }
+      if (pathname === '/cm-lab-policy' || pathname === '/origin-policy') {
+        // Only the independent server control sends a policy by itself.
+        if (pathname==='/origin-policy') res.setHeader('Content-Security-Policy',"img-src 'none'");
+        const reply = ()=>send('text/html',`<!doctype html><title>Response policy</title>
           <script>
           document.addEventListener('securitypolicyviolation',e=>window.directive=e.effectiveDirective);
           const img = new Image();
@@ -108,6 +138,10 @@ function serve(hits,reports,modifiers) {
           fetch('/cm-lab-query?p=${phase}&cmTracking=discard&cmContent=keep')
             .then(r=>r.text()).then(v=>window.queryReply=v);
           </script>`);
+        const inspectState = beforeResponse.get(phase);
+        if (!inspectState) return reply();
+        beforeResponse.delete(phase);
+        return void inspectState().then(reply,()=>res.writeHead(500).end());
       }
       if (pathname === '/pixel') {
         modifiers.push({phase,pixel:true});
@@ -171,10 +205,15 @@ function assertPage(row,filtered) {
 // No writes to extension storage or to the background's internal objects.
 // Enter rules through the built-in editor and let uBO save them itself.
 module.exports = async function ubo({run,waitFor,results,data,out,packages,log,mode}) {
-  const dir = path.join(data,'ubo-1.78.2');
+  const root = mode==='ubo-other-profile' ? path.join(data,'other-root') : data;
+  if (root!==data) fs.mkdirSync(root);
+  const dir = path.join(root,'ubo-1.78.2');
   const prepare = (action,folder) => execFileSync('python',['-B',
     path.join(__dirname,'prepare-extensions160.py'),packages,action,folder],{windowsHide:true});
-  prepare('--stage-ubo',dir);
+  const diagnostic = process.argv.slice(6).includes('--diagnostic-csp');
+  results.variant = diagnostic ? 'diagnostic-modified-traffic-js' : 'original';
+  log({variant:results.variant});
+  prepare(diagnostic ? '--stage-ubo-diagnostic' : '--stage-ubo',dir);
   results.mode = mode;
   results.rules = rules.split('\n');
   const hits = results.http = [];
@@ -187,12 +226,26 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       }
     });
   }
-  const server = serve(hits,reports,results.modifiers = []);
+  const extended = process.argv.slice(6).includes('--extended');
+  const beforeResponse = new Map();
+  const server = serve(hits,reports,results.modifiers = [],results.builtinRequests = [],beforeResponse);
   await new Promise((resolve,reject) => {
     server.once('error',reject);
     server.listen(randomInt(18000,28000),'127.0.0.1',resolve);
   });
   const origin = 'http://127.0.0.1:' + server.address().port;
+  const peer = extended ? serve(hits,reports,results.modifiers,results.builtinRequests,beforeResponse) : null;
+  if (peer) {
+    try {
+      await new Promise((resolve,reject)=>{
+        peer.once('error',reject);
+        peer.listen(server.address().port,'127.0.0.2',resolve);
+      });
+    } catch (e) {
+      server.close();
+      throw e;
+    }
+  }
   let id;
   const base = () => 'chrome-extension://' + id + '/';
   const launch = (enabled,step,startup,preview) => run(origin,step,{
@@ -204,16 +257,17 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
         if (type !== constants.logEventTypes.URL_REQUEST_START_JOB || !params?.url) continue;
         if (!/^https?:\/\//.test(params.url)) continue;
         const {hostname} = new URL(params.url);
-        if (['127.0.0.1','localhost'].includes(hostname)) loopback++;
+        if (['127.0.0.1','127.0.0.2','localhost'].includes(hostname)) loopback++;
         else counts.set(hostname,(counts.get(hostname) || 0)+1);
       }
       return {loopback,externalJobs:Object.fromEntries(counts)};
     },
     beforeLaunch(env,record) {
-      prepare('--check-ubo',dir);
-      record.pinnedPackage = true;
+      prepare(diagnostic ? '--check-ubo-diagnostic' : '--check-ubo',dir);
+      record.pinnedPackage = !diagnostic;
+      if (diagnostic) record.verifiedDiagnosticCopy = true;
       record.optIn = enabled;
-      if (enabled) env.CHROMINIMUM_MV2_LAB_ROOT = data;
+      if (enabled) env.CHROMINIMUM_MV2_LAB_ROOT = root;
     },
     afterExit(record) {
       // CEF truncates its log on restart. Preserve each process locally and
@@ -227,6 +281,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
         deferred:count('navigation deferred'),resumed:count('navigation resumed'),
         timeouts:count('extension startup timeout'),acks:count('parser ack'),
         parserTimeouts:count('parser timeout'),
+        rendererHints:count('renderer hint'), sent:count('commit ack sent'),
         infoTimeouts:lines.filter(l=>/browser_info_manager\.cc.*time.?out/i.test(l)).length,
       };
       log(life);
@@ -235,7 +290,10 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
         assert.equal(life.timeouts,0);
         assert.equal(life.parserTimeouts,0);
         assert.equal(life.deferred,life.resumed);
-        if (!record.optIn) assert.equal(life.acks+life.deferred,0);
+        if (!record.optIn || root!==data) {
+          assert.equal(life.acks+life.deferred+life.rendererHints+life.sent,0);
+        }
+        if (process.argv.slice(6).includes('--trace')) assert.equal(life.infoTimeouts,0);
       });
     },
   });
@@ -262,6 +320,41 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   async function capture(page,name) {
     const {data} = await page.call('Page.captureScreenshot',{format:'png'},15000);
     fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(data,'base64'));
+  }
+  async function builtins(ctx,phase,filtered) {
+    if (!extended) return;
+    await checkList(ctx,phase,origin,filtered,false);
+    const onPeer = filtered || phase==='site-allowed';
+    await checkList(ctx,phase+'-peer',origin.replace('127.0.0.1','127.0.0.2'),onPeer,onPeer);
+  }
+  async function checkList(ctx,phase,host,filtered,hideBanners) {
+    const {record,page} = ctx;
+    await ctx.go(host+'/builtin?p='+phase);
+    const read = () => page.evaluate(`({
+      executed:window.executed,
+      control:document.querySelector('.cm-control-slot').getClientRects().length,
+      slots:Array.from(document.querySelectorAll('.ad-slot'),el=>el.getClientRects().length),
+      banners:Array.from(document.querySelectorAll('.ad_banner'),el=>el.getClientRects().length),
+    })`);
+    await waitFor(async()=>{
+      const {slots,banners}=await read();
+      return slots.length===2 && banners.length===2 && (!hideBanners || banners.every(n=>n===0));
+    },'default cosmetic filters',5000).catch(()=>{});
+    await delay(300);
+    const paths = results.builtinRequests.filter(h=>h.phase===phase).map(h=>h.pathname).sort();
+    const row = {phase,host:new URL(host).hostname,paths,...await read()};
+    (record.builtins ||= []).push(row);
+    log(row);
+    await capture(page,'builtin-'+phase);
+    checkAfterAll('builtin-'+phase,()=>{
+      const expected = ['/cm-control-script.js'];
+      if (!filtered) expected.push('/admanager.js');
+      assert.deepEqual(row.paths,[...expected].sort());
+      assert.deepEqual(row.executed,expected);
+      assert.deepEqual(row.slots,hideBanners ? [0,0] : [1,1]);
+      assert.deepEqual(row.banners,hideBanners ? [0,0] : [1,1]);
+      assert.equal(row.control,1);
+    });
   }
   async function visit(ctx,phase,filtered,host=origin) {
     const {go,page,record} = ctx;
@@ -295,29 +388,100 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       await page.call('Network.disable');
     }
   }
+  async function verifyDispatch(ctx,phase) {
+    if (!process.argv.slice(6).includes('--trace')) return visit(ctx,phase,true);
+    const {page,record} = ctx;
+    const events = [];
+    let done = false;
+    const stop = page.observe((method,p)=>{
+      if (method==='Tracing.tracingComplete') done = true;
+      if (method!=='Tracing.dataCollected') return;
+      for (const event of p.value) {
+        if (event.name?.startsWith('CMUboLab.')) events.push({name:event.name.slice(9),ts:event.ts});
+      }
+    });
+    try {
+      await page.call('Tracing.start',{categories:'extensions',transferMode:'ReportEvents'},15000);
+      try {
+        await visit(ctx,phase,true);
+      } finally {
+        await page.call('Tracing.end',{},15000);
+        await waitFor(()=>done,'trace complete',15000);
+      }
+    } finally {
+      stop();
+    }
+    // Never save the full trace. The timing deltas are relative to document creation.
+    events.sort((a,b)=>a.ts-b.ts);
+    const trace = {phase,events:events.map(e=>({name:e.name,us:e.ts-events[0].ts}))};
+    (record.traces ||= []).push(trace);
+    log(trace);
+    checkAfterAll('trace-'+phase,()=>{
+      assert.deepEqual(trace.events.map(e=>e.name),['Document','BlockParser','ParserAck']);
+    });
+  }
   async function rejected(ctx,folder) {
     const item = await ctx.install(folder);
     assert.equal(item,undefined,'Unexpected MV2 acceptance');
     assert.match(ctx.record.install.at(-1).result,/unsupported manifest version/i);
   }
-  async function modifiers(ctx,phase,filtered) {
+  async function modifiers(ctx,phase,filtered,serverPolicy=false) {
     const {page,record} = ctx;
-    await ctx.go(origin+'/cm-lab-policy?p='+phase);
+    const endpoint = origin+(serverPolicy ? '/origin-policy?p=' : '/cm-lab-policy?p=')+phase;
+    let csp;
+    const stop = page.observe((method,p)=>{
+      if (method!=='Network.responseReceived' || p.response.url!==endpoint) return;
+      csp = Object.entries(p.response.headers).some(([name,value])=>
+        name.toLowerCase()==='content-security-policy' && value.includes("img-src 'none'"));
+    });
+    await page.call('Network.enable');
+    try {
+      await ctx.go(endpoint);
+    } finally {
+      stop();
+      await page.call('Network.disable');
+    }
     await waitFor(()=>page.evaluate('window.pixel && window.queryReply==="received" && '+
       '(window.pixel==="loaded" || window.directive)'),'response policy',7000).catch(()=>{});
     const reply = await page.evaluate('({pixel:window.pixel,directive:window.directive||null,query:window.queryReply})');
     const received = results.modifiers.filter(m=>m.phase===phase);
-    (record.policy ||= []).push({phase,...reply,received});
+    (record.policy ||= []).push({phase,csp,serverPolicy,...reply,received});
     log(record.policy.at(-1));
     checkAfterAll(phase+'-modifiers',()=>{
       assert.deepEqual(received.filter(m=>!m.pixel),[
         {phase,tracking:filtered ? null : 'discard',content:'keep'},
       ]);
-      assert.equal(received.filter(m=>m.pixel).length,filtered ? 0 : 1);
+      const protectedImage = serverPolicy || filtered;
+      assert.equal(received.filter(m=>m.pixel).length,protectedImage ? 0 : 1);
       assert.equal(reply.query,'received');
-      assert.equal(reply.pixel,filtered ? 'error' : 'loaded');
-      assert.equal(reply.directive,filtered ? 'img-src' : null);
+      assert.equal(reply.pixel,protectedImage ? 'error' : 'loaded');
+      assert.equal(reply.directive,protectedImage ? 'img-src' : null);
+      assert.equal(csp,protectedImage);
     });
+  }
+  async function inspectTrust(ctx,bg,reverse=false) {
+    // Preserve the uninstrumented cross-site test above. Repeat independently
+    // with the synthetic response held until we have read the old tab state.
+    const peerUrl = origin.replace('127.0.0.1','127.0.0.2')+'/';
+    await ctx.go(peerUrl);
+    const tabId = await bg.evaluate('new Promise(resolve=>chrome.tabs.query({},tabs=>'+
+      'resolve(tabs.find(t=>t.url==='+JSON.stringify(peerUrl)+')?.id)))');
+    assert(Number.isInteger(tabId));
+    const read = ()=>bg.evaluate(`(()=>{
+      const store = self.µBlock.pageStoreFromTabId(${tabId});
+      const host = new URL(store.normalURL).hostname;
+      if (!['127.0.0.1','127.0.0.2'].includes(host)) throw Error('unexpected site');
+      return {host,trusted:store.isTrusted(),destinationTrusted:self.µBlock.isTrustedSite(${JSON.stringify(origin+'/')})};
+    })()`);
+    const trial = {before:await read()};
+    ctx.record[reverse ? 'fromTrusted' : 'siteTransition'] = trial;
+    const phase = reverse ? 'from-trusted-held' : 'site-allowed-held';
+    beforeResponse.set(phase,async()=>{trial.beforeHeaders=await read();});
+    await modifiers(ctx,phase,reverse);
+    trial.after = await read();
+    log(trial);
+    assert(trial.beforeHeaders && trial.before.trusted===reverse && trial.after.trusted!==reverse);
+    await modifiers(ctx,phase+'-repeat',reverse);
   }
   function tokens(ctx) {
     const rows = JSON.parse(execFileSync('pwsh.exe',['-NoProfile','-NonInteractive','-File',
@@ -364,6 +528,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     const snapshot = () => bg.evaluate(`({
       document:document.readyState, init:!!self.µBlock, ready:self.µBlock?.readyToFilter,
       lists:self.µBlock?.selectedFilterLists?.length,
+      easyList:self.µBlock?.selectedFilterLists?.includes('easylist'),
       listener:chrome.webRequest.onBeforeRequest.hasListeners()
     })`);
     await waitFor(async()=>{
@@ -424,7 +589,18 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       '!!document.querySelector("#iframe").contentDocument.querySelector("#storageUsed")'),'uBO ready',45000);
     return bg;
   }
-  async function toggleSite(ctx,bg,turnOff) {
+  async function changeHostAccess(ctx,before,next) {
+    await ctx.webui();
+    const read = ()=>ctx.page.evaluate('chrome.developerPrivate.getExtensionInfo("'+id+'").then('+
+      'e=>e.permissions.runtimeHostPermissions?.hostAccess)');
+    const change = ctx.record.hostAccess = {before:await read()};
+    assert.equal(change.before,before);
+    await ctx.api('updateExtensionConfiguration('+JSON.stringify({extensionId:id,hostAccess:next})+')');
+    await waitFor(async()=>(await read())===next,'site access '+next,12000);
+    change.after = await read();
+    log(change);
+  }
+  async function toggleSite(ctx,bg,turnOff,hostname='127.0.0.1') {
     // Use uBO's own in-tab panel format. This does not exercise the toolbar.
     const state = {turnOff};
     (ctx.record.siteSwitch ||= []).push(state);
@@ -439,7 +615,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     state.separateWindow = created.win!==tab.win;
     const panel = await ctx.target(t=>t.type==='page' && t.url===panelUrl,'in-tab site panel');
     const stored = () => bg.evaluate('new Promise(resolve=>chrome.storage.local.get("netWhitelist",x=>'+
-      'resolve(Array.isArray(x.netWhitelist)&&x.netWhitelist.includes("127.0.0.1"))))');
+      'resolve(Array.isArray(x.netWhitelist)&&x.netWhitelist.includes('+JSON.stringify(hostname)+'))))');
     try {
       await panel.call('Page.bringToFront');
       // The hostname contains a soft hyphen between its subdomain and domain.
@@ -447,7 +623,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
         'part=>part.textContent).join("").trim()';
       state.hostname = await waitFor(async()=>{
         const host = await panel.evaluate(name);
-        return host==='127.0.0.1' && host;
+        return host===hostname && host;
       },'site panel hostname',15000);
       const point = await waitFor(()=>panel.evaluate(`(()=>{
         const button = document.querySelector('#switch');
@@ -464,7 +640,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       state.allowedBefore = await stored();
       assert.equal(state.offBefore,!turnOff);
       assert.equal(state.allowedBefore,!turnOff);
-      await capture(panel,turnOff?'panel-blocking':'panel-allowed');
+      const prefix = hostname==='127.0.0.1' ? 'panel-' : 'panel-peer-';
+      await capture(panel,prefix+(turnOff?'blocking':'allowed'));
       for (const type of ['mousePressed','mouseReleased']) {
         await panel.call('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});
       }
@@ -497,6 +674,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     await launch(mode!=='ubo-off',async ctx=>{
       await visit(ctx,'baseline',false);
       await modifiers(ctx,'baseline',false);
+      if (extended) await modifiers(ctx,'origin-baseline',false,true);
+      await builtins(ctx,'baseline',false);
       await ctx.webui();
       await rejected(ctx,mv2);
       if (mode!=='ubo') {
@@ -510,9 +689,10 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       await rejected(ctx,elsewhere);
       const bg = await installUbo(ctx);
       await visit(ctx,'defaults',false);
+      await builtins(ctx,'defaults',true);
       await settings(ctx,bg,true);
       await delay(1500);
-      await visit(ctx,'filtered',true);
+      await verifyDispatch(ctx,'filtered');
       ctx.record.listenerReady = await bg.evaluate('chrome.webRequest.onBeforeRequest.hasListeners()');
       assert(ctx.record.listenerReady);
       await modifiers(ctx,'filtered',true);
@@ -530,8 +710,9 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       await modifiers(ctx,'restart',true);
       const bg = await background(ctx);
       await settings(ctx,bg,false);
-      await visit(ctx,'after-restart',true);
-      if (process.argv.slice(6).includes('--extended')) {
+      await verifyDispatch(ctx,'after-restart');
+      if (extended) {
+        await builtins(ctx,'restart',true);
         const other = origin.replace('127.0.0.1','localhost');
         for (const token of ['a','b','c']) {
           await visit(ctx,'head-other-'+token,false,other);
@@ -539,14 +720,47 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
         }
         await toggleSite(ctx,bg,true);
         await visit(ctx,'site-allowed',false);
+        await builtins(ctx,'site-allowed',false);
         await modifiers(ctx,'site-allowed',false);
+        await modifiers(ctx,'site-allowed-repeat',false);
+        await modifiers(ctx,'origin-trusted',false,true);
+        await inspectTrust(ctx,bg);
         await toggleSite(ctx,bg,false);
         await visit(ctx,'site-restored',true);
         await modifiers(ctx,'site-restored',true);
+        // Check the opposite direction without editing the rule set. Trust
+        // the peer, then cross to a protected page with a CSP rule.
+        const peerHome = origin.replace('127.0.0.1','127.0.0.2')+'/';
+        await ctx.go(peerHome);
+        await toggleSite(ctx,bg,true,'127.0.0.2');
+        await ctx.go(peerHome+'?trusted');
+        await modifiers(ctx,'from-trusted',true);
+        await modifiers(ctx,'from-trusted-repeat',true);
+        await inspectTrust(ctx,bg,true);
+        await ctx.go(peerHome);
+        await toggleSite(ctx,bg,false,'127.0.0.2');
+        await visit(ctx,'both-restored',true);
       }
       assert.equal((await inspect(ctx)).state,'ENABLED');
     });
     await boot('boot-active',true,true);
+    if (process.argv.slice(6).includes('--access')) {
+      // Unlike a site marked as trusted inside uBO, these are browser-enforced
+      // host permissions. No extension action is clicked on the test site.
+      await launch(true,async ctx=>{
+        await changeHostAccess(ctx,'ON_ALL_SITES','ON_CLICK');
+        await visit(ctx,'withheld',false);
+        await modifiers(ctx,'withheld',false);
+      });
+      await launch(true,async ctx=>{
+        await visit(ctx,'withheld-restart',false);
+        await modifiers(ctx,'withheld-restart',false);
+        await changeHostAccess(ctx,'ON_CLICK','ON_ALL_SITES');
+        await background(ctx);
+        await visit(ctx,'host-access-restored',true);
+        await modifiers(ctx,'host-access-restored',true);
+      });
+    }
     await launch(false,async ctx=>{
       await visit(ctx,'opt-out',false);
       const item = await inspect(ctx);
@@ -561,6 +775,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       await waitFor(async()=>(await ctx.items()).find(x=>x.id===id)?.state==='DISABLED','disable');
       await visit(ctx,'disabled',false);
       await modifiers(ctx,'disabled',false);
+      if (extended) await modifiers(ctx,'origin-disabled',false,true);
+      await builtins(ctx,'disabled',false);
     });
     await launch(true,async ctx=>{
       await visit(ctx,'disabled-restart',false);
@@ -575,6 +791,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   } finally {
     server.closeAllConnections();
     server.close();
+    peer?.closeAllConnections();
+    peer?.close();
     // Keep every probe strict but still run the restart/disable cases when a
     // page differs. A broken expectation makes the entire trial fail.
     for (const check of checks) check();

@@ -8,12 +8,16 @@ const {setTimeout: delay} = require('node:timers/promises');
 const {observeChild, waitForTestPort, waitForExit} = require('./diagnose-media.cjs');
 
 const [exe, out, packages] = process.argv.slice(2, 5).map(x => path.resolve(x));
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm|ubo|ubo-control|ubo-off|ubo-demo] [--measure] [--extended]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo] [--measure] [--extended] [--trace] [--access] [--diagnostic-csp] [--lab]');
 for (const flag of process.argv.slice(6)) {
-  assert((flag==='--extended' && process.argv[5]==='ubo') ||
+  assert((['--extended','--trace','--access'].includes(flag) && process.argv[5]==='ubo') ||
+    (flag==='--diagnostic-csp' && process.argv[5]==='ubo' && process.argv.slice(6).includes('--extended')) ||
+    (flag==='--lab' && ['matrix','tm'].includes(process.argv[5])) ||
     (flag==='--measure' && ['ubo','ubo-control','ubo-off'].includes(process.argv[5])), 'Unsupported option '+flag);
 }
 const stock = path.basename(exe).toLowerCase() === 'cefclient.exe';
+const lab = process.argv.slice(6).includes('--lab');
+assert(!stock || !lab, 'The lab flag requires CM');
 assert(stock || path.basename(exe).toLowerCase() === 'chrominimum.exe');
 fs.mkdirSync(out);
 const data = fs.realpathSync.native(fs.mkdtempSync(path.join(require('node:os').tmpdir(),'cm-ext160-')));
@@ -90,6 +94,10 @@ async function run(origin, step, options = {}) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     !/^(CHROMINIMUM_|GOOGLE_API_KEY|GOOGLE_DEFAULT_CLIENT_)/i.test(key)));
   env.CHROMINIMUM_DATA_DIR = data;
+  if (lab) {
+    env.CHROMINIMUM_MV2_LAB_ROOT = data;
+    record.optIn = true;
+  }
   if (options.beforeLaunch) options.beforeLaunch(env,record);
   const smokeLog = path.join(data,'smoke.log');
   const offset = fs.existsSync(smokeLog) ? fs.statSync(smokeLog).size : 0;
@@ -247,6 +255,7 @@ async function inspectWorker(ctx, worker) {
     'tabs:(await chrome.tabs.query({})).length}))()');
   record.apis.popup = await worker.evaluate('chrome.action.openPopup().then(()=>"opened",e=>e.message)');
   log(record.apis);
+  assert(!record.apis.permissions.includes('webRequestBlocking'));
 }
 async function matrix(origin) {
   const {mv2,mv3} = require('./extension-fixtures.cjs')(data);
@@ -433,7 +442,8 @@ async function tampermonkey(origin) {
   assert(results.runs[0].inDashboard, 'No matching script in dashboard');
 }
 async function main() {
-  if (['ubo','ubo-control','ubo-off','ubo-demo'].includes(mode)) {
+  results.mode = mode;
+  if (['ubo','ubo-control','ubo-off','ubo-other-profile','ubo-demo'].includes(mode)) {
     assert(!stock, 'The experimental run requires the CM smoke profile');
     return require('./ubo160.cjs')({run,waitFor,results,data,out,packages,log,mode});
   }
