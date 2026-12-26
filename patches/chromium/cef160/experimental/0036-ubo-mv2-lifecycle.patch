@@ -1,0 +1,600 @@
+diff --git a/extensions/common/chrominimum_ubo_lab.h b/extensions/common/chrominimum_ubo_lab.h
+new file mode 100644
+--- /dev/null
++++ b/extensions/common/chrominimum_ubo_lab.h
+@@ -0,0 +1,51 @@
++// ChroMinimum test build only. The external runner verifies the CRX and
++// unpacked files before launch. No manifest field is proof of authorship.
++#ifndef EXTENSIONS_COMMON_CHROMINIMUM_UBO_LAB_H_
++#define EXTENSIONS_COMMON_CHROMINIMUM_UBO_LAB_H_
++
++#include "base/environment.h"
++#include "base/files/file_path.h"
++#include "base/no_destructor.h"
++#include "extensions/common/extension.h"
++#include "extensions/common/mojom/manifest.mojom-shared.h"
++
++namespace extensions::cm_ubo_lab {
++
++inline const base::FilePath& Root() {
++  static const base::NoDestructor<base::FilePath> root([] {
++    const auto value = base::Environment().GetVar("CHROMINIMUM_MV2_LAB_ROOT");
++    if (value && !value->empty()) {
++      auto path = base::FilePath::FromUTF8Unsafe(*value);
++      if (path.IsAbsolute() && !path.ReferencesParent()) {
++        return path;
++      }
++    }
++    return base::FilePath();
++  }());
++  return *root;
++}
++
++inline bool IsProfile(const base::FilePath& path) {
++  const auto& root = Root();
++  return !root.empty() &&
++         path == root.AppendASCII("profile-smoke").AppendASCII("Default");
++}
++
++inline bool IsPackage(const Extension& extension) {
++  return extension.manifest_version() == 2 &&
++         extension.GetType() == Manifest::Type::kExtension &&
++         extension.location() == mojom::ManifestLocation::kUnpacked &&
++         !(extension.creation_flags() & Extension::INSTALLED_VIA_CDP) &&
++         extension.name() == "uBlock Origin" &&
++         extension.VersionString() == "1.78.2" &&
++         extension.public_key().empty() && !Root().empty() &&
++         extension.path() == Root().AppendASCII("ubo-1.78.2");
++}
++
++// Browser-to-renderer control only. Never forwarded to a JS module.
++inline constexpr char kModule[] = "cmUboLab";
++inline constexpr char kCommitAck[] = "onCommittedDispatched";
++
++}  // namespace extensions::cm_ubo_lab
++
++#endif  // EXTENSIONS_COMMON_CHROMINIMUM_UBO_LAB_H_
+--- a/cef/libcef/browser/browser_info_manager.cc
++++ b/cef/libcef/browser/browser_info_manager.cc
+@@ -19,6 +19,7 @@
+ #include "cef/libcef/common/frame_util.h"
+ #include "cef/libcef/common/values_impl.h"
+ #include "chrome/browser/ui/webui/top_chrome/webui_contents_preload_state.h"
++#include "content/public/browser/browser_context.h"
+ #include "content/public/browser/child_process_host.h"
+ #include "content/public/browser/render_frame_host.h"
+ #include "content/public/browser/render_process_host.h"
+@@ -27,6 +28,7 @@
+ #include "content/public/browser/web_ui_controller.h"
+ #include "content/public/common/url_constants.h"
+ #include "extensions/browser/view_type_utils.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/mojom/view_type.mojom.h"
+
+ namespace {
+@@ -644,6 +646,18 @@
+     return true;
+   }
+
++  // The MV2 background page is hosted by Chrome, not by a CefBrowser.
++  // Resolve it immediately, just like an extension action popup. Do not
++  // change the handling of a frame that actually has a CefBrowserHost.
++  if (web_contents && extensions::GetViewType(web_contents) ==
++                          extensions::mojom::ViewType::kExtensionBackgroundPage &&
++      !CefBrowserHostBase::GetBrowserForHost(rfh) &&
++      !web_contents->GetBrowserContext()->IsOffTheRecord() &&
++      extensions::cm_ubo_lab::IsProfile(
++          web_contents->GetBrowserContext()->GetPath())) {
++    return true;
++  }
++
+   if (extensions::GetViewType(web_contents) ==
+           extensions::mojom::ViewType::kExtensionPopup &&
+       !CefBrowserHostBase::GetBrowserForHost(rfh)) {
+--- a/chrome/browser/extensions/user_script_listener.cc
++++ b/chrome/browser/extensions/user_script_listener.cc
+@@ -7,27 +7,179 @@
+ #include <memory>
+
+ #include "base/functional/bind.h"
++#include "base/logging.h"
++#include "base/memory/raw_ptr.h"
++#include "base/one_shot_event.h"
++#include "base/scoped_observation.h"
++#include "base/task/sequenced_task_runner.h"
++#include "base/time/time.h"
+ #include "chrome/browser/browser_process.h"
+ #include "chrome/browser/extensions/chrome_content_browser_client_extensions_part.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/profiles/profile_manager.h"
++#include "content/public/browser/browser_context.h"
+ #include "content/public/browser/navigation_handle.h"
+ #include "content/public/browser/navigation_throttle.h"
+ #include "content/public/browser/navigation_throttle_registry.h"
++#include "content/public/browser/web_contents.h"
++#include "extensions/browser/disable_reason.h"
++#include "extensions/browser/event_router.h"
++#include "extensions/browser/extension_prefs.h"
++#include "extensions/browser/extension_registry.h"
++#include "extensions/browser/extension_registry_observer.h"
+ #include "extensions/browser/extension_system.h"
+ #include "extensions/browser/scripting_utils.h"
+ #include "extensions/browser/user_script_manager.h"
+ #include "extensions/buildflags/buildflags.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/extension.h"
+ #include "extensions/common/manifest_handlers/content_scripts_handler.h"
+ #include "extensions/common/url_pattern.h"
+ #include "extensions/common/url_pattern_set.h"
++#include "net/base/net_errors.h"
+
+ static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
+
+ using content::NavigationThrottle;
+
+ namespace extensions {
++
++namespace {
++
++// The renderer for the first HTTP page can otherwise outrun a persistent
++// background page, even after ExtensionSystem::ready(). In the pinned uBO,
++// webRequest.start() installs onHeadersReceived after loading all filter lists.
++class UboStartupThrottle final : public NavigationThrottle,
++                                 public EventRouter::Observer,
++                                 public ExtensionRegistryObserver {
++ public:
++  explicit UboStartupThrottle(content::NavigationThrottleRegistry& registry)
++      : NavigationThrottle(registry) {}
++  ~UboStartupThrottle() override { StopObserving(); }
++
++  const char* GetNameForLogging() override { return "CMUboStartupThrottle"; }
++
++  ThrottleCheckResult WillStartRequest() override {
++    auto* context = navigation_handle()->GetWebContents()->GetBrowserContext();
++    auto* system = ExtensionSystem::Get(context);
++    if (!system || (system->is_ready() && CanProceed(context))) {
++      return PROCEED;
++    }
++
++    router_ = EventRouter::Get(context);
++    if (!router_) {
++      return CANCEL;
++    }
++    registry_.Observe(ExtensionRegistry::Get(context));
++    router_->RegisterObserver(this, "webRequest.onBeforeRequest");
++    router_->RegisterObserver(this, "webRequest.onHeadersReceived");
++    // Always check again after the tasks attached to ExtensionSystem::ready().
++    system->ready().Post(
++        FROM_HERE, base::BindOnce(&UboStartupThrottle::CheckAfterRegistration,
++                                  weak_factory_.GetWeakPtr()));
++    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
++        FROM_HERE, base::BindOnce(&UboStartupThrottle::OnTimeout,
++                                  weak_factory_.GetWeakPtr()), base::Seconds(20));
++    LOG(WARNING) << "[CM uBO lab] navigation deferred";
++    return DEFER;
++  }
++
++ private:
++  static bool HasListener(content::BrowserContext* context,
++                          const ExtensionId& id,
++                          const std::string& name) {
++    auto* router = EventRouter::Get(context);
++    if (!router) {
++      return false;
++    }
++    const auto& map = router->listeners().listeners();
++    for (auto it = map.lower_bound(name);
++         it != map.end() && it->first.starts_with(name); ++it) {
++      if (EventRouter::GetBaseEventName(it->first) != name) {
++        continue;
++      }
++      for (const auto& listener : it->second) {
++        if (listener->extension_id() == id &&
++            listener->browser_context() == context && !listener->IsLazy()) {
++          return true;
++        }
++      }
++    }
++    return false;
++  }
++
++  bool CanProceed(content::BrowserContext* context) {
++    auto* registry = ExtensionRegistry::Get(context);
++    for (const auto& e : registry->enabled_extensions()) {
++      if (cm_ubo_lab::IsPackage(*e)) {
++        return HasListener(context, e->id(), "webRequest.onBeforeRequest") &&
++               HasListener(context, e->id(), "webRequest.onHeadersReceived");
++      }
++    }
++    // The lab may be re-enabled after a run without opt-in. The MV2 handler
++    // revisits this reason on startup. Respect the user's own disable reason.
++    for (const auto& e : registry->disabled_extensions()) {
++      if (cm_ubo_lab::IsPackage(*e)) {
++        const auto reasons = ExtensionPrefs::Get(context)->GetDisableReasons(e->id());
++        return reasons.size() != 1 ||
++               !reasons.contains(disable_reason::DISABLE_UNSUPPORTED_MANIFEST_VERSION);
++      }
++    }
++    return true;
++  }
++
++  void ScheduleCheck() {
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, base::BindOnce(&UboStartupThrottle::CheckAfterRegistration,
++                                  weak_factory_.GetWeakPtr()));
++  }
++
++  void OnListenerAdded(const EventListenerInfo& details) override {
++    // Do not resume inside EventRouter notification. WebRequestAPI must
++    // finish validating the listener and installing its request handler.
++    ScheduleCheck();
++  }
++
++  void OnExtensionUnloaded(content::BrowserContext* context,
++                           const Extension* extension,
++                           UnloadedExtensionReason reason) override {
++    ScheduleCheck();
++  }
++
++  void OnShutdown(ExtensionRegistry* registry) override { StopObserving(); }
++
++  void StopObserving() {
++    weak_factory_.InvalidateWeakPtrs();
++    if (router_) {
++      router_->UnregisterObserver(this);
++      router_ = nullptr;
++    }
++    registry_.Reset();
++  }
++
++  void CheckAfterRegistration() {
++    auto* context = navigation_handle()->GetWebContents()->GetBrowserContext();
++    if (ExtensionSystem::Get(context)->is_ready() && CanProceed(context)) {
++      StopObserving();
++      LOG(WARNING) << "[CM uBO lab] navigation resumed";
++      Resume();
++    }
++  }
++
++  void OnTimeout() {
++    // Fail closed for this navigation. No requests to the destination on a
++    // broken startup, and chrome://extensions/ is never gated.
++    StopObserving();
++    LOG(ERROR) << "[CM uBO lab] extension startup timeout";
++    CancelDeferredNavigation(ThrottleCheckResult(CANCEL, net::ERR_BLOCKED_BY_CLIENT));
++  }
++
++  raw_ptr<EventRouter> router_ = nullptr;
++  base::ScopedObservation<ExtensionRegistry, ExtensionRegistryObserver> registry_{this};
++  base::WeakPtrFactory<UboStartupThrottle> weak_factory_{this};
++};
++
++}  // namespace
+
+ class UserScriptListener::Throttle : public NavigationThrottle {
+  public:
+@@ -98,6 +250,15 @@
+
+ void UserScriptListener::CreateAndAddNavigationThrottle(
+     content::NavigationThrottleRegistry& registry) {
++  auto& handle = registry.GetNavigationHandle();
++  if (handle.IsInPrimaryMainFrame() && handle.GetURL().SchemeIsHTTPOrHTTPS() &&
++      !cm_ubo_lab::Root().empty()) {
++    auto* context = handle.GetWebContents()->GetBrowserContext();
++    if (!context->IsOffTheRecord() && cm_ubo_lab::IsProfile(context->GetPath())) {
++      registry.AddThrottle(std::make_unique<UboStartupThrottle>(registry));
++    }
++  }
++
+   if (!ShouldDelayRequest(registry.GetNavigationHandle().GetURL())) {
+     return;
+   }
+--- a/extensions/browser/event_router.cc
++++ b/extensions/browser/event_router.cc
+@@ -31,24 +31,30 @@
+ #include "content/public/browser/browser_task_traits.h"
+ #include "content/public/browser/browser_thread.h"
+ #include "content/public/browser/child_process_security_policy.h"
++#include "content/public/browser/render_frame_host.h"
+ #include "content/public/browser/render_process_host.h"
+ #include "content/public/browser/service_worker_context.h"
+ #include "content/public/browser/storage_partition.h"
++#include "content/public/browser/weak_document_ptr.h"
++#include "content/public/browser/web_contents.h"
+ #include "content/public/common/child_process_id.h"
+ #include "extensions/browser/api_activity_monitor.h"
+ #include "extensions/browser/bad_message.h"
+ #include "extensions/browser/event_router_factory.h"
+ #include "extensions/browser/events/event_dispatch_helper.h"
++#include "extensions/browser/extension_api_frame_id_map.h"
+ #include "extensions/browser/extension_host.h"
+ #include "extensions/browser/extension_prefs.h"
+ #include "extensions/browser/extension_user_activation_service.h"
+ #include "extensions/browser/extension_util.h"
++#include "extensions/browser/extension_web_contents_observer.h"
+ #include "extensions/browser/extensions_browser_client.h"
+ #include "extensions/browser/lazy_context_id.h"
+ #include "extensions/browser/process_manager.h"
+ #include "extensions/browser/process_map.h"
+ #include "extensions/browser/script_injection_tracker.h"
+ #include "extensions/common/api/web_request/web_request_constants.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/constants.h"
+ #include "extensions/common/extension.h"
+ #include "extensions/common/extension_api.h"
+@@ -61,6 +67,7 @@
+ #include "extensions/common/manifest_handlers/incognito_info.h"
+ #include "extensions/common/mojom/context_type.mojom.h"
+ #include "extensions/common/mojom/event_dispatcher.mojom.h"
++#include "extensions/common/mojom/frame.mojom.h"
+ #include "extensions/common/permissions/permissions_data.h"
+ #include "extensions/common/switches.h"
+ #include "extensions/common/utils/extension_utils.h"
+@@ -76,6 +83,65 @@
+ base::TimeDelta kEventAckMetricTimeLimit = base::Minutes(5);
+
+ namespace {
++
++// Acknowledge dispatch of this document's real webNavigation.onCommitted.
++// uBO sends tabs.executeScript synchronously from that event. Send a marker
++// on the same LocalFrame pipe as ExecuteCode, without running any extra JS.
++// A stale ACK must never unblock a later navigation on a reused frame.
++void SendUboCommitAck(content::WeakDocumentPtr document,
++                      const ExtensionId& id) {
++  auto* frame = document.AsRenderFrameHostIfValid();
++  if (!frame || !frame->IsInPrimaryMainFrame() || !frame->IsRenderFrameLive()) {
++    return;
++  }
++  auto* contents = content::WebContents::FromRenderFrameHost(frame);
++  auto* context = frame->GetBrowserContext();
++  const auto* extension =
++      ExtensionRegistry::Get(context)->enabled_extensions().GetByID(id);
++  if (!contents || !extension || !cm_ubo_lab::IsPackage(*extension) ||
++      !cm_ubo_lab::IsProfile(context->GetPath()) || context->IsOffTheRecord()) {
++    return;
++  }
++  auto* observer = ExtensionWebContentsObserver::GetForWebContents(contents);
++  auto* remote = observer ? observer->GetLocalFrame(frame) : nullptr;
++  if (remote) {
++    base::ListValue args;
++    args.Append(frame->GetDocumentToken().ToString());
++    remote->MessageInvoke(id, cm_ubo_lab::kModule, cm_ubo_lab::kCommitAck,
++                          std::move(args));
++  }
++}
++
++void AttachUboCommitAck(content::BrowserContext* context,
++                        const Extension& extension,
++                        const Event& event,
++                        mojom::EventDispatcher::DispatchEventCallback& ack) {
++  if (event.event_name != "webNavigation.onCommitted" ||
++      !cm_ubo_lab::IsPackage(extension) || context->IsOffTheRecord() ||
++      !cm_ubo_lab::IsProfile(context->GetPath()) || event.args().empty()) {
++    return;
++  }
++  const auto* details = event.args()[0].GetIfDict();
++  const auto* id = details ? details->FindString("documentId") : nullptr;
++  if (!id || details->FindInt("frameId") != 0) {
++    return;
++  }
++  auto* frame = ExtensionApiFrameIdMap::Get()->GetRenderFrameHostByDocumentId(
++      ExtensionApiFrameIdMap::DocumentIdFromString(*id));
++  if (!frame || frame->GetBrowserContext() != context ||
++      !frame->IsInPrimaryMainFrame() ||
++      !frame->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
++    return;
++  }
++  ack = base::BindOnce(
++      [](mojom::EventDispatcher::DispatchEventCallback original,
++         content::WeakDocumentPtr document, ExtensionId recipient, bool handled) {
++        std::move(original).Run(handled);
++        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++            FROM_HERE, base::BindOnce(&SendUboCommitAck, document, recipient));
++      },
++      std::move(ack), frame->GetWeakDocumentPtr(), extension.id());
++}
+
+ using ListenerSet = ListenerRegistrationPhaseMap::ListenerSet;
+ using PhaseState = ListenerRegistrationPhaseMap::State;
+@@ -1560,6 +1626,10 @@
+     callback = base::DoNothing();
+   }
+
++  if (extension && !is_service_worker && !in_listener_registration_phase) {
++    AttachUboCommitAck(listener_context, *extension, *event, callback);
++  }
++
+   CHECK(event->args_ptr());
+   CHECK(event->filter_info);
+   DispatchExtensionMessage(
+--- a/extensions/browser/manifest_v2_handler.cc
++++ b/extensions/browser/manifest_v2_handler.cc
+@@ -5,8 +5,6 @@
+ #include "extensions/browser/manifest_v2_handler.h"
+
+ #include "base/auto_reset.h"
+-#include "base/environment.h"
+-#include "base/files/file_path.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/one_shot_event.h"
+ #include "base/strings/stringprintf.h"
+@@ -25,6 +23,7 @@
+ #include "extensions/browser/manifest_v2_util.h"
+ #include "extensions/browser/pref_types.h"
+ #include "extensions/buildflags/buildflags.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/extension.h"
+
+ static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
+@@ -153,27 +152,10 @@
+ }
+
+ bool ManifestV2Handler::IsExtensionAffected(const Extension& extension) {
+-  // ChroMinimum lab only. The harness verifies the pinned CRX and every
+-  // extracted file before each launch. Neither a name nor an unpacked ID
+-  // authenticates a package. Never use this test exception for installation
+-  // from a store, a policy, the command line or a normal browsing profile.
+-  if (extension.manifest_version() == 2 &&
+-      extension.GetType() == Manifest::Type::kExtension &&
+-      extension.location() == mojom::ManifestLocation::kUnpacked &&
+-      !(extension.creation_flags() & Extension::INSTALLED_VIA_CDP) &&
+-      extension.name() == "uBlock Origin" &&
+-      extension.VersionString() == "1.78.2" && extension.public_key().empty() &&
+-      !browser_context_->IsOffTheRecord()) {
+-    const auto lab = base::Environment().GetVar("CHROMINIMUM_MV2_LAB_ROOT");
+-    if (lab && !lab->empty()) {
+-      const auto root = base::FilePath::FromUTF8Unsafe(*lab);
+-      if (root.IsAbsolute() && !root.ReferencesParent() &&
+-          browser_context_->GetPath() ==
+-              root.AppendASCII("profile-smoke").AppendASCII("Default") &&
+-          extension.path() == root.AppendASCII("ubo-1.78.2")) {
+-        return false;
+-      }
+-    }
++  if (cm_ubo_lab::IsPackage(extension) &&
++      !browser_context_->IsOffTheRecord() &&
++      cm_ubo_lab::IsProfile(browser_context_->GetPath())) {
++    return false;
+   }
+   return manifest_v2_util::IsExtensionAffected(extension);
+ }
+--- a/extensions/renderer/extension_frame_helper.cc
++++ b/extensions/renderer/extension_frame_helper.cc
+@@ -10,20 +10,28 @@
+ #include "base/auto_reset.h"
+ #include "base/containers/map_util.h"
+ #include "base/feature_list.h"
++#include "base/functional/bind.h"
++#include "base/logging.h"
+ #include "base/strings/string_util.h"
++#include "base/supports_user_data.h"
++#include "base/task/sequenced_task_runner.h"
++#include "base/time/time.h"
+ #include "base/timer/elapsed_timer.h"
+ #include "content/public/renderer/render_frame.h"
+ #include "extensions/common/api/messaging/message.h"
+ #include "extensions/common/api/messaging/port_id.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/constants.h"
+ #include "extensions/common/extension_features.h"
+ #include "extensions/common/extension_id.h"
+ #include "extensions/common/manifest_handlers/background_info.h"
++#include "extensions/common/permissions/permissions_data.h"
+ #include "extensions/renderer/api/messaging/native_renderer_messaging_service.h"
+ #include "extensions/renderer/console.h"
+ #include "extensions/renderer/dispatcher.h"
+ #include "extensions/renderer/ipc_message_sender.h"
+ #include "extensions/renderer/native_extension_bindings_system.h"
++#include "extensions/renderer/renderer_extension_registry.h"
+ #include "extensions/renderer/script_context.h"
+ #include "extensions/renderer/script_context_set.h"
+ #include "extensions/renderer/script_injection_manager.h"
+@@ -48,6 +56,84 @@
+ namespace extensions {
+
+ namespace {
++
++// The first parser task may otherwise run before the background page even
++// receives onCommitted. Hold only this document, never the renderer thread.
++// There is no JS bridge or new script-injection API.
++const char kUboParserState = 0;
++
++struct UboParserState final : base::SupportsUserData::Data {
++  ExtensionId id;
++  std::string document;
++  bool waiting = true;
++};
++
++void ResumeUboParser(content::RenderFrame* frame,
++                     const ExtensionId& id,
++                     const std::string& document,
++                     bool timeout) {
++  auto* state = static_cast<UboParserState*>(frame->GetUserData(&kUboParserState));
++  if (!state || !state->waiting || state->id != id || state->document != document) {
++    return;
++  }
++  auto* web_frame = frame->GetWebFrame();
++  if (!web_frame || !web_frame->GetDocumentLoader() ||
++      web_frame->GetDocument().Token().ToString() != document) {
++    return;
++  }
++  state->waiting = false;
++  LOG(WARNING) << "[CM uBO lab] parser " << (timeout ? "timeout" : "ack");
++  // ResumeParser may re-enter JS and destroy the frame.
++  web_frame->GetDocumentLoader()->ResumeParser();
++}
++
++void MaybeWaitForUbo(content::RenderFrame* frame,
++                     int tab_id,
++                     base::WeakPtr<ExtensionFrameHelper> helper) {
++  auto* web_frame = frame->GetWebFrame();
++  if (!web_frame->IsOutermostMainFrame() || cm_ubo_lab::Root().empty()) {
++    return;
++  }
++  auto doc = web_frame->GetDocument();
++  const GURL url(doc.Url());
++  auto* loader = web_frame->GetDocumentLoader();
++  if (!url.SchemeIsHTTPOrHTTPS() || doc.IsPrerendering() || !loader ||
++      loader->HasUnreachableURL()) {
++    return;
++  }
++  for (const auto& extension :
++       *RendererExtensionRegistry::Get()->GetMainThreadExtensionSet()) {
++    if (!cm_ubo_lab::IsPackage(*extension) ||
++        extension->permissions_data()->GetPageAccess(url, tab_id, nullptr) !=
++            PermissionsData::PageAccess::kAllowed) {
++      continue;
++    }
++    const auto token = doc.Token().ToString();
++    const auto* old = static_cast<const UboParserState*>(
++        frame->GetUserData(&kUboParserState));
++    if (old && old->document == token) {
++      return;
++    }
++    auto state = std::make_unique<UboParserState>();
++    state->document = token;
++    state->id = extension->id();
++    frame->SetUserData(&kUboParserState, std::move(state));
++    loader->BlockParser();
++    // An extension crash or missing event must not hang the page. This task
++    // is harmless if the ACK arrived, the document changed or the frame died.
++    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
++        FROM_HERE, base::BindOnce(
++            [](base::WeakPtr<ExtensionFrameHelper> weak, ExtensionId recipient,
++               std::string document) {
++              if (weak && weak->render_frame()) {
++                ResumeUboParser(weak->render_frame(), recipient, document,
++                                /*timeout=*/true);
++              }
++            },
++            helper, extension->id(), token), base::Milliseconds(750));
++    return;
++  }
++}
+
+ base::LazyInstance<std::set<const ExtensionFrameHelper*>>::DestructorAtExit
+     g_frame_helpers = LAZY_INSTANCE_INITIALIZER;
+@@ -475,6 +561,14 @@
+                                          const std::string& module_name,
+                                          const std::string& function_name,
+                                          base::ListValue args) {
++  if (module_name == cm_ubo_lab::kModule) {
++    if (function_name == cm_ubo_lab::kCommitAck && args.size() == 1 &&
++        args[0].is_string() && render_frame()) {
++      ResumeUboParser(render_frame(), extension_id, args[0].GetString(),
++                      /*timeout=*/false);
++    }
++    return;
++  }
+   extension_dispatcher_->InvokeModuleSystemMethod(
+       render_frame(), extension_id, module_name, function_name, args);
+ }
+@@ -595,6 +689,8 @@
+   // SetAllowsCrossBrowsingInstanceFrameLookup() just sets a bool to true on the
+   // SecurityOrigin.
+
++  MaybeWaitForUbo(render_frame(), tab_id(), weak_ptr_factory_.GetWeakPtr());
++
+   // Grant cross browsing instance frame lookup if we are an extension. This
+   // should match the conditions in FindFrame.
+   content::RenderFrame* frame = render_frame();
