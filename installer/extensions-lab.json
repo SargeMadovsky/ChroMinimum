@@ -1,0 +1,12 @@
+{
+  "base": {
+    "chrominimum.exe": "a9cd37508c7f8ee61715c5fae03d781bc1986f277dc215676bcaef8c55339fe6",
+    "chrominimum.dll": "643a157735ef449c52a5c40574b0f3a79155de7b07f853111584c03f7804dccb",
+    "libcef.dll": "e9955691463815edcf6e752ee703b53dd88b0640732ac53ba4bb745356005829",
+    "chrome_elf.dll": "d6220f775be89352a62b9225a08df93e8b5c711fa0e3660912c6719ff23d856b"
+  },
+  "replace": {
+    "chrominimum.dll": "816fdb26a62211becf2056cefa282ab10cd6859d51d7aacf285987ab2a080423",
+    "libcef.dll": "8941d8f1f0b2cbc5a941151249ba8ffe01912ff73a4853b4f55812a9d0ebc5d8"
+  }
+}

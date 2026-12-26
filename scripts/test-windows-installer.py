@@ -136,7 +136,15 @@ def main():
             'ChroMinimum-0.0.1-alpha.13-test-setup-x64.exe',
             'ChroMinimum-0.0.1-alpha.14-test-setup-x64.exe',
         }
-    assert a.installer.name == 'ChroMinimum-0.0.1-alpha.15-test-setup-x64.exe', 'Only the current TestInstall build is accepted'
+    assert a.installer.name in (
+        'ChroMinimum-0.0.1-alpha.15-test-setup-x64.exe',
+        'ChroMinimum-0.0.1-alpha.15-extensions-test-setup-x64.exe',
+    ), 'Only the current TestInstall builds are accepted'
+    lab = '-extensions-test-' in a.installer.name
+    expected_seed = json.loads((ROOT / 'installer/seed-baseline.json').read_text())['files']
+    if lab:
+        assert a.payload_inspection and not a.previous_installer
+        expected_seed.update(json.loads((ROOT / 'installer/extensions-lab.json').read_text())['replace'])
     assert read_values(fr'Software\{KEY}\Capabilities') is None, 'Existing test registration must not be overwritten'
     assert read_values(fr'Software\Classes\{KEY}.HTML') is None
     assert read_values(r'Software\Classes\Applications\chrominimum-installer-test.exe') is None
@@ -199,7 +207,12 @@ def main():
             assert migrated['active'] == 0 and migrated['pending'] is None
             assert migrated['highest'] == migrated['min_safe'] == 1
             assert len(migrated['seed_policy_sha256']) == 64
-            assert json.loads((app / 'core/seed/installer-seed.json').read_text())['media_codecs'] is True
+            seed = json.loads((app / 'core/seed/installer-seed.json').read_text())
+            assert seed['media_codecs'] is True
+            if lab or a.payload_inspection:
+                assert seed['files'] == expected_seed
+                for name, digest in expected_seed.items():
+                    assert hashlib.sha256((app / 'core/seed' / name).read_bytes()).hexdigest() == digest
             assert migrated['media_codecs_required'] is True
             if previous_runtime:
                 current_runtime = (

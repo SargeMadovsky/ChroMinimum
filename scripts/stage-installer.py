@@ -17,7 +17,9 @@ def main():
     p.add_argument('--runtime', type=Path, required=True)
     p.add_argument('--launcher', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
-    p.add_argument('--baseline', type=Path, default=ROOT / 'installer/seed-baseline.json')
+    default = ROOT / 'installer/seed-baseline.json'
+    p.add_argument('--baseline', type=Path, default=default)
+    p.add_argument('--extensions-lab', action='store_true')
     p.add_argument('--icon-tool', type=Path, default=ROOT / 'target/release/bundle.exe')
     a = p.parse_args()
     runtime = a.runtime.resolve(strict=True)
@@ -25,6 +27,15 @@ def main():
     if len(credits) < 100_000 or 'This is sample credits page.' in credits:
         raise ValueError('Full generated Chromium CREDITS.html is required; sample credits cannot ship')
     baseline = json.loads(a.baseline.read_text(encoding='utf-8'))
+    pair = json.loads((ROOT / 'installer/extensions-lab.json').read_text(encoding='utf-8'))
+    if a.extensions_lab:
+        if a.baseline != default:
+            raise ValueError('Custom baselines are not supported in the extensions lab')
+        if pair['base'] != baseline['files'] or set(pair['replace']) != {'libcef.dll', 'chrominimum.dll'}:
+            raise ValueError('Review the extensions pair against the new baseline')
+        baseline['files'].update(pair['replace'])
+    elif any(baseline['files'].get(name) in (None, digest) for name, digest in pair['replace'].items()):
+        raise ValueError('The regular baseline must pin both DLLs outside the extensions lab')
     # Reviewed baseline: source security level 1, plus the required media
     # capability. Neither is inferred from arbitrary version strings.
     for name, expected in baseline['files'].items():
@@ -69,6 +80,8 @@ def main():
     policy_file = output / 'core/seed/installer-seed.json'
     inspection['core/seed/installer-seed.json'] = dict(bytes=policy_file.stat().st_size, sha256=components.digest(policy_file))
     (output / 'payload-inspection.json').write_text(json.dumps(inspection, indent=2), encoding='utf-8')
+    if a.extensions_lab:
+        (output / 'extensions-lab.flag').touch(exist_ok=False)
     print(json.dumps(dict(files=len(inspection), bytes=sum(f['bytes'] for f in inspection.values()))))
 
 
