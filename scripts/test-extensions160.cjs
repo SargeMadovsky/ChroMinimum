@@ -8,11 +8,11 @@ const {setTimeout: delay} = require('node:timers/promises');
 const {observeChild, waitForTestPort, waitForExit} = require('./diagnose-media.cjs');
 
 const [exe, out, packages] = process.argv.slice(2, 5).map(x => path.resolve(x));
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm|ubo|ubo-control|ubo-off|ubo-demo] [--measure]');
 const stock = path.basename(exe).toLowerCase() === 'cefclient.exe';
 assert(stock || path.basename(exe).toLowerCase() === 'chrominimum.exe');
 fs.mkdirSync(out);
-const data = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'cm-ext160-'));
+const data = fs.realpathSync.native(fs.mkdtempSync(path.join(require('node:os').tmpdir(),'cm-ext160-')));
 fs.writeFileSync(path.join(out,'profile-path.txt'),data+'\n');
 const profile = stock ? path.join(data, 'cef') : path.join(data, 'profile-smoke');
 const results = {stock, runs: []};
@@ -36,13 +36,15 @@ async function waitFor(f, what, timeout = 5500) {
 async function connect(t) {
   const socket = new WebSocket(t.webSocketDebuggerUrl);
   const pending = new Map();
+  const observers = new Set();
   let seq = 0;
   await new Promise((resolve,reject) => {
     socket.onopen = resolve;
     socket.onerror = () => reject(Error('Failed to connect to target'));
   });
   socket.onmessage = ({data}) => {
-    const {id,result,error} = JSON.parse(data);
+    const {id,result,error,method,params} = JSON.parse(data);
+    if (method) for (const fn of observers) fn(method,params);
     if (pending.has(id)) pending.get(id)(result,error);
   };
   socket.onclose = () => {
@@ -70,9 +72,13 @@ async function connect(t) {
     if (exceptionDetails) throw Error(exceptionDetails.exception?.description || exceptionDetails.text);
     return result.value;
   }
-  return {call, evaluate, close: () => socket.close()};
+  function observe(callback) {
+    observers.add(callback);
+    return () => observers.delete(callback);
+  }
+  return {call, evaluate, observe, close: () => socket.close()};
 }
-async function run(origin, step) {
+async function run(origin, step, options = {}) {
   const record = {};
   results.runs.push(record);
   const portFile = path.join(profile, 'DevToolsActivePort');
@@ -80,16 +86,30 @@ async function run(origin, step) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     !/^(CHROMINIMUM_|GOOGLE_API_KEY|GOOGLE_DEFAULT_CLIENT_)/i.test(key)));
   env.CHROMINIMUM_DATA_DIR = data;
-  const args = stock ? ['--use-views', '--cache-path=' + profile, '--remote-debugging-port=0',
+  if (options.beforeLaunch) options.beforeLaunch(env,record);
+  const smokeLog = path.join(data,'smoke.log');
+  const offset = fs.existsSync(smokeLog) ? fs.statSync(smokeLog).size : 0;
+  const args = options.preview ? ['--smoke-test','--test-cef-locale=ru']
+    : options.startup ? ['--smoke-test','--test-startup-marks','--test-cef-locale=en-US']
+    : stock ? ['--use-views', '--cache-path=' + profile, '--remote-debugging-port=0',
     '--remote-debugging-address=127.0.0.1','--disable-default-apps', '--lang=en-US']
     : ['--smoke-test','--test-cdp','--test-menu','--test-tabs','--test-cef-locale=en-US'];
-  args.push('--url=' + origin + '/');
+  args.push('--url=' + (options.preview || origin + (options.startup || '/')));
+  if (options.network && !options.preview) args.push('--test-net-log');
   const child = spawn(exe,args,{cwd:out,env,stdio:'ignore'});
   const state = observeChild(child);
   let list;
   const sockets = [];
   try {
-    const port = await waitForTestPort(child,state,portFile,18000);
+    if (options.startup) {
+      await step({record,pid:child.pid});
+      return;
+    }
+    if (options.preview) {
+      record.preview = true;
+      return;
+    }
+    const port = await waitForTestPort(child,state,portFile,45000);
     list = async () => (await fetch('http://127.0.0.1:' + port + '/json/list',
       {signal:AbortSignal.timeout(2000)})).json();
     async function target(match, title) {
@@ -103,9 +123,9 @@ async function run(origin, step) {
     assert.match(record.version, /\/160\.0\.8195\.19$/);
     await waitFor(()=>page.evaluate('document.title === "Local extensions test" && document.readyState === "complete"'), 'loopback ready',35000);
     const go = async url => {
-      await page.call('Page.navigate', {url});
+      await page.call('Page.navigate', {url},30000);
       await waitFor(() => page.evaluate('location.href === ' + JSON.stringify(url) +
-        ' && document.readyState === "complete"'),url);
+        ' && document.readyState === "complete"'),url,30000);
     };
     const webui = async () => {
       await go('chrome://extensions/');
@@ -136,7 +156,7 @@ async function run(origin, step) {
       log(entry);
       return entry.item;
     }
-    await step({record,page,go,webui,api,items,install,list,target,origin});
+    await step({record,page,go,webui,api,items,install,list,target,origin,pid:child.pid});
   } catch (error) {
     record.failure = error.message;
     throw error;
@@ -153,10 +173,30 @@ async function run(origin, step) {
     }
     for (const socket of sockets) socket.close();
     record.exit = await waitForExit(state,45000);
-    record.shutdown = stock ? record.exit === 0 :
-      fs.readFileSync(path.join(data,'smoke.log'),'utf8').includes('shutdown_complete');
+    // CM appends to a single log when the test profile is reused.
+    const smoke = stock ? '' : fs.readFileSync(smokeLog).subarray(offset).toString('utf8');
+    record.shutdown = stock ? record.exit === 0 : smoke.includes('shutdown_complete');
+    if (options.preview) {
+      record.loaded = smoke.includes('main_frame_loaded; status=200');
+      assert(record.loaded && !fs.existsSync(portFile));
+    }
+    if (options.startup) {
+      const marks = {};
+      for (const m of smoke.matchAll(/startup; stage=(\w+); t_us=(\d+)/g)) {
+        marks[m[1]] ??= Number(m[2]);
+      }
+      record.windowMs = (marks.window_shown - marks.core_process_created)/1000;
+      record.firstLoadMs = (marks.main_frame_loaded - marks.core_process_created)/1000;
+      assert(record.windowMs > 0 && record.firstLoadMs > 0 && !fs.existsSync(portFile));
+    }
     log({exit:record.exit, shutdown:record.shutdown});
     assert(record.shutdown && record.exit === 0);
+    if (options.network && !options.preview) {
+      const file = path.join(data,'netlog.json');
+      record.network = options.network(JSON.parse(fs.readFileSync(file,'utf8')));
+      fs.renameSync(file,path.join(data,'netlog-'+results.runs.length+'.json'));
+      log(record.network);
+    }
   }
 }
 const hits = [];
@@ -388,6 +428,10 @@ async function tampermonkey(origin) {
   assert(results.runs[0].inDashboard, 'No matching script in dashboard');
 }
 async function main() {
+  if (['ubo','ubo-control','ubo-off','ubo-demo'].includes(mode)) {
+    assert(!stock, 'The experimental run requires the CM smoke profile');
+    return require('./ubo160.cjs')({run,waitFor,results,data,out,packages,log,mode});
+  }
   const server = http.createServer((req,res) => {
     (results.http ||= []).push(req.url.split("?")[0]);
     if (req.url === '/cm.user.js') {

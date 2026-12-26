@@ -1,0 +1,58 @@
+--- a/extensions/browser/manifest_v2_handler.cc
++++ b/extensions/browser/manifest_v2_handler.cc
+@@ -6,4 +6,6 @@
+
+ #include "base/auto_reset.h"
++#include "base/environment.h"
++#include "base/files/file_path.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/one_shot_event.h"
+@@ -152,4 +154,26 @@
+
+ bool ManifestV2Handler::IsExtensionAffected(const Extension& extension) {
++  // ChroMinimum lab only. The harness verifies the pinned CRX and every
++  // extracted file before each launch. Neither a name nor an unpacked ID
++  // authenticates a package. Never use this test exception for installation
++  // from a store, a policy, the command line or a normal browsing profile.
++  if (extension.manifest_version() == 2 &&
++      extension.GetType() == Manifest::Type::kExtension &&
++      extension.location() == mojom::ManifestLocation::kUnpacked &&
++      !(extension.creation_flags() & Extension::INSTALLED_VIA_CDP) &&
++      extension.name() == "uBlock Origin" &&
++      extension.VersionString() == "1.78.2" && extension.public_key().empty() &&
++      !browser_context_->IsOffTheRecord()) {
++    const auto lab = base::Environment().GetVar("CHROMINIMUM_MV2_LAB_ROOT");
++    if (lab && !lab->empty()) {
++      const auto root = base::FilePath::FromUTF8Unsafe(*lab);
++      if (root.IsAbsolute() && !root.ReferencesParent() &&
++          browser_context_->GetPath() ==
++              root.AppendASCII("profile-smoke").AppendASCII("Default") &&
++          extension.path() == root.AppendASCII("ubo-1.78.2")) {
++        return false;
++      }
++    }
++  }
+   return manifest_v2_util::IsExtensionAffected(extension);
+ }
+@@ -212,5 +236,5 @@
+   // Disable all applicable MV2 extensions.
+   for (const auto& extension : extension_registry->enabled_extensions()) {
+-    if (!manifest_v2_util::IsExtensionAffected(*extension)) {
++    if (!IsExtensionAffected(*extension)) {
+       continue;
+     }
+@@ -253,6 +277,5 @@
+   // state changed (e.g. in testing), in which case extensions should be
+   // re-enabled.
+-  if (manifest_v2_util::IsExtensionAffected(extension) &&
+-      ShouldDisableLegacyExtensions()) {
++  if (IsExtensionAffected(extension) && ShouldDisableLegacyExtensions()) {
+     return;
+   }
+@@ -293,5 +316,5 @@
+
+     MV2ExtensionState extension_state = MV2ExtensionState::kUnaffected;
+-    if (!manifest_v2_util::IsExtensionAffected(extension)) {
++    if (!IsExtensionAffected(extension)) {
+       extension_state = MV2ExtensionState::kUnaffected;
+     } else if (extension_prefs()->HasDisableReason(
