@@ -8,11 +8,12 @@ const {setTimeout: delay} = require('node:timers/promises');
 const {observeChild, waitForTestPort, waitForExit} = require('./diagnose-media.cjs');
 
 const [exe, out, packages] = process.argv.slice(2, 5).map(x => path.resolve(x));
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--lab]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--lab]');
 for (const flag of process.argv.slice(6)) {
   assert((['--extended','--trace','--access','--wait-cache','--navigation'].includes(flag) && process.argv[5]==='ubo') ||
     (flag==='--diagnostic-csp' && process.argv[5]==='ubo' && process.argv.slice(6).includes('--extended')) ||
     (flag==='--inspect' && process.argv[5]==='ubo-demo') ||
+    (flag==='--check-shell' && ['ubo','ubo-demo'].includes(process.argv[5])) ||
     (flag==='--ru' && ['ubo','ubo-control','ubo-off','ubo-other-profile'].includes(process.argv[5])) ||
     (flag==='--lab' && ['matrix','tm'].includes(process.argv[5])) ||
     (flag==='--measure' && ['ubo','ubo-control','ubo-off'].includes(process.argv[5])), 'Unsupported option '+flag);
@@ -32,6 +33,8 @@ function log(values) {
   fs.writeFileSync(path.join(out,'results.json'), JSON.stringify(results, null, 2) + '\n');
 }
 
+class RejectedDebugPort extends Error {}
+
 async function waitFor(f, what, timeout = 5500) {
   const until = Date.now() + timeout;
   let last;
@@ -39,7 +42,10 @@ async function waitFor(f, what, timeout = 5500) {
     try {
       const r = await f();
       if (r) return r;
-    } catch (e) { last = e; }
+    } catch (e) {
+      if (e instanceof RejectedDebugPort) throw e;
+      last = e;
+    }
     await delay(100);
   } while (Date.now() < until);
   throw Error('Timeout: ' + what + (last ? ' ' + last.message : ''));
@@ -135,8 +141,17 @@ async function run(origin, step, options = {}) {
       return;
     }
     const port = await waitForTestPort(child,state,portFile,45000);
-    list = async () => (await fetch('http://127.0.0.1:' + port + '/json/list',
-      {signal:AbortSignal.timeout(2000)})).json();
+    list = async () => {
+      try {
+        return await (await fetch('http://127.0.0.1:' + port + '/json/list',
+          {signal:AbortSignal.timeout(2000)})).json();
+      } catch (e) {
+        if (e.cause?.message === 'bad port') {
+          throw new RejectedDebugPort('Node rejected the assigned CDP port. Repeat in a new test directory.');
+        }
+        throw e;
+      }
+    };
     async function target(match, title) {
       const info = await waitFor(async () => (await list()).find(match), title);
       const socket = await connect(info);
@@ -184,6 +199,27 @@ async function run(origin, step, options = {}) {
     await step({record,page,go,webui,api,items,install,list,target,origin,pid:child.pid});
   } catch (error) {
     record.failure = error.message;
+    if (error instanceof RejectedDebugPort && !state.finished) {
+      // The OS can assign a port forbidden by both Fetch and WebSocket
+      // (observed on 1719). No CDP session is possible. Close only this
+      // child through its own window, keep the failure and never reuse it.
+      list = undefined;
+      record.rejectedDebugPort = true;
+      execFileSync('pwsh',['-NoProfile','-NonInteractive','-Command',`
+        $ErrorActionPreference='Stop'
+        $test = Get-CimInstance Win32_Process -Filter "ProcessId=$env:CM_CHILD"
+        if ($test.ParentProcessId -ne $env:CM_RUNNER -or $test.ExecutablePath -ne $env:CM_EXE -or
+            -not $test.CommandLine.Contains("--url=$env:CM_START")) { throw 'Wrong test process' }
+        $p = Get-Process -Id $test.ProcessId
+        for ($i=0; $i -lt 50 -and !$p.HasExited; $i++) {
+          $p.Refresh()
+          if ($p.MainWindowHandle -ne 0 -and $p.CloseMainWindow()) { exit 0 }
+          Start-Sleep -Milliseconds 100
+        }
+        if (!$p.HasExited) { throw 'No window for this child' }
+      `],{env:{...env,CM_CHILD:String(child.pid),CM_RUNNER:String(process.pid),CM_EXE:exe,
+        CM_START:origin+'/'},windowsHide:true,timeout:10000});
+    }
     throw error;
   } finally {
     if (list && !state.finished) {

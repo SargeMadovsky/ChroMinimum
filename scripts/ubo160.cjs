@@ -3,7 +3,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const {execFileSync} = require('node:child_process');
+const {execFile,execFileSync} = require('node:child_process');
+const runFile = require('node:util').promisify(execFile);
 const http = require('node:http');
 const {randomInt} = require('node:crypto');
 const {setTimeout: delay} = require('node:timers/promises');
@@ -25,7 +26,12 @@ window.cmLabPolicy = false;
 window.cmHead = {flag:window.cmLabPolicy,
   parsed:JSON.parse('{"cmLabKeep":1,"cmLabDrop":2}')};
 </script>` : '';
-  return `<!doctype html><html lang="en"><meta charset="utf-8">
+  const embedded = phase.includes('-frame-');
+  const ru = embedded && process.argv.slice(6).includes('--ru');
+  const title = embedded ? (phase.endsWith('-ip') ? '127.0.0.1' : 'localhost') : 'Local extension test';
+  const caption = embedded ? (ru ? 'Вложенная страница' : 'Embedded document')
+    : 'ChroMinimum &nbsp; / &nbsp; CEF 160 &nbsp; / &nbsp; '+phase;
+  return `<!doctype html><html lang="${ru?'ru':'en'}"><meta charset="utf-8">
 ${early}<title>Local extensions test</title>
 <style>
 body{margin:0;background:#f3f6fa;color:#1c3043;font:18px/1.55 "Segoe UI",sans-serif}
@@ -37,18 +43,25 @@ section{padding:10px 0;display:flex;justify-content:space-between;border-bottom:
 section:last-child{border:0}
 .cm-lab-promoted{color:#873319;background:#ffe1cc}
 strong{color:#00655e}code{font-size:15px}b{font-weight:600}
+${embedded?`
+body{font-size:16px}
+main{margin:0;padding:16px 12px}
+h1{font-size:29px;margin-bottom:18px}
+article{padding:13px 17px;margin:10px 0}
+section{padding:8px 0}
+code{font-size:14px}`:''}
 </style>
-<main><header>ChroMinimum &nbsp; / &nbsp; CEF 160 &nbsp; / &nbsp; ${phase}</header>
-<h1>Local extension test</h1>
-<article class="cm-lab-allowed"><strong>Control element</strong> &nbsp; Visible on every page</article>
-<article class="cm-lab-promoted"><b>Cosmetic filter target</b> &nbsp; Visible before filtering</article>
+<main><header>${caption}</header>
+<h1>${title}</h1>
+<article class="cm-lab-allowed"><strong>${ru?'Контрольный элемент':'Control element'}</strong> &nbsp; ${ru?'Виден на обеих страницах':'Visible on every page'}</article>
+<article class="cm-lab-promoted"><b>${ru?'Рекламный блок':'Cosmetic filter target'}</b> &nbsp; ${ru?'Цель косметического фильтра':'Visible before filtering'}</article>
 <article>
-<section>Script <code id="js"></code></section>
+<section>${ru?'Скрипт':'Script'} <code id="js"></code></section>
 <section>Fetch <code id="xhr"></code></section>
-<section>Page flag <code id="flag"></code></section>
-<section>JSON properties <code id="keys"></code></section>
-<section id="gate" class="cm-gated">Target class <code id="state"></code></section>
-<section id="sibling" class="cm-gated">Control class <code>cm-gated</code></section>
+<section>${ru?'Флаг страницы':'Page flag'} <code id="flag"></code></section>
+<section>${ru?'Поля JSON':'JSON properties'} <code id="keys"></code></section>
+<section id="gate" class="cm-gated">${ru?'Класс цели':'Target class'} <code id="state"></code></section>
+<section id="sibling" class="cm-gated">${ru?'Класс контроля':'Control class'} <code>cm-gated</code></section>
 </article></main>
 <script>
 window.cmLabPolicy = false;
@@ -114,8 +127,20 @@ function serve(hits,reports,modifiers,builtinRequests,beforeResponse) {
         }
         const frame = (host,p) => '<iframe src="http://'+host+':'+req.socket.localPort+
           '/probe?p='+p+'"></iframe>';
-        return send('text/html','<!doctype html><title>Embedded documents</title>'+
-          frame('127.0.0.1',one)+frame('localhost',two));
+        const ru = process.argv.slice(6).includes('--ru');
+        return send('text/html',`<!doctype html><meta charset="utf-8">
+          <title>Embedded documents</title>
+          <style>
+          body{margin:0;background:#f3f6fa;color:#1c3043;font:16px "Segoe UI",sans-serif}
+          header{background:#17314a;color:white;display:flex;align-items:center;
+          justify-content:space-between;padding:17px 34px;font-size:19px;font-weight:600}
+          span{color:#bdd6ef;font-size:15px;font-weight:400}
+          main{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:12px 22px 0}
+          iframe{width:100%;height:calc(100vh - 80px);border:none}
+          </style>
+          <header>uBlock Origin 1.78.2<span>ChroMinimum &nbsp; / &nbsp; CEF 160 &nbsp; / &nbsp;
+          ${ru?'Два адреса одного сервера':'Two addresses, one server'}</span></header>
+          <main>${frame('127.0.0.1',one)}${frame('localhost',two)}</main>`);
       }
       if (pathname === '/probe' && phase.startsWith('stream-')) {
         // Deliver the same fixture in two pieces, with no script in the
@@ -305,8 +330,11 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       // CEF truncates its log on restart. Preserve each process locally and
       // export counts only. A timer releasing a parser is not a successful ACK.
       const cef = path.join(data,'cef.log');
+      const checkShell = process.argv.slice(6).includes('--check-shell');
+      if (checkShell) assert(fs.existsSync(cef),'Missing per-process CEF log');
       if (!fs.existsSync(cef)) return;
       const lines = fs.readFileSync(cef,'utf8').split(/\r?\n/);
+      record.earlyStyleErrors = lines.filter(l=>l.includes("Cannot read properties of null (reading 'style')")).length;
       fs.copyFileSync(cef,path.join(data,'cef-'+results.runs.length+'.log'),fs.constants.COPYFILE_EXCL);
       const count = str=>lines.filter(l=>l.includes('[CM uBO lab] '+str)).length;
       const life = record.lifecycle = {
@@ -319,6 +347,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       log(life);
       const phase = 'lifecycle-'+results.runs.length;
       checkAfterAll(phase,()=>{
+        if (checkShell) assert.equal(record.earlyStyleErrors,0);
         assert.equal(life.timeouts,0);
         assert.equal(life.parserTimeouts,0);
         assert.equal(life.deferred,life.resumed);
@@ -329,20 +358,35 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       });
     },
   });
+  async function sampleStartup(pid) {
+    // Start the local reader late enough to stay out of the normal launch
+    // path but independently of the test page. Its clock uses the browser
+    // process creation time, not the JS timer or the HTTP report.
+    await delay(3000);
+    const {stdout} = await runFile('python',['-B',path.join(__dirname,'sample-ubo160.py'),
+      String(pid)],{encoding:'utf8',windowsHide:true,timeout:15000});
+    return {...JSON.parse(stdout),method:'scheduled'};
+  }
   async function boot(phase,enabled,filtered) {
     // The very first navigation is the probe. No CDP, dashboard, warm-up
     // page or extension API call. The smoke window closes on its own.
     await launch(enabled,async ({record,pid})=>{
       record.startup = phase;
-      const reply = await waitFor(()=>reports.get(phase),'startup report',20000);
+      const [reply,sample] = await Promise.all([
+        waitFor(()=>reports.get(phase),'startup report',20000),
+        process.argv.slice(6).includes('--measure') ? sampleStartup(pid) : null,
+      ]);
       const row = {phase,received:hits.filter(h=>h.phase===phase).map(h=>h.asset).sort(),
         ...JSON.parse(reply)};
       record.pages = [row];
       log(row);
-      if (process.argv.slice(6).includes('--measure')) {
-        record.sample = JSON.parse(execFileSync('python',['-B',path.join(__dirname,'sample-ubo160.py'),
-          String(pid)],{encoding:'utf8',windowsHide:true,timeout:15000}));
-        log(record.sample);
+      if (sample) {
+        record.sample = sample;
+        log(sample);
+        checkAfterAll('sample-'+phase,()=>{
+          assert.equal(sample.targetSeconds,4);
+          assert(sample.seconds>=3.95 && sample.seconds<=4.25,'Missed the 4s sample window');
+        });
       }
     },'/probe?p='+phase);
     const row = results.runs.at(-1).pages[0];
@@ -353,6 +397,19 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     const {data} = await page.call('Page.captureScreenshot',{format:'png'},15000);
     fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(data,'base64'));
   }
+  // A hidden native window can stop receiving animation frames. Request
+  // a real frame only in that case. Never change the document or uBO.
+  async function paintIfHidden(page) {
+    if (await page.evaluate("document.visibilityState==='visible'")) return 0;
+    await page.call('Page.captureScreenshot',{format:'png',clip:{x:0,y:0,width:1,height:1,scale:1}});
+    return 1;
+  }
+  const paintState = page => page.evaluate(`({
+    visibility:document.visibilityState, focus:document.hasFocus(),
+    frameMs:document.timeline.currentTime, elapsedMs:Math.round(performance.now()),
+    loading:document.body.classList.contains('loading'),
+    opacity:getComputedStyle(document.body).opacity
+  })`);
   async function builtins(ctx,phase,filtered) {
     if (!extended) return;
     await checkList(ctx,phase,origin,filtered,false);
@@ -362,6 +419,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   async function checkList(ctx,phase,host,filtered,hideBanners) {
     const {record,page} = ctx;
     await ctx.go(host+'/builtin?p='+phase);
+    const firstPaint = await paintState(page);
+    let frameRequests = 0;
     const read = () => page.evaluate(`({
       executed:window.executed,
       control:document.querySelector('.cm-control-slot').getClientRects().length,
@@ -369,6 +428,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       banners:Array.from(document.querySelectorAll('.ad_banner'),el=>el.getClientRects().length),
     })`);
     await waitFor(async()=>{
+      frameRequests += await paintIfHidden(page);
       const {slots,banners}=await read();
       return slots.length===2 && banners.length===2 && (!hideBanners || banners.every(n=>n===0));
     },'default cosmetic filters',5000).catch(()=>{});
@@ -378,6 +438,9 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     (record.builtins ||= []).push(row);
     log(row);
     await capture(page,'builtin-'+phase);
+    const after = await read();
+    row.paint = {first:firstPaint,frameRequests,last:await paintState(page),
+      afterSlots:after.slots,afterBanners:after.banners};
     checkAfterAll('builtin-'+phase,()=>{
       const expected = ['/cm-control-script.js'];
       if (!filtered) expected.push('/admanager.js');
@@ -385,6 +448,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       assert.deepEqual(row.executed,expected);
       assert.deepEqual(row.slots,hideBanners ? [0,0] : [1,1]);
       assert.deepEqual(row.banners,hideBanners ? [0,0] : [1,1]);
+      assert.deepEqual(after.slots,row.slots);
+      assert.deepEqual(after.banners,row.banners);
       assert.equal(row.control,1);
     });
   }
@@ -704,15 +769,21 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
         const host = await panel.evaluate(name);
         return host===hostname && host;
       },'site panel hostname',15000);
-      const point = await waitFor(()=>panel.evaluate(`(()=>{
+      state.firstPaint = await paintState(panel);
+      state.frameRequests = 0;
+      const point = await waitFor(async()=>{
+        state.frameRequests += await paintIfHidden(panel);
+        return panel.evaluate(`(()=>{
         const button = document.querySelector('#switch');
         if (!button || document.body.classList.contains('loading') ||
             getComputedStyle(document.body).opacity!=='1') return null;
         const rect = button.getBoundingClientRect();
         const x = rect.x+rect.width/2, y = rect.y+rect.height/2;
         return button.contains(document.elementFromPoint(x,y)) ? {x,y} : null;
-      })()`),'visible site switch',10000);
+        })()`);
+      },'visible site switch',10000);
       state.visible = true;
+      state.lastPaint = await paintState(panel);
       state.counter = await panel.evaluate(`document.querySelector(
         '[data-i18n^="popupBlockedOnThisPage"] + span')?.textContent.trim()`);
       state.offBefore = await panel.evaluate('document.body.classList.contains("off")');
@@ -731,7 +802,10 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       assert.equal(state.offAfter,turnOff);
       assert.equal(state.allowedAfter,turnOff);
     } catch (e) {
+      state.lastPaint = await paintState(panel).catch(()=>null);
       await capture(panel,'panel-error').catch(()=>{});
+      state.afterCapture = await paintState(panel).catch(()=>null);
+      log(state);
       throw e;
     } finally {
       await panel.call('Page.close',{},3000).catch(()=>{});
@@ -749,7 +823,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
           return ['collapseBlocked','showIconBadge'].every(name =>
             d?.querySelector('[data-setting-name="'+name+'"]')?.checked);
         })()`),'default dashboard values',15000);
-        await ctx.page.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+        ctx.record.frameRequests = await paintIfHidden(ctx.page);
+        if (ctx.record.frameRequests) ctx.record.frameRequests += await paintIfHidden(ctx.page);
         ctx.record.dashboardDefaults = true;
         await capture(ctx.page,'dashboard');
       });
@@ -913,6 +988,23 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       const item = await inspect(ctx);
       assert.equal(item.state,'DISABLED');
       assert.equal(item.reasons.unsupportedManifestVersion,false);
+      if (process.argv.slice(6).includes('--check-shell') && process.argv.slice(6).includes('--navigation')) {
+        const colors = () => ctx.page.evaluate(`({
+          scheme:document.documentElement.style.colorScheme,
+          background:document.documentElement.style.backgroundColor
+        })`);
+        await ctx.go('about:blank');
+        const blank = await waitFor(async()=>{
+          const style = await colors();
+          return style.scheme && style;
+        },'blank tab palette',5000);
+        assert(['dark','light'].includes(blank.scheme));
+        assert.equal(blank.background,blank.scheme==='dark'?'rgb(39, 39, 37)':'rgb(255, 255, 255)');
+        await ctx.go(origin+'/');
+        const website = await colors();
+        assert.deepEqual(website,{scheme:'',background:''});
+        ctx.record.canvas = {blank,website};
+      }
     });
     await boot('boot-disabled',true,false);
   }
