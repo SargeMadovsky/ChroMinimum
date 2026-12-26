@@ -812,8 +812,13 @@ fn sync_blank_canvas(nav: &Nav, browser: Option<&Browser>) {
         } else {
             ("#ffffff", "light")
         };
+        // CEF queues this in the renderer. A navigation can replace the blank
+        // document before it runs, including before the new HTML has a root.
         let script = format!(
-            "if (!document.body || document.body.childNodes.length === 0) {{ document.documentElement.style.backgroundColor = '{bg}'; document.documentElement.style.colorScheme = '{scheme}'; }}"
+            "if ((document.URL === 'about:blank' || document.URL === '') && \
+             document.documentElement && (!document.body || document.body.childNodes.length === 0)) {{ \
+             document.documentElement.style.backgroundColor = '{bg}'; \
+             document.documentElement.style.colorScheme = '{scheme}'; }}"
         );
         frame.execute_java_script(
             Some(&CefString::from(script.as_str())),
