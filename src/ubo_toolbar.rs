@@ -8,7 +8,13 @@ const ATTACH: i32 = 0x434d5502;
 
 wrap_menu_button_delegate! {
     struct UboAnchor {}
-    impl ViewDelegate {}
+    impl ViewDelegate {
+        fn on_theme_changed(&self, view: Option<&mut View>) {
+            if let Some(view) = view {
+                view.set_background_color(theme::palette_for_view(view).bg_toolbar);
+            }
+        }
+    }
     impl ButtonDelegate {}
     impl MenuButtonDelegate {}
 }
@@ -35,6 +41,7 @@ pub fn add_if_available(nav: &Nav, panel: &Panel) {
         height: theme::TOOLBAR_BUTTON,
     }));
     let mut view = View::from(&button);
+    view.set_background_color(theme::palette_for_view(&view).bg_toolbar);
     panel.add_child_view(Some(&mut view));
 }
 
