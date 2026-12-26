@@ -1,0 +1,147 @@
+--- a/third_party/blink/renderer/core/page/chrome_client_impl.cc
++++ b/third_party/blink/renderer/core/page/chrome_client_impl.cc
+@@ -35,10 +35,12 @@
+ #include <optional>
+ #include <utility>
+
+ #include "base/check.h"
++#include "base/command_line.h"
+ #include "base/debug/alias.h"
+ #include "base/feature_list.h"
++#include "base/time/time.h"
+ #include "build/build_config.h"
+ #include "cc/animation/animation_host.h"
+ #include "cc/animation/animation_timeline.h"
+ #include "cc/layers/picture_layer.h"
+@@ -49,8 +51,9 @@
+ #include "third_party/blink/public/common/widget/constants.h"
+ #include "third_party/blink/public/mojom/input/focus_type.mojom-blink.h"
+ #include "third_party/blink/public/mojom/manifest/display_mode.mojom-blink.h"
+ #include "third_party/blink/public/platform/platform.h"
++#include "third_party/blink/public/platform/task_type.h"
+ #include "third_party/blink/public/platform/web_url_request.h"
+ #include "third_party/blink/public/web/blink.h"
+ #include "third_party/blink/public/web/web_autofill_client.h"
+ #include "third_party/blink/public/web/web_console_message.h"
+@@ -67,8 +70,9 @@
+ #include "third_party/blink/renderer/bindings/core/v8/script_controller.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/dom/element.h"
+ #include "third_party/blink/renderer/core/dom/node.h"
++#include "third_party/blink/renderer/core/dom/scripted_animation_controller.h"
+ #include "third_party/blink/renderer/core/events/web_input_event_conversion.h"
+ #include "third_party/blink/renderer/core/exported/web_dev_tools_agent_impl.h"
+ #include "third_party/blink/renderer/core/exported/web_page_popup_impl.h"
+ #include "third_party/blink/renderer/core/exported/web_plugin_container_impl.h"
+@@ -106,8 +110,9 @@
+ #include "third_party/blink/renderer/core/loader/frame_load_request.h"
+ #include "third_party/blink/renderer/core/loader/navigation_policy.h"
+ #include "third_party/blink/renderer/core/page/chrome_client.h"
+ #include "third_party/blink/renderer/core/page/page.h"
++#include "third_party/blink/renderer/core/page/page_animator.h"
+ #include "third_party/blink/renderer/core/page/popup_opening_observer.h"
+ #include "third_party/blink/renderer/core/page/validation_message_client.h"
+ #include "third_party/blink/renderer/platform/exported/wrapped_resource_request.h"
+ #include "third_party/blink/renderer/platform/graphics/compositor_element_id.h"
+@@ -116,22 +121,88 @@
+ #include "third_party/blink/renderer/platform/instrumentation/histogram.h"
+ #include "third_party/blink/renderer/platform/instrumentation/resource_coordinator/document_resource_coordinator.h"
+ #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
+ #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
++#include "third_party/blink/renderer/platform/scheduler/public/post_cancellable_task.h"
++#include "third_party/blink/renderer/platform/supplementable.h"
+ #include "third_party/blink/renderer/platform/text/text_direction.h"
+ #include "third_party/blink/renderer/platform/web_test_support.h"
+ #include "third_party/blink/renderer/platform/weborigin/kurl.h"
+ #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+ #include "third_party/blink/renderer/platform/widget/frame_widget.h"
+ #include "third_party/blink/renderer/platform/wtf/casting.h"
++#include "third_party/blink/renderer/platform/wtf/functional.h"
+ #include "third_party/blink/renderer/platform/wtf/text/character_names.h"
+ #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
+ #include "third_party/blink/renderer/platform/wtf/text/string_concatenate.h"
+ #include "ui/gfx/geometry/rect.h"
+
+ namespace blink {
+
+ namespace {
++
++// ChroMinimum 0038. ExtensionHost creates the MV2 background page with
++// is_never_composited. uBO coalesces badge changes with requestAnimationFrame,
++// so its first pending callback can otherwise wait forever. Service a requested
++// frame on this document only, without starting a compositor or a polling loop.
++class CmUboFrame final : public GarbageCollected<CmUboFrame>,
++                         public Supplement<Document> {
++ public:
++  static constexpr char kSupplementName[] = "CmUboFrame";
++
++  explicit CmUboFrame(Document& document) : Supplement<Document>(document) {}
++
++  static bool Matches(Document& document) {
++    const KURL& url = document.Url();
++    if (!url.ProtocolIs("chrome-extension") ||
++        url.GetPath() != "/background.html" || !document.IsActive() ||
++        !document.GetFrame() || !document.GetFrame()->IsOutermostMainFrame()) {
++      return false;
++    }
++    const auto id = base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++        "cm-ubo-lab-extension");
++    return id.size() == 32 && url.Host() == String::FromUtf8(id);
++  }
++
++  static void Request(Document& document) {
++    if (!Matches(document)) {
++      return;
++    }
++    auto* frame = Supplement<Document>::From<CmUboFrame>(document);
++    if (!frame) {
++      frame = MakeGarbageCollected<CmUboFrame>(document);
++      ProvideTo(document, frame);
++    }
++    if (!frame->pending_.IsActive()) {
++      frame->pending_ = PostDelayedCancellableTask(
++          *document.GetTaskRunner(TaskType::kInternalDefault), FROM_HERE,
++          BindOnce(&CmUboFrame::Run, WrapWeakPersistent(frame)),
++          base::Milliseconds(16));
++    }
++  }
++
++  void Trace(Visitor* visitor) const override {
++    Supplement<Document>::Trace(visitor);
++  }
++
++ private:
++  void Run() {
++    auto* document = GetSupplementable();
++    if (!document || !Matches(*document) || !document->GetPage() ||
++        !document->GetExecutionContext() ||
++        document->GetExecutionContext()->IsContextFrozenOrPaused() ||
++        !document->GetScriptedAnimationController().HasFrameCallback()) {
++      return;
++    }
++    auto& animator = document->GetPage()->Animator();
++    if (!animator.IsServicingAnimations()) {
++      animator.ServiceScriptedAnimations(base::TimeTicks::Now());
++      animator.PostAnimate();
++    }
++  }
++
++  TaskHandle pending_;
++};
+
+ const char* UIElementTypeToString(ChromeClient::UIElementType ui_element_type) {
+   switch (ui_element_type) {
+     case ChromeClient::UIElementType::kAlertDialog:
+@@ -587,8 +658,12 @@
+                                          cc::BeginMainFrameReason reason,
+                                          base::TimeDelta delay,
+                                          bool urgent) {
+   LocalFrame& frame = frame_view->GetFrame();
++  if (reason == cc::BeginMainFrameReason::kRAF && web_view_ &&
++      web_view_->widgets_never_composited() && frame.GetDocument()) {
++    CmUboFrame::Request(*frame.GetDocument());
++  }
+   // If the frame is still being created, it might not yet have a WebWidget.
+   // TODO(dcheng): Is this the right thing to do? Is there a way to avoid having
+   // a local frame root that doesn't have a WebWidget? During initialization
+   // there is no content to draw so this call serves no purpose. Maybe the
