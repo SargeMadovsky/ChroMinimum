@@ -1,0 +1,460 @@
+{
+  "stock-repeat": {
+    "client": "cefclient",
+    "version": "Chrome/160.0.8195.19",
+    "exits": [
+      0,
+      0
+    ],
+    "load": {
+      "mv2": "Cannot install extension because it uses an unsupported manifest version.",
+      "ubo": "Cannot install extension because it uses an unsupported manifest version.",
+      "mv3": "ok"
+    },
+    "userScripts": [
+      false,
+      true,
+      true
+    ],
+    "apis": {
+      "permissions": [
+        "storage",
+        "scripting",
+        "declarativeNetRequestWithHostAccess",
+        "userScripts"
+      ],
+      "windows": [
+        [
+          "popup",
+          true
+        ]
+      ],
+      "normalTabs": 0,
+      "tabs": 1,
+      "popup": "Browser window has no toolbar."
+    },
+    "injected": "/check/first",
+    "options": [
+      "popup",
+      "normal"
+    ],
+    "newTab": {
+      "sameWindow": false,
+      "type": "normal"
+    },
+    "disabled": "DISABLED",
+    "pages": [
+      {
+        "name": "baseline",
+        "fetches": [
+          200,
+          200
+        ],
+        "requests": [
+          "/allowed",
+          "/blocked"
+        ],
+        "content": null,
+        "user": null
+      },
+      {
+        "name": "first",
+        "fetches": [
+          200,
+          "TypeError"
+        ],
+        "requests": [
+          "/allowed"
+        ],
+        "content": {
+          "mv": 3,
+          "name": "first",
+          "css": "mv3",
+          "visits": 1,
+          "tab": true,
+          "window": true,
+          "background": "worker",
+          "network": "declarativeNetRequest"
+        },
+        "user": null
+      },
+      {
+        "name": "enabled",
+        "fetches": [
+          200,
+          "TypeError"
+        ],
+        "requests": [
+          "/allowed"
+        ],
+        "content": {
+          "mv": 3,
+          "name": "enabled",
+          "css": "mv3",
+          "visits": 2,
+          "tab": true,
+          "window": true,
+          "background": "worker",
+          "network": "declarativeNetRequest"
+        },
+        "user": "ran"
+      },
+      {
+        "name": "restart",
+        "fetches": [
+          200,
+          "TypeError"
+        ],
+        "requests": [
+          "/allowed"
+        ],
+        "content": {
+          "mv": 3,
+          "name": "restart",
+          "css": "mv3",
+          "visits": 3,
+          "tab": true,
+          "window": true,
+          "background": "worker",
+          "network": "declarativeNetRequest"
+        },
+        "user": "ran"
+      },
+      {
+        "name": "revoked",
+        "fetches": [
+          200,
+          "TypeError"
+        ],
+        "requests": [
+          "/allowed"
+        ],
+        "content": {
+          "mv": 3,
+          "name": "revoked",
+          "css": "mv3",
+          "visits": 4,
+          "tab": true,
+          "window": true,
+          "background": "worker",
+          "network": "declarativeNetRequest"
+        },
+        "user": null
+      },
+      {
+        "name": "disabled",
+        "fetches": [
+          200,
+          200
+        ],
+        "requests": [
+          "/allowed",
+          "/blocked"
+        ],
+        "content": null,
+        "user": null
+      }
+    ]
+  },
+  "matrix-repeat": {
+    "client": "ChroMinimum",
+    "version": "Chrome/160.0.8195.19",
+    "exits": [
+      0,
+      0
+    ],
+    "load": {
+      "mv2": "Cannot install extension because it uses an unsupported manifest version.",
+      "ubo": "Cannot install extension because it uses an unsupported manifest version.",
+      "mv3": "ok"
+    },
+    "userScripts": [
+      false,
+      true,
+      true
+    ],
+    "apis": {
+      "permissions": [
+        "storage",
+        "scripting",
+        "declarativeNetRequestWithHostAccess",
+        "userScripts"
+      ],
+      "windows": [
+        [
+          "popup",
+          true
+        ]
+      ],
+      "normalTabs": 0,
+      "tabs": 1,
+      "popup": "Browser window has no toolbar."
+    },
+    "injected": "/check/first",
+    "options": [
+      "popup",
+      "normal"
+    ],
+    "newTab": {
+      "sameWindow": false,
+      "type": "normal"
+    },
+    "disabled": "DISABLED",
+    "pages": [
+      {
+        "name": "baseline",
+        "fetches": [
+          200,
+          200
+        ],
+        "requests": [
+          "/allowed",
+          "/blocked"
+        ],
+        "content": null,
+        "user": null
+      },
+      {
+        "name": "first",
+        "fetches": [
+          200,
+          "TypeError"
+        ],
+        "requests": [
+          "/allowed"
+        ],
+        "content": {
+          "mv": 3,
+          "name": "first",
+          "css": "mv3",
+          "visits": 1,
+          "tab": true,
+          "window": true,
+          "background": "worker",
+          "network": "declarativeNetRequest"
+        },
+        "user": null
+      },
+      {
+        "name": "enabled",
+        "fetches": [
+          200,
+          "TypeError"
+        ],
+        "requests": [
+          "/allowed"
+        ],
+        "content": {
+          "mv": 3,
+          "name": "enabled",
+          "css": "mv3",
+          "visits": 2,
+          "tab": true,
+          "window": true,
+          "background": "worker",
+          "network": "declarativeNetRequest"
+        },
+        "user": "ran"
+      },
+      {
+        "name": "restart",
+        "fetches": [
+          200,
+          "TypeError"
+        ],
+        "requests": [
+          "/allowed"
+        ],
+        "content": {
+          "mv": 3,
+          "name": "restart",
+          "css": "mv3",
+          "visits": 3,
+          "tab": true,
+          "window": true,
+          "background": "worker",
+          "network": "declarativeNetRequest"
+        },
+        "user": "ran"
+      },
+      {
+        "name": "revoked",
+        "fetches": [
+          200,
+          "TypeError"
+        ],
+        "requests": [
+          "/allowed"
+        ],
+        "content": {
+          "mv": 3,
+          "name": "revoked",
+          "css": "mv3",
+          "visits": 4,
+          "tab": true,
+          "window": true,
+          "background": "worker",
+          "network": "declarativeNetRequest"
+        },
+        "user": null
+      },
+      {
+        "name": "disabled",
+        "fetches": [
+          200,
+          200
+        ],
+        "requests": [
+          "/allowed",
+          "/blocked"
+        ],
+        "content": null,
+        "user": null
+      }
+    ]
+  },
+  "tm-stock": {
+    "client": "cefclient",
+    "version": "Chrome/160.0.8195.19",
+    "exits": [
+      0,
+      0
+    ],
+    "package": "Tampermonkey 5.5.1",
+    "manifest": [
+      "'webRequestBlocking' requires manifest version of 2 or lower.",
+      "Permission 'chrome://favicon/' is unknown."
+    ],
+    "permission": [
+      false,
+      true,
+      false
+    ],
+    "granted": [
+      "alarms",
+      "clipboardWrite",
+      "contextMenus",
+      "cookies",
+      "idle",
+      "notifications",
+      "storage",
+      "tabs",
+      "unlimitedStorage",
+      "webNavigation",
+      "webRequest",
+      "scripting",
+      "declarativeNetRequestWithHostAccess",
+      "offscreen",
+      "userScripts"
+    ],
+    "views": [
+      [
+        "page",
+        "/ask.html"
+      ],
+      [
+        "background_page",
+        "/offscreen.html"
+      ],
+      [
+        "service_worker",
+        "/background.js"
+      ]
+    ],
+    "dashboard": "document",
+    "pages": [
+      {
+        "path": "/check/before",
+        "actual": null
+      },
+      {
+        "path": "/outside",
+        "actual": null
+      },
+      {
+        "path": "/check/first",
+        "actual": "1"
+      },
+      {
+        "path": "/check/restart",
+        "actual": "2"
+      },
+      {
+        "path": "/check/revoked",
+        "actual": null
+      }
+    ]
+  },
+  "tm-h": {
+    "client": "ChroMinimum",
+    "version": "Chrome/160.0.8195.19",
+    "exits": [
+      0,
+      0
+    ],
+    "package": "Tampermonkey 5.5.1",
+    "manifest": [
+      "'webRequestBlocking' requires manifest version of 2 or lower.",
+      "Permission 'chrome://favicon/' is unknown."
+    ],
+    "permission": [
+      false,
+      true,
+      false
+    ],
+    "granted": [
+      "alarms",
+      "clipboardWrite",
+      "contextMenus",
+      "cookies",
+      "idle",
+      "notifications",
+      "storage",
+      "tabs",
+      "unlimitedStorage",
+      "webNavigation",
+      "webRequest",
+      "scripting",
+      "declarativeNetRequestWithHostAccess",
+      "offscreen",
+      "userScripts"
+    ],
+    "views": [
+      [
+        "page",
+        "/ask.html"
+      ],
+      [
+        "background_page",
+        "/offscreen.html"
+      ],
+      [
+        "service_worker",
+        "/background.js"
+      ]
+    ],
+    "dashboard": "document",
+    "pages": [
+      {
+        "path": "/check/before",
+        "actual": null
+      },
+      {
+        "path": "/outside",
+        "actual": null
+      },
+      {
+        "path": "/check/first",
+        "actual": "1"
+      },
+      {
+        "path": "/check/restart",
+        "actual": "2"
+      },
+      {
+        "path": "/check/revoked",
+        "actual": null
+      }
+    ]
+  }
+}

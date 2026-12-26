@@ -1,0 +1,416 @@
+// Windows only. Test an official cefclient or ChroMinimum with a fresh data directory.
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const {spawn, execFileSync} = require('node:child_process');
+const {setTimeout: delay} = require('node:timers/promises');
+const {observeChild, waitForTestPort, waitForExit} = require('./diagnose-media.cjs');
+
+const [exe, out, packages] = process.argv.slice(2, 5).map(x => path.resolve(x));
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm]');
+const stock = path.basename(exe).toLowerCase() === 'cefclient.exe';
+assert(stock || path.basename(exe).toLowerCase() === 'chrominimum.exe');
+fs.mkdirSync(out);
+const data = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'cm-ext160-'));
+fs.writeFileSync(path.join(out,'profile-path.txt'),data+'\n');
+const profile = stock ? path.join(data, 'cef') : path.join(data, 'profile-smoke');
+const results = {stock, runs: []};
+function log(values) {
+  console.log(JSON.stringify(values));
+  fs.writeFileSync(path.join(out,'results.json'), JSON.stringify(results, null, 2) + '\n');
+}
+
+async function waitFor(f, what, timeout = 5500) {
+  const until = Date.now() + timeout;
+  let last;
+  do {
+    try {
+      const r = await f();
+      if (r) return r;
+    } catch (e) { last = e; }
+    await delay(100);
+  } while (Date.now() < until);
+  throw Error('Timeout: ' + what + (last ? ' ' + last.message : ''));
+}
+async function connect(t) {
+  const socket = new WebSocket(t.webSocketDebuggerUrl);
+  const pending = new Map();
+  let seq = 0;
+  await new Promise((resolve,reject) => {
+    socket.onopen = resolve;
+    socket.onerror = () => reject(Error('Failed to connect to target'));
+  });
+  socket.onmessage = ({data}) => {
+    const {id,result,error} = JSON.parse(data);
+    if (pending.has(id)) pending.get(id)(result,error);
+  };
+  socket.onclose = () => {
+    for (const done of pending.values()) done(undefined, {message:'Target closed'});
+  };
+  function call(method, params = {}, timeout = 5000) {
+    return new Promise((resolve,reject) => {
+      const id = ++seq;
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(Error('Timeout: ' + method));
+      }, timeout);
+      pending.set(id,(result,error) => {
+        clearTimeout(timer);
+        pending.delete(id);
+        if (error) reject(Error(error.message));
+        else resolve(result);
+      });
+      socket.send(JSON.stringify({id,method,params}));
+    });
+  }
+  async function evaluate(expression, timeout) {
+    const {result,exceptionDetails} = await call('Runtime.evaluate',
+      {expression, awaitPromise:true, returnByValue:true, userGesture:true}, timeout);
+    if (exceptionDetails) throw Error(exceptionDetails.exception?.description || exceptionDetails.text);
+    return result.value;
+  }
+  return {call, evaluate, close: () => socket.close()};
+}
+async function run(origin, step) {
+  const record = {};
+  results.runs.push(record);
+  const portFile = path.join(profile, 'DevToolsActivePort');
+  if (fs.existsSync(portFile)) fs.renameSync(portFile, portFile + '.previous-' + results.runs.length);
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+    !/^(CHROMINIMUM_|GOOGLE_API_KEY|GOOGLE_DEFAULT_CLIENT_)/i.test(key)));
+  env.CHROMINIMUM_DATA_DIR = data;
+  const args = stock ? ['--use-views', '--cache-path=' + profile, '--remote-debugging-port=0',
+    '--remote-debugging-address=127.0.0.1','--disable-default-apps', '--lang=en-US']
+    : ['--smoke-test','--test-cdp','--test-menu','--test-tabs','--test-cef-locale=en-US'];
+  args.push('--url=' + origin + '/');
+  const child = spawn(exe,args,{cwd:out,env,stdio:'ignore'});
+  const state = observeChild(child);
+  let list;
+  const sockets = [];
+  try {
+    const port = await waitForTestPort(child,state,portFile,18000);
+    list = async () => (await fetch('http://127.0.0.1:' + port + '/json/list',
+      {signal:AbortSignal.timeout(2000)})).json();
+    async function target(match, title) {
+      const info = await waitFor(async () => (await list()).find(match), title);
+      const socket = await connect(info);
+      sockets.push(socket);
+      return socket;
+    }
+    const page = await target(t => t.type === 'page' && t.url === origin + '/', 'loopback');
+    record.version = (await page.call('Browser.getVersion')).product;
+    assert.match(record.version, /\/160\.0\.8195\.19$/);
+    await waitFor(()=>page.evaluate('document.title === "Local extensions test" && document.readyState === "complete"'), 'loopback ready',35000);
+    const go = async url => {
+      await page.call('Page.navigate', {url});
+      await waitFor(() => page.evaluate('location.href === ' + JSON.stringify(url) +
+        ' && document.readyState === "complete"'),url);
+    };
+    const webui = async () => {
+      await go('chrome://extensions/');
+      await waitFor(() => page.evaluate('!!document.querySelector("extensions-manager") && !!chrome.developerPrivate'), 'WebUI');
+    };
+    const api = code => page.evaluate('chrome.developerPrivate.' + code);
+    const items = () => page.evaluate('(async()=> (await chrome.developerPrivate.getExtensionsInfo({})).map(' +
+      'x=>({id:x.id,name:x.name,version:x.version,state:x.state,location:x.location,' +
+      'warnings:x.installWarnings,userScripts:x.userScriptsAccess})))()');
+    async function install(folder) {
+      const entry = {folder:path.basename(folder)};
+      (record.install ||= []).push(entry);
+      const before = await items();
+      await api('updateProfileConfiguration({inDeveloperMode:true})');
+      await waitFor(() => page.evaluate('chrome.developerPrivate.getProfileConfiguration().then(x=>x.inDeveloperMode)'), 'developer mode');
+      await page.evaluate('void(window.loadResult=chrome.developerPrivate.loadUnpacked(' +
+        '{failQuietly:true,populateError:true}).then(r=>r?.error||"ok",e=>e.message))');
+      try {
+        execFileSync('python',['-B',path.join(__dirname,'extension-folder.py'),
+          String(child.pid),folder],{timeout:16000,windowsHide:true,stdio:'inherit'});
+      } catch (e) {
+        entry.dialog = e.status;
+        entry.result = await page.evaluate('Promise.race([window.loadResult,new Promise(r=>setTimeout(()=>r("pending"),300))])');
+        throw e;
+      }
+      entry.result = await page.evaluate('window.loadResult',45000);
+      entry.item = (await items()).find(x => !before.some(b => b.id === x.id));
+      log(entry);
+      return entry.item;
+    }
+    await step({record,page,go,webui,api,items,install,list,target,origin});
+  } catch (error) {
+    record.failure = error.message;
+    throw error;
+  } finally {
+    if (list && !state.finished) {
+      for (const t of await list().catch(()=>[])) {
+        if (t.type !== 'page') continue;
+        try {
+          const s = await connect(t);
+          await s.call('Page.close',{},1500).catch(()=>{});
+          s.close();
+        } catch { /* Another page may have closed the window. */ }
+      }
+    }
+    for (const socket of sockets) socket.close();
+    record.exit = await waitForExit(state,45000);
+    record.shutdown = stock ? record.exit === 0 :
+      fs.readFileSync(path.join(data,'smoke.log'),'utf8').includes('shutdown_complete');
+    log({exit:record.exit, shutdown:record.shutdown});
+    assert(record.shutdown && record.exit === 0);
+  }
+}
+const hits = [];
+const mode = process.argv[5] || 'matrix';
+const probe = 'JSON.parse(document.documentElement.dataset.probe || "null")';
+const workerFor = (ctx,id) => ctx.target(t => t.type === 'service_worker' &&
+  t.url === 'chrome-extension://' + id + '/background.js', 'service worker');
+const allow = (ctx,id,yes) => ctx.api('updateExtensionConfiguration(' +
+  JSON.stringify({extensionId:id,userScriptsAccess:yes}) + ')');
+const isAllowed = worker => worker.evaluate(
+  '(async()=>{try{await chrome.userScripts.getScripts();return true}catch(e){return false}})()');
+async function check(ctx, name, expected) {
+  const {page,go,origin,record} = ctx;
+  const start = hits.length;
+  await go(origin + '/check/' + name);
+  const fetches = await page.evaluate('Promise.all(["allowed","blocked"].map(' +
+    'p=>fetch("/"+p).then(r=>r.status,e=>e.name)))');
+  if (expected) await waitFor(() => page.evaluate(probe), 'content script');
+  await delay(200);
+  const row = {name,fetches,requests:hits.slice(start),content:await page.evaluate(probe),
+    user:await page.evaluate('document.documentElement.dataset.user || null')};
+  (record.pages ||= []).push(row);
+  log(row);
+  assert.deepEqual([...row.requests].sort(), expected ? ['/allowed'] : ['/allowed','/blocked']);
+  assert.deepEqual(fetches,expected ? [200,'TypeError'] : [200,200]);
+  assert.equal(row.user, ['enabled','restart'].includes(name) ? 'ran' : null);
+  if (!expected) return assert.equal(row.content,null);
+  const {content} = row;
+  assert.equal(content.id,expected);
+  assert.equal(content.name,name);
+  assert.equal(content.visits,['first','enabled','restart','revoked'].indexOf(name)+1);
+  assert(content.tab && content.window && content.css === 'mv3' && content.background === 'worker');
+  assert.equal(content.network,'declarativeNetRequest');
+  return row;
+}
+async function inspectWorker(ctx, worker) {
+  const {page,record} = ctx;
+  await page.call('Page.bringToFront');
+  record.apis = await worker.evaluate('(async()=>({' +
+    'permissions:(await chrome.permissions.getAll()).permissions,' +
+    'windows:(await chrome.windows.getAll()).map(w=>[w.type,w.focused]),' +
+    'normalTabs:(await chrome.tabs.query({windowType:"normal"})).length,' +
+    'tabs:(await chrome.tabs.query({})).length}))()');
+  record.apis.popup = await worker.evaluate('chrome.action.openPopup().then(()=>"opened",e=>e.message)');
+  log(record.apis);
+}
+async function matrix(origin) {
+  const {mv2,mv3} = require('./extension-fixtures.cjs')(data);
+  const ubo = path.join(data,'ubo');
+  fs.cpSync(path.join(packages,'ubo'),ubo,{recursive:true});
+  let id;
+  await run(origin,async ctx => {
+    const {record,page,webui,install} = ctx;
+    await check(ctx,'baseline',null);
+    await webui();
+    await install(mv2);
+    await install(ubo);
+    for (const entry of record.install) {
+      assert.equal(entry.item,undefined,'MV2 state changed, test separately from MV3');
+      assert.match(entry.result,/unsupported manifest version/i);
+    }
+    const item = await install(mv3);
+    assert.equal(item?.state,'ENABLED');
+    id = item.id;
+    const worker = await workerFor(ctx,id);
+    record.userBefore = await isAllowed(worker);
+    await allow(ctx,id,true);
+    record.userAfter = await isAllowed(worker);
+    if (!record.userAfter) {
+      await page.evaluate('void chrome.developerPrivate.reload("' + id + '")');
+      await delay(800);
+    }
+    await check(ctx,'first',id);
+    const active = await workerFor(ctx,id);
+    await inspectWorker(ctx,active);
+    record.userEnabled = await isAllowed(active);
+    assert.equal(record.userBefore,false);
+    assert.equal(record.userEnabled,true);
+    {
+      const registration = {id:'cm',matches:['http://127.0.0.1/check/*'],
+        js:[{code:'document.documentElement.dataset.user="ran"'}]};
+      await active.evaluate('chrome.userScripts.register([' + JSON.stringify(registration) + '])');
+    }
+    record.inserted = await active.evaluate('(async()=>{' +
+      'const t=(await chrome.tabs.query({active:true})).find(t=>t.url?.startsWith("http://127.0.0.1:"));' +
+      'return (await chrome.scripting.executeScript({target:{tabId:t.id},func:()=>location.pathname}))[0].result;})()');
+    assert.equal(record.inserted,'/check/first');
+    await check(ctx,'enabled',id);
+  });
+  await run(origin, async ctx => {
+    const {record,webui,page,items} = ctx;
+    await check(ctx,'restart',id);
+    const active = await workerFor(ctx,id);
+    record.options = await active.evaluate('chrome.runtime.openOptionsPage().then(()=>"opened",e=>e.message)');
+    if (record.options === 'opened') {
+      const opt = await ctx.target(t=>t.url==='chrome-extension://' + id + '/options.html','options');
+      record.optionView = await waitFor(()=>opt.evaluate(probe),'options marker');
+      assert.deepEqual(record.optionView,{mv:3,id,view:'options'});
+      record.optionWindows = await active.evaluate('chrome.windows.getAll().then(ws=>ws.map(w=>w.type))');
+      await opt.call('Page.close').catch(()=>{});
+    }
+    record.newTab = await active.evaluate('(async()=>{' +
+      'const t=(await chrome.tabs.query({active:true})).find(t=>t.url?.startsWith("http://127.0.0.1:"));' +
+      'const n=await chrome.tabs.create({active:false,url:' + JSON.stringify(origin + '/extra') + '});' +
+      'const win=await chrome.windows.get(n.windowId);await chrome.tabs.remove(n.id);' +
+      'return {sameWindow:n.windowId===t.windowId,type:win.type};})()');
+    await webui();
+    await allow(ctx,id,false);
+    await check(ctx,'revoked',id);
+    await webui();
+    record.beforeDisable = (await items()).find(x=>x.id===id);
+    await page.evaluate('chrome.management.setEnabled("' + id + '",false)');
+    record.afterDisable = (await items()).find(x=>x.id===id);
+    assert.equal(record.afterDisable.state,'DISABLED');
+    await check(ctx,'disabled',null);
+  });
+}
+const userscript = [
+  '// ==UserScript==', '// @name CM Local Test', '// @namespace http://127.0.0.1/',
+  '// @version 1.0', '// @match http://127.0.0.1/check/*',
+  '// @grant GM_setValue', '// @grant GM_getValue', '// @run-at document-end',
+  '// ==/UserScript==', 'const n = GM_getValue("runs",0)+1;',
+  'GM_setValue("runs", n);', 'document.documentElement.dataset.tm = String(n);',
+].join('\n');
+
+async function tampermonkey(origin) {
+  let id;
+  async function visit(ctx,path,expected) {
+    await ctx.go(origin + path);
+    const read = () => ctx.page.evaluate('document.documentElement.dataset.tm || null');
+    if (expected) await waitFor(read,'userscript at ' + path,12000);
+    else await delay(2300);
+    const actual = await read();
+    (ctx.record.tm ||= []).push({path,actual});
+    log({path,actual});
+    assert.equal(actual,expected);
+  }
+  await run(origin,async ctx => {
+    const {record,webui,install,go,page,target,list} = ctx;
+    await visit(ctx,'/check/before',null);
+    await webui();
+    const copy = path.join(data,'tampermonkey');
+    fs.cpSync(path.join(packages,'tampermonkey'),copy,{recursive:true});
+    const item = await install(copy);
+    assert.equal(item?.version,'5.5.1');
+    assert.equal(item?.name,'Tampermonkey');
+    assert.equal(item.state,'ENABLED');
+    id = item.id;
+    await delay(3000);
+    const status = () => page.evaluate('chrome.developerPrivate.getExtensionInfo("' + id + '").then(x=>({' +
+      'state:x.state,user:x.userScriptsAccess,runtime:x.runtimeErrors.map(e=>e.message.slice(0,320)),' +
+      'manifest:x.manifestErrors.map(e=>e.message.slice(0,320)),views:x.views.map(v=>v.type)}))');
+    record.before = await status();
+    log(record.before);
+    await allow(ctx,id,true);
+    await delay(1500);
+    record.after = await status();
+    log(record.after);
+    await page.evaluate('void chrome.developerPrivate.reload("' + id + '")');
+    await delay(5500);
+    record.afterReload = await status();
+    log(record.afterReload);
+    await go(origin + '/install');
+    await page.call('Page.bringToFront');
+    await page.evaluate('document.querySelector("a").click()');
+    await delay(3400);
+    const base = 'chrome-extension://' + id + '/';
+    record.views = (await list()).filter(t=>t.url.startsWith(base))
+      .map(t=>[t.type,new URL(t.url).pathname]);
+    log(record.views);
+    const confirm = await target(t=>t.type==='page' && t.url.startsWith(base) &&
+      /^\/(ask|userscript)\.html$/.test(new URL(t.url).pathname),'Tampermonkey confirmation');
+    await confirm.call('Page.bringToFront');
+    await waitFor(()=>confirm.evaluate('document.body.innerText.includes("CM Local Test")'),'script confirmation');
+    const actualSource = await confirm.evaluate('document.body.innerText');
+    assert(actualSource.includes(origin + '/cm.user.js'));
+    assert(record.afterReload.user.isActive && !record.before.user.isActive);
+    record.confirmation = true;
+    const capture = async name => fs.writeFileSync(path.join(out,name+'.png'),
+      Buffer.from((await confirm.call('Page.captureScreenshot')).data,'base64'));
+    await capture('before');
+    const button = await waitFor(()=>confirm.evaluate('(()=>{' +
+      'const e=[...document.querySelectorAll("button,input[type=button],input[type=submit]")].reverse().find(' +
+      'e=>/^(Install|Установить)$/.test((e.value||e.innerText||"").trim())&&e.offsetWidth&&!e.disabled);' +
+      'if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()'),'Install button');
+    record.action = await confirm.evaluate('document.elementFromPoint(' + button.x + ',' + button.y + ').tagName');
+    assert(['BUTTON','INPUT'].includes(record.action));
+    await confirm.call('Input.dispatchMouseEvent',{type:'mouseMoved',...button});
+    await delay(300);
+    for (const type of ['mousePressed','mouseReleased']) {
+      await confirm.call('Input.dispatchMouseEvent',{type,button:'left',clickCount:1,...button});
+    }
+    await delay(1600);
+    const closed = async () => !(await list()).some(t=>t.url.startsWith(base+'ask.html'));
+    record.confirmClosed = await closed();
+    if (!record.confirmClosed) await capture('after');
+    log(record.confirmClosed);
+    await waitFor(closed,'install dialog to close',5000);
+    await page.call('Page.bringToFront');
+    await delay(1000);
+    await visit(ctx,'/outside',null);
+    await visit(ctx,'/check/first','1');
+    await go(base+'options.html');
+    const installedTab = await waitFor(()=>page.evaluate('(()=>{' +
+      'const tab=[...document.querySelectorAll("*")].reverse().find(' +
+      'e=>e.offsetWidth&&e.innerText?.trim()==="Installed Userscripts");' +
+      'if(!tab)return null;const r=tab.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()'),
+      'Installed Userscripts tab',12000);
+    for (const type of ['mousePressed','mouseReleased']) {
+      await page.call('Input.dispatchMouseEvent',{type,button:'left',clickCount:1,...installedTab});
+    }
+    const dashboard = async () => {
+      if (await page.evaluate('document.body.innerText.includes("CM Local Test")')) return 'document';
+      const tree = await page.call('Accessibility.getFullAXTree');
+      return tree.nodes.some(x=>x.name?.value?.includes('CM Local Test')) ? 'accessibility' : null;
+    };
+    record.inDashboard = await waitFor(dashboard,'dashboard',6000).catch(()=>false);
+    fs.writeFileSync(path.join(out,'dashboard.png'),Buffer.from((await page.call('Page.captureScreenshot')).data,'base64'));
+    log({dashboard: record.inDashboard});
+  });
+  await run(origin,async ctx => {
+    await visit(ctx,'/check/restart','2');
+    await ctx.webui();
+    await allow(ctx,id,false);
+    const revoked = (await ctx.items()).find(x=>x.id===id);
+    assert.equal(revoked.userScripts.isActive,false);
+    await visit(ctx,'/check/revoked',null);
+  });
+  assert(results.runs[0].inDashboard, 'No matching script in dashboard');
+}
+async function main() {
+  const server = http.createServer((req,res) => {
+    (results.http ||= []).push(req.url.split("?")[0]);
+    if (req.url === '/cm.user.js') {
+      hits.push(req.url);
+      res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'no-store'});
+      return res.end(userscript);
+    }
+    if (['/allowed','/blocked'].includes(req.url)) hits.push(req.url);
+    res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});
+    res.end('<!doctype html><title>Local extensions test</title><a href="/cm.user.js">script</a>');
+  });
+  await new Promise((resolve,reject) => {
+    server.once('error',reject);
+    server.listen(require('node:crypto').randomInt(18000,28000),'127.0.0.1',resolve);
+  });
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  try {
+    if (mode === 'tm') await tampermonkey(origin);
+    else if (mode === 'matrix') await matrix(origin);
+    else throw Error('Unknown test');
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+main().catch(e => {results.error=e.message; log(results); console.error(e); process.exitCode=1;});

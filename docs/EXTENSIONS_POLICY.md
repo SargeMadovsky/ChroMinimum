@@ -1,6 +1,6 @@
 # Политика расширений
 
-Статус: требования к будущему продукту. Реализованной поддержки пока нет.
+Статус на 26 декабря 2026 года. На Windows [исследованы CEF 160 и сборка разработки ChroMinimum](research/extensions160.md). Проверен ограниченный набор MV3. Готовая поддержка расширений в поставке не заявлена.
 
 ## Обязательства проекта
 
@@ -15,12 +15,12 @@
 
 | Область | Цель | Состояние |
 |---|---|---|
-| Manifest | MV2 и MV3 | Не проверено |
-| Сеть | webRequest и blocking, declarativeNetRequest | Не проверено |
-| Страницы | Content scripts, CSS, изолированные контексты, user scripts | Не проверено |
-| Фон | Background pages и service workers согласно manifest | Не проверено |
-| API | runtime, messaging, storage, tabs, windows, permissions | Не проверено |
-| UI | Action popup, options, context menus | Не проверено |
+| Manifest | MV2 и MV3 | MV3 из каталога работает. Оба испытанных MV2 отклонены, включая полный uBO 1.78.2 |
+| Сеть | webRequest и blocking, declarativeNetRequest | MV3 блокирует запрос статическим правилом DNR. Блокирующий webRequest не подтверждён |
+| Страницы | Content scripts, CSS, изолированные контексты, user scripts | Скрипты и CSS проверены на локальной странице MV3. Отдельной проверки границ изоляции не было |
+| Фон | Background pages и service workers согласно manifest | Проверен service worker MV3, фон MV2 не запущен |
+| API | runtime, messaging, storage, tabs, windows, permissions | В MV3 проверены сообщения, хранение, отдельные операции с окнами и вкладками, согласие и отзыв userScripts |
+| UI | Action popup, options, context menus | В главном окне action.openPopup не работает. Настройки открылись в отдельном окне. Меню не проверены |
 | Firefox-специфика | Совместимость по отдельным API, без обещания полной эмуляции | Не проверено |
 | Native messaging | Отдельное исследование и модель доверия | Отложено |
 
