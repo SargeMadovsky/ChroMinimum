@@ -8,10 +8,11 @@ const {setTimeout: delay} = require('node:timers/promises');
 const {observeChild, waitForTestPort, waitForExit} = require('./diagnose-media.cjs');
 
 const [exe, out, packages] = process.argv.slice(2, 5).map(x => path.resolve(x));
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo] [--measure] [--extended] [--trace] [--access] [--diagnostic-csp] [--lab]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--diagnostic-csp] [--lab]');
 for (const flag of process.argv.slice(6)) {
-  assert((['--extended','--trace','--access'].includes(flag) && process.argv[5]==='ubo') ||
+  assert((['--extended','--trace','--access','--wait-cache'].includes(flag) && process.argv[5]==='ubo') ||
     (flag==='--diagnostic-csp' && process.argv[5]==='ubo' && process.argv.slice(6).includes('--extended')) ||
+    (flag==='--inspect' && process.argv[5]==='ubo-demo') ||
     (flag==='--lab' && ['matrix','tm'].includes(process.argv[5])) ||
     (flag==='--measure' && ['ubo','ubo-control','ubo-off'].includes(process.argv[5])), 'Unsupported option '+flag);
 }
@@ -106,6 +107,10 @@ async function run(origin, step, options = {}) {
     : stock ? ['--use-views', '--cache-path=' + profile, '--remote-debugging-port=0',
     '--remote-debugging-address=127.0.0.1','--disable-default-apps', '--lang=en-US']
     : ['--smoke-test','--test-cdp','--test-menu','--test-tabs','--test-cef-locale=en-US'];
+  // CM extends the smoke window to ten minutes with --test-menu. This
+  // does not enable DevTools, which has a separate switch.
+  const inspect = options.preview && process.argv.slice(6).includes('--inspect');
+  if (inspect) args.push('--test-menu');
   args.push('--url=' + (options.preview || origin + (options.startup || '/')));
   if (options.network && !options.preview) args.push('--test-net-log');
   const child = spawn(exe,args,{cwd:out,env,stdio:'ignore'});
@@ -119,6 +124,8 @@ async function run(origin, step, options = {}) {
     }
     if (options.preview) {
       record.preview = true;
+      record.previewSeconds = inspect ? 600 : 30;
+      log({previewSeconds:record.previewSeconds});
       return;
     }
     const port = await waitForTestPort(child,state,portFile,45000);
@@ -184,7 +191,7 @@ async function run(origin, step, options = {}) {
       }
     }
     for (const socket of sockets) socket.close();
-    record.exit = await waitForExit(state,45000);
+    record.exit = await waitForExit(state,inspect ? 625000 : 45000);
     // CM appends to a single log when the test profile is reused.
     const smoke = stock ? '' : fs.readFileSync(smokeLog).subarray(offset).toString('utf8');
     record.shutdown = stock ? record.exit === 0 : smoke.includes('shutdown_complete');

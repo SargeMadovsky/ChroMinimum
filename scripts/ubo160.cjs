@@ -97,6 +97,16 @@ function serve(hits,reports,modifiers,builtinRequests,beforeResponse) {
     };
     if (pathname === '/') return send('text/html','<!doctype html><title>Local extensions test</title>');
     if (phase && /^[a-z-]+$/.test(phase)) {
+      if (pathname === '/probe' && phase.startsWith('stream-')) {
+        // Deliver the same fixture in two pieces, with no script in the
+        // first piece. The ordinary /probe test still arrives in one piece.
+        const body = fixture(phase);
+        const cut = body.indexOf('>')+1;
+        res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});
+        res.write(body.slice(0,cut));
+        setTimeout(()=>res.end(body.slice(cut)),phase==='stream-short' ? 12 : 120);
+        return;
+      }
       if (pathname === '/probe') return send('text/html',fixture(phase));
       // EasyList exempts 127.0.0.1 from generic hiding. The uBO lists
       // replace the generic .ad-slot rule with a more specific rule.
@@ -228,6 +238,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     });
   }
   const extended = process.argv.slice(6).includes('--extended');
+  const waitCache = process.argv.slice(6).includes('--wait-cache');
   const beforeResponse = new Map();
   const server = serve(hits,reports,results.modifiers = [],results.builtinRequests = [],beforeResponse);
   await new Promise((resolve,reject) => {
@@ -708,12 +719,43 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       await settings(ctx,bg,true);
       await delay(1500);
       await verifyDispatch(ctx,'filtered');
+      if (process.argv.slice(6).includes('--trace')) {
+        await verifyDispatch(ctx,'stream-short');
+        await verifyDispatch(ctx,'stream-long');
+      }
       ctx.record.listenerReady = await bg.evaluate('chrome.webRequest.onBeforeRequest.hasListeners()');
       assert(ctx.record.listenerReady);
       await modifiers(ctx,'filtered',true);
       tokens(ctx);
       await visit(ctx,'other-host',false,origin.replace('127.0.0.1','localhost'));
       assert.equal((await inspect(ctx)).state,'ENABLED');
+      if (waitCache) {
+        // The engine sets selfieIsInvalid=false before assets.js saves its
+        // index. Wait for both signals without calling create(), changing
+        // preferences or reading any filter content.
+        const start = performance.now();
+        const snapshotStatus = () => bg.evaluate(`(async () => {
+          const ready = self.µBlock.selfieIsInvalid === false;
+          if (!ready) return {ready};
+          const {deserializeAsync} = await import(chrome.runtime.getURL('js/s14e-serializer.js'));
+          const raw = await new Promise(resolve=>chrome.storage.local.get(
+            ['assetCacheRegistry'],x=>resolve(x.assetCacheRegistry)));
+          const registry = await deserializeAsync(raw);
+          const indexed = ['staticMain','staticExtFilteringEngine','staticNetFilteringEngine']
+            .every(name=>registry?.['selfie/'+name]?.writeTime>0);
+          return {ready,indexed};
+        })()`);
+        const init = ctx.record.initialized;
+        for (;;) {
+          const status = await snapshotStatus();
+          if (status.ready) init.snapshotWaitMs ??= Math.round(performance.now()-start);
+          if (status.indexed) break;
+          assert(performance.now()-start < 180000,'uBO did not save a filter snapshot');
+          await delay(1000);
+        }
+        init.indexedAfterMs = Math.round(performance.now()-start);
+        log({snapshotWaitMs:init.snapshotWaitMs,indexedAfterMs:init.indexedAfterMs});
+      }
     });
     if (mode!=='ubo') {
       await boot('boot-rejected',mode!=='ubo-off',false);
@@ -724,6 +766,12 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       await visit(ctx,'restart',true);
       await modifiers(ctx,'restart',true);
       const bg = await background(ctx);
+      const ready = await bg.evaluate('self.µBlock.supportStats.allReadyAfter');
+      ctx.record.initialized.allReadyAfter = ready;
+      log({allReadyAfter:ready});
+      if (waitCache) {
+        checkAfterAll('restart-cache',()=>assert.match(ready,/^\d+ ms \(selfie\)$/));
+      }
       await settings(ctx,bg,false);
       await verifyDispatch(ctx,'after-restart');
       if (extended) {
