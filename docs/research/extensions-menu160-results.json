@@ -1,0 +1,1557 @@
+{
+  "build": {
+    "patch": "74728f6dcc8e7c497c6073bf74ef2c8060693a3e2b4d9b71b75e370a17012e7a",
+    "times": {
+      "chrome_browser_host_impl": 12.890923600003589,
+      "link": 1076.716
+    },
+    "object": "dfc9b77068c4adf3ddcf729390475905e48f6c73114839440f1264f9cd37b8a4",
+    "pair": {
+      "base": {
+        "chrominimum.exe": "a9cd37508c7f8ee61715c5fae03d781bc1986f277dc215676bcaef8c55339fe6",
+        "chrominimum.dll": "643a157735ef449c52a5c40574b0f3a79155de7b07f853111584c03f7804dccb",
+        "libcef.dll": "e9955691463815edcf6e752ee703b53dd88b0640732ac53ba4bb745356005829",
+        "chrome_elf.dll": "d6220f775be89352a62b9225a08df93e8b5c711fa0e3660912c6719ff23d856b"
+      },
+      "replace": {
+        "chrominimum.dll": "816fdb26a62211becf2056cefa282ab10cd6859d51d7aacf285987ab2a080423",
+        "libcef.dll": "8941d8f1f0b2cbc5a941151249ba8ffe01912ff73a4853b4f55812a9d0ebc5d8"
+      }
+    },
+    "engineBytes": 309050880
+  },
+  "installers": {
+    "base": {
+      "installerBytes": 169962057,
+      "sha256": "acbb66b16cd63240b9bd655d583f062e4436812a2313fdb5a11c9f3d2adcaf63",
+      "floor": true,
+      "locales": {
+        "en-US": {
+          "registered_commands": true,
+          "installed_bytes": 404605695,
+          "payload_hashes_checked": true,
+          "uninstalled": true,
+          "defaults_unchanged": true,
+          "user_data_preserved": true,
+          "owner_application_registration_unchanged": true,
+          "browser": {
+            "HTML": {
+              "exit_code": 0,
+              "seconds": 39.483,
+              "profile_in_localappdata": true,
+              "relaunch_checked": true,
+              "network_sandbox_checked": true
+            }
+          }
+        },
+        "ru": {
+          "registered_commands": true,
+          "installed_bytes": 405813753,
+          "payload_hashes_checked": true,
+          "uninstalled": true,
+          "defaults_unchanged": true,
+          "user_data_preserved": true,
+          "owner_application_registration_unchanged": true,
+          "browser": {
+            "PDF": {
+              "exit_code": 0,
+              "seconds": 42.699,
+              "profile_in_localappdata": true,
+              "relaunch_checked": false,
+              "network_sandbox_checked": true
+            }
+          }
+        }
+      }
+    },
+    "extensions": {
+      "installerBytes": 169972316,
+      "sha256": "1f15e5a611fddb8a3f0150fbf5010fccb93b6bbea86f9534a0218afcb6ca5a6f",
+      "floor": true,
+      "locales": {
+        "en-US": {
+          "registered_commands": true,
+          "installed_bytes": 404652655,
+          "payload_hashes_checked": true,
+          "uninstalled": true,
+          "defaults_unchanged": true,
+          "user_data_preserved": true,
+          "owner_application_registration_unchanged": true,
+          "browser": {
+            "HTML": {
+              "exit_code": 0,
+              "seconds": 33.425,
+              "profile_in_localappdata": true,
+              "relaunch_checked": true,
+              "network_sandbox_checked": true
+            }
+          }
+        },
+        "ru": {
+          "registered_commands": true,
+          "installed_bytes": 405860689,
+          "payload_hashes_checked": true,
+          "uninstalled": true,
+          "defaults_unchanged": true,
+          "user_data_preserved": true,
+          "owner_application_registration_unchanged": true,
+          "browser": {
+            "PDF": {
+              "exit_code": 0,
+              "seconds": 32.609,
+              "profile_in_localappdata": true,
+              "relaunch_checked": false,
+              "network_sandbox_checked": true
+            }
+          }
+        }
+      }
+    }
+  },
+  "menu": [
+    {
+      "locale": "ru",
+      "runs": 3,
+      "pages": [
+        {
+          "phase": "toolbar-menu-before-ip",
+          "received": [
+            "allow-data",
+            "allow.js"
+          ],
+          "executed": [
+            "allow"
+          ],
+          "target": {
+            "display": "none",
+            "rects": 0
+          },
+          "initial": true,
+          "late": true,
+          "parsed": {
+            "cmLabKeep": 1
+          },
+          "gated": false
+        },
+        {
+          "phase": "toolbar-menu-withheld-ip",
+          "received": [
+            "allow-data",
+            "allow.js",
+            "deny-data",
+            "deny.js"
+          ],
+          "executed": [
+            "allow",
+            "deny"
+          ],
+          "target": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": false,
+          "late": false,
+          "parsed": {
+            "cmLabKeep": 1,
+            "cmLabDrop": 2
+          },
+          "gated": true
+        },
+        {
+          "phase": "toolbar-menu-withheld-second-peer",
+          "received": [
+            "allow-data",
+            "allow.js",
+            "deny-data",
+            "deny.js"
+          ],
+          "executed": [
+            "allow",
+            "deny"
+          ],
+          "target": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": false,
+          "late": false,
+          "parsed": {
+            "cmLabKeep": 1,
+            "cmLabDrop": 2
+          },
+          "gated": true
+        },
+        {
+          "phase": "toolbar-menu-restart-ip",
+          "received": [
+            "allow-data",
+            "allow.js",
+            "deny-data",
+            "deny.js"
+          ],
+          "executed": [
+            "allow",
+            "deny"
+          ],
+          "target": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": false,
+          "late": false,
+          "parsed": {
+            "cmLabKeep": 1,
+            "cmLabDrop": 2
+          },
+          "gated": true
+        },
+        {
+          "phase": "toolbar-menu-one-ip",
+          "received": [
+            "allow-data",
+            "allow.js"
+          ],
+          "executed": [
+            "allow"
+          ],
+          "target": {
+            "display": "none",
+            "rects": 0
+          },
+          "initial": true,
+          "late": true,
+          "parsed": {
+            "cmLabKeep": 1
+          },
+          "gated": false
+        },
+        {
+          "phase": "toolbar-menu-other-peer",
+          "received": [
+            "allow-data",
+            "allow.js",
+            "deny-data",
+            "deny.js"
+          ],
+          "executed": [
+            "allow",
+            "deny"
+          ],
+          "target": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": false,
+          "late": false,
+          "parsed": {
+            "cmLabKeep": 1,
+            "cmLabDrop": 2
+          },
+          "gated": true
+        },
+        {
+          "phase": "toolbar-menu-restricted-peer",
+          "received": [
+            "allow-data",
+            "allow.js",
+            "deny-data",
+            "deny.js"
+          ],
+          "executed": [
+            "allow",
+            "deny"
+          ],
+          "target": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": false,
+          "late": false,
+          "parsed": {
+            "cmLabKeep": 1,
+            "cmLabDrop": 2
+          },
+          "gated": true
+        },
+        {
+          "phase": "toolbar-menu-one-restored-ip",
+          "received": [
+            "allow-data",
+            "allow.js"
+          ],
+          "executed": [
+            "allow"
+          ],
+          "target": {
+            "display": "none",
+            "rects": 0
+          },
+          "initial": true,
+          "late": true,
+          "parsed": {
+            "cmLabKeep": 1
+          },
+          "gated": false
+        },
+        {
+          "phase": "toolbar-menu-other-restored-peer",
+          "received": [
+            "allow-data",
+            "allow.js",
+            "deny-data",
+            "deny.js"
+          ],
+          "executed": [
+            "allow",
+            "deny"
+          ],
+          "target": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": false,
+          "late": false,
+          "parsed": {
+            "cmLabKeep": 1,
+            "cmLabDrop": 2
+          },
+          "gated": true
+        },
+        {
+          "phase": "toolbar-menu-all-first-ip",
+          "received": [
+            "allow-data",
+            "allow.js"
+          ],
+          "executed": [
+            "allow"
+          ],
+          "target": {
+            "display": "none",
+            "rects": 0
+          },
+          "initial": true,
+          "late": true,
+          "parsed": {
+            "cmLabKeep": 1
+          },
+          "gated": false
+        },
+        {
+          "phase": "toolbar-menu-all-second-peer",
+          "received": [
+            "allow-data",
+            "allow.js"
+          ],
+          "executed": [
+            "allow"
+          ],
+          "target": {
+            "display": "none",
+            "rects": 0
+          },
+          "initial": true,
+          "late": true,
+          "parsed": {
+            "cmLabKeep": 1
+          },
+          "gated": false
+        }
+      ],
+      "pins": {
+        "fresh": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 802,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "unpinned": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 838,
+          "buttons": {
+            "controls": [],
+            "mv3": [],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "still-unpinned": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 838,
+          "buttons": {
+            "controls": [],
+            "mv3": [],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "repinned": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 802,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "mv3-installed": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 766,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [
+              [
+                32,
+                32
+              ]
+            ],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "mv3-unpinned": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 802,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "both": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 766,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [
+              [
+                32,
+                32
+              ]
+            ],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "narrow": {
+          "window": [
+            660,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 326,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [
+              [
+                32,
+                32
+              ]
+            ],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "mv3-popup": {
+          "window": [
+            660,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 326,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [
+              [
+                32,
+                32
+              ]
+            ],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "restored-both": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 766,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [
+              [
+                32,
+                32
+              ]
+            ],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "only-ubo": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 802,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        }
+      },
+      "ubo": {
+        "host": "127.0.0.1",
+        "visible": true,
+        "inTab": false,
+        "counter": "2 (40%)"
+      },
+      "mv3": {
+        "mv": 3,
+        "view": "popup"
+      }
+    },
+    {
+      "locale": "en-US",
+      "runs": 3,
+      "pages": [
+        {
+          "phase": "toolbar-menu-before-ip",
+          "received": [
+            "allow-data",
+            "allow.js"
+          ],
+          "executed": [
+            "allow"
+          ],
+          "target": {
+            "display": "none",
+            "rects": 0
+          },
+          "initial": true,
+          "late": true,
+          "parsed": {
+            "cmLabKeep": 1
+          },
+          "gated": false
+        },
+        {
+          "phase": "toolbar-menu-withheld-ip",
+          "received": [
+            "allow-data",
+            "allow.js",
+            "deny-data",
+            "deny.js"
+          ],
+          "executed": [
+            "allow",
+            "deny"
+          ],
+          "target": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": false,
+          "late": false,
+          "parsed": {
+            "cmLabKeep": 1,
+            "cmLabDrop": 2
+          },
+          "gated": true
+        },
+        {
+          "phase": "toolbar-menu-withheld-second-peer",
+          "received": [
+            "allow-data",
+            "allow.js",
+            "deny-data",
+            "deny.js"
+          ],
+          "executed": [
+            "allow",
+            "deny"
+          ],
+          "target": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": false,
+          "late": false,
+          "parsed": {
+            "cmLabKeep": 1,
+            "cmLabDrop": 2
+          },
+          "gated": true
+        },
+        {
+          "phase": "toolbar-menu-restart-ip",
+          "received": [
+            "allow-data",
+            "allow.js",
+            "deny-data",
+            "deny.js"
+          ],
+          "executed": [
+            "allow",
+            "deny"
+          ],
+          "target": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": false,
+          "late": false,
+          "parsed": {
+            "cmLabKeep": 1,
+            "cmLabDrop": 2
+          },
+          "gated": true
+        },
+        {
+          "phase": "toolbar-menu-one-ip",
+          "received": [
+            "allow-data",
+            "allow.js"
+          ],
+          "executed": [
+            "allow"
+          ],
+          "target": {
+            "display": "none",
+            "rects": 0
+          },
+          "initial": true,
+          "late": true,
+          "parsed": {
+            "cmLabKeep": 1
+          },
+          "gated": false
+        },
+        {
+          "phase": "toolbar-menu-other-peer",
+          "received": [
+            "allow-data",
+            "allow.js",
+            "deny-data",
+            "deny.js"
+          ],
+          "executed": [
+            "allow",
+            "deny"
+          ],
+          "target": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": false,
+          "late": false,
+          "parsed": {
+            "cmLabKeep": 1,
+            "cmLabDrop": 2
+          },
+          "gated": true
+        },
+        {
+          "phase": "toolbar-menu-restricted-peer",
+          "received": [
+            "allow-data",
+            "allow.js",
+            "deny-data",
+            "deny.js"
+          ],
+          "executed": [
+            "allow",
+            "deny"
+          ],
+          "target": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": false,
+          "late": false,
+          "parsed": {
+            "cmLabKeep": 1,
+            "cmLabDrop": 2
+          },
+          "gated": true
+        },
+        {
+          "phase": "toolbar-menu-one-restored-ip",
+          "received": [
+            "allow-data",
+            "allow.js"
+          ],
+          "executed": [
+            "allow"
+          ],
+          "target": {
+            "display": "none",
+            "rects": 0
+          },
+          "initial": true,
+          "late": true,
+          "parsed": {
+            "cmLabKeep": 1
+          },
+          "gated": false
+        },
+        {
+          "phase": "toolbar-menu-other-restored-peer",
+          "received": [
+            "allow-data",
+            "allow.js",
+            "deny-data",
+            "deny.js"
+          ],
+          "executed": [
+            "allow",
+            "deny"
+          ],
+          "target": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": false,
+          "late": false,
+          "parsed": {
+            "cmLabKeep": 1,
+            "cmLabDrop": 2
+          },
+          "gated": true
+        },
+        {
+          "phase": "toolbar-menu-all-first-ip",
+          "received": [
+            "allow-data",
+            "allow.js"
+          ],
+          "executed": [
+            "allow"
+          ],
+          "target": {
+            "display": "none",
+            "rects": 0
+          },
+          "initial": true,
+          "late": true,
+          "parsed": {
+            "cmLabKeep": 1
+          },
+          "gated": false
+        },
+        {
+          "phase": "toolbar-menu-all-second-peer",
+          "received": [
+            "allow-data",
+            "allow.js"
+          ],
+          "executed": [
+            "allow"
+          ],
+          "target": {
+            "display": "none",
+            "rects": 0
+          },
+          "initial": true,
+          "late": true,
+          "parsed": {
+            "cmLabKeep": 1
+          },
+          "gated": false
+        }
+      ],
+      "pins": {
+        "fresh": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 802,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "unpinned": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 838,
+          "buttons": {
+            "controls": [],
+            "mv3": [],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "still-unpinned": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 838,
+          "buttons": {
+            "controls": [],
+            "mv3": [],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "repinned": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 802,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "mv3-installed": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 766,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [
+              [
+                32,
+                32
+              ]
+            ],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "mv3-unpinned": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 802,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "both": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 766,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [
+              [
+                32,
+                32
+              ]
+            ],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "narrow": {
+          "window": [
+            660,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 326,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [
+              [
+                32,
+                32
+              ]
+            ],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "mv3-popup": {
+          "window": [
+            660,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 326,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [
+              [
+                32,
+                32
+              ]
+            ],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "restored-both": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 766,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [
+              [
+                32,
+                32
+              ]
+            ],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        },
+        "only-ubo": {
+          "window": [
+            1100,
+            760
+          ],
+          "dpi": 96,
+          "addressWidth": 802,
+          "buttons": {
+            "controls": [
+              [
+                32,
+                32
+              ]
+            ],
+            "mv3": [],
+            "extensions": [
+              [
+                32,
+                32
+              ]
+            ]
+          }
+        }
+      },
+      "ubo": {
+        "host": "127.0.0.1",
+        "visible": true,
+        "inTab": false,
+        "counter": "2 (40%)"
+      },
+      "mv3": {
+        "mv": 3,
+        "view": "popup"
+      }
+    }
+  ],
+  "toolbar": {
+    "runs": 4,
+    "popup": [
+      {
+        "name": "first",
+        "label": "uBlock Origin (2)",
+        "host": "127.0.0.1",
+        "counter": "2 (40%)",
+        "inTab": false,
+        "observedMs": 265
+      },
+      {
+        "name": "second",
+        "label": "uBlock Origin (2)",
+        "host": "127.0.0.2",
+        "counter": "2 (50%)",
+        "inTab": false,
+        "observedMs": 536
+      },
+      {
+        "name": "primary",
+        "label": "uBlock Origin (2)",
+        "host": "127.0.0.1",
+        "counter": "2 (50%)",
+        "inTab": false,
+        "observedMs": 272
+      },
+      {
+        "name": "allowed",
+        "label": "uBlock Origin (off)",
+        "host": "127.0.0.1",
+        "counter": "0 (0%)",
+        "inTab": false,
+        "observedMs": 341
+      },
+      {
+        "name": "unaffected",
+        "label": "uBlock Origin (2)",
+        "host": "127.0.0.2",
+        "counter": "2 (50%)",
+        "inTab": false,
+        "observedMs": 197
+      },
+      {
+        "name": "survivor",
+        "label": "uBlock Origin (2)",
+        "host": "127.0.0.2",
+        "counter": "2 (50%)",
+        "inTab": false,
+        "observedMs": 419
+      },
+      {
+        "name": "saved",
+        "label": "uBlock Origin (off)",
+        "host": "127.0.0.1",
+        "counter": "0 (0%)",
+        "inTab": false,
+        "observedMs": 895
+      },
+      {
+        "name": "enabled",
+        "label": "uBlock Origin (2)",
+        "host": "127.0.0.1",
+        "counter": "2 (50%)",
+        "inTab": false,
+        "observedMs": 184
+      },
+      {
+        "name": "reloaded",
+        "label": "uBlock Origin (2)",
+        "host": "127.0.0.2",
+        "counter": "2 (33%)",
+        "inTab": false,
+        "observedMs": 264
+      }
+    ],
+    "optOutMenu": 0
+  },
+  "startup": {
+    "base-1": [
+      {
+        "case": "boot-empty-first",
+        "optIn": true,
+        "windowMs": 593.645,
+        "loadMs": 1005.562,
+        "privateBytes": 183345152,
+        "seconds": 4.014,
+        "cpuSeconds": 3.625,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 1
+      },
+      {
+        "case": "boot-empty-repeat",
+        "optIn": true,
+        "windowMs": 303.913,
+        "loadMs": 392.42,
+        "privateBytes": 212238336,
+        "seconds": 4.015,
+        "cpuSeconds": 2.5,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 0
+      },
+      {
+        "case": "boot-empty-off",
+        "optIn": false,
+        "windowMs": 390.156,
+        "loadMs": 515.578,
+        "privateBytes": 186036224,
+        "seconds": 4.012,
+        "cpuSeconds": 2.6406,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 0
+      }
+    ],
+    "extensions-1": [
+      {
+        "case": "boot-empty-first",
+        "optIn": true,
+        "windowMs": 421.221,
+        "loadMs": 554.402,
+        "privateBytes": 180899840,
+        "seconds": 4.014,
+        "cpuSeconds": 3.1562,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 1
+      },
+      {
+        "case": "boot-empty-repeat",
+        "optIn": true,
+        "windowMs": 386.781,
+        "loadMs": 510.675,
+        "privateBytes": 199462912,
+        "seconds": 4.018,
+        "cpuSeconds": 2.9062,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 0
+      },
+      {
+        "case": "boot-empty-off",
+        "optIn": false,
+        "windowMs": 366.005,
+        "loadMs": 467.862,
+        "privateBytes": 192499712,
+        "seconds": 4.031,
+        "cpuSeconds": 3,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 0
+      }
+    ],
+    "extensions-2": [
+      {
+        "case": "boot-empty-first",
+        "optIn": true,
+        "windowMs": 441.002,
+        "loadMs": 580.3,
+        "privateBytes": 175833088,
+        "seconds": 4.017,
+        "cpuSeconds": 3.2969,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 1
+      },
+      {
+        "case": "boot-empty-repeat",
+        "optIn": true,
+        "windowMs": 413.648,
+        "loadMs": 512.274,
+        "privateBytes": 189116416,
+        "seconds": 4.014,
+        "cpuSeconds": 2.3906,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 0
+      },
+      {
+        "case": "boot-empty-off",
+        "optIn": false,
+        "windowMs": 403.729,
+        "loadMs": 524.643,
+        "privateBytes": 192614400,
+        "seconds": 4.018,
+        "cpuSeconds": 2.4062,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 0
+      }
+    ],
+    "base-2": [
+      {
+        "case": "boot-empty-first",
+        "optIn": true,
+        "windowMs": 328.961,
+        "loadMs": 447.261,
+        "privateBytes": 182775808,
+        "seconds": 4.011,
+        "cpuSeconds": 2.8125,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 1
+      },
+      {
+        "case": "boot-empty-repeat",
+        "optIn": true,
+        "windowMs": 273.127,
+        "loadMs": 387.449,
+        "privateBytes": 196075520,
+        "seconds": 4.014,
+        "cpuSeconds": 3.2656,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 0
+      },
+      {
+        "case": "boot-empty-off",
+        "optIn": false,
+        "windowMs": 320.471,
+        "loadMs": 456.305,
+        "privateBytes": 194281472,
+        "seconds": 4.039,
+        "cpuSeconds": 2.9688,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 0
+      }
+    ],
+    "extensions-3": [
+      {
+        "case": "boot-empty-first",
+        "optIn": true,
+        "windowMs": 282.367,
+        "loadMs": 392.139,
+        "privateBytes": 185651200,
+        "seconds": 4.052,
+        "cpuSeconds": 3.3438,
+        "processes": 7,
+        "loopback": 8,
+        "externalJobs": 1
+      },
+      {
+        "case": "boot-empty-repeat",
+        "optIn": true,
+        "windowMs": 270.731,
+        "loadMs": 378.383,
+        "privateBytes": 205713408,
+        "seconds": 4.018,
+        "cpuSeconds": 3.1406,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 0
+      },
+      {
+        "case": "boot-empty-off",
+        "optIn": false,
+        "windowMs": 311.316,
+        "loadMs": 443.777,
+        "privateBytes": 186949632,
+        "seconds": 4.017,
+        "cpuSeconds": 3.125,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 0
+      }
+    ],
+    "base-3": [
+      {
+        "case": "boot-empty-first",
+        "optIn": true,
+        "windowMs": 368.806,
+        "loadMs": 532.567,
+        "privateBytes": 173260800,
+        "seconds": 4.028,
+        "cpuSeconds": 3.7031,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 1
+      },
+      {
+        "case": "boot-empty-repeat",
+        "optIn": true,
+        "windowMs": 368.822,
+        "loadMs": 455.662,
+        "privateBytes": 194048000,
+        "seconds": 4.011,
+        "cpuSeconds": 3.2031,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 0
+      },
+      {
+        "case": "boot-empty-off",
+        "optIn": false,
+        "windowMs": 322.314,
+        "loadMs": 435.987,
+        "privateBytes": 189181952,
+        "seconds": 4.013,
+        "cpuSeconds": 3.0312,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 0
+      }
+    ],
+    "base-4": [
+      {
+        "case": "boot-empty-first",
+        "optIn": true,
+        "windowMs": 390.853,
+        "loadMs": 518.971,
+        "privateBytes": 175198208,
+        "seconds": 4.016,
+        "cpuSeconds": 3.0938,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 1
+      },
+      {
+        "case": "boot-empty-repeat",
+        "optIn": true,
+        "windowMs": 337.38,
+        "loadMs": 455.157,
+        "privateBytes": 198877184,
+        "seconds": 4.012,
+        "cpuSeconds": 2.625,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 0
+      },
+      {
+        "case": "boot-empty-off",
+        "optIn": false,
+        "windowMs": 326.196,
+        "loadMs": 410.876,
+        "privateBytes": 207486976,
+        "seconds": 4.009,
+        "cpuSeconds": 2.9062,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 0
+      }
+    ],
+    "extensions-4": [
+      {
+        "case": "boot-empty-first",
+        "optIn": true,
+        "windowMs": 315.519,
+        "loadMs": 429.349,
+        "privateBytes": 186130432,
+        "seconds": 4.011,
+        "cpuSeconds": 3.0156,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 1
+      },
+      {
+        "case": "boot-empty-repeat",
+        "optIn": true,
+        "windowMs": 301.73,
+        "loadMs": 372.769,
+        "privateBytes": 215093248,
+        "seconds": 4.011,
+        "cpuSeconds": 2.4844,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 0
+      },
+      {
+        "case": "boot-empty-off",
+        "optIn": false,
+        "windowMs": 301.412,
+        "loadMs": 386.604,
+        "privateBytes": 213852160,
+        "seconds": 4.01,
+        "cpuSeconds": 2.5938,
+        "processes": 6,
+        "loopback": 8,
+        "externalJobs": 0
+      }
+    ]
+  }
+}
