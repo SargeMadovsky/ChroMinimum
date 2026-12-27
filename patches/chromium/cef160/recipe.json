@@ -142,6 +142,10 @@
     {
       "patch": "patches/chromium/cef160/0034-cm-lite.patch",
       "sha256": "094976708fd81f8a7eb3484e46047859b132fbe1aceba424e71ae309355eb919"
+    },
+    {
+      "patch": "patches/chromium/cef160/0035-shell-settings-redesign-ux.patch",
+      "sha256": "ee4065c9d5775d2ad387e28530aec46b6adcbc46b4050bfde401bf472836ec00"
     }
   ],
   "webui_branding": {

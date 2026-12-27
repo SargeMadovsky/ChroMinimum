@@ -1,0 +1,785 @@
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
+@@ -15,6 +15,39 @@
+ #newTabPositionStatus:empty,
+ #shellResetStatus:empty {
+   display: none;
++}
++
++.status-error {
++  color: #c5221f;
++}
++
++@media (prefers-color-scheme: dark) {
++  .status-error {
++    color: #f28b82;
++  }
++}
++
++.sr-only {
++  clip-path: inset(50%);
++  height: 1px;
++  overflow: hidden;
++  position: absolute;
++  white-space: nowrap;
++  width: 1px;
++}
++
++.reset-confirm-button {
++  --cr-button-border-color: #c5221f;
++  --cr-button-text-color: #c5221f;
++  --cr-hover-background-color: rgba(197, 34, 31, 0.08);
++}
++
++@media (prefers-color-scheme: dark) {
++  .reset-confirm-button {
++    --cr-button-border-color: #f28b82;
++    --cr-button-text-color: #f28b82;
++    --cr-hover-background-color: rgba(242, 139, 130, 0.12);
++  }
+ }
+ 
+ .search-prompt-banner {
+@@ -42,25 +75,26 @@
+ }
+ 
+ .search-add-row {
+-  align-items: center;
++  align-items: flex-start;
+   display: flex;
+   flex-wrap: wrap;
+   gap: 8px;
+   padding-top: 8px;
+ }
+ 
++.search-add-row cr-button {
++  margin-top: 22px;
++}
++
+ #searchNameInput {
+-  --cr-input-error-display: none;
+   flex: 1 1 140px;
+ }
+ 
+ #searchKeywordInput {
+-  --cr-input-error-display: none;
+   flex: 0 1 140px;
+ }
+ 
+ #searchUrlInput {
+-  --cr-input-error-display: none;
+   flex: 2 1 260px;
+ }
+ 
+@@ -83,13 +117,16 @@
+ }
+ 
+ .startup-url-add {
+-  align-items: center;
++  align-items: flex-start;
+   display: flex;
+   gap: 8px;
+   padding-top: 8px;
+ }
+ 
++.startup-url-add cr-button {
++  margin-top: 22px;
++}
++
+ #startupUrlInput {
+-  --cr-input-error-display: none;
+   flex: 1;
+ }
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
+@@ -7,6 +7,7 @@
+ export function getHtml(this: SettingsChrominimumPageElement) {
+   // clang-format off
+   return html`<!--_html_template_start_-->
++<div class="sr-only" id="liveAnnouncer" role="status" aria-live="polite">${this.liveAnnouncement_}</div>
+ <settings-section page-title="ChroMinimum">
+   <div class="cr-row first">
+     <div class="flex cr-padded-text" id="prewarmLabel">
+@@ -33,7 +34,7 @@
+       <div class="secondary">CEF ${this.state_.engine}</div>
+     </div>
+   </div>
+-  <div class="cr-row" id="status" role="status">${this.status_}</div>
++  <div class="cr-row ${this.statusIsError_ ? 'status-error' : ''}" id="status">${this.status_}</div>
+ </settings-section>
+ 
+ <settings-section page-title="${this.tr_('При запуске', 'On startup')}">
+@@ -65,6 +66,7 @@
+           <div class="startup-url-row">
+             <span class="startup-url-text" title="${item}">${item}</span>
+             <cr-button class="startup-url-remove" data-index="${index}"
++                aria-label="${this.tr_('Удалить', 'Remove')} ${item}"
+                 ?disabled="${this.busy_}"
+                 @click="${this.onRemoveUrlClick_}">${this.tr_(
+                     'Удалить', 'Remove')}</cr-button>
+@@ -72,10 +74,13 @@
+         `)}
+       </div>
+       <div class="startup-url-add">
+-        <cr-input id="startupUrlInput" aria-label="${this.tr_(
+-            'Адрес страницы при запуске', 'Startup page URL')}"
++        <cr-input id="startupUrlInput"
++            label="${this.tr_(
++                'Адрес страницы при запуске', 'Startup page URL')}"
+             placeholder="https://example.com"
+             .value="${this.newUrl_}"
++            ?invalid="${this.startupUrlInvalid_}"
++            error-message="${this.startupUrlError_}"
+             ?disabled="${this.busy_}"
+             @value-changed="${this.onNewUrlValueChanged_}"
+             @keydown="${this.onNewUrlKeydown_}">
+@@ -86,7 +91,8 @@
+       </div>
+     </div>
+   ` : ''}
+-  <div class="cr-row" id="startupStatus" role="status">${this.startupStatus_}</div>
++  <div class="cr-row ${this.startupStatusIsError_ ? 'status-error' : ''}"
++      id="startupStatus">${this.startupStatus_}</div>
+ </settings-section>
+ 
+ <settings-section id="searchSection" page-title="${this.tr_(
+@@ -119,6 +125,7 @@
+           </cr-radio-button>
+           ${item.custom ? html`
+             <cr-button class="search-engine-remove" data-id="${item.id}"
++                aria-label="${this.tr_('Удалить', 'Remove')} ${item.name}"
+                 ?disabled="${this.busy_}"
+                 @click="${this.onRemoveSearchEngineClick_}">${this.tr_(
+                     'Удалить', 'Remove')}</cr-button>
+@@ -132,34 +139,42 @@
+         'Для поиска через конкретную систему введите алиас и запрос через пробел (например: g погода, y новости, ddg rust). Подсказки при вводе отключены.',
+         'To search with a specific engine, type its alias and query separated by a space (for example: g weather, ddg rust). Search suggestions are off.')}</div>
+     <div class="search-add-row">
+-      <cr-input id="searchNameInput" aria-label="${this.tr_(
+-          'Название поисковой системы', 'Search engine name')}"
+-          placeholder="${this.tr_('Название', 'Name')}"
++      <cr-input id="searchNameInput"
++          label="${this.tr_('Название', 'Name')}"
++          placeholder="${this.tr_('Например, Example', 'e.g., Example')}"
+           .value="${this.searchName_}"
++          ?invalid="${this.searchNameInvalid_}"
++          error-message="${this.searchNameError_}"
+           ?disabled="${this.busy_}"
+-          @value-changed="${this.onSearchNameInputValueChanged_}">
++          @value-changed="${this.onSearchNameInputValueChanged_}"
++          @keydown="${this.onSearchInputKeydown_}">
+       </cr-input>
+-      <cr-input id="searchKeywordInput" aria-label="${this.tr_(
+-          'Алиас', 'Alias')}"
+-          placeholder="${this.tr_('Алиас (например, ex)', 'Alias (e.g., ex)')}"
++      <cr-input id="searchKeywordInput"
++          label="${this.tr_('Алиас', 'Alias')}"
++          placeholder="${this.tr_('Например, ex', 'e.g., ex')}"
+           .value="${this.searchKeyword_}"
+           ?disabled="${this.busy_}"
+-          @value-changed="${this.onSearchKeywordInputValueChanged_}">
++          @value-changed="${this.onSearchKeywordInputValueChanged_}"
++          @keydown="${this.onSearchInputKeydown_}">
+       </cr-input>
+-      <cr-input id="searchUrlInput" aria-label="${this.tr_(
+-          'Шаблон URL', 'URL template')}"
++      <cr-input id="searchUrlInput"
++          label="${this.tr_(
++              'Шаблон URL (с {query})', 'URL template (with {query})')}"
+           placeholder="https://example.com/search?q={query}"
+           .value="${this.searchUrl_}"
++          ?invalid="${this.searchUrlInvalid_}"
++          error-message="${this.searchUrlError_}"
+           ?disabled="${this.busy_}"
+           @value-changed="${this.onSearchUrlInputValueChanged_}"
+-          @keydown="${this.onSearchUrlInputKeydown_}">
++          @keydown="${this.onSearchInputKeydown_}">
+       </cr-input>
+       <cr-button id="searchAddButton" ?disabled="${this.busy_}"
+           @click="${this.onSearchAddButtonClick_}">${this.tr_(
+               'Добавить', 'Add')}</cr-button>
+     </div>
+   </div>
+-  <div class="cr-row" id="searchStatus" role="status">${this.searchStatus_}</div>
++  <div class="cr-row ${this.searchStatusIsError_ ? 'status-error' : ''}"
++      id="searchStatus">${this.searchStatus_}</div>
+ </settings-section>
+ 
+ <settings-section id="defaultBrowserSection" page-title="${this.tr_(
+@@ -174,7 +189,8 @@
+         @click="${this.onDefaultBrowserOpenClick_}">${this.tr_(
+             'Открыть приложения по умолчанию', 'Open Default Apps')}</cr-button>
+   </div>
+-  <div class="cr-row" id="defaultBrowserStatus" role="status">${this.defaultBrowserStatus_}</div>
++  <div class="cr-row ${this.defaultBrowserStatusIsError_ ? 'status-error' : ''}"
++      id="defaultBrowserStatus">${this.defaultBrowserStatus_}</div>
+ </settings-section>
+ 
+ <settings-section id="languageSection" page-title="${this.tr_(
+@@ -214,7 +230,8 @@
+           'Language change will take effect after restarting ChroMinimum.')}
+     </div>
+   ` : ''}
+-  <div class="cr-row" id="uiLocaleStatus" role="status">${this.uiLocaleStatus_}</div>
++  <div class="cr-row ${this.uiLocaleStatusIsError_ ? 'status-error' : ''}"
++      id="uiLocaleStatus">${this.uiLocaleStatus_}</div>
+ </settings-section>
+ 
+ <settings-section id="tabsSection" page-title="${this.tr_('Вкладки', 'Tabs')}">
+@@ -239,7 +256,8 @@
+       </cr-radio-button>
+     </cr-radio-group>
+   </div>
+-  <div class="cr-row" id="newTabPositionStatus" role="status">${this.newTabPositionStatus_}</div>
++  <div class="cr-row ${this.newTabPositionStatusIsError_ ? 'status-error' : ''}"
++      id="newTabPositionStatus">${this.newTabPositionStatus_}</div>
+ </settings-section>
+ 
+ <settings-section id="shellResetSection"
+@@ -257,7 +275,8 @@
+         @click="${this.onShellResetOpenClick_}">${this.tr_(
+             'Сбросить…', 'Reset…')}</cr-button>
+   </div>
+-  <div class="cr-row" id="shellResetStatus" role="status">${this.shellResetStatus_}</div>
++  <div class="cr-row ${this.shellResetStatusIsError_ ? 'status-error' : ''}"
++      id="shellResetStatus">${this.shellResetStatus_}</div>
+ </settings-section>
+ 
+ <cr-dialog id="shellResetDialog"
+@@ -273,7 +292,7 @@
+         ?disabled="${this.busy_}"
+         @click="${this.onShellResetCancelClick_}">${this.tr_(
+             'Отмена', 'Cancel')}</cr-button>
+-    <cr-button id="shellResetConfirm" class="action-button"
++    <cr-button id="shellResetConfirm" class="reset-confirm-button"
+         ?disabled="${this.busy_}"
+         @click="${this.onShellResetConfirmClick_}">${this.tr_(
+             'Сбросить настройки', 'Reset settings')}</cr-button>
+diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+--- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
++++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.ts
+@@ -13,6 +13,8 @@
+ import type {CrDialogElement} from 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
+ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ 
++import {combineSearchResults, getSearchManager} from '../search_settings.js';
++import type {SearchResult} from '../search_settings.js';
+ import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
+ 
+ import {getCss} from './chrominimum_page.css.js';
+@@ -78,17 +80,31 @@
+   static override get properties() {
+     return {
+       state_: {type: Object},
++      liveAnnouncement_: {type: String},
+       status_: {type: String},
++      statusIsError_: {type: Boolean},
+       startupStatus_: {type: String},
++      startupStatusIsError_: {type: Boolean},
++      startupUrlInvalid_: {type: Boolean},
++      startupUrlError_: {type: String},
+       newUrl_: {type: String},
+       searchStatus_: {type: String},
++      searchStatusIsError_: {type: Boolean},
++      searchNameInvalid_: {type: Boolean},
++      searchNameError_: {type: String},
++      searchUrlInvalid_: {type: Boolean},
++      searchUrlError_: {type: String},
+       searchName_: {type: String},
+       searchKeyword_: {type: String},
+       searchUrl_: {type: String},
+       defaultBrowserStatus_: {type: String},
++      defaultBrowserStatusIsError_: {type: Boolean},
+       uiLocaleStatus_: {type: String},
++      uiLocaleStatusIsError_: {type: Boolean},
+       newTabPositionStatus_: {type: String},
++      newTabPositionStatusIsError_: {type: Boolean},
+       shellResetStatus_: {type: String},
++      shellResetStatusIsError_: {type: Boolean},
+       busy_: {type: Boolean},
+     };
+   }
+@@ -108,22 +124,38 @@
+     defaultBrowserHint: '',
+     defaultBrowserCanOpen: false,
+     uiLocalePref: 'auto',
+-    uiLocaleActive: 'ru',
++    uiLocaleActive: document.documentElement.lang.toLowerCase().startsWith('en') ?
++        'en-US' :
++        'ru',
+     uiLocaleAvailable: [],
+     uiLocaleRestartRequired: false,
+     newTabPosition: 'end',
+   };
++  protected accessor liveAnnouncement_: string = '';
+   protected accessor status_: string = '';
++  protected accessor statusIsError_: boolean = false;
+   protected accessor startupStatus_: string = '';
++  protected accessor startupStatusIsError_: boolean = false;
++  protected accessor startupUrlInvalid_: boolean = false;
++  protected accessor startupUrlError_: string = '';
+   protected accessor newUrl_: string = '';
+   protected accessor searchStatus_: string = '';
++  protected accessor searchStatusIsError_: boolean = false;
++  protected accessor searchNameInvalid_: boolean = false;
++  protected accessor searchNameError_: string = '';
++  protected accessor searchUrlInvalid_: boolean = false;
++  protected accessor searchUrlError_: string = '';
+   protected accessor searchName_: string = '';
+   protected accessor searchKeyword_: string = '';
+   protected accessor searchUrl_: string = '';
+   protected accessor defaultBrowserStatus_: string = '';
++  protected accessor defaultBrowserStatusIsError_: boolean = false;
+   protected accessor uiLocaleStatus_: string = '';
++  protected accessor uiLocaleStatusIsError_: boolean = false;
+   protected accessor newTabPositionStatus_: string = '';
++  protected accessor newTabPositionStatusIsError_: boolean = false;
+   protected accessor shellResetStatus_: string = '';
++  protected accessor shellResetStatusIsError_: boolean = false;
+   protected accessor busy_: boolean = false;
+   private onState_ = () => this.refresh_();
+   private onWindowFocus_ = () => this.refresh_();
+@@ -152,6 +184,13 @@
+         this.state_.uiLocaleAvailable.includes(code);
+   }
+ 
++  private announce_(message: string) {
++    this.liveAnnouncement_ = '';
++    queueMicrotask(() => {
++      this.liveAnnouncement_ = message;
++    });
++  }
++
+   private async refresh_() {
+     try {
+       this.state_ = await call('state');
+@@ -162,8 +201,11 @@
+         });
+       }
+     } catch {
+-      this.status_ =
+-          this.tr_('Не удалось прочитать настройки.', 'Failed to load settings.');
++      const msg = this.tr_(
++          'Не удалось прочитать настройки.', 'Failed to load settings.');
++      this.status_ = msg;
++      this.statusIsError_ = true;
++      this.announce_(msg);
+     }
+   }
+ 
+@@ -172,7 +214,9 @@
+     this.busy_ = true;
+     try {
+       this.state_ = await call(`prewarm?on=${wanted ? 1 : 0}`);
+-      this.status_ = this.state_.prewarmOn === wanted ?
++      const ok = this.state_.prewarmOn === wanted;
++      this.statusIsError_ = !ok;
++      this.status_ = ok ?
+           (wanted ? this.tr_(
+                         'Ускорение первого запуска включено.',
+                         'First-launch speedup enabled.') :
+@@ -181,10 +225,12 @@
+                         'First-launch speedup disabled.')) :
+           this.tr_('Не удалось сохранить настройку.', 'Failed to save setting.');
+     } catch {
++      this.statusIsError_ = true;
+       this.status_ =
+           this.tr_('Не удалось сохранить настройку.', 'Failed to save setting.');
+       this.refresh_();
+     }
++    this.announce_(this.status_);
+     this.busy_ = false;
+   }
+ 
+@@ -196,25 +242,36 @@
+     this.busy_ = true;
+     try {
+       this.state_ = await call(`startup?mode=${encodeURIComponent(mode)}`);
+-      this.startupStatus_ = this.state_.startupMode === mode ?
++      const ok = this.state_.startupMode === mode;
++      this.startupStatusIsError_ = !ok;
++      this.startupStatus_ = ok ?
+           this.tr_('Режим запуска сохранён.', 'Startup mode saved.') :
+           this.tr_(
+               'Не удалось сохранить режим запуска.',
+               'Failed to save startup mode.');
+     } catch {
++      this.startupStatusIsError_ = true;
+       this.startupStatus_ = this.tr_(
+           'Не удалось сохранить режим запуска.',
+           'Failed to save startup mode.');
+       this.refresh_();
+     }
++    this.announce_(this.startupStatus_);
+     this.busy_ = false;
+   }
+ 
+   protected onNewUrlValueChanged_(e: CustomEvent<{value: string}>) {
+     this.newUrl_ = e.detail.value ?? '';
++    if (this.startupUrlInvalid_) {
++      this.startupUrlInvalid_ = false;
++      this.startupUrlError_ = '';
++    }
+   }
+ 
+   protected onNewUrlKeydown_(e: KeyboardEvent) {
++    if (e.isComposing || e.keyCode === 229) {
++      return;
++    }
+     if (e.key === 'Enter') {
+       e.preventDefault();
+       this.onAddUrlClick_();
+@@ -224,6 +281,17 @@
+   protected async onAddUrlClick_() {
+     const raw = this.newUrl_.trim();
+     if (!raw || this.busy_) {
++      if (!this.busy_ && !raw) {
++        const msg = this.tr_(
++            'Укажите корректный адрес http(s):// или file://.',
++            'Enter a valid http(s):// or file:// URL.');
++        this.startupUrlInvalid_ = true;
++        this.startupUrlError_ = msg;
++        this.startupStatusIsError_ = true;
++        this.startupStatus_ = msg;
++        this.announce_(msg);
++        this.shadowRoot.querySelector<HTMLElement>('#startupUrlInput')?.focus();
++      }
+       return;
+     }
+     const previousCount = this.state_.startupUrls.length;
+@@ -233,18 +301,28 @@
+       this.state_ = await call('startup-urls', payload);
+       if (this.state_.startupUrls.length > previousCount) {
+         this.newUrl_ = '';
++        this.startupUrlInvalid_ = false;
++        this.startupUrlError_ = '';
++        this.startupStatusIsError_ = false;
+         this.startupStatus_ = this.tr_('Страница добавлена.', 'Page added.');
+       } else {
+-        this.startupStatus_ = this.tr_(
++        const msg = this.tr_(
+             'Укажите корректный адрес http(s):// или file://.',
+             'Enter a valid http(s):// or file:// URL.');
++        this.startupUrlInvalid_ = true;
++        this.startupUrlError_ = msg;
++        this.startupStatusIsError_ = true;
++        this.startupStatus_ = msg;
++        this.shadowRoot.querySelector<HTMLElement>('#startupUrlInput')?.focus();
+       }
+     } catch {
++      this.startupStatusIsError_ = true;
+       this.startupStatus_ = this.tr_(
+           'Не удалось сохранить список страниц.',
+           'Failed to save startup pages.');
+       this.refresh_();
+     }
++    this.announce_(this.startupStatus_);
+     this.busy_ = false;
+   }
+ 
+@@ -258,13 +336,16 @@
+     this.busy_ = true;
+     try {
+       this.state_ = await call('startup-urls', next.join('\n'));
++      this.startupStatusIsError_ = false;
+       this.startupStatus_ = this.tr_('Страница удалена.', 'Page removed.');
+     } catch {
++      this.startupStatusIsError_ = true;
+       this.startupStatus_ = this.tr_(
+           'Не удалось сохранить список страниц.',
+           'Failed to save startup pages.');
+       this.refresh_();
+     }
++    this.announce_(this.startupStatus_);
+     this.busy_ = false;
+   }
+ 
+@@ -280,22 +361,30 @@
+       this.state_ = await call(
+           `search-default?id=${encodeURIComponent(selected)}`);
+       const actual = this.state_.searchDefault || 'none';
+-      this.searchStatus_ = actual === selected ?
++      const ok = actual === selected;
++      this.searchStatusIsError_ = !ok;
++      this.searchStatus_ = ok ?
+           this.tr_('Поисковая система сохранена.', 'Search engine saved.') :
+           this.tr_(
+               'Не удалось сохранить поисковую систему.',
+               'Failed to save search engine.');
+     } catch {
++      this.searchStatusIsError_ = true;
+       this.searchStatus_ = this.tr_(
+           'Не удалось сохранить поисковую систему.',
+           'Failed to save search engine.');
+       this.refresh_();
+     }
++    this.announce_(this.searchStatus_);
+     this.busy_ = false;
+   }
+ 
+   protected onSearchNameInputValueChanged_(e: CustomEvent<{value: string}>) {
+     this.searchName_ = e.detail.value ?? '';
++    if (this.searchNameInvalid_) {
++      this.searchNameInvalid_ = false;
++      this.searchNameError_ = '';
++    }
+   }
+ 
+   protected onSearchKeywordInputValueChanged_(e: CustomEvent<{value: string}>) {
+@@ -304,9 +393,16 @@
+ 
+   protected onSearchUrlInputValueChanged_(e: CustomEvent<{value: string}>) {
+     this.searchUrl_ = e.detail.value ?? '';
+-  }
+-
+-  protected onSearchUrlInputKeydown_(e: KeyboardEvent) {
++    if (this.searchUrlInvalid_) {
++      this.searchUrlInvalid_ = false;
++      this.searchUrlError_ = '';
++    }
++  }
++
++  protected onSearchInputKeydown_(e: KeyboardEvent) {
++    if (e.isComposing || e.keyCode === 229) {
++      return;
++    }
+     if (e.key === 'Enter') {
+       e.preventDefault();
+       this.onSearchAddButtonClick_();
+@@ -319,9 +415,24 @@
+     const url = this.searchUrl_.trim();
+     if (!name || !url || this.busy_) {
+       if (!this.busy_) {
+-        this.searchStatus_ = this.tr_(
++        const msg = this.tr_(
+             'Укажите название и шаблон URL с {query}.',
+             'Enter a name and URL template with {query}.');
++        this.searchNameInvalid_ = !name;
++        this.searchNameError_ = !name ?
++            this.tr_('Укажите название.', 'Enter a name.') :
++            '';
++        this.searchUrlInvalid_ = !url;
++        this.searchUrlError_ = !url ?
++            this.tr_(
++                'Укажите шаблон URL с {query}.',
++                'Enter a URL template with {query}.') :
++            '';
++        this.searchStatusIsError_ = true;
++        this.searchStatus_ = msg;
++        this.announce_(msg);
++        const focusSel = !name ? '#searchNameInput' : '#searchUrlInput';
++        this.shadowRoot.querySelector<HTMLElement>(focusSel)?.focus();
+       }
+       return;
+     }
+@@ -334,19 +445,31 @@
+         this.searchName_ = '';
+         this.searchKeyword_ = '';
+         this.searchUrl_ = '';
++        this.searchNameInvalid_ = false;
++        this.searchNameError_ = '';
++        this.searchUrlInvalid_ = false;
++        this.searchUrlError_ = '';
++        this.searchStatusIsError_ = false;
+         this.searchStatus_ =
+             this.tr_('Поисковая система добавлена.', 'Search engine added.');
+       } else {
+-        this.searchStatus_ = this.tr_(
++        const msg = this.tr_(
+             'Проверьте название, уникальный алиас и шаблон URL с {query}.',
+             'Check the name, unique alias, and URL template with {query}.');
++        this.searchUrlInvalid_ = true;
++        this.searchUrlError_ = msg;
++        this.searchStatusIsError_ = true;
++        this.searchStatus_ = msg;
++        this.shadowRoot.querySelector<HTMLElement>('#searchUrlInput')?.focus();
+       }
+     } catch {
++      this.searchStatusIsError_ = true;
+       this.searchStatus_ = this.tr_(
+           'Не удалось добавить поисковую систему.',
+           'Failed to add search engine.');
+       this.refresh_();
+     }
++    this.announce_(this.searchStatus_);
+     this.busy_ = false;
+   }
+ 
+@@ -359,14 +482,17 @@
+     try {
+       this.state_ = await call(
+           `search-remove?id=${encodeURIComponent(id)}`);
++      this.searchStatusIsError_ = false;
+       this.searchStatus_ =
+           this.tr_('Поисковая система удалена.', 'Search engine removed.');
+     } catch {
++      this.searchStatusIsError_ = true;
+       this.searchStatus_ = this.tr_(
+           'Не удалось удалить поисковую систему.',
+           'Failed to remove search engine.');
+       this.refresh_();
+     }
++    this.announce_(this.searchStatus_);
+     this.busy_ = false;
+   }
+ 
+@@ -377,15 +503,18 @@
+     this.busy_ = true;
+     try {
+       this.state_ = await call('default-browser/open');
++      this.defaultBrowserStatusIsError_ = false;
+       this.defaultBrowserStatus_ = this.tr_(
+           'Открыты «Приложения по умолчанию» Windows.',
+           'Opened Windows Default Apps.');
+     } catch {
++      this.defaultBrowserStatusIsError_ = true;
+       this.defaultBrowserStatus_ = this.tr_(
+           'Не удалось открыть «Приложения по умолчанию» Windows.',
+           'Failed to open Windows Default Apps.');
+       this.refresh_();
+     }
++    this.announce_(this.defaultBrowserStatus_);
+     this.busy_ = false;
+   }
+ 
+@@ -398,17 +527,21 @@
+     try {
+       this.state_ = await call(
+           `ui-locale?locale=${encodeURIComponent(locale)}`);
+-      this.uiLocaleStatus_ = this.state_.uiLocalePref === locale ?
++      const ok = this.state_.uiLocalePref === locale;
++      this.uiLocaleStatusIsError_ = !ok;
++      this.uiLocaleStatus_ = ok ?
+           this.tr_('Язык интерфейса сохранён.', 'Interface language saved.') :
+           this.tr_(
+               'Не удалось сохранить язык интерфейса.',
+               'Failed to save interface language.');
+     } catch {
++      this.uiLocaleStatusIsError_ = true;
+       this.uiLocaleStatus_ = this.tr_(
+           'Не удалось сохранить язык интерфейса.',
+           'Failed to save interface language.');
+       this.refresh_();
+     }
++    this.announce_(this.uiLocaleStatus_);
+     this.busy_ = false;
+   }
+ 
+@@ -422,7 +555,9 @@
+     try {
+       this.state_ =
+           await call(`new-tab-position?pos=${encodeURIComponent(pos)}`);
+-      this.newTabPositionStatus_ = this.state_.newTabPosition === pos ?
++      const ok = this.state_.newTabPosition === pos;
++      this.newTabPositionStatusIsError_ = !ok;
++      this.newTabPositionStatus_ = ok ?
+           this.tr_(
+               'Порядок открытия новых вкладок сохранён.',
+               'New tab position saved.') :
+@@ -430,11 +565,13 @@
+               'Не удалось сохранить настройку вкладок.',
+               'Failed to save tab setting.');
+     } catch {
++      this.newTabPositionStatusIsError_ = true;
+       this.newTabPositionStatus_ = this.tr_(
+           'Не удалось сохранить настройку вкладок.',
+           'Failed to save tab setting.');
+       this.refresh_();
+     }
++    this.announce_(this.newTabPositionStatus_);
+     this.busy_ = false;
+   }
+ 
+@@ -467,36 +604,61 @@
+     try {
+       this.state_ = await call('shell-reset');
+       this.newUrl_ = '';
++      this.startupUrlInvalid_ = false;
++      this.startupUrlError_ = '';
+       this.searchName_ = '';
++      this.searchNameInvalid_ = false;
++      this.searchNameError_ = '';
+       this.searchKeyword_ = '';
+       this.searchUrl_ = '';
++      this.searchUrlInvalid_ = false;
++      this.searchUrlError_ = '';
+       this.status_ = '';
++      this.statusIsError_ = false;
+       this.startupStatus_ = '';
++      this.startupStatusIsError_ = false;
+       this.searchStatus_ = '';
++      this.searchStatusIsError_ = false;
+       this.defaultBrowserStatus_ = '';
++      this.defaultBrowserStatusIsError_ = false;
+       this.uiLocaleStatus_ = '';
++      this.uiLocaleStatusIsError_ = false;
+       this.newTabPositionStatus_ = '';
++      this.newTabPositionStatusIsError_ = false;
++      this.shellResetStatusIsError_ = false;
+       this.shellResetStatus_ = this.tr_(
+           'Настройки оболочки ChroMinimum сброшены.',
+           'ChroMinimum shell settings have been reset.');
+       this.onShellResetCancelClick_();
+     } catch {
++      this.shellResetStatusIsError_ = true;
+       this.shellResetStatus_ = this.tr_(
+           'Не удалось сбросить настройки оболочки.',
+           'Failed to reset shell settings.');
+       this.onShellResetCancelClick_();
+       this.refresh_();
+     }
+-    this.busy_ = false;
+-  }
+-
+-  // Shell settings are not part of the engine's settings search.
+-  searchContents(query: string) {
+-    return Promise.resolve({
+-      canceled: false,
+-      matchCount: 0,
+-      wasClearSearch: query === '',
+-    });
++    this.announce_(this.shellResetStatus_);
++    this.busy_ = false;
++  }
++
++  async searchContents(query: string): Promise<SearchResult> {
++    const sections = Array.from(
++        this.shadowRoot.querySelectorAll<HTMLElement>('settings-section'));
++    if (sections.length === 0) {
++      return {
++        canceled: false,
++        matchCount: 0,
++        wasClearSearch: query === '',
++      };
++    }
++    const results = await Promise.all(sections.map(async section => {
++      const request = await getSearchManager().search(query, section);
++      const result = request.getSearchResult();
++      section.hidden = !result.wasClearSearch && result.matchCount === 0;
++      return result;
++    }));
++    return combineSearchResults(results);
+   }
+ }
+ 
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.css b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.css
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+@@ -122,6 +122,15 @@
+   width: var(--menu-item-icon-size, 20px);
+ }
+ 
++@media (prefers-color-scheme: dark) {
++  #chrominimum[selected] .chrominimum-logo {
++    background-color: rgba(22, 21, 20, 0.84);
++    border-radius: 50%;
++    box-sizing: border-box;
++    padding: 2px;
++  }
++}
++
+ :host-context([settings-refresh-2026]) #management cr-icon {
+   align-self: flex-start;
+ }

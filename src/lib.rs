@@ -971,7 +971,7 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     security_indicator.set_focusable(0);
     security_indicator.set_ink_drop_enabled(1);
     security_indicator.set_minimum_size(Some(&Size {
-        width: 32,
+        width: 38,
         height: theme::FIELD_HEIGHT,
     }));
     connection_security::paint(&security_indicator, connection_security::State::Unknown);
@@ -988,7 +988,7 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
         btn.set_font_list(Some(&CefString::from("Segoe UI, Semi-Bold 12px")));
         btn.set_horizontal_alignment(HorizontalAlignment::CENTER);
         btn.set_minimum_size(Some(&Size {
-            width: 42,
+            width: 38,
             height: theme::FIELD_HEIGHT,
         }));
     }
