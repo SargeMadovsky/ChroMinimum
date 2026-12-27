@@ -8,6 +8,7 @@ param(
     [switch]$Signed,
     [switch]$Positioned,
     [switch]$Fractional,
+    [switch]$Manage,
     [Parameter(ParameterSetName='Check')][ValidateSet(100,125,150,200)][int]$UiScale=100,
     [Parameter(ParameterSetName='Inspect')][switch]$Inspect,
     [Parameter(ParameterSetName='Check',Mandatory)][switch]$Check,
@@ -17,10 +18,12 @@ $ErrorActionPreference='Stop'
 $bin=(Get-Item -LiteralPath $Runtime).FullName
 $pkg=(Get-Item -LiteralPath $Packages).FullName
 $lab=(New-Item -ItemType Directory -Path $Trials -Force).FullName
+if($Manage){$Fractional=$true}
 if($UiScale -ne 100 -and !$Fractional){throw 'A UI scale override requires the fractional DPI test build'}
 if($Fractional){$Positioned=$true}
 if($Positioned){$Signed=$true}
-$pins=if($Fractional){'fractional-install160.json'}
+$pins=if($Manage){'manage-install160.json'}
+    elseif($Fractional){'fractional-install160.json'}
     elseif($Positioned){'positioned-install160.json'}
     elseif($Signed){'signed-install160.json'}
     else{'local-install160.json'}
@@ -33,6 +36,7 @@ if ($Check) {
     $imports=@('ubo-toolbar-install-crx','ubo-toolbar-install-folder','tm-install-crx','tm-install-folder')
     if($Signed){$imports+='tm-install-update'}
     $cases=if($Signed){@('signed-reject','signed-mv3')+$imports+'signed-pair'}else{@('install-reject')+$imports+'install-both'}
+    if($Manage){$cases+='signed-manage'}
     foreach($case in $cases) {
         $dest=Join-Path $lab ($case+'-'+[guid]::NewGuid().ToString('N'))
         $extra=@()
@@ -40,6 +44,7 @@ if ($Check) {
         if($UiScale -ne 100){$extra+="--test-ui-scale=$UiScale"}
         if($case.StartsWith('ubo-')){$extra+=@('--ru','--check-shell')}
         if($Signed -and $case -in $imports){$extra+='--signed'}
+        if($Manage -and $case -in 'tm-install-crx','ubo-toolbar-install-crx'){$extra+='--manage'}
         if($case.StartsWith('signed-')){$extra+='--ru'}
         Write-Output $dest
         node $runner $exe $dest $pkg $case @extra | Set-Content -LiteralPath ($dest+'.log') -Encoding utf8

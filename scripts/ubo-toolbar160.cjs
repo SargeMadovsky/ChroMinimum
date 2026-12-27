@@ -26,7 +26,10 @@ async function withWindow(ctx,out,steps) {
   const ui = ctx.record.toolbar ||= [];
   const native = async (action='probe',frame,point) => {
     if (failure || !child.stdin.writable) throw failure || Error('Native test input closed');
-    child.stdin.write(JSON.stringify({action,frame,point})+'\n');
+    // Redirected PowerShell input may use an OEM code page. Preserve UI labels.
+    const request = JSON.stringify({action,frame,point}).replace(/[^\x00-\x7f]/g,
+      ch=>'\\u'+ch.charCodeAt(0).toString(16).padStart(4,'0'));
+    child.stdin.write(request+'\n');
     let timer;
     try {
       const {done,value} = await Promise.race([lines.next(),new Promise((_,reject)=>{
@@ -361,6 +364,19 @@ module.exports = async function toolbar({
       const tab = await navigate(ctx,bg,'local-restart',peer,true);
       await show(ctx,native,bg,tab,'local-again',false);
       await closed(native,bg,'escape');
+      if (process.argv.slice(6).includes('--manage')) {
+        const menu = require('./signed-install160.cjs');
+        const access = key=>menu.site({ctx,waitFor},native,'ubo',key,'filter-'+key);
+        await access('click');
+        await visit(ctx,'toolbar-blocked-peer',false,peer);
+        await visit(ctx,'toolbar-blocked-ip',false,origin);
+        await access('site');
+        await visit(ctx,'toolbar-one-ip',true,origin);
+        await visit(ctx,'toolbar-other-peer',false,peer);
+        await access('all');
+        await visit(ctx,'toolbar-both-peer',true,peer);
+        await visit(ctx,'toolbar-both-ip',true,origin);
+      }
     }));
     return;
   }

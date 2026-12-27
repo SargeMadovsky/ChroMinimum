@@ -400,3 +400,227 @@ exports.restarted = async function restarted(ctx,expected) {
   await ctx.webui();
   await inspect(ctx,[expected]);
 };
+
+// Exercise browser UI only. The privileged WebUI API is a read-only oracle here.
+const labels = {
+  pin:['Pin to toolbar','Закрепить на панели'], scripts:['Allow user scripts','Пользовательские скрипты'],
+  click:['On click','По нажатию'], site:['On this site','На этом сайте'], all:['On all sites','На всех сайтах'],
+  details:['Permissions and details','Разрешения и сведения'],
+  enable:['Enable','Включить'], disable:['Disable','Отключить'], remove:['Remove…','Удалить…'],
+};
+async function command(env,native,item,key,frame,confirm) {
+  const {ctx,waitFor} = env;
+  const press = async code=>{await native('key',undefined,code);await delay(100);};
+  const name = item.name;
+  const command = labels[key][Number(ctx.record.locale==='ru')];
+  let selected;
+  for (let attempt=0;attempt<3;attempt++) {
+    await ctx.page.call('Page.bringToFront');
+    await delay(550);
+    await native('extensions');
+    await delay(250);
+    const top = await native('menus');
+    const root = top.menus.find(m=>commands(m).some(i=>CRX.test(i.name)));
+    if (!root && !top.foreground && !top.menus.some(m=>commands(m).length)) continue;
+    assert(root,'Extensions menu '+frame);
+    const index = commands(root).findIndex(i=>i.name===name);
+    assert(index>=0,name+' not listed in '+frame);
+    await press(36);
+    for (let i=0;i<index;i++) await press(40);
+    await press(39);
+    await delay(270);
+    const state = await native('menus',frame);
+    if (!state.foreground && !state.menus.some(m=>commands(m).length)) continue;
+    selected = state.menus.find(m=>m.items.some(i=>i.type==='ControlType.Menu' && i.name===name));
+    assert(selected?.items.some(i=>i.enabled && i.name===command),frame+' missing '+command);
+    if (checkPosition) inside(state.work,selected.bounds,frame);
+    if (['click','site','all'].includes(key)) {
+      const origin = await ctx.page.evaluate('location.origin');
+      assert(selected.items.some(i=>i.name.endsWith(' · '+origin)),origin);
+    }
+    if (key==='enable') {
+      assert(!selected.items.some(i=>labels.pin.includes(i.name) || labels.all.includes(i.name)));
+    }
+    break;
+  }
+  assert(selected,'Lost menu before '+frame);
+  await native('manage-item',undefined,{name,command});
+  (ctx.record.commands ||= []).push({name,key,frame,confirm});
+  await delay(600);
+  if (confirm) {
+    const prompt = await dialog(env,native,frame+'-dialog');
+    for (const word of [name,item.version,item.id]) assert(prompt.text.includes(word),prompt.text);
+    if (key==='enable') assert.match(prompt.text,/Manifest V2/);
+    if (key==='remove') assert.match(prompt.text,/нельзя отменить|cannot be undone/);
+    if (key==='scripts') assert.match(prompt.text,/читать и изменять|read and change/);
+    await prompt.click(confirm);
+  } else if (['click','site','all'].includes(key)) {
+    const after = await native('menus');
+    if (after.menus.some(m=>m.items.some(i=>['Отмена','Cancel'].includes(i.name)))) {
+      await native('escape');
+      await waitFor(async()=>(await native()).children.length===0,'reload prompt closed');
+    }
+  }
+}
+
+exports.site = (env,native,pkg,key,frame)=>command(env,native,pkg==='ubo'?ubo:tm,key,frame);
+exports.scriptMenu = async (ctx,id,yes,waitFor,out)=>{
+  assert.equal(id,tm.id);
+  await withWindow(ctx,out,async native=>{
+    await command({ctx,waitFor},native,tm,'scripts',yes?'allow-scripts':'revoke-scripts',yes?'allow':null);
+  });
+  await waitFor(async()=>(await ctx.items()).find(i=>i.id===id)?.userScripts.isActive===yes,'userScripts setting');
+};
+
+exports.manage = async function manage(env) {
+  const {ctx,out,phase,waitFor} = env;
+  ctx.record.phase = phase;
+  await ctx.webui();
+  await withWindow(ctx,out,async native=>{
+    const act = (...args)=>command(env,native,...args);
+    const buttons = async (u,t,frame)=>{
+      const state = await native('probe',frame);
+      assert.equal(state.extensions.length,1);
+      // TM can replace its accessible name. Count buttons between address and
+      // menu, identify uBO separately and verify both against Chromium.
+      const right = state.address[0]+state.address[2];
+      const end = state.extensions[0].bounds[0];
+      const visible = state.toolbar.filter(i=>i.bounds[0]>=right && i.bounds[0]<end);
+      const pins = {ubo:state.controls.length,tm:visible.length-state.controls.length};
+      (ctx.record.pins ||= []).push({frame,...pins});
+      assert.deepEqual(pins,{ubo:+u,tm:+t},frame);
+      for (const item of await ctx.items()) {
+        if (item.state!=='ENABLED') continue;
+        const pinned = await ctx.api('getExtensionInfo("'+item.id+'").then(x=>x.pinnedToToolbar)');
+        assert.equal(pinned,item.id===ubo.id?u:t,item.name+' pinned in '+frame);
+      }
+    };
+    const status = async (u,t,scripts=false)=>{
+      const list = await ctx.items();
+      const states = [ubo,tm].map(pkg=>list.find(i=>i.id===pkg.id)?.state || '-');
+      const allowed = list.find(i=>i.id===tm.id)?.userScripts?.isActive;
+      (ctx.record.states ||= []).push({states,allowed});
+      assert.deepEqual(states,[u,t]);
+      assert.equal(list.length,[u,t].filter(v=>v!=='-').length);
+      if (t==='ENABLED') assert.equal(allowed,scripts);
+      assert.equal(await ctx.api('getProfileConfiguration().then(p=>p.inDeveloperMode)'),false);
+    };
+    const peer = ctx.origin.replace('127.0.0.1','127.0.0.2');
+    const hosts = async (item,expected,granted=[ctx.origin])=>{
+      const result = await ctx.api('getExtensionInfo("'+item.id+'").then(x=>x.permissions.runtimeHostPermissions)');
+      (ctx.record.sites ||= []).push({id:item.id,...result});
+      assert.equal(result.hostAccess,expected);
+      if (expected==='ON_SPECIFIC_SITES') {
+        assert.deepEqual(result.hosts.filter(h=>h.granted).map(h=>h.host).sort(),
+            granted.map(origin=>origin+'/*').sort());
+      }
+    };
+    const E = 'ENABLED', D = 'DISABLED';
+    if (phase==='install') {
+      await inspect(ctx,[]);
+      await submit(env,native,{file:fixture(env,'ubo',true),label:'manage-ubo'},ubo,[],'accept');
+      await submit(env,native,{file:fixture(env,'tampermonkey',true),label:'manage-tm'},tm,[ubo],'accept');
+      await delay(1800);
+      await ctx.page.call('Page.bringToFront');
+      await buttons(true,true,'initial');
+      await act(tm,'pin','unpin-default');
+      await buttons(true,false,'just-ubo');
+      await act(ubo,'pin','unpin-ubo');
+      await buttons(false,false,'hidden');
+      await act(tm,'pin','pin-tm');
+      await buttons(false,true,'single');
+      await act(ubo,'pin','pin-ubo');
+      await buttons(true,true,'both-pinned');
+      await act(tm,'scripts','cancel-scripts','cancel');
+      await status(E,E);
+      await act(tm,'scripts','grant-scripts','allow');
+      await status(E,E,true);
+      for (const item of [ubo,tm]) {
+        const prefix = item===ubo?'ubo':'tm';
+        await act(item,'details',prefix+'-details');
+        const url = 'chrome://extensions/?id='+item.id;
+        const page = await ctx.target(t=>t.type==='page' && t.url===url,url);
+        await waitFor(()=>page.evaluate('document.querySelector("extensions-manager")?.shadowRoot.querySelector("extensions-detail-view")?.data?.id==="'+item.id+'"'),'details loaded');
+        const details = await page.evaluate('('+function() {
+          const detail = document.querySelector('extensions-manager').shadowRoot
+              .querySelector('extensions-detail-view').shadowRoot;
+          return ['#permissions-list','extensions-runtime-host-permissions',
+            '#allow-user-scripts','#allow-on-file-urls','#allow-incognito']
+            .filter(selector=>detail.querySelector(selector)?.getClientRects().length);
+        }.toString()+')()');
+        (ctx.record.details ||= []).push({id:item.id,details});
+        assert(details.includes('extensions-runtime-host-permissions'));
+        if (item===tm) assert(details.includes('#allow-user-scripts'));
+        fs.writeFileSync(path.join(out,prefix+'-details.png'),Buffer.from((await page.call('Page.captureScreenshot')).data,'base64'));
+        await page.call('Page.close');
+        await ctx.page.call('Page.bringToFront');
+        await hosts(item,'ON_ALL_SITES');
+        for (const [key,expected] of [['click','ON_CLICK'],['site','ON_SPECIFIC_SITES']]) {
+          await ctx.go(ctx.origin+'/manage');
+          await act(item,key,prefix+'-'+key);
+          await ctx.webui();
+          await hosts(item,expected);
+        }
+      }
+      await act(tm,'disable','disable-tm');
+      await status(E,D);
+      await buttons(true,false,'one-left');
+      await act(ubo,'disable','disable-ubo');
+      await status(D,D);
+      await buttons(false,false,'disabled');
+    } else if (phase==='restore') {
+      await status(D,D);
+      await buttons(false,false,'still-disabled');
+      await act(ubo,'enable','decline-mv2','cancel');
+      await status(D,D);
+      await act(ubo,'enable','enable-ubo','risk');
+      await status(E,D);
+      await act(tm,'enable','enable-tm');
+      await status(E,E,true);
+      await buttons(true,true,'restored');
+      for (const item of [ubo,tm]) {
+        await hosts(item,'ON_SPECIFIC_SITES');
+        const prefix = item===ubo?'ubo':'tm';
+        await ctx.go(peer+'/manage');
+        await act(item,'site',prefix+'-add-peer');
+        await ctx.webui();
+        await hosts(item,'ON_SPECIFIC_SITES',[ctx.origin,peer]);
+        await ctx.go(ctx.origin+'/manage');
+        await act(item,'click',prefix+'-drop-first');
+        await ctx.webui();
+        await hosts(item,'ON_SPECIFIC_SITES',[peer]);
+        await ctx.go(ctx.origin+'/manage');
+        await act(item,'all',prefix+'-all');
+        await ctx.webui();
+        await hosts(item,'ON_ALL_SITES');
+      }
+      await act(tm,'scripts','revoke');
+      await status(E,E);
+      await act(tm,'pin','unpin-tm');
+      await buttons(true,false,'only-ubo');
+    } else if (phase==='remove') {
+      await inspect(ctx,[ubo,tm]);
+      await buttons(true,false,'persisted');
+      await act(ubo,'remove','keep-ubo','cancel');
+      await inspect(ctx,[ubo,tm]);
+      await act(ubo,'remove','remove-ubo','remove');
+      await status('-',E);
+      await buttons(false,false,'removed');
+      await act(tm,'disable','tm-off');
+      await status('-',D);
+      await act(tm,'remove','remove-disabled','remove');
+      await status('-','-');
+    } else {
+      await inspect(ctx,[]);
+      await buttons(false,false,'empty');
+      await ctx.page.call('Page.bringToFront');
+      await delay(550);
+      await native('extensions');
+      await delay(300);
+      const state = await native('menus','empty-menu');
+      const root = state.menus.find(m=>commands(m).some(i=>CRX.test(i.name)));
+      assert(root && commands(root).length===2 && commands(root).some(i=>FOLDER.test(i.name)));
+      await native('key',undefined,27);
+    }
+  });
+};

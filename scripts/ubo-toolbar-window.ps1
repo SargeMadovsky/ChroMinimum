@@ -213,6 +213,7 @@ function Invoke-TestAction($request) {
     $controls = @()
     $extensions = @()
     $mv3 = @()
+    $toolbar = @()
     foreach ($item in $elements) {
         $node = $item.Current
         $box = $node.BoundingRectangle
@@ -225,6 +226,7 @@ function Invoke-TestAction($request) {
         # uBO updates the accessible title when the count changes.
         if ($node.Name -match '^uBlock Origin\b') { $controls += $info }
         if ($node.Name -in 'Extensions','Расширения') { $extensions += $info }
+        $toolbar += $info
         if ($node.Name -eq 'CM mv3') { $mv3 += $info }
     }
     $owned = @([CmTestWindow]::Owned($main,$BrowserId) | Where-Object {
@@ -235,7 +237,7 @@ function Invoke-TestAction($request) {
     foreach ($child in $owned) { $children += ,(Get-TestBounds ([CmTestWindow]::Bounds($child))) }
     $result = @{main=(Get-TestBounds $rect);dpi=$dpi;windowsDpi=$windowsDpi
         work=(Get-TestBounds ([CmTestWindow]::WorkArea($main)))
-        address=$address;controls=$controls;children=$children;extensions=$extensions;mv3=$mv3}
+        address=$address;controls=$controls;children=$children;extensions=$extensions;mv3=$mv3;toolbar=$toolbar}
     if ($request.action -eq 'menus') {
         $result.menus = @()
         $windows = @([CmTestWindow]::Others($main,$BrowserId))
@@ -279,6 +281,41 @@ function Invoke-TestAction($request) {
     switch ($request.action) {
         'probe' {}
         'menus' {}
+        'manage-item' {
+            $allowed = @('Pin to toolbar','Закрепить на панели','On click','По нажатию',
+                'On this site','На этом сайте','On all sites','На всех сайтах',
+                'Разрешения и сведения','Permissions and details','Включить','Enable',
+                'Отключить','Disable','Удалить…','Remove…','Пользовательские скрипты','Allow user scripts')
+            if ($request.point.name -notin 'Tampermonkey','uBlock Origin' -or
+                $request.point.command -notin $allowed) { throw 'Unexpected extension command' }
+            $hits = @()
+            foreach ($w in [CmTestWindow]::Others($main,$BrowserId)) {
+                $root = [Windows.Automation.AutomationElement]::FromHandle($w)
+                $tree = [Windows.Automation.TreeScope]::Descendants
+                $everything = [Windows.Automation.Condition]::TrueCondition
+                foreach ($menu in $root.FindAll($tree,$everything)) {
+                    if ($menu.Current.ControlType -ne [Windows.Automation.ControlType]::Menu -or
+                        $menu.Current.Name -ne $request.point.name) { continue }
+                    foreach ($e in $menu.FindAll($tree,$everything)) {
+                        $node = $e.Current
+                        if ($node.ControlType.ProgrammaticName -in 'ControlType.MenuItem','ControlType.CheckBox','ControlType.RadioButton' -and
+                            $node.Name -eq $request.point.command -and $node.ProcessId -eq $BrowserId -and
+                            $node.IsEnabled -and !$node.IsOffscreen) {
+                            $hits += @{element=$e;h=$w;rect=$node.BoundingRectangle}
+                        }
+                    }
+                }
+            }
+            if ($hits.Count -ne 1) { throw 'Expected a unique command in the selected submenu' }
+            $hit = $hits[0]
+            $pattern = $null
+            if ($hit.element.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$pattern)) {
+                $pattern.Invoke()
+            } else {
+                $b = $hit.rect
+                [CmTestWindow]::Click($hit.h,$BrowserId,($b.X+$b.Width/2),($b.Y+$b.Height/2),$false)
+            }
+        }
         'update-item' {
             $hits = @()
             foreach ($w in [CmTestWindow]::Others($main,$BrowserId)) {
@@ -306,6 +343,8 @@ function Invoke-TestAction($request) {
             $labels = if ($request.point -eq 'accept') { @('Install','Установить') }
                       elseif ($request.point -eq 'risk') { @('I accept the risk','Я принимаю риск') }
                       elseif ($request.point -eq 'update') { @('Update','Обновить') }
+                      elseif ($request.point -eq 'allow') { @('Allow','Разрешить') }
+                      elseif ($request.point -eq 'remove') { @('Remove','Удалить') }
                       elseif ($request.point -eq 'dismiss') { @('OK','ОК') }
                       elseif ($request.point -eq 'cancel') { @('Cancel','Отмена') }
                       else { throw 'Invalid confirmation' }

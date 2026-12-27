@@ -9,10 +9,12 @@ const {observeChild, waitForTestPort, waitForExit} = require('./diagnose-media.c
 
 const [exe, out, packages] = process.argv.slice(2, 5).map(x => path.resolve(x));
 const signed = process.argv.slice(6).includes('--signed');
-const signedModes = ['signed-reject','signed-pair','signed-mv3'];
+const controlTM = process.argv.slice(6).includes('--manage-control');
+const manage = process.argv.slice(6).includes('--manage') || controlTM;
+const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage'];
 const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
 const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-position] [--test-ui-scale=125|150|200] [--center-browser]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--manage|--manage-control] [--check-position] [--test-ui-scale=125|150|200] [--center-browser]');
 if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
 for (const flag of process.argv.slice(6)) {
   assert((['--extended','--trace','--access','--wait-cache','--navigation'].includes(flag) && process.argv[5]==='ubo') ||
@@ -25,6 +27,8 @@ for (const flag of process.argv.slice(6)) {
     (flag==='--center-browser' && process.argv[5]==='ubo-toolbar-install-crx' &&
       signed && process.argv.slice(6).includes('--check-position')) ||
     (flag==='--check-position' && (signed || signedModes.includes(process.argv[5]))) ||
+    (flag==='--manage-control' && signed && process.argv[5]==='tm-install-crx') ||
+    (flag==='--manage' && !controlTM && signed && ['tm-install-crx','ubo-toolbar-install-crx'].includes(process.argv[5])) ||
     (flag==='--signed' && /^(?:(?:tm|ubo-toolbar)-install-(?:crx|folder)|tm-install-update)$/.test(process.argv[5])) ||
     (flag==='--lab' && ['matrix','tm'].includes(process.argv[5])) ||
     (flag==='--disable-extensions' && process.argv[5]==='ubo-toolbar-cost') ||
@@ -409,6 +413,7 @@ async function matrix(origin) {
 const userscript = [
   '// ==UserScript==', '// @name CM Local Test', '// @namespace http://127.0.0.1/',
   '// @version 1.0', '// @match http://127.0.0.1/check/*',
+  ...(manage?['// @match http://127.0.0.2/check/*']:[]),
   '// @grant GM_setValue', '// @grant GM_getValue', '// @run-at document-end',
   '// ==/UserScript==', 'const n = GM_getValue("runs",0)+1;',
   'GM_setValue("runs", n);', 'document.documentElement.dataset.tm = String(n);',
@@ -417,9 +422,10 @@ const userscript = [
 async function tampermonkey(origin) {
   let id;
   const local = mode.startsWith('tm-install-');
-  const userScripts = local ? require('./local-install160.cjs').userScripts : allow;
-  async function visit(ctx,path,expected) {
-    await ctx.go(origin + path);
+  const userScripts = manage && !controlTM ? require('./signed-install160.cjs').scriptMenu :
+    local ? require('./local-install160.cjs').userScripts : allow;
+  async function visit(ctx,path,expected,host=origin) {
+    await ctx.go(host + path);
     const read = () => ctx.page.evaluate('document.documentElement.dataset.tm || null');
     if (expected) await waitFor(read,'userscript at ' + path,12000);
     else await delay(2300);
@@ -538,6 +544,22 @@ async function tampermonkey(origin) {
   await run(origin,async ctx => {
     if (upgradeTM) await visit(ctx,'/check/reopened','4');
     else await visit(ctx,'/check/restart','2');
+    if (manage) {
+      const peer = origin.replace('127.0.0.1','127.0.0.2');
+      const menu = require('./signed-install160.cjs');
+      await require('./ubo-toolbar160.cjs').withWindow(ctx,out,async native=>{
+        const site = key=>menu.site({ctx,waitFor},native,'tm',key,'script-'+key);
+        await visit(ctx,'/check/second','3',peer);
+        await site('click');
+        await visit(ctx,'/check/no-peer',null,peer);
+        await visit(ctx,'/check/no-ip',null);
+        await site('site');
+        await visit(ctx,'/check/one-site','4');
+        await visit(ctx,'/check/still-no-peer',null,peer);
+        await site('all');
+        await visit(ctx,'/check/both','5',peer);
+      });
+    }
     await ctx.webui();
     await userScripts(ctx,id,false,waitFor,out);
     const revoked = (await ctx.items()).find(x=>x.id===id);
@@ -569,7 +591,12 @@ async function main() {
     server.listen(require('node:crypto').randomInt(18000,28000),'127.0.0.1',resolve);
   });
   const origin = 'http://127.0.0.1:' + server.address().port;
+  const peer = (manage || mode==='signed-manage') ? http.createServer(server.listeners('request')[0]) : null;
   try {
+    if (peer) await new Promise((resolve,reject)=>{
+      peer.once('error',reject);
+      peer.listen(server.address().port,'127.0.0.2',resolve);
+    });
     if (mode === 'support-control') {
       assert(!stock);
       const {mv3} = require('./extension-fixtures.cjs')(data);
@@ -587,6 +614,11 @@ async function main() {
       const test = require('./signed-install160.cjs');
       const env = ctx=>({ctx,mode,packages,data,out,waitFor,log});
       if (mode==='signed-reject') await run(origin,ctx=>test.negative(env(ctx)));
+      if (mode==='signed-manage') {
+        for (const phase of ['install','restore','remove','empty']) {
+          await run(origin,ctx=>test.manage({...env(ctx),phase}));
+        }
+      }
       if (mode==='signed-pair') {
         await run(origin,ctx=>test.pair(env(ctx)));
         await run(origin,ctx=>test.pair({...env(ctx),restart:true}));
@@ -606,6 +638,8 @@ async function main() {
     else if (mode === 'matrix') await matrix(origin);
     else throw Error('Unknown test');
   } finally {
+    peer?.closeAllConnections();
+    peer?.close();
     server.closeAllConnections();
     server.close();
   }
