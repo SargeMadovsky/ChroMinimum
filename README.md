@@ -4,13 +4,13 @@
 
 Русский · [English](README.en.md) · [Сайт проекта](https://chrominimum.download/) · [Автор — Сардж Мадовски](https://madovsky.ru/)
 
-ChroMinimum открывает сайты и PDF в простой оболочке. В **Windows alpha.15** есть вкладки, поиск из адресной строки и ленивое восстановление сессии. Оболочка написана преимущественно на Rust. Все три сборки alpha.15 используют **CEF 160.1.0 beta / Chromium 160.0.8195.19**. В Windows применены патчи проекта.
+ChroMinimum открывает сайты и PDF в простой оболочке. В **Windows alpha.16** есть вкладки, поиск из адресной строки и ленивое восстановление сессии. Оболочка написана преимущественно на Rust. Все три сборки alpha.16 используют **CEF 160.1.0 beta / Chromium 160.0.8195.19**. В Windows применены патчи проекта.
 
-[Скачать alpha.15 для Windows, Linux и macOS](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.15) · [Все релизы и контрольные суммы](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Сборка из исходников](#собрать)
+[Скачать alpha.16 для Windows, Linux и macOS](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.16) · [Все релизы и контрольные суммы](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Сборка из исходников](#собрать)
 
-В [сборке Windows из `main`](docs/research/integrated160.md) локальная защита работает сразу по двум встроенным спискам. Включить их обновление и загрузку трёх дополнительных списков можно в **Настройки → Конфиденциальность и безопасность → Локальная защита от опасных сайтов**. Ускорение первого запуска после входа в Windows находится в **Производительности** и требует запуска через загрузчик. Эти изменения появились после alpha.15.
+В [Windows alpha.16](docs/research/release16.md) браузер сверяет адреса с двумя встроенными списками на устройстве. Обновления выключены до вашего согласия. Включить их и загрузить ещё три списка можно в **Настройки → Конфиденциальность и безопасность → Локальная защита от опасных сайтов**. Ускорение первого запуска после входа в Windows находится в **Производительности** и требует запуска через загрузчик.
 
-*Архивный скриншот alpha.7. В Windows alpha.15 уже есть вкладки. Снимок показывает старый интерфейс.*
+*Архивный скриншот alpha.7. В Windows alpha.16 уже есть вкладки. Снимок показывает старый интерфейс.*
 
 ![Архивный скриншот ChroMinimum alpha.7 на Windows](assets/readme/browser.png)
 
@@ -22,23 +22,23 @@ ChroMinimum открывает сайты и PDF в простой оболоч�
 
 Chromium остаётся полноценным тяжёлым движком. **Общее преимущество по памяти и скорости не доказано**, а пригодность для старых компьютеров ещё предстоит проверить. Защита не отключается ради красивых цифр.
 
-## Возможности Windows alpha.15
+## Возможности Windows alpha.16
 
 - Вкладки: закрепление, перемещение, отключение звука и восстановление сессии с ленивой загрузкой. Лимит восстановления в 64 вкладки снят; доступные ресурсы по-прежнему ограничены.
 - Адресная строка с черновиком для каждой вкладки, пользовательскими поисковыми шаблонами и выбором поисковика при первом запросе. Сетевых подсказок при вводе нет.
 - Поиск по странице, масштаб, печать, настройки и интерфейс EN/RU. Ctrl+L выделяет адрес, F5 обновляет страницу.
 - PDF и локальные HTML/HTM, загрузки через интерфейс Chromium, полноэкранный режим. H.264/AAC используют системные декодеры Windows; доступность зависит от ОС и GPU. Поддержка DRM не заявлена.
-- В alpha.15 ускорены прокрутка панели и переключение видимых вкладок; отключённый звук сохраняется после фоновой навигации. [Решение и границы D069](docs/DECISIONS.md).
+- В alpha.15 ускорены прокрутка панели и переключение видимых вкладок. Отключённый звук сохраняется после фоновой навигации. [Решение и границы D069](docs/DECISIONS.md).
 
-**Расширения.** Планируется поддержка WebExtensions с Manifest V2 и V3 и установкой без обязательного магазина. В отдельной экспериментальной сборке CEF 160 для Windows проверены [полный uBlock Origin 1.78.2](docs/research/ubo160.md) с [кнопкой на панели](docs/research/ubo-toolbar160.md) и [меню расширений](docs/research/extensions-menu160.md). На том же стенде проверена [установка uBlock Origin и Tampermonkey из CRX3 и папок](docs/research/extensions-install160.md) с подтверждением разрешений. В [следующей экспериментальной версии](docs/research/extensions-signed160.md) установка и обновление подписанных CRX3 сохраняют ID без режима разработчика. В [переносимой сборке D085 для Windows](docs/research/extensions-regular160.md) расширения доступны при запуске `chrominimum.exe` без аргументов. В [D086](docs/research/extension-tabs160.md) приветствие Tampermonkey открывается во вкладке ChroMinimum. В [D087](docs/research/extension-windows160.md) отдельные окна `windows.create` получают панель ChroMinimum. В опубликованный установщик эти возможности не входят. [Политика и матрица целей](docs/EXTENSIONS_POLICY.md). Модульная система остаётся направлением разработки.
+**Расширения в Windows.** Через меню на панели можно установить расширение из CRX3 или папки. Подписанные пакеты можно обновлять с сохранением ID. В [испытаниях](docs/research/integrated160.md) проверены отдельные сценарии с полным uBlock Origin 1.78.2 и Tampermonkey 5.5.1. В установщик они не входят. Проверяйте источник и разрешения расширения. Поддержка всех расширений MV2 и MV3 не гарантирована. [Матрица совместимости и ограничения](docs/EXTENSIONS_POLICY.md).
 
 ## Скачать и обновить
 
 | Платформа | Опубликованная сборка |
 |---|---|
-| Windows x64 | [alpha.15: установщик, лицензии и SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.15) |
-| Linux x64 | [alpha.15 для Linux (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.15/ChroMinimum-0.0.1-alpha.15-linux-x64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.15/ChroMinimum-0.0.1-alpha.15-linux-x64.tar.gz.sha256) |
-| macOS Apple Silicon (ARM64) | [alpha.15 для macOS (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.15/ChroMinimum-0.0.1-alpha.15-macos-arm64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.15/ChroMinimum-0.0.1-alpha.15-macos-arm64.tar.gz.sha256) |
+| Windows x64 | [alpha.16: установщик, лицензии и SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.16) |
+| Linux x64 | [alpha.16 для Linux (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-linux-x64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-linux-x64.tar.gz.sha256) |
+| macOS Apple Silicon (ARM64) | [alpha.16 для macOS (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-macos-arm64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-macos-arm64.tar.gz.sha256) |
 
 Windows: установка для текущего пользователя, отдельный профиль в LocalAppData, выбор языка и регистрация HTML/PDF. Установщик **без подписи Authenticode**. [Состав и ограничения](docs/WINDOWS_INSTALLER.md).
 
@@ -59,11 +59,11 @@ Windows: установка для текущего пользователя, о
 
 </details>
 
-**Это не показатели текущей alpha.15.** 312 мс измерены при прямом запуске тестового ядра без установленного launcher. Разные версии движка, прогретый кэш ОС, private bytes вместо полного физического расхода RAM; реальные сайты и старое железо в серию не входили. [Результаты и методика](docs/RESOURCE_RESULTS_20261024.md). [Исследование стоимости дополнительных страниц](docs/TABS_PERFORMANCE.md) выполнено отдельно до внедрения вкладок. [Замеры запуска](docs/STARTUP.md) также содержат эксперименты, не все из которых приняты в выпуск.
+**Это не показатели текущей alpha.16.** 312 мс измерены при прямом запуске тестового ядра без установленного launcher. Разные версии движка, прогретый кэш ОС, private bytes вместо полного физического расхода RAM; реальные сайты и старое железо в серию не входили. [Результаты и методика](docs/RESOURCE_RESULTS_20261024.md). [Исследование стоимости дополнительных страниц](docs/TABS_PERFORMANCE.md) выполнено отдельно до внедрения вкладок. [Замеры запуска](docs/STARTUP.md) также содержат эксперименты, не все из которых приняты в выпуск.
 
 ## Собрать
 
-Требуются Rust **1.99.1**, CMake и Ninja. Скрипт Windows и соответствующее задание CI собирают прототип на готовом CEF 154. Для воспроизведения Windows alpha.15 нужны [рецепт и патчи CEF 160 из тега](https://github.com/SargeMadovsky/ChroMinimum/blob/v0.0.1-alpha.15/patches/chromium/cef160/README.md), соответствующие ресурсы и `windows-platform-codecs`. [Различия сборок](docs/DEVELOPMENT.md) и [изменения после alpha.15](docs/CEF160_AFTER_ALPHA15.md).
+Требуются Rust **1.99.1**, CMake и Ninja. Скрипт Windows и соответствующее задание CI собирают прототип на готовом CEF 154. Для воспроизведения Windows alpha.16 нужны [рецепт и патчи CEF 160 из тега](https://github.com/SargeMadovsky/ChroMinimum/blob/v0.0.1-alpha.16/patches/chromium/cef160/README.md), соответствующие ресурсы и `windows-platform-codecs`. [Различия сборок](docs/DEVELOPMENT.md) и [изменения после alpha.15](docs/CEF160_AFTER_ALPHA15.md).
 
 Windows: установите MSVC и Windows SDK по [инструкции](docs/SETUP_WINDOWS.md), затем:
 
@@ -71,7 +71,7 @@ Windows: установите MSVC и Windows SDK по [инструкции](do
 .\scripts\build.ps1 -Release
 ```
 
-Для Linux x64 и macOS ARM64 команда ниже упаковывает готовый CEF 160. Опубликованные версии alpha.15 собраны из [исходников 866903f](https://github.com/SargeMadovsky/ChroMinimum/commit/866903f4f6341fc5bf110fd1f803186447461aeb).
+Для Linux x64 и macOS ARM64 эта команда упаковывает готовый CEF 160. Коммиты для [Linux](https://github.com/SargeMadovsky/ChroMinimum/commit/22e88f3995bc32e2c80aecadbeff8731a388c5e0) и [macOS](https://github.com/SargeMadovsky/ChroMinimum/commit/67c080fceae64d3bed650c832850f56d0f692a61) отличаются порядком линковки в Linux.
 
 ```sh
 bash scripts/build.sh
