@@ -35,6 +35,7 @@ class ArchiveTests(unittest.TestCase):
         self.bundle = self.root / 'target/release-bundle'
         self.seed = self.bundle / 'core/seed'
         (self.seed / 'locales').mkdir(parents=True)
+        (self.seed / 'local-protection').mkdir()
         (self.root / 'scripts').mkdir()
         (self.root / 'dist').mkdir()
         (self.root / 'third_party').mkdir()
@@ -52,6 +53,7 @@ class ArchiveTests(unittest.TestCase):
                      'window-size', 'netlog.json', 'startup-trace.json', 'core-running.lock',
                      'core-health', 'core-update.lock', 'core-last-check', 'core-last-check.new',
                      'core-state.json', 'core-state.new', 'component-state.json', 'component-state.new',
+                     'local-protection/consent', 'local-protection/checked', 'local-protection/cache',
                      'locales/smoke.log', 'locales/shell-settings', 'chrominimum.pdb', 'libcef.lib'):
             (self.seed / name).write_bytes(b'private')
 
