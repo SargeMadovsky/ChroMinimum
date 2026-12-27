@@ -80,7 +80,13 @@ jobs:
           fi
       - name: Package
         shell: bash
-        run: python scripts/package.py --name ChroMinimum-0.0.1-alpha.2-${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          version=$(cargo metadata --locked --no-deps --format-version 1 | python -c '
+          import json, sys
+          print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "chrominimum"))
+          ')
+          python scripts/package.py --name "ChroMinimum-$version-${{ matrix.name }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ChroMinimum-${{ matrix.name }}
