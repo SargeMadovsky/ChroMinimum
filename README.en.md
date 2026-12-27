@@ -1,6 +1,6 @@
 # ChroMinimum
 
-The `feature/local-protection` branch includes [local site protection](docs/research/local-protection.md) with two bundled lists. To refresh them and get three additional lists, open **Settings → ChroMinimum → Local protection against unsafe sites**. This feature is not part of alpha.15.
+The [Windows development build on `main`](docs/research/integrated160.md) checks sites locally using two bundled lists. To refresh them and download three more, open **Settings → Privacy and security → Local protection against unsafe sites**. The first-launch speedup is under **Performance** and requires the Windows launcher. These changes came after alpha.15.
 
 **A minimal Rust and Chromium browser. Free, with no ads in the browser shell.**
 

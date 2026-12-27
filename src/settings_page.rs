@@ -317,6 +317,8 @@ enum Slot {
 /// The browser that last asked the API from the engine's settings section,
 /// for state change events (IO thread writes, UI thread reads).
 static SECTION: Mutex<Option<Browser>> = Mutex::new(None);
+// A different tab can be viewing the update progress.
+static PRIVACY_SECTION: Mutex<Option<Browser>> = Mutex::new(None);
 
 thread_local! { static WINDOW: RefCell<Slot> = const { RefCell::new(Slot::Closed) }; }
 
@@ -388,30 +390,37 @@ pub fn notify_state() {
     );
 }
 
-fn protection_page(url: &str) -> bool {
-    matches!(
-        url.split(['?', '#']).next(),
-        Some(SECTION_URL | "chrome://settings/chrominimum/" | URL)
-    )
+const PRIVACY: &str = "chrome://settings/privacy";
+const PERFORMANCE: &str = "chrome://settings/performance";
+
+fn on_page(url: &str, page: &str) -> bool {
+    let path = url.split(['?', '#']).next().unwrap_or_default();
+    path == URL || matches!(path.strip_prefix(page), Some("" | "/"))
 }
 
-// The shipped Windows WebUI asks for api/state when its shell component
-// connects. Attach the same static control used by the standalone page.
-// Never interpolate state, URLs or downloaded data into executable code.
-wrap_task! {
-    struct AttachProtection { frame: Frame }
-    impl Task {
-        fn execute(&self) {
-            let frame = &self.frame;
-            if frame.is_valid() != 0 && frame.is_main() != 0
-                && protection_page(&CefString::from(&frame.url()).to_string())
-            {
-                frame.execute_java_script(
-                    Some(&CefString::from(PROTECTION)),
-                    Some(&CefString::from(SECTION_URL)), 0,
-                );
-            }
-        }
+// Run once per settings document. The WebUI switches sections using history,
+// without loading another document. Never interpolate data into this script.
+pub fn attach_controls(frame: &Frame, url: &str) {
+    if url.starts_with("chrome://settings/") {
+        frame.execute_java_script(
+            Some(&CefString::from(PROTECTION)),
+            Some(&CefString::from(ENGINE_SETTINGS)),
+            0,
+        );
+    }
+}
+
+// A history traversal can change location in the renderer before the IO
+// thread sees the new frame URL. Read privileged state only after commit.
+pub fn route_committed(frame: &Frame, url: &str) {
+    if url.starts_with("chrome://settings/") {
+        frame.execute_java_script(
+            Some(&CefString::from(
+                "document.dispatchEvent(new Event('chrominimum-route'))",
+            )),
+            Some(&CefString::from(ENGINE_SETTINGS)),
+            0,
+        );
     }
 }
 
@@ -425,11 +434,11 @@ wrap_task! {
     struct ProtectionChanged;
     impl Task {
         fn execute(&self) {
-            let section = SECTION.lock().unwrap().clone();
+            let section = PRIVACY_SECTION.lock().unwrap().clone();
             for b in [section, browser()].into_iter().flatten() {
                 if b.is_valid() != 0
                     && let Some(frame) = b.main_frame()
-                    && protection_page(&CefString::from(&frame.url()).to_string())
+                    && on_page(&CefString::from(&frame.url()).to_string(), PRIVACY)
                 {
                     frame.execute_java_script(
                         Some(&CefString::from(
@@ -773,23 +782,30 @@ fn handler(
             };
         }
         Route::Api(call) => {
-            let changes_protection =
-                matches!(call, Call::ProtectionConsent(_) | Call::ProtectionUpdate);
+            let required_page = match call {
+                Call::ProtectionState | Call::ProtectionConsent(_) | Call::ProtectionUpdate => {
+                    Some(PRIVACY)
+                }
+                Call::Prewarm(_) => Some(PERFORMANCE),
+                _ => None,
+            };
             if api_allowed(settings, main, initiator)
-                && (!changes_protection
-                    || frame
+                && required_page.is_none_or(|page| {
+                    frame
                         .as_deref()
-                        .is_some_and(|f| protection_page(&CefString::from(&f.url()).to_string())))
+                        .is_some_and(|f| on_page(&CefString::from(&f.url()).to_string(), page))
+                })
             {
                 let cors = initiator == ENGINE_SETTINGS;
-                if cors {
-                    *SECTION.lock().unwrap() = browser.map(|b| b.clone());
-                    if call == Call::State
-                        && let Some(frame) = frame
-                    {
-                        let mut task = AttachProtection::new(frame.clone());
-                        post_task(ThreadId::UI, Some(&mut task));
-                    }
+                if cors && required_page == Some(PRIVACY) {
+                    *PRIVACY_SECTION.lock().unwrap() = browser.cloned();
+                } else if cors
+                    && required_page.is_none()
+                    && frame.as_deref().is_some_and(|f| {
+                        on_page(&CefString::from(&f.url()).to_string(), SECTION_URL)
+                    })
+                {
+                    *SECTION.lock().unwrap() = browser.cloned();
                 }
                 let pending = match call {
                     Call::StartupUrls(_) => {
@@ -797,7 +813,7 @@ fn handler(
                             .map(Call::StartupUrls)
                     }
                     Call::SearchAdd(_) => read_post_body(request, 8_192).map(Call::SearchAdd),
-                    _ if changes_protection => read_post_body(request, 0).map(|_| call),
+                    _ if required_page.is_some() => read_post_body(request, 0).map(|_| call),
                     other => Ok(other),
                 };
                 reply.cors = cors;
@@ -812,7 +828,7 @@ fn handler(
             } else {
                 reply.status = 403;
                 super::smoke_event(&format!(
-                    "settings_api_refused; settings_browser={settings}; main_frame={main}; initiator={initiator}"
+                    "settings_api_refused; status=403; settings_browser={settings}; main_frame={main}; initiator={initiator}"
                 ));
             }
         }
@@ -1053,12 +1069,19 @@ mod tests {
             let url = format!("{URL}api/protection{path}");
             assert_eq!(route("POST", &url), Route::NotFound);
         }
-        assert!(protection_page(URL));
-        assert!(protection_page(SECTION_URL));
-        assert!(protection_page("chrome://settings/chrominimum#lists"));
-        assert!(!protection_page("chrome://settings/chrominimum-other"));
-        assert!(!protection_page("https://settings/chrominimum"));
-        assert!(!protection_page(crate::local_protection::NOTICE));
+        for page in [PRIVACY, PERFORMANCE] {
+            assert!(on_page(URL, page));
+            assert!(on_page(page, page));
+            assert!(on_page(&format!("{page}/?test#section"), page));
+            assert!(on_page(&format!("{page}#section"), page));
+            assert!(!on_page(&format!("{page}-other"), page));
+            assert!(!on_page(&format!("{page}/child"), page));
+            assert!(!on_page(SECTION_URL, page));
+            assert!(!on_page("https://settings/privacy", page));
+            assert!(!on_page(crate::local_protection::NOTICE, page));
+        }
+        assert!(!on_page(PERFORMANCE, PRIVACY));
+        assert!(!on_page(PRIVACY, PERFORMANCE));
         assert!(!api_allowed(true, true, "chrominimum://blocked"));
     }
 

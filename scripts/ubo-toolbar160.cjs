@@ -323,29 +323,44 @@ module.exports = async function toolbar({
 
   // Exercise chrome.tabs.create from the real signed MV2 background page.
   // Neither an inactive request nor a foreground one may spawn a new browser.
-  async function extensionTabs(ctx,bg,native) {
+  async function extensionTabs(ctx,bg,native,protection) {
     const original = await tabs(bg);
     assert.equal(original.length,1,'Expected one initial CM tab');
     const [first] = original;
     assert(first.active);
-    for(const active of [false,true]) {
-      const target = origin+'/?extension-tab='+(active?'foreground':'background');
+    for(const active of protection ? [true] : [false,true]) {
+      const name = protection ? 'blocked' : active ? 'foreground' : 'background';
+      const target = protection ? protection.url : origin+'/?extension-tab='+name;
       const options = {url:target,active,openerTabId:first.id};
       const created = await bg.evaluate('new Promise(resolve=>chrome.tabs.create('+
         JSON.stringify(options)+',t=>resolve(t?{id:t.id,win:t.windowId,active:t.active}:'+
         '{error:chrome.runtime.lastError?.message})))');
       assert.equal(created.win,first.win,JSON.stringify(created));
       assert.equal(created.active,active);
-      await waitFor(()=>bg.evaluate('new Promise(resolve=>chrome.tabs.get('+created.id+
-        ',t=>resolve(t?.status==="complete" && t.title==="Local extensions test")))'),
-        'local extension fixture loaded');
+      if (protection) {
+        const notice = await ctx.target(t=>t.type==='page' && t.url==='chrominimum://blocked/',
+          'local warning for the extension-created tab');
+        try {
+          await waitFor(()=>notice.evaluate('document.readyState==="complete" && !!document.querySelector("h1")'),
+            'local warning rendered');
+          protection.warning = await notice.evaluate('location.href');
+          protection.heading = await notice.evaluate('document.querySelector("h1").textContent.trim()');
+          assert.equal(protection.heading,ctx.record.locale==='ru'?'Переход заблокирован':'Navigation blocked');
+          assert.equal(protection.requests,0,'Blocked host reached the fixture');
+          log(protection);
+        } finally { notice.close(); }
+      } else {
+        await waitFor(()=>bg.evaluate('new Promise(resolve=>chrome.tabs.get('+created.id+
+          ',t=>resolve(t?.status==="complete" && t.title==="Local extensions test")))'),
+          'local extension fixture loaded');
+      }
       const list = await waitFor(async()=>{
         const items=await tabs(bg);
-        return items.some(t=>t.id===created.id && t.url===target) && items;
+        return items.some(t=>t.id===created.id && t.url===(protection?.warning || target)) && items;
       },'extension tab loaded');
       assert.equal(list.length,2);
       assert.deepEqual(list.filter(t=>t.active).map(t=>t.id),[active?created.id:first.id]);
-      const state=await native('menus','api-'+(active?'foreground':'background'));
+      const state=await native('menus','api-'+name);
       assert(!state.menus.some(m=>/Chromium/.test(m.title)),'Unexpected Chromium window');
       (ctx.record.extensionTabs ||= []).push({active,original:first.id,created,list});
       await bg.evaluate('new Promise(resolve=>chrome.tabs.remove('+created.id+',()=>resolve(true)))');
@@ -389,6 +404,7 @@ module.exports = async function toolbar({
         const bg = await background(ctx);
         await settings(ctx,bg,false);
         await withWindow(ctx,out,async native=>{
+          if (results.localProtection) await extensionTabs(ctx,bg,native,results.localProtection);
           const tab = await navigate(ctx,bg,'local-update',origin,true);
           await show(ctx,native,bg,tab,'updated',false);
           await closed(native,bg,'escape');

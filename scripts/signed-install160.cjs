@@ -67,7 +67,13 @@ async function open(env,native,options,retries=1) {
     await delay(550);
     await native('extensions');
     await delay(250);
-    const top = await native('menus',label+'-menu');
+    let top = await native('menus',label+'-menu');
+    // Without a debugging session the first native menu may be created
+    // asynchronously. Observe the original click, never send it twice.
+    for (let i=0; ctx.regular && top.foreground && !top.menus.length && i<8; i++) {
+      await delay(250);
+      top = await native('menus',label+'-menu');
+    }
     menu = top.menus.find(m=>commands(m).some(i=>CRX.test(i.name)));
     if (ctx.regular && !menu && top.menus.some(m=>m.items.some(i=>CRX.test(i.name) && !i.enabled))) {
       // The toolbar can be visible while the extension model is initializing.

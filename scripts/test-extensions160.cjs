@@ -9,12 +9,13 @@ const {observeChild, waitForTestPort, waitForExit} = require('./diagnose-media.c
 
 const [exe, out, packages] = process.argv.slice(2, 5).map(x => path.resolve(x));
 const signed = process.argv.slice(6).includes('--signed');
+const checkLocalProtection = process.argv.slice(6).includes('--check-local-protection');
 const controlTM = process.argv.slice(6).includes('--manage-control');
 const manage = process.argv.slice(6).includes('--manage') || controlTM;
 const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage'];
 const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
 const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--manage|--manage-control] [--check-tm-popup] [--check-position] [--test-ui-scale=125|150|200] [--center-browser]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--manage|--manage-control] [--check-tm-popup] [--check-extension-tabs [--check-local-protection]] [--check-position] [--test-ui-scale=125|150|200] [--center-browser]');
 if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
 for (const flag of process.argv.slice(6)) {
   assert((['--extended','--trace','--access','--wait-cache','--navigation'].includes(flag) && process.argv[5]==='ubo') ||
@@ -28,6 +29,7 @@ for (const flag of process.argv.slice(6)) {
       signed && process.argv.slice(6).includes('--check-position')) ||
     (flag==='--check-position' && (signed || signedModes.includes(process.argv[5]))) ||
     (flag==='--check-extension-tabs' && signed && process.argv[5]==='ubo-toolbar-install-crx') ||
+    (flag==='--check-local-protection' && process.argv.slice(6).includes('--check-extension-tabs')) ||
     (flag==='--check-tm-popup' && signed && manage && process.argv[5]==='tm-install-crx') ||
     (flag==='--manage-control' && signed && process.argv[5]==='tm-install-crx') ||
     (flag==='--manage' && !controlTM && signed && ['tm-install-crx','ubo-toolbar-install-crx'].includes(process.argv[5])) ||
@@ -145,6 +147,7 @@ async function run(origin, step, options = {}) {
     }
     record.locale = locale;
     args.push('--test-cef-locale='+locale,...scales);
+    if (checkLocalProtection) args.push('--test-local-protection-port='+new URL(origin).port);
   }
   // CM extends the smoke window to ten minutes with --test-menu. This
   // does not enable DevTools, which has a separate switch.
@@ -268,6 +271,10 @@ async function run(origin, step, options = {}) {
     // CM appends to a single log when the test profile is reused.
     const smoke = stock ? '' : fs.readFileSync(smokeLog).subarray(offset).toString('utf8');
     record.shutdown = stock ? record.exit === 0 : smoke.includes('shutdown_complete');
+    if (checkLocalProtection) {
+      record.protectionBlocks = (smoke.match(/local_protection_blocked/g) || []).length;
+      assert(!smoke.includes('local_protection_fetch'),'Unexpected list update without consent');
+    }
     if ('disabled' in record) {
       const marks = Array.from(smoke.matchAll(/extensions_switch=(enabled|disabled)/g),m=>m[1]);
       assert.deepEqual(marks,[record.disabled?'disabled':'enabled'],'Chromium switch');

@@ -237,10 +237,10 @@ async function navigation({ready, visit, call, evaluate, screenshot, until, log}
   }
 }
 
-// The desktop settings section is rendered inside several open shadow roots.
+// The privacy page is nested inside several open shadow roots.
 function protectionView(action) {
   function find(root) {
-    const page = root.querySelector('settings-chrominimum-page');
+    const page = root.querySelector('settings-privacy-page');
     if (page) return page.shadowRoot;
     for (const el of root.querySelectorAll('*')) {
       if (!el.shadowRoot) continue;
@@ -250,7 +250,7 @@ function protectionView(action) {
   }
   const root = find(document);
   const section = root?.getElementById('protectionSection');
-  if (!section) return;
+  if (!section || location.pathname !== '/privacy') return;
   const toggle = root.getElementById('protectionConsent');
   const update = root.getElementById('protectionUpdate');
   if (action === 'scroll') return section.scrollIntoView({block: 'center', behavior: 'instant'});
@@ -267,7 +267,7 @@ function protectionView(action) {
 async function settings({evaluate, visit, screenshot, until, info, log}) {
   // Finish startup on a plain local document before using WebUI.
   if (info.name !== 'offline') await visit(home());
-  await visit('chrome://settings/chrominimum');
+  await visit('chrome://settings/privacy');
   const view = (action = '') => evaluate('(' + protectionView + ')(' + JSON.stringify(action) + ')');
   const api = suffix => evaluate(`fetch('chrominimum://settings/api/protection${suffix}',
     {method:'POST',cache:'no-store'}).then(r => r.json())`);

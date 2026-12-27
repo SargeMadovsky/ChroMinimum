@@ -333,6 +333,22 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     server.listen(randomInt(18000,28000),'127.0.0.1',resolve);
   });
   const origin = 'http://127.0.0.1:' + server.address().port;
+  if (process.argv.slice(6).includes('--check-local-protection')) {
+    const host = 'blocked.localhost:' + server.address().port;
+    const probe = results.localProtection = {url:'http://'+host+'/',requests:0};
+    // Count even plain document requests, which the asset log omits.
+    server.on('request',req=>{
+      if (req.headers.host===host) probe.requests++;
+    });
+    checkAfterAll('local-protection',()=>{
+      assert.equal(probe.requests,0,'Blocked host reached the fixture');
+      assert.equal(probe.warning,'chrominimum://blocked/');
+      assert.deepEqual(results.runs.map(r=>r.protectionBlocks),[0,1,0],'Expected one local block after uBO update');
+      for (const run of results.runs) {
+        assert(!run.network.externalJobs['blocked.localhost'],'Blocked host reached the request layer');
+      }
+    });
+  }
   const peer = extended || toolbar ? serve(hits,reports,results.modifiers,results.builtinRequests,beforeResponse) : null;
   if (peer) {
     try {

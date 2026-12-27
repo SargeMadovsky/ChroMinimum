@@ -1,12 +1,12 @@
 // Shell settings as a section of chrome://settings (D052, patch 0019), with a
 // disposable profile and a loopback fixture: the menu opens
 // chrome://settings/chrominimum as a tab, the section is the first menu item
-// and shows the core's state, the prewarm switch round-trips through the
-// core API, asking again reuses the tab, and a web page is refused by the API.
-// Usage: <exe> <new-output-dir>
+// and shows the core's state. Check both moved controls on direct loads and
+// in-tab navigation, tab reuse, and the settings API's origin and route guards.
+// Usage: <exe> <new-output-dir> [--check-redesign-toolbar [--extensions-lab]] [--test-launcher]
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const http = require('node:http');
-const {spawn} = require('node:child_process');
+const {spawn, spawnSync} = require('node:child_process');
 const assert = require('node:assert/strict');
 const {observeChild, requireRunning, waitForExit} = require('./diagnose-media.cjs');
 const delay = ms => new Promise(r => setTimeout(r, ms));
@@ -33,10 +33,44 @@ async function connect(url) {
 // Finds an element through open shadow roots (settings-ui nests them).
 const DEEP = `const deep=(sel,root=document)=>{const f=root.querySelector(sel);if(f)return f;for(const e of root.querySelectorAll('*'))if(e.shadowRoot){const r=deep(sel,e.shadowRoot);if(r)return r}return null};`;
 
+// Runs in WebUI. Chromium can keep inactive pages in the DOM, so check the
+// owning shadow roots of *all visible* controls, including any duplicate rows.
+function placementView(deep) {
+  const controls = {}, hidden = {};
+  function visit(root) {
+    for (const el of root.querySelectorAll('#prewarm, #prewarmLabel, #protectionSection, #protectionConsent')) {
+      if (el.offsetHeight && el.checkVisibility({visibilityProperty: true})) {
+        (controls[el.id] ??= []).push(root.host?.localName ?? 'document');
+      } else {
+        hidden[el.id] = {height: el.offsetHeight, visibility: getComputedStyle(el).visibility,
+          page: root.host?.localName, document: document.visibilityState, focus: document.hasFocus(),
+          animations: document.getAnimations().map(a => a.playState)};
+      }
+    }
+    for (const el of root.querySelectorAll('*')) if (el.shadowRoot) visit(el.shadowRoot);
+  }
+  visit(document);
+  const performance = deep('settings-performance-page')?.shadowRoot;
+  const prewarm = performance?.querySelector('#prewarm');
+  const privacy = deep('settings-privacy-page')?.shadowRoot;
+  const consent = privacy?.querySelector('#protectionConsent');
+  return {
+    path: location.pathname, ready: document.readyState === 'complete', controls, hidden,
+    version: !!deep('settings-chrominimum-page')?.shadowRoot?.querySelector('#version')?.offsetHeight,
+    security: !!deep('settings-security-page')?.shadowRoot,
+    prewarm: prewarm && {checked: prewarm.checked, disabled: prewarm.disabled,
+      label: !!performance.querySelector('#prewarmLabel')?.textContent.trim()},
+    protection: consent && {checked: consent.checked, disabled: consent.disabled,
+      status: privacy.querySelector('#protectionStatus')?.dataset.state,
+      updateDisabled: privacy.querySelector('#protectionUpdate')?.disabled},
+  };
+}
+
 async function main() {
   const [exe, output] = process.argv.slice(2,4).map(p => path.resolve(p));
   const checkToolbar = process.argv.slice(4).includes('--check-redesign-toolbar');
   const lab = process.argv.slice(4).includes('--extensions-lab');
+  const testLauncher = process.argv.slice(4).includes('--test-launcher');
   assert(!lab || checkToolbar,'--extensions-lab requires --check-redesign-toolbar');
   assert(exe && output, 'Usage: <exe> <new-output-dir>');
   fs.mkdirSync(output);
@@ -46,18 +80,36 @@ async function main() {
     res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
     res.end('<!doctype html><title>Section fixture</title>fixture');
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${server.address().port}/`;
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ChroMinimum-section-'));
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('CHROMINIMUM_')));
   env.CHROMINIMUM_DATA_DIR = data;
   if (lab) env.CHROMINIMUM_MV2_LAB_ROOT = data;
+  const smokeValue = (subkey, command = 'query') => spawnSync(
+    path.join(process.env.SystemRoot, 'System32', 'reg.exe'),
+    [command, `HKCU\\Software\\ChroMinimum\\SmokeTest\\${subkey}`, '/v', 'ChroMinimum Prewarm',
+      ...(command === 'delete' ? ['/f'] : [])], {windowsHide:true, encoding: 'utf8'});
+  if (testLauncher) {
+    // Same isolated Run target as test-settings-window.cjs. Do not overwrite
+    // pre-existing smoke values or launch anything on login.
+    assert.equal(process.platform, 'win32');
+    for (const subkey of ['Run', 'StartupApproved']) {
+      assert.equal(smokeValue(subkey).status, 1, `expected unused smoke value in ${subkey}`);
+    }
+    env.CHROMINIMUM_LAUNCHER = path.join(data, 'launcher', 'chrominimum.exe');
+  }
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}/`;
   const child = spawn(exe, ['--smoke-test', '--test-cdp', '--test-tabs', '--test-menu', `--url=${base}`], {env, stdio: 'ignore'});
   const state = observeChild(child);
   const portFile = path.join(data, 'profile-smoke', 'DevToolsActivePort');
   const log = () => fs.existsSync(path.join(data, 'smoke.log')) ? fs.readFileSync(path.join(data, 'smoke.log'), 'utf8').split(/\r?\n/) : [];
   const count = prefix => log().filter(l => l.startsWith(prefix)).length;
   const sockets = [];
+  let section;
+  const capture = async name => {
+    const shot = await section.call('Page.captureScreenshot', {format: 'png'});
+    fs.writeFileSync(path.join(output, `placement-${name}.png`), Buffer.from(shot.data, 'base64'));
+  };
   try {
     for (let i = 0; !fs.existsSync(portFile) && i < 1200; i++) { requireRunning(state); await delay(100); }
     const port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
@@ -83,12 +135,11 @@ async function main() {
 
     // 1. The menu opens the section as a foreground tab.
     await menuSettings(main);
-    const section = await open(SECTION);
+    section = await open(SECTION);
     const view = async () => section.evaluate(`(()=>{${DEEP}const p=deep('settings-chrominimum-page');const r=p?.shadowRoot;
       const menu=deep('settings-menu')?.shadowRoot?.querySelector('#menu');const first=menu?.querySelector('a.cr-nav-menu-item:not([hidden])');
       return {visible:document.visibilityState,version:r?.querySelector('#version')?.textContent??'',
-        updatesCheckAbsent:!r?.querySelector('#updatesCheck'),prewarm:!!r?.querySelector('#prewarm'),
-        prewarmDisabled:r?.querySelector('#prewarm')?.disabled,firstMenu:first?.id,selected:first?.hasAttribute('selected'),
+        updatesCheckAbsent:!r?.querySelector('#updatesCheck'),firstMenu:first?.id,selected:first?.hasAttribute('selected'),
         logo:first?.querySelector('img')?.complete&&first.querySelector('img').naturalWidth}})()`);
     let lastView;
     const shown = await until('section rendered', async () => { const v = lastView = await view().catch(e => String(e)); return v.version && v.updatesCheckAbsent && v; }).catch(e => { throw Error(`${e.message}: ${JSON.stringify(lastView)}`); });
@@ -120,16 +171,91 @@ async function main() {
       });
     }
 
-    // 2. The prewarm switch round-trips through the core when available.
-    if (shown.prewarmDisabled === false) {
-      const before = count('settings_api; call=prewarm');
-      await section.evaluate(`(()=>{${DEEP}deep('settings-chrominimum-page').shadowRoot.querySelector('#prewarm').click()})()`);
-      await until('prewarm saved', async () => count('settings_api; call=prewarm') > before);
-      record('prewarm', log().filter(l => l.startsWith('settings_api; call=prewarm')).at(-1));
-      assert.match(results.prewarm, /saved=true/);
-    } else {
-      record('prewarm', 'unavailable (no launcher)');
+    // 2. Check the first render, cached sections and history navigation.
+    const inspect = () => section.evaluate(`(()=>{${DEEP}return (${placementView})(deep)})()`);
+    const placement = async (page, label, checked = false) => {
+      const performance = page === 'performance', privacy = page === 'privacy';
+      const expected = performance ? {
+        prewarm: ['settings-performance-page'], prewarmLabel: ['settings-performance-page'],
+      } : privacy ? {
+        protectionSection: ['settings-privacy-page'], protectionConsent: ['settings-privacy-page'],
+      } : {};
+      let last;
+      const probe = async () => {
+        last = await inspect();
+        assert(last.ready && last.path === '/' + page);
+        if (page === 'chrominimum') assert(last.version);
+        if (page === 'security') assert(last.security);
+        assert.deepEqual(last.controls, expected);
+        if (performance) assert.deepEqual(last.prewarm, {checked, disabled: !testLauncher, label: true});
+        if (privacy) assert.deepEqual(last.protection,
+          {checked: false, disabled: false, status: 'offline', updateDisabled: true});
+        return last;
+      };
+      await until(label, probe).catch(error => {
+        throw Error(`${error.message}: ${JSON.stringify(last)}`);
+      });
+      // Recheck after the route animation and deferred WebUI render.
+      await delay(300);
+      record(label, await probe());
+    };
+    const screenshot = async page => {
+      const target = {chrominimum: '#version', performance: '#prewarmLabel', privacy: '#protectionSection'}[page];
+      await section.evaluate(`(()=>{${DEEP}deep('settings-${page}-page').shadowRoot
+        .querySelector('${target}').scrollIntoView({block:'center',behavior:'instant'})})()`);
+      await delay(150);
+      await capture(page);
+    };
+    const select = page => section.evaluate(`(()=>{${DEEP}deep('settings-menu').shadowRoot
+      .querySelector('#menu #${page}').click()})()`);
+    const checkRefused = async (page, path) => {
+      assert.equal(await section.evaluate('location.pathname'), '/' + page);
+      const before = count('settings_api_refused');
+      const status = await section.evaluate(`fetch('chrominimum://settings/api/${path}',
+        {method:'POST',cache:'no-store'}).then(r=>r.status, e=>e.name)`);
+      // A CORS rejection can hide the HTTP status. Require an explicit
+      // denial from the core even in that case.
+      await until('core refused ' + path, async () => count('settings_api_refused') > before);
+      const event = log().filter(l => l.startsWith('settings_api_refused')).at(-1);
+      record(`refused_${page}_${path}`, {status, event});
+      assert([403, 'TypeError'].includes(status));
+      assert.match(event, /\bstatus=403\b/);
+      assert(event.includes('main_frame=true') && event.includes('initiator=chrome://settings'));
+    };
+    await placement('chrominimum', 'initial');
+    await screenshot('chrominimum');
+    for (const path of ['protection/state', 'protection/update', 'protection?on=0', 'prewarm?on=1']) {
+      await checkRefused('chrominimum', path);
     }
+    await select('performance');
+    await placement('performance', 'menu_performance');
+    await screenshot('performance');
+    await checkRefused('performance', 'protection/update');
+    const togglePrewarm = async checked => {
+      const before = count('settings_api; call=prewarm');
+      await section.evaluate(`(()=>{${DEEP}deep('settings-performance-page').shadowRoot.querySelector('#prewarm').click()})()`);
+      await until('prewarm saved', async () => count('settings_api; call=prewarm') > before);
+      const event = log().filter(l => l.startsWith('settings_api; call=prewarm')).at(-1);
+      assert.equal(event, `settings_api; call=prewarm; on=${checked}; saved=true`);
+      await placement('performance', 'prewarm_' + checked, checked);
+      const saved = await section.evaluate(`fetch('chrominimum://settings/api/state',
+        {method:'POST',cache:'no-store'}).then(r=>r.json()).then(s=>[s.prewarmAvailable,s.prewarmOn])`);
+      assert.deepEqual(saved, [true, checked]);
+      assert.equal(smokeValue('Run').status, checked ? 0 : 1);
+    };
+    if (testLauncher) await togglePrewarm(true);
+    await select('privacy');
+    await placement('privacy', 'menu_privacy');
+    await screenshot('privacy');
+    await section.evaluate('history.back()');
+    await placement('performance', 'back_performance', testLauncher);
+    if (testLauncher) await togglePrewarm(false);
+    record('prewarm', testLauncher ? 'on and off' : 'unavailable (no launcher)');
+    await section.evaluate('history.forward()');
+    await placement('privacy', 'forward_privacy');
+    await checkRefused('privacy', 'prewarm?on=1');
+    await select('chrominimum');
+    await placement('chrominimum', 'return_chrominimum');
 
     // 3. Asking again reuses the tab.
     await section.evaluate(`document.title='ChroMinimum test tabs activate:0#${++n}'`);
@@ -207,6 +333,7 @@ async function main() {
       };
     `);
     assert.deepEqual(appearance, {toolbarHidden: true, tabStripHidden: true, fontVisible: true, zoomVisible: true});
+    await placement('appearance', 'direct_appearance');
 
     const system = await checkPage('chrome://settings/system', 'system', `
       const p=deep('settings-system-page')?.shadowRoot;
@@ -253,16 +380,35 @@ async function main() {
       };
     `);
     assert.deepEqual(performance, {interventionHidden: true, discardRingHidden: true, exceptionsVisible: true});
+    await placement('performance', 'direct_performance');
+    for (const page of ['privacy', 'security', 'chrominimum']) {
+      await section.call('Page.navigate', {url: 'chrome://settings/' + page});
+      await placement(page, 'direct_' + page);
+      if (page === 'security') await checkRefused(page, 'protection/update');
+    }
+    assert.equal(count('local_protection_fetch'), 0, 'lists fetched without consent');
+  } catch (error) {
+    record('error', error.message);
+    if (section) await capture('failure').catch(() => {});
+    throw error;
   } finally {
     for (const s of sockets) { try { await s.call('Page.close'); } catch {} s.close(); }
     try { await waitForExit(state, 20000); } catch { child.kill(); }
     state.detach();
+    if (testLauncher) {
+      // Only recover our own value on a failed run, never delete a whole key.
+      const run = smokeValue('Run');
+      const suffix = `\\${path.basename(data)}\\launcher\\chrominimum.exe" --prewarm`;
+      if (run.status === 0 && run.stdout.trimEnd().endsWith(suffix)) smokeValue('Run', 'delete');
+      record('smoke_value_absent', smokeValue('Run').status === 1);
+    }
     for (const f of ['smoke.log', 'cef.log']) if (fs.existsSync(path.join(data, f))) fs.copyFileSync(path.join(data, f), path.join(output, f));
     record('shutdown', log().includes('shutdown_complete'));
     server.close();
     fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify(results, null, 2));
   }
   assert(results.shutdown, 'clean shutdown');
+  if (testLauncher) assert(results.smoke_value_absent, 'smoke prewarm value was not cleared');
   console.log('settings-section: passed');
 }
 

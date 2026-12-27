@@ -1,0 +1,1147 @@
+{
+  "platform": "Windows x64",
+  "cef": "160.1.0",
+  "runtime_files": 236,
+  "shell_bytes": 4382720,
+  "settings": {
+    "ui1": {
+      "prewarm": "unavailable (no launcher)",
+      "back_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": false,
+          "disabled": true,
+          "label": true
+        },
+        "protection": null
+      },
+      "menu_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "shutdown": true,
+      "error": "timed out: forward_privacy: {\"path\":\"/privacy\",\"ready\":true,\"controls\":{\"protectionSection\":[\"settings-privacy-page\"],\"protectionConsent\":[\"settings-privacy-page\"]},\"version\":false,\"security\":false,\"prewarm\":null,\"protection\":{\"checked\":false,\"disabled\":true,\"status\":\"error\",\"updateDisabled\":true}}",
+      "refused_403": 5
+    },
+    "ui2": {
+      "prewarm": "unavailable (no launcher)",
+      "back_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": false,
+          "disabled": true,
+          "label": true
+        },
+        "protection": null
+      },
+      "forward_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "menu_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "reused": {
+        "sections": 1
+      },
+      "shutdown": true,
+      "refused_403": 7
+    },
+    "ui3": {
+      "smoke_value_absent": true,
+      "shutdown": true,
+      "error": "timed out: menu_privacy: {\"path\":\"/privacy\",\"ready\":true,\"controls\":{},\"version\":false,\"security\":false,\"prewarm\":null,\"protection\":{\"checked\":false,\"disabled\":false,\"status\":\"offline\",\"updateDisabled\":true}}",
+      "refused_403": 5
+    },
+    "ui4": {
+      "prewarm": "on and off",
+      "back_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": true,
+          "disabled": false,
+          "label": true
+        },
+        "protection": null
+      },
+      "forward_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "menu_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "smoke_value_absent": true,
+      "shutdown": true,
+      "error": "timed out: fixture visible",
+      "refused_403": 6
+    },
+    "ui5": {
+      "prewarm": "on and off",
+      "back_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": true,
+          "disabled": false,
+          "label": true
+        },
+        "protection": null
+      },
+      "forward_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "menu_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "reused": {
+        "sections": 1
+      },
+      "smoke_value_absent": true,
+      "shutdown": true,
+      "refused_403": 7
+    },
+    "ui6": {
+      "prewarm": "on and off",
+      "back_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": true,
+          "disabled": false,
+          "label": true
+        },
+        "protection": null
+      },
+      "forward_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "menu_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "smoke_value_absent": true,
+      "shutdown": true,
+      "error": "timed out: fixture visible",
+      "refused_403": 6
+    },
+    "ui7": {
+      "prewarm": "on and off",
+      "back_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": true,
+          "disabled": false,
+          "label": true
+        },
+        "protection": null
+      },
+      "forward_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "menu_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "smoke_value_absent": true,
+      "before_switch": {
+        "foreground": false,
+        "centerVisible": false,
+        "minimized": false
+      },
+      "after_switch": {
+        "foreground": false,
+        "centerVisible": false,
+        "minimized": false
+      },
+      "shutdown": true,
+      "error": "timed out: section shown again",
+      "refused_403": 6
+    },
+    "ui8": {
+      "prewarm": "on and off",
+      "back_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": true,
+          "disabled": false,
+          "label": true
+        },
+        "protection": null
+      },
+      "forward_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "menu_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "smoke_value_absent": true,
+      "before_switch": {
+        "foreground": false,
+        "centerVisible": false,
+        "minimized": false
+      },
+      "switch_failure": {
+        "foreground": false,
+        "centerVisible": false,
+        "minimized": false
+      },
+      "shutdown": true,
+      "error": "timed out: fixture visible",
+      "refused_403": 6
+    },
+    "ui9": {
+      "prewarm": "on and off",
+      "back_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": true,
+          "disabled": false,
+          "label": true
+        },
+        "protection": null
+      },
+      "forward_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "menu_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "smoke_value_absent": true,
+      "before_switch": {
+        "foreground": false,
+        "centerVisible": false,
+        "minimized": false
+      },
+      "shutdown": true,
+      "error": "Test window occluded",
+      "refused_403": 6
+    },
+    "ui10": {
+      "prewarm": "on and off",
+      "back_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": true,
+          "disabled": false,
+          "label": true
+        },
+        "protection": null
+      },
+      "forward_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "menu_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "smoke_value_absent": true,
+      "before_switch": {
+        "foreground": false,
+        "centerVisible": false,
+        "centerInProcess": false,
+        "minimized": false
+      },
+      "shutdown": true,
+      "error": "Test window occluded",
+      "refused_403": 6
+    },
+    "ui11": {
+      "prewarm": "on and off",
+      "back_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": true,
+          "disabled": false,
+          "label": true
+        },
+        "protection": null
+      },
+      "forward_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "menu_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "smoke_value_absent": true,
+      "before_switch": {
+        "foreground": false,
+        "centerVisible": false,
+        "centerInProcess": false,
+        "minimized": false
+      },
+      "shutdown": true,
+      "error": "Test window occluded",
+      "refused_403": 6
+    },
+    "ui12": {
+      "prewarm": "on and off",
+      "back_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": true,
+          "disabled": false,
+          "label": true
+        },
+        "protection": null
+      },
+      "forward_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "menu_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "smoke_value_absent": true,
+      "before_switch": {
+        "foreground": false,
+        "centerVisible": false,
+        "centerInProcess": false,
+        "minimized": false
+      },
+      "shutdown": true,
+      "error": "Test window occluded",
+      "refused_403": 6
+    },
+    "ui13": {
+      "prewarm": "on and off",
+      "back_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": true,
+          "disabled": false,
+          "label": true
+        },
+        "protection": null
+      },
+      "forward_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "menu_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "smoke_value_absent": true,
+      "shutdown": true,
+      "error": "timed out: fixture visible",
+      "refused_403": 6
+    }
+  },
+  "guard": {
+    "checks": [
+      "direct",
+      "exact-path",
+      "path-with-query",
+      "subdomain",
+      "idn",
+      "mixed-case",
+      "redirect",
+      "post",
+      "307-post",
+      "script",
+      "https",
+      "trailing-dot",
+      "subframe",
+      "safe-sibling",
+      "safe-query",
+      "safe-path",
+      "offline-before",
+      "enable-startup",
+      "enable-before",
+      "enable-after",
+      "due-startup",
+      "due-before",
+      "auto-refresh",
+      "restart-startup",
+      "restart-before",
+      "restart-after",
+      "cancel-update",
+      "revoked-startup",
+      "revoked-before"
+    ],
+    "runs": [
+      {
+        "name": "offline",
+        "exit": 0,
+        "shutdown": true,
+        "fetches": 0,
+        "blocked": 13,
+        "net": {
+          "feeds": 0,
+          "deniedJobs": 0,
+          "privateHeaders": 0,
+          "safeBrowsing": 0,
+          "unexpected": 0,
+          "leaked": 0
+        }
+      },
+      {
+        "name": "enable",
+        "exit": 0,
+        "shutdown": true,
+        "fetches": 5,
+        "blocked": 1,
+        "net": {
+          "feeds": 5,
+          "deniedJobs": 0,
+          "privateHeaders": 0,
+          "safeBrowsing": 0,
+          "unexpected": 0,
+          "leaked": 0
+        }
+      },
+      {
+        "name": "due",
+        "exit": 0,
+        "shutdown": true,
+        "fetches": 5,
+        "blocked": 1,
+        "net": {
+          "feeds": 5,
+          "deniedJobs": 0,
+          "privateHeaders": 0,
+          "safeBrowsing": 0,
+          "unexpected": 0,
+          "leaked": 0
+        }
+      },
+      {
+        "name": "restart",
+        "exit": 0,
+        "shutdown": true,
+        "fetches": 1,
+        "blocked": 1,
+        "net": {
+          "feeds": 1,
+          "deniedJobs": 0,
+          "privateHeaders": 0,
+          "safeBrowsing": 0,
+          "unexpected": 0,
+          "leaked": 0
+        }
+      },
+      {
+        "name": "revoked",
+        "exit": 0,
+        "shutdown": true,
+        "fetches": 0,
+        "blocked": 1,
+        "net": {
+          "feeds": 0,
+          "deniedJobs": 0,
+          "privateHeaders": 0,
+          "safeBrowsing": 0,
+          "unexpected": 0,
+          "leaked": 0
+        }
+      }
+    ]
+  },
+  "ubo": {
+    "blocked_tab": {
+      "requests": 0,
+      "warning": "chrominimum://blocked/",
+      "heading": "Переход заблокирован"
+    },
+    "runs": [
+      {
+        "exit": 0,
+        "shutdown": true,
+        "protectionBlocks": 0,
+        "extension_tab_activation": [
+          false,
+          true
+        ],
+        "blocked_host_jobs": 0,
+        "panels": [
+          {
+            "name": "local-first",
+            "badge": "2",
+            "actionTitle": "uBlock Origin (2)"
+          }
+        ]
+      },
+      {
+        "exit": 0,
+        "shutdown": true,
+        "protectionBlocks": 1,
+        "extension_tab_activation": [
+          true
+        ],
+        "blocked_host_jobs": 0,
+        "panels": [
+          {
+            "name": "updated",
+            "badge": "2",
+            "actionTitle": "uBlock Origin (2)"
+          }
+        ]
+      },
+      {
+        "exit": 0,
+        "shutdown": true,
+        "protectionBlocks": 0,
+        "extension_tab_activation": [],
+        "blocked_host_jobs": 0,
+        "panels": [
+          {
+            "name": "local-again",
+            "badge": "2",
+            "actionTitle": "uBlock Origin (2)"
+          }
+        ]
+      }
+    ]
+  },
+  "regular": {
+    "regular1": [
+      {
+        "phase": "install",
+        "arguments": 1,
+        "exit": 0,
+        "menuCount": 1,
+        "seconds": 11.1,
+        "failedStep": "Expected CM extensions menu",
+        "welcome_switched": null,
+        "other_windows": null
+      }
+    ],
+    "regular2": [
+      {
+        "phase": "install",
+        "arguments": 1,
+        "exit": 0,
+        "menuCount": 1,
+        "uboBefore": "uBlock Origin (0)",
+        "uboAfter": "uBlock Origin (off)",
+        "tmState": "Отключено",
+        "seconds": 66.1,
+        "preferences": {
+          "pins": [
+            "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+          ],
+          "userScripts": true,
+          "versions": [
+            "1.78.2",
+            "5.5.1"
+          ],
+          "developerMode": false
+        },
+        "welcome_switched": true,
+        "other_windows": 0
+      },
+      {
+        "phase": "restart",
+        "arguments": 1,
+        "exit": 0,
+        "menuCount": 1,
+        "uboBefore": "uBlock Origin (off)",
+        "uboAfter": "uBlock Origin (off)",
+        "tmState": "Отключено",
+        "seconds": 16.2,
+        "preferences": {
+          "pins": [
+            "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+          ],
+          "userScripts": true,
+          "versions": [
+            "1.78.2",
+            "5.5.1"
+          ],
+          "developerMode": false
+        },
+        "welcome_switched": null,
+        "other_windows": null
+      },
+      {
+        "phase": "plain",
+        "arguments": 0,
+        "exit": 0,
+        "menuCount": 1,
+        "seconds": 12.7,
+        "preferences": {
+          "pins": [
+            "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+          ],
+          "userScripts": true,
+          "versions": [
+            "1.78.2",
+            "5.5.1"
+          ],
+          "developerMode": false
+        },
+        "welcome_switched": null,
+        "other_windows": null
+      }
+    ]
+  }
+}

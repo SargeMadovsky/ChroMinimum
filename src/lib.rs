@@ -3438,15 +3438,14 @@ wrap_display_handler! {
             refresh_security(&self.nav, browser.as_deref());
         }
         fn on_address_change(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, url: Option<&CefString>) {
-            if frame.as_ref().is_some_and(|f| f.is_main() != 0) {
+            if let Some(frame) = frame.as_deref() && frame.is_main() != 0 {
                 page_indicators::restore_mute(&self.nav, browser.as_deref());
-            }
-            if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
-            if frame.is_some_and(|f| f.is_main() != 0) {
                 // Pinned CEF emits this after commit, including same-document
                 // navigation where it intentionally omits OnLoadStart.
-                self.nav.borrow_mut().security_pending = false;
                 let committed = url.map(CefString::to_string).unwrap_or_default();
+                settings_page::route_committed(frame, &committed);
+                if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
+                self.nav.borrow_mut().security_pending = false;
                 show_address(&self.nav, &committed);
                 let (reload, loading) = {
                     let state = self.nav.borrow();
@@ -4334,15 +4333,15 @@ wrap_load_handler! {
             }
         }
         fn on_load_end(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, status: i32) {
-            if frame.as_ref().is_some_and(|f| f.is_main() != 0) {
+            if let Some(frame) = frame.as_deref() && frame.is_main() != 0 {
                 page_indicators::restore_mute(&self.nav, browser.as_deref());
-            }
-            if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
-            if let Some(frame) = frame.as_ref() && frame.is_main() != 0 {
+                let url = CefString::from(&frame.url()).to_string();
+                settings_page::attach_controls(frame, &url);
+                if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
                 refresh_security(&self.nav, browser.as_deref());
                 sync_blank_canvas(&self.nav, browser.as_deref());
                 page_indicators::refresh_zoom(&self.nav);
-                smoke_event(&format!("main_frame_url={}", CefString::from(&frame.url())));
+                smoke_event(&format!("main_frame_url={url}"));
             }
             if frame.is_some_and(|f| f.is_main() != 0) {
                 if status > 0 && matches!(self.nav.borrow().http_fallback, HttpFallback::Started(_)) {

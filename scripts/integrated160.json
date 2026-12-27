@@ -1,0 +1,61 @@
+{
+  "engine": "705842eae01930d58d4d360c5d7d589f198b0b4b7a2305d263baddc9723a77d3",
+  "shell": "22d0ec5004eb2295e0d2ec6f23ea720657978667100a02e54fd8ed5fc7a19db6",
+  "resources": "6c7a4502772deab1e7ae3d1266beb05bb49d9fb7fa3f6a3390d2037d4f5fd52b",
+  "settings": "02167cc46c86d134ab788466b4541118e445c18ec433eaa2790f42113351c815",
+  "recipe_sha256": "61f0d0013a2f293fa792a3c478b7800e5dd56137451d34ea22c543312d71f5df",
+  "extension_patches_in_order": [
+    {
+      "patch": "0035-ubo-mv2-lab.patch",
+      "sha256": "d5d8222540c7005ebbb985710fdeeefaa3f680cb2fc0179d093e4208eb351e6e"
+    },
+    {
+      "patch": "0036-ubo-mv2-lifecycle.patch",
+      "sha256": "5bfa6c6e75c7ac27edaa82866040bb78d3a60c9a7b92e29ae16b444fdb246e3b"
+    },
+    {
+      "patch": "0037-ubo-toolbar.patch",
+      "sha256": "556f59c821c14c8b7d52eb4ce6432a4a430f6d914360fba43df8d4a0a83720b1"
+    },
+    {
+      "patch": "0038-ubo-background-frame.patch",
+      "sha256": "8e11f1a3f457e1dc1dcf3cecc0f40631da800d2bda7f9b49ada7170b14a4534b"
+    },
+    {
+      "patch": "0039-extension-menu.patch",
+      "sha256": "74728f6dcc8e7c497c6073bf74ef2c8060693a3e2b4d9b71b75e370a17012e7a"
+    },
+    {
+      "patch": "0040-local-extension-install.patch",
+      "sha256": "ced7c225bc32df0196c80c2d65cb69bce3330b947c7831b373bd44dc6af3a3ad"
+    },
+    {
+      "patch": "0041-signed-extension-updates.patch",
+      "sha256": "2058bb62dc1e273e86ea853d4739293d929e90e24dc3b54fb0eb9df9001ec28b"
+    },
+    {
+      "patch": "0042-extension-dialog-position.patch",
+      "sha256": "13f6ac25466efd189f03ecc9c341e9b61c38c5cb5f5145a18032dd6663853b6d"
+    },
+    {
+      "patch": "0043-modal-fractional-work-area.patch",
+      "sha256": "7c7aa6f5c1578ba84503bbaa57b020356879e9cfaf22aa28ba182d23209777b4"
+    },
+    {
+      "patch": "0044-headless-window-pixels.patch",
+      "sha256": "09c4045d4d4c30b390cd7bfe5ab223b8a7f1f285fb75d58b6a20e8368304033c"
+    },
+    {
+      "patch": "0045-extension-management.patch",
+      "sha256": "31846a674e70cbeade454c7bb7e72793fa882571c7dfed9a8d32daa318e7fd2f"
+    },
+    {
+      "patch": "0046-regular-extension-profile.patch",
+      "sha256": "e1e0c9abe7272d32f1ffd84416c44f91b6e2819a936bf1e0fd9c65b7a5570488"
+    },
+    {
+      "patch": "0047-extension-tabs-in-shell.patch",
+      "sha256": "d84ddc50efbc7d23eae127040c64b09f5431de88d8c3464536d1b20e6a55c985"
+    }
+  ]
+}
