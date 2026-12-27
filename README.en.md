@@ -1,24 +1,34 @@
 # ChroMinimum
 
-[Windows alpha.16](docs/research/release16.md) checks addresses locally against two bundled lists. Updates are off until you opt in. To refresh them and download three more, open **Settings → Privacy and security → Local protection against unsafe sites**. The first-launch speedup is under **Performance** and requires the Windows launcher.
-
 **A minimal Rust and Chromium browser. Free, with no ads in the browser shell.**
 
 [Русский](README.md) · English · [Project website](https://chrominimum.download/en/) · [Author — Sarge Madovsky](https://madovsky.com/)
 
-ChroMinimum opens websites and PDFs in a simple shell. **Windows alpha.16** includes tabs, address-bar search and lazy session restore. Most of the shell is written in Rust. All three alpha.16 builds use **CEF 160.1.0 beta / Chromium 160.0.8195.19**. The Windows build includes project patches.
+ChroMinimum opens websites and PDFs in a simple shell. **Windows alpha.16** includes tabs, search, lazy session restore, extension installation and local protection against unsafe sites. Most of the shell is written in Rust. All three alpha.16 builds use **CEF 160.1.0 beta / Chromium 160.0.8195.19**. The Windows build includes project patches.
 
 [Download alpha.16 for Windows, Linux and macOS](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.16) · [All releases and checksums](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Build from source](#build)
 
-*Historical alpha.7 screenshot. Windows alpha.16 supports tabs. This image shows an older interface.*
+![ChroMinimum interface with full uBlock Origin](docs/research/extensions-redesign160-ubo.png)
 
-![Historical ChroMinimum alpha.7 screenshot on Windows](assets/readme/browser.png)
+*Full uBlock Origin on a local ChroMinimum test page. Windows acceptance-test screenshot; the extension is installed separately. The screenshot UI is in Russian.*
+
+## New in Windows alpha.16
+
+- **Full uBlock Origin and Tampermonkey.** Install from a CRX3 file or folder using the extensions menu. Toolbar buttons, site access, disabling and removal are available. Signed-package updates are manual, preserve the extension ID and require permission confirmation. Tampermonkey user scripts need a separate permission.
+- **Local protection against unsafe sites.** Bundled CERT Polska and URLhaus lists work from the first launch. Addresses are checked on the device; this component does not send visited URLs or their hashes. List updates are off until you opt in. Enabling them downloads five lists, then refreshes them every 12 hours while the browser runs. Lists can be outdated or incorrect; file scanning and cloud download reputation are not provided.
+- **Redesigned settings.** Protection is under Privacy and security. Optional first-launch prewarming after Windows sign-in is under Performance and requires the installed launcher. Its effect depends on the system; a speedup is not guaranteed.
+
+![Local protection settings on the Windows acceptance-test build; interface shown in Russian](docs/research/integrated160-privacy.png)
+
+*List updates require separate consent. Extensions manage their own filter downloads; this switch does not control extension network requests.*
+
+[Alpha.16 contents and acceptance](docs/research/release16.md) · [Tested extension workflows](docs/research/integrated160.md) · [Privacy](docs/PRIVACY.md)
 
 ## Why another browser?
 
 Keep a modern web engine and reduce clutter around the page. ChroMinimum began with one website in one window; multiple pages can now live in tabs. Restored background tabs wait until you open them instead of loading all at once.
 
-This is a free hobby project by [Sarge Madovsky](https://madovsky.com/). The shell has no ads, built-in AI or mandatory browser account. Optional donations do not unlock paid features. An ad-free shell does not mean website ads are blocked.
+This is a free hobby project by [Sarge Madovsky](https://madovsky.com/). The shell has no ads, built-in AI or mandatory browser account. Optional donations do not unlock paid features. For website ad blocking, you can separately install the tested full uBlock Origin.
 
 Chromium is still a substantial engine. **An overall memory or speed advantage has not been demonstrated**, and suitability for old computers remains untested. Security protections are not disabled to improve benchmark numbers.
 
@@ -30,7 +40,7 @@ Chromium is still a substantial engine. **An overall memory or speed advantage h
 - PDFs, local HTML/HTM, Chromium download UI and fullscreen. H.264/AAC use Windows system decoders; availability depends on OS and GPU. DRM support is not claimed.
 - Alpha.15 improved tab-strip scrolling and switching between visible tabs, and preserved muting after background navigation. [D069 and limitations](docs/DECISIONS.md).
 
-**Extensions on Windows.** Use the toolbar menu to install from a CRX3 file or folder. Signed packages keep their ID across updates. [Tests](docs/research/integrated160.md) cover specific workflows with full uBlock Origin 1.78.2 and Tampermonkey 5.5.1. Both are separate downloads. Check the origin and requested permissions before installing an extension. Compatibility varies across MV2 and MV3 extensions. [Policy and limitations](docs/EXTENSIONS_POLICY.md).
+**Extensions on Windows.** Alpha.16 has been tested in specific workflows with full **uBlock Origin 1.78.2** and **Tampermonkey 5.5.1**. Manifest V2 admission is limited to signed uBlock Origin with its original ID; support for arbitrary MV2/MV3 extensions or Firefox APIs is not claimed. Extensions are not preinstalled. Check package sources and permissions. [Tests](docs/research/integrated160.md) · [Compatibility matrix and limitations](docs/EXTENSIONS_POLICY.md).
 
 ## Download and update
 
