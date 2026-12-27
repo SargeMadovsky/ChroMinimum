@@ -1,9 +1,10 @@
-# Inspect only the native CM smoke window launched by test-extensions160.cjs.
+# Inspect only native CM windows launched by the extension tests.
 # No global input, desktop capture, or changes to the user's mouse position.
 param(
     [Parameter(Mandatory=$true)][int]$BrowserId,
     [Parameter(Mandatory=$true)][string]$Exe,
     [Parameter(Mandatory=$true)][string]$Output,
+    [switch]$Regular,
     [switch]$Preview
 )
 $ErrorActionPreference = 'Stop'
@@ -15,16 +16,31 @@ function Assert-TestBrowser {
     }
 }
 Assert-TestBrowser
-$cmd = (Get-CimInstance Win32_Process -Filter "ProcessId=$BrowserId").CommandLine
-foreach ($flag in '--smoke-test','--test-menu') {
-    if (!$cmd -or !$cmd.Contains($flag)) { throw 'Expected a CM UI test process' }
-}
-if ($Preview) {
-    if ($cmd.Contains('--test-cdp') -or $cmd -notmatch '--url=http://127\.0\.0\.1:\d+/probe\?p=toolbar-demo-ip\b') {
-        throw 'Expected the isolated preview without DevTools'
+$process = Get-CimInstance Win32_Process -Filter "ProcessId=$BrowserId"
+$cmd = $process.CommandLine
+if ($Regular) {
+    # Only accept a direct child of the local restart test, in its own fresh
+    # output directory. No smoke, debugging, or arbitrary launch arguments.
+    $runner = Get-CimInstance Win32_Process -Filter "ProcessId=$($process.ParentProcessId)"
+    $helper = Get-CimInstance Win32_Process -Filter "ProcessId=$PID"
+    if ($Preview -or $helper.ParentProcessId -ne $runner.ProcessId -or $runner.Name -ne 'node.exe' -or
+        $runner.CommandLine -notmatch 'regular-extensions160\.cjs\b' -or
+        $Output -ne (Split-Path $Exe -Parent) -or
+        (Split-Path $Output -Leaf) -notmatch '^regular-[0-9a-f]{32}$' -or
+        $cmd -notmatch ('^"?' + [regex]::Escape($Exe) + '"?( --url=http://127\.0\.0\.1:\d+/regular)?$')) {
+        throw 'Expected a dedicated ordinary launch by the restart test'
     }
-} elseif (!$cmd.Contains('--test-tabs') -or !$cmd.Contains('--test-cdp')) {
-    throw 'Expected the isolated tab test'
+} else {
+    foreach ($flag in '--smoke-test','--test-menu') {
+        if (!$cmd -or !$cmd.Contains($flag)) { throw 'Expected a CM UI test process' }
+    }
+    if ($Preview) {
+        if ($cmd.Contains('--test-cdp') -or $cmd -notmatch '--url=http://127\.0\.0\.1:\d+/probe\?p=toolbar-demo-ip\b') {
+            throw 'Expected the isolated preview without DevTools'
+        }
+    } elseif (!$cmd.Contains('--test-tabs') -or !$cmd.Contains('--test-cdp')) {
+        throw 'Expected the isolated tab test'
+    }
 }
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase,System.Drawing
 $references = @('System.Collections','System.Drawing.Primitives','System.Drawing.Common')
@@ -374,6 +390,37 @@ function Invoke-TestAction($request) {
             if ($buttons.Count -ne 1 -or !$buttons[0].enabled) { throw 'Expected one active test button' }
             $b = $buttons[0].bounds
             [CmTestWindow]::Click($main,$BrowserId,($b[0]+$b[2]/2),($b[1]+$b[3]/2),$false)
+        }
+        'tm-pinned' {
+            if (!$Regular -or $extensions.Count -ne 1 -or !$address -or $controls.Count -ne 1) {
+                throw 'Expected both actions'
+            }
+            $buttons = @($toolbar | Where-Object {
+                $_.bounds[0] -ge ($address[0]+$address[2]) -and $_.bounds[0] -lt $extensions[0].bounds[0] -and
+                $_.name -notmatch '^uBlock Origin\b'
+            })
+            if ($buttons.Count -ne 1 -or !$buttons[0].enabled) { throw 'Missing pinned TM action' }
+            $b = $buttons[0].bounds
+            [CmTestWindow]::Click($main,$BrowserId,($b[0]+$b[2]/2),($b[1]+$b[3]/2),$false)
+        }
+        'power' {
+            if (!$Regular -or $owned.Count -ne 1) { throw 'Expected one extension popup' }
+            $h = $owned[0]
+            $root = [Windows.Automation.AutomationElement]::FromHandle($h)
+            $entries = $root.FindAll([Windows.Automation.TreeScope]::Descendants,
+                [Windows.Automation.Condition]::TrueCondition)
+            if ($request.point -eq 'ubo') {
+                if ('127.0.0.1' -notin $entries.Current.Name) { throw 'Expected uBO on loopback' }
+                $r = [CmTestWindow]::Bounds($h)
+                [CmTestWindow]::Click($h,$BrowserId,($r.X+$r.Width/2),($r.Y+98*$dpi/96),$false)
+            } elseif ($request.point -eq 'tm') {
+                $hits = @($entries | Where-Object {
+                    $_.Current.Name -in 'Enabled','Включено','Включен','Включён' -and !$_.Current.BoundingRectangle.IsEmpty
+                })
+                if (!$hits.Count) { throw 'Missing enabled switch in TM' }
+                $b = $hits[0].Current.BoundingRectangle
+                [CmTestWindow]::Click($h,$BrowserId,($b.X+$b.Width/2),($b.Y+$b.Height/2),$false)
+            } else { throw 'Unexpected popup' }
         }
         'tm-only' {
             # Only for the single signed TM test. The action title can change with the page.

@@ -1,0 +1,160 @@
+{
+  "controlD084": {
+    "phase": "control",
+    "arguments": 0,
+    "seconds": 8.9,
+    "menuCount": 0,
+    "exit": 0
+  },
+  "D085": [
+    {
+      "phase": "install",
+      "arguments": 1,
+      "seconds": 60.7,
+      "menuCount": 1,
+      "exit": 0,
+      "preferences": {
+        "pins": [
+          "fkgkibajhfbepljeaefdnfnegdcjomkh",
+          "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+        ],
+        "userScripts": true,
+        "versions": [
+          "1.78.2",
+          "5.5.1"
+        ],
+        "developerMode": false
+      },
+      "uboBefore": "uBlock Origin (0)",
+      "uboAfter": "uBlock Origin (off)",
+      "tmState": "Отключено",
+      "confirmed": [
+        "Я принимаю риск",
+        "Установить",
+        "Установить",
+        "Разрешить"
+      ],
+      "commands": [
+        "pin",
+        "pin",
+        "scripts"
+      ]
+    },
+    {
+      "phase": "restart",
+      "arguments": 1,
+      "seconds": 13.1,
+      "menuCount": 1,
+      "exit": 0,
+      "preferences": {
+        "pins": [
+          "fkgkibajhfbepljeaefdnfnegdcjomkh",
+          "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+        ],
+        "userScripts": true,
+        "versions": [
+          "1.78.2",
+          "5.5.1"
+        ],
+        "developerMode": false
+      },
+      "uboBefore": "uBlock Origin (off)",
+      "uboAfter": "uBlock Origin (off)",
+      "tmState": "Отключено"
+    },
+    {
+      "phase": "plain",
+      "arguments": 0,
+      "seconds": 617.8,
+      "menuCount": 1,
+      "exit": 0,
+      "preferences": {
+        "pins": [
+          "fkgkibajhfbepljeaefdnfnegdcjomkh",
+          "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+        ],
+        "userScripts": true,
+        "versions": [
+          "1.78.2",
+          "5.5.1"
+        ],
+        "developerMode": false
+      }
+    }
+  ],
+  "settings": {
+    "settings-alone": {
+      "extensions": 0,
+      "result": "Error: timed out: fixture visible"
+    },
+    "settings-control": {
+      "extensions": 0,
+      "result": "settings-section: passed"
+    },
+    "settings-control2": {
+      "extensions": 0,
+      "result": "settings-section: passed"
+    },
+    "settings-engine85": {
+      "extensions": 0,
+      "result": "Error: timed out: fixture visible"
+    },
+    "settings-final": {
+      "extensions": 0,
+      "result": "settings-section: passed"
+    },
+    "settings-frame": {
+      "extensions": 0,
+      "result": "settings-section: passed"
+    },
+    "settings-fresh84": {
+      "extensions": 0,
+      "result": "settings-section: passed"
+    },
+    "settings-no-uia": {
+      "extensions": null,
+      "result": "Error: timed out: fixture visible"
+    },
+    "settings-off": {
+      "extensions": 0,
+      "result": "Error: timed out: fixture visible"
+    },
+    "settings-off2": {
+      "extensions": 0,
+      "result": "Error: timed out: fixture visible"
+    },
+    "settings-off3": {
+      "extensions": 0,
+      "result": "Error: timed out: fixture visible"
+    },
+    "settings-off4": {
+      "extensions": 0,
+      "result": "Error: timed out: fixture visible"
+    },
+    "settings-on": {
+      "extensions": 1,
+      "result": "settings-section: passed"
+    },
+    "settings-on2": {
+      "extensions": 1,
+      "result": "settings-section: passed"
+    },
+    "settings-shell85": {
+      "extensions": 0,
+      "result": "Error: timed out: fixture visible"
+    }
+  },
+  "patch": "e1e0c9abe7272d32f1ffd84416c44f91b6e2819a936bf1e0fd9c65b7a5570488",
+  "buildSeconds": {
+    "crx_installer": 57.41769049999857,
+    "extension_updater": 11.347856799999136,
+    "chrome_content_browser_client_cef": 34.21447460000127,
+    "manifest_v2_handler": 3.963294799999858,
+    "event_router": 18.120652300000074,
+    "chrome_browser_host_impl": 137.25756150000234,
+    "user_script_listener": 6.466767199999595,
+    "browser_info_manager": 7.100950800002465,
+    "extension_frame_helper": 31.453380499999184,
+    "link": 1433.154
+  }
+}

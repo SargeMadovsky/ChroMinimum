@@ -1,5 +1,4 @@
-// Drive the real CM toolbar. All browser processes use the runner's ephemeral
-// smoke profile. Only the existing CM tab smoke hook handles tab selection.
+// Drive the real CM toolbar in a disposable profile.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {spawn} = require('node:child_process');
@@ -14,7 +13,8 @@ function inside([left,top,width,height],[x,y,w,h],label) {
 async function withWindow(ctx,out,steps) {
   const child = spawn('pwsh',[
     '-NoProfile','-NonInteractive','-File',path.join(__dirname,'ubo-toolbar-window.ps1'),
-    '-BrowserId',String(ctx.pid),'-Exe',path.resolve(process.argv[2]),'-Output',out,
+    '-BrowserId',String(ctx.pid),'-Exe',path.resolve(ctx.exe || process.argv[2]),'-Output',out,
+    ...(ctx.regular ? ['-Regular'] : []),
   ],{windowsHide:true,stdio:['pipe','pipe','inherit']});
   const lines = createInterface({input:child.stdout})[Symbol.asyncIterator]();
   let failure;

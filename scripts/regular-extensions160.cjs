@@ -1,0 +1,248 @@
+// Ordinary Windows launches. Only the browser's native controls change state.
+// All output (including the browser profile) lives under a new test directory.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {createHash,randomUUID} = require('node:crypto');
+const {spawn,execFile,execFileSync} = require('node:child_process');
+const {setTimeout:delay} = require('node:timers/promises');
+const {once} = require('node:events');
+const http = require('node:http');
+const {withWindow} = require('./ubo-toolbar160.cjs');
+const {nativeUI:{open,dialog,command,ubo,tm}} = require('./signed-install160.cjs');
+const [source,trials,packages] = process.argv.slice(2,5).map(s=>path.resolve(s));
+const out = path.join(trials,'regular-'+randomUUID().replaceAll('-',''));
+const profile = path.join(out,'profile','Default');
+const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+  !/^(CHROMINIMUM_|GOOGLE_API_KEY|GOOGLE_DEFAULT_CLIENT_)/i.test(key)));
+const exe = path.join(out,'chrominimum.exe');
+const control = process.argv.includes('--control');
+const results = [];
+const server = http.createServer((req,res)=>{
+  if(req.url!=='/regular') return res.writeHead(404).end();
+  res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});
+  res.end('<title>CM regular</title><h1>Extension preferences</h1>');
+});
+async function waitFor(test,label,ms=15000) {
+  const end = Date.now()+ms;
+  do {
+    const value = await test();
+    if(value) return value;
+    await delay(250);
+  } while(Date.now()<end);
+  throw Error('Timed out waiting for '+label);
+}
+
+function input(file,sha) {
+  const p = path.join(packages,file);
+  assert.equal(createHash('sha256').update(fs.readFileSync(p)).digest('hex'),sha);
+  return p;
+}
+
+async function install(context,native,item,file) {
+  const label = item===ubo?'ubo':'tm';
+  let review = await open(context,native,{file,label});
+  if(item===ubo) {
+    assert.match(review.text,/Manifest V2/);
+    assert.match(review.text,/uBlock Origin/);
+    await review.click('risk');
+    review = await dialog(context,native,'rights',true);
+  }
+  for(const word of [item.name,item.version,item.id,'MV'+item.mv,'<all_urls>','webRequestBlocking'])
+    assert(review.text.includes(word),review.text);
+  if(item===tm) assert.match(review.text,/userScripts/);
+  await review.click('accept');
+  await waitFor(()=>fs.existsSync(path.join(profile,'Extensions',item.id)),item.name);
+  if(item===ubo) {
+    await waitFor(async()=>(await native()).controls.length===1,'registered uBO action',45000);
+  }
+  await delay(7500);
+}
+
+async function popup(native,item,phase) {
+  await native(item===ubo?'click':'tm-pinned');
+  await waitFor(async()=>(await native()).children.length===1,'popup');
+  await waitFor(async()=>{
+    const info=await native('menus');
+    const names=info.menus.flatMap(m=>m.items.map(i=>i.name));
+    return item===ubo ? names.includes('127.0.0.1') :
+      names.some(n=>/^(Enabled|Disabled|Включ[её]н[оа]?|Отключ[её]н[оа]?|Выключ[её]н[оа]?)$/i.test(n));
+  },'popup contents '+phase);
+  await delay(500);
+  const state = await native('menus',phase);
+  const panel = state.menus.find(m=>state.children.some(b=>b.every((n,i)=>n===m.bounds[i])));
+  assert(panel,'Missing '+phase);
+  return panel.items.map(i=>i.name);
+}
+async function dismiss(native) {
+  if((await native()).children.length) await native('escape');
+  await waitFor(async()=>(await native()).children.length===0,'popup closed');
+}
+async function checkUbo(native,record,installing) {
+  const labels = await popup(native,ubo,record.phase+'-ubo');
+  assert(labels.includes('127.0.0.1'),labels.join(' '));
+  record.uboBefore = (await native()).controls[0].name;
+  if(installing) {
+    await native('power',undefined,'ubo');
+    await delay(1500);
+  }
+  await dismiss(native);
+  await delay(900);
+  record.uboAfter = (await native()).controls[0].name;
+  assert.equal(record.uboAfter,'uBlock Origin (off)');
+  if(installing) assert.match(record.uboBefore,/^uBlock Origin \(\d+\)$/);
+  else assert.equal(record.uboAfter,results[0].uboAfter);
+}
+async function checkTm(native,record,installing) {
+  const labels = await popup(native,tm,record.phase+'-tm');
+  if(installing) {
+    await native('power',undefined,'tm');
+    await delay(1300);
+    await dismiss(native);
+  }
+  const disabled = installing?await popup(native,tm,'tm-changed'):labels;
+  record.tmState = disabled.find(l=>/^(Disabled|Отключ[её]н[оа]?|Выключ[её]н[оа]?)$/i.test(l));
+  assert(record.tmState,disabled.join(' '));
+  await dismiss(native);
+}
+
+function preferences() {
+  for(const name of ['profile-smoke','smoke.log','profile/DevToolsActivePort'])
+    assert(!fs.existsSync(path.join(out,name)),name);
+  const prefs = ['Preferences','Secure Preferences'].map(name=>{
+    const file = path.join(profile,name);
+    return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')).extensions||{}:{};
+  });
+  const item = id=>Object.assign({},...prefs.map(p=>p.settings?.[id]));
+  const pins = prefs.find(p=>p.pinned_extensions)?.pinned_extensions;
+  assert.deepEqual(pins,[ubo.id,tm.id]);
+  assert.equal(item(tm.id).user_scripts_enabled,true);
+  assert(!prefs.some(p=>p.ui?.developer_mode));
+  for(const pkg of [ubo,tm]) {
+    const ext = item(pkg.id);
+    assert.equal(ext.manifest.version,pkg.version);
+    assert.equal(ext.manifest.manifest_version,pkg.mv);
+    assert(!ext.disable_reasons?.length);
+  }
+  return {pins,userScripts:true,versions:[ubo.version,tm.version],developerMode:false};
+}
+
+async function launch(phase,args,steps) {
+  const record = {phase,arguments:args.length};
+  results.push(record);
+  const child = spawn(exe,args,{cwd:out,env,stdio:'ignore'});
+  const exit = once(child,'exit');
+  const start = performance.now();
+  try {
+    await delay(4700);
+    assert.equal(child.exitCode,null,'Early exit');
+    const ctx = {regular:true,exe,pid:child.pid,record};
+    await withWindow(ctx,out,async native=>{
+      const state = await native('probe',phase);
+      record.menuCount = state.extensions.length;
+      if(control) {
+        assert.equal(record.menuCount,0);
+        assert.equal(state.controls.length,0);
+        return;
+      }
+      assert.equal(state.extensions.length,1,'Expected a native menu');
+      record.locale = state.extensions[0].name==='Расширения'?'ru':'en';
+      await steps({ctx,waitFor},native,record,start);
+    });
+    await delay(1700);
+  } finally {
+    record.seconds = Math.round((performance.now()-start)/100)/10;
+    if(child.exitCode===null) {
+      await require('node:util').promisify(execFile)('pwsh',['-NoProfile','-NonInteractive','-Command',`
+        $ErrorActionPreference='Stop'
+        $proc=Get-CimInstance Win32_Process -Filter "ProcessId=$env:CM_CHILD"
+        if ($proc.ParentProcessId -ne $env:CM_RUNNER -or $proc.ExecutablePath -ne $env:CM_EXE) {
+          throw 'Wrong test child'
+        }
+        $p=Get-Process -Id $proc.ProcessId
+        for ($i=0; $i -lt 6 -and !$p.HasExited; $i++) {
+          $p.Refresh()
+          if ($p.MainWindowHandle -ne 0) { [void]$p.CloseMainWindow() }
+          [void]$p.WaitForExit(1800)
+        }
+      `],{env:{...env,CM_CHILD:String(child.pid),CM_RUNNER:String(process.pid),CM_EXE:exe},
+        windowsHide:true,timeout:16000});
+    }
+    await waitFor(()=>child.exitCode!==null,'regular browser exit',4000);
+    [record.exit] = await exit;
+    assert.equal(record.exit,0);
+  }
+  assert(fs.existsSync(path.join(profile,'Preferences')));
+  if(!control) record.preferences = preferences();
+  console.log(phase,record.seconds,record.menuCount);
+}
+
+async function main() {
+  const u = input('uBlock0_1.78.2.chromium.crx','c72ff916ad89b734a95c9b958306a2433c70456dacc0665036939904e7815590');
+  const t = input('tampermonkey.chrome.crx','b5167937817e636adeba462ed9bf9b32ff01c2888f78a9afc6aa4f8e655fe872');
+  // Test the portable default (profile next to the exe) without inheriting
+  // lab variables or duplicating files from a previously used installation.
+  assert.equal(path.basename(source),'chrominimum.exe');
+  const runtime = path.dirname(source);
+  const pins = require(control?'./redesign-install160.json':'./regular-install160.json');
+  const verify = dir=>execFileSync('pwsh',['-NoProfile','-File',path.join(__dirname,'run-ubo-toolbar160.ps1'),
+    '-Runtime',dir,'-Trials',trials,'-Packages',packages,'-VerifyOnly',
+    '-EngineSha256',pins.engine,'-ShellSha256',pins.shell,'-ResourcesSha256',pins.resources],
+    {windowsHide:true,stdio:'inherit'});
+  verify(runtime);
+  fs.mkdirSync(out);
+  console.log(out);
+  const files = require('../patches/chromium/cef160/recipe.json').local_candidate_pins.files;
+  for(const file of Object.keys(files)) {
+    const dest = path.join(out,file);
+    fs.mkdirSync(path.dirname(dest),{recursive:true});
+    fs.copyFileSync(path.join(runtime,file),dest,fs.constants.COPYFILE_EXCL);
+  }
+  verify(out);
+  execFileSync('icacls.exe',[out,'/grant','*S-1-15-2-1:(RX)','*S-1-15-2-2:(RX)','/T','/Q'],
+    {windowsHide:true});
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const url = ['--url=http://127.0.0.1:'+server.address().port+'/regular'];
+  if(control) return launch('control',[],null);
+  await launch('install',url,async(context,native,record)=>{
+    await install(context,native,ubo,u);
+    await checkUbo(native,record,true);
+    await install(context,native,tm,t);
+    const pinned = async()=>{
+      const s = await native();
+      const count = s.toolbar.filter(b=>b.bounds[0]>=s.address[0]+s.address[2] &&
+        b.bounds[0]<s.extensions[0].bounds[0]).length;
+      assert.equal(s.controls.length,1);
+      return count===2;
+    };
+    if(await pinned()) {
+      await command(context,native,tm,'pin','unpin-tm');
+      await waitFor(async()=>!await pinned(),'TM unpinned');
+    }
+    await command(context,native,tm,'pin','pin-tm');
+    await waitFor(pinned,'TM pinned');
+    await command(context,native,tm,'scripts','grant-scripts','allow');
+    await checkTm(native,record,true);
+  });
+  await launch('restart',url,async(context,native,record)=>{
+    await checkUbo(native,record,false);
+    await checkTm(native,record,false);
+  });
+  await launch('plain',[],async(context,native,record,start)=>{
+    if(process.argv.includes('--soak')) await delay(615000-(performance.now()-start));
+    await native('extensions');
+    await delay(450);
+    const state = await native('menus','plain-menu');
+    for(const pkg of [ubo,tm])
+      assert(state.menus.some(m=>m.items.some(i=>i.enabled && i.name===pkg.name)));
+    await native('key',undefined,27);
+  });
+}
+main().catch(error=>{
+  process.exitCode=1;
+  console.error(error);
+}).finally(()=>{
+  server.close();
+  if(results.length) fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(results,null,2));
+});

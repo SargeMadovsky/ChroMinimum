@@ -2499,7 +2499,7 @@ fn run(args: args::Args, sandbox_info: *mut u8) -> i32 {
         } else {
             String::new()
         };
-    let mut app = BrowserApp::new(initial_url, smoke, net_log, trace_log);
+    let mut app = BrowserApp::new(initial_url, smoke, net_log, trace_log, profile.into_owned());
     #[cfg(target_os = "windows")]
     core_updates::configure(directory.clone());
     startup_mark("cef_initialize_start");
@@ -2530,7 +2530,7 @@ fn run(args: args::Args, sandbox_info: *mut u8) -> i32 {
 }
 
 wrap_app! {
-    struct BrowserApp { url: String, smoke: bool, net_log: String, trace_log: String }
+    struct BrowserApp { url: String, smoke: bool, net_log: String, trace_log: String, profile: String }
     impl App {
         fn on_before_command_line_processing(&self, process_type: Option<&CefString>, command: Option<&mut CommandLine>) {
             if self.smoke && std::env::args().any(|arg| arg == "--test-signin-log")
@@ -2572,9 +2572,14 @@ wrap_app! {
                 }
             }
             // CEF removes application arguments with command_line_args_disabled.
-            // Restore only our parsed target for ProcessSingleton's relaunch IPC.
+            // Restore our parsed target for ProcessSingleton's relaunch IPC.
             if process_type.is_none_or(|kind| kind.to_string().is_empty())
                 && let Some(command) = command.as_ref() {
+                // 0046 checks this exact CEF cache path against the actual
+                // Default profile. Smoke runs keep their own explicit opt-in.
+                if cfg!(target_os = "windows") && !self.smoke {
+                    command.append_switch_with_value(Some(&CefString::from("cm-extensions-profile")), Some(&CefString::from(self.profile.as_str())));
+                }
                 // Only the browser selects children for automatic stack sampling.
                 // Explicit DevTools profiling is independent of this switch.
                 command.append_switch(Some(&CefString::from("disable-stack-profiler")));

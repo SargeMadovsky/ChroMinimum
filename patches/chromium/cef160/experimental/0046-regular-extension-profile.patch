@@ -1,0 +1,66 @@
+--- a/extensions/common/chrominimum_ubo_lab.h
++++ b/extensions/common/chrominimum_ubo_lab.h
+@@ -1,40 +1,57 @@
+ // Signed extension experiment. CM never loads the selected directory as code.
+ #ifndef EXTENSIONS_COMMON_CHROMINIMUM_UBO_LAB_H_
+ #define EXTENSIONS_COMMON_CHROMINIMUM_UBO_LAB_H_
+
++#include "base/command_line.h"
+ #include "base/environment.h"
+ #include "base/files/file_path.h"
+ #include "base/no_destructor.h"
+ #include "extensions/common/extension.h"
+ #include "extensions/common/mojom/manifest.mojom-shared.h"
+
+ namespace extensions::cm_ubo_lab {
+
+-inline const base::FilePath& Root() {
++inline const base::FilePath& ProfileRoot() {
+   static const base::NoDestructor<base::FilePath> root([] {
++    // The browser process sets this from its CEF cache path after discarding
++    // application arguments. Do not forward it to child processes.
++    const auto* command = base::CommandLine::ForCurrentProcess();
++    if (command && command->HasSwitch("cm-extensions-profile")) {
++      auto path = command->GetSwitchValuePath("cm-extensions-profile");
++      if (path.IsAbsolute() && !path.IsNetwork() && !path.ReferencesParent() &&
++          path.BaseName() == base::FilePath(FILE_PATH_LITERAL("profile"))) {
++        return path;
++      }
++      return base::FilePath();
++    }
+     const auto value = base::Environment().GetVar("CHROMINIMUM_MV2_LAB_ROOT");
+     if (value && !value->empty()) {
+       auto path = base::FilePath::FromUTF8Unsafe(*value);
+       if (path.IsAbsolute() && !path.ReferencesParent()) {
+-        return path;
++        return path.AppendASCII("profile-smoke");
+       }
+     }
+     return base::FilePath();
+   }());
+   return *root;
+ }
+
++inline const base::FilePath& Root() {
++  static const base::NoDestructor<base::FilePath> root(
++      ProfileRoot().empty() ? base::FilePath() : ProfileRoot().DirName());
++  return *root;
++}
++
+ inline bool IsProfile(const base::FilePath& path) {
+-  const auto& root = Root();
+-  return !root.empty() &&
+-         path == root.AppendASCII("profile-smoke").AppendASCII("Default");
++  const auto& profile = ProfileRoot();
++  return !profile.empty() && path == profile.AppendASCII("Default");
+ }
+
+ // This is the ID of the author's Chromium CRX, not the ID of the store listing.
+ inline constexpr char kSignedUbo[] = "fkgkibajhfbepljeaefdnfnegdcjomkh";
+
+-// Browser UI thread only. One native review per lab process, from verification
++// Browser UI thread only. One native review per process, from verification
+ // through the end of installation. No renderer or command-line grant.
+ inline const void* active_prompt = nullptr;
+
+ inline bool MatchesManifest(const Extension& extension) {

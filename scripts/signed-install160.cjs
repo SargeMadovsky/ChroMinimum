@@ -63,7 +63,7 @@ async function open(env,native,options,retries=1) {
   }
   let menu;
   for(let attempt=0;attempt<3;attempt++) {
-    await ctx.page.call('Page.bringToFront');
+    if (!ctx.regular) await ctx.page.call('Page.bringToFront');
     await delay(550);
     await native('extensions');
     await delay(250);
@@ -415,7 +415,7 @@ async function command(env,native,item,key,frame,confirm) {
   const command = labels[key][Number(ctx.record.locale==='ru')];
   let selected;
   for (let attempt=0;attempt<3;attempt++) {
-    await ctx.page.call('Page.bringToFront');
+    if (!ctx.regular) await ctx.page.call('Page.bringToFront');
     await delay(550);
     await native('extensions');
     await delay(250);
@@ -463,6 +463,7 @@ async function command(env,native,item,key,frame,confirm) {
   }
 }
 
+exports.nativeUI = {open,dialog,command,ubo,tm};
 exports.site = (env,native,pkg,key,frame)=>command(env,native,pkg==='ubo'?ubo:tm,key,frame);
 exports.scriptMenu = async (ctx,id,yes,waitFor,out)=>{
   assert.equal(id,tm.id);

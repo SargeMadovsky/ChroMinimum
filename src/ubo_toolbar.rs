@@ -1,5 +1,5 @@
 //! Empty Views anchors for the native CEF 160 extensions menu (0039).
-//! Only the isolated lab asks Chromium to bind actions to these controls.
+//! The CEF host checks the actual profile before binding any controls.
 use crate::{Nav, SMOKE_LOG, theme};
 use cef::*;
 
@@ -22,10 +22,19 @@ wrap_menu_button_delegate! {
 }
 
 pub fn add_if_available(nav: &Nav, panel: &Panel) {
-    if SMOKE_LOG.get().is_none()
-        || std::env::var_os("CHROMINIMUM_MV2_LAB_ROOT").is_none()
-        || std::env::args().any(|arg| arg == "--test-disable-extensions")
-        || nav.borrow().settings
+    if nav.borrow().settings
+        || (SMOKE_LOG.get().is_some()
+            && (std::env::var_os("CHROMINIMUM_MV2_LAB_ROOT").is_none()
+                || std::env::args().any(|arg| arg == "--test-disable-extensions")))
+    {
+        return;
+    }
+    // Stock CEF and unrelated profiles have no native menu. Avoid creating
+    // invisible buttons (including the pin slots) in those windows.
+    let browser = nav.borrow().browser.clone();
+    if !browser
+        .and_then(|b| b.host())
+        .is_some_and(|host| host.can_execute_chrome_command(ATTACH) != 0)
     {
         return;
     }
@@ -54,7 +63,7 @@ fn add_anchor(panel: &Panel, id: i32) {
 }
 
 pub fn attach(nav: &Nav, window: &Window) {
-    if SMOKE_LOG.get().is_none() || window.view_for_id(ANCHOR).is_none() {
+    if window.view_for_id(ANCHOR).is_none() {
         return;
     }
     let browser = nav.borrow().browser.clone();
