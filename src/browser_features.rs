@@ -131,7 +131,34 @@ fn merge(list: &str, blink: bool, disable: bool) -> String {
     keep.join(",")
 }
 
+// Windows CEF 160 normally hides both the active document and its compositor
+// under another window. Keep painting that document, but use Aura's native
+// occlusion tracker to limit its frames. Minimized windows and inactive tabs
+// still follow Chromium's HIDDEN path.
+#[cfg(target_os = "windows")]
+fn window_occlusion(list: &str, disable: bool) -> String {
+    let mut features: Vec<_> = list
+        .split(',')
+        .filter(|item| !item.is_empty())
+        .filter(|item| {
+            item.trim_start_matches('*').split(['<', ':']).next()
+                != Some("ApplyNativeOcclusionToCompositor")
+        })
+        .collect();
+    if !disable {
+        features.push("ApplyNativeOcclusionToCompositor:type/throttle");
+    }
+    features.join(",")
+}
+
 pub fn apply(command: &CommandLine) {
+    #[cfg(target_os = "windows")]
+    {
+        let key = CefString::from("disable-backgrounding-occluded-windows");
+        if command.has_switch(Some(&key)) == 0 {
+            command.append_switch(Some(&key));
+        }
+    }
     for name in [
         "enable-domain-reliability",
         "force-enable-metrics-reporting",
@@ -151,6 +178,12 @@ pub fn apply(command: &CommandLine) {
         let key = CefString::from(name);
         let previous = CefString::from(&command.switch_value(Some(&key))).to_string();
         let current = merge(&previous, blink, disable);
+        #[cfg(target_os = "windows")]
+        let current = if blink {
+            current
+        } else {
+            window_occlusion(&current, disable)
+        };
         if previous == current {
             continue;
         }
@@ -210,6 +243,20 @@ mod tests {
                 false
             ),
             "Other"
+        );
+    }
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn throttle_occluded_windows_without_disabling_the_tracker() {
+        let flags =
+            "Other<Trial,ApplyNativeOcclusionToCompositor:type/release,NetworkServiceSandbox";
+        let expected =
+            "Other<Trial,NetworkServiceSandbox,ApplyNativeOcclusionToCompositor:type/throttle";
+        assert_eq!(window_occlusion(flags, false), expected);
+        assert_eq!(window_occlusion(expected, false), expected);
+        assert_eq!(
+            window_occlusion(flags, true),
+            "Other<Trial,NetworkServiceSandbox"
         );
     }
     #[test]

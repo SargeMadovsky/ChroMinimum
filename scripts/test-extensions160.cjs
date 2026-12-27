@@ -15,11 +15,12 @@ const manage = process.argv.slice(6).includes('--manage') || controlTM;
 const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage'];
 const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
 const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--manage|--manage-control] [--check-tm-popup] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection]|--check-extension-windows|--window-control]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--manage|--manage-control] [--check-tm-popup] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
 assert(process.argv.slice(6).filter(f=>['--check-extension-tabs','--check-extension-windows','--window-control'].includes(f)).length<=1);
 if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
 for (const flag of process.argv.slice(6)) {
-  assert((['--extended','--trace','--access','--wait-cache','--navigation'].includes(flag) && process.argv[5]==='ubo') ||
+  assert((flag==='--check-covered-warning' && checkLocalProtection) ||
+    (['--extended','--trace','--access','--wait-cache','--navigation'].includes(flag) && process.argv[5]==='ubo') ||
     (flag==='--late' && ['ubo-toolbar','ubo-toolbar-control'].includes(process.argv[5])) ||
     (flag==='--diagnostic-csp' && process.argv[5]==='ubo' && process.argv.slice(6).includes('--extended')) ||
     (flag==='--inspect' && ['ubo-demo','ubo-toolbar-demo'].includes(process.argv[5])) ||

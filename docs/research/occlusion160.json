@@ -1,0 +1,1280 @@
+{
+  "control4": {
+    "control": true,
+    "failures": [
+      "first pixels",
+      "covered first frame",
+      "covered animation rate",
+      "second pixels",
+      "covered switch"
+    ],
+    "initial": {
+      "centerVisible": true,
+      "covered": false,
+      "height": 640,
+      "ok": true,
+      "width": 960,
+      "minimized": false,
+      "topmost": true
+    },
+    "start": {
+      "centerVisible": true,
+      "covered": false,
+      "center": [
+        34,
+        92,
+        190
+      ],
+      "ok": true,
+      "width": 960,
+      "height": 640,
+      "minimized": false,
+      "topmost": true
+    },
+    "cover": {
+      "centerVisible": false,
+      "covered": true,
+      "height": 640,
+      "ok": true,
+      "width": 960,
+      "minimized": false,
+      "topmost": true
+    },
+    "before": {
+      "visibility": "hidden",
+      "focus": true,
+      "frames": 1
+    },
+    "loaded": {
+      "visibility": "hidden",
+      "focus": true,
+      "frames": 0
+    },
+    "first": {
+      "centerVisible": false,
+      "covered": true,
+      "center": [
+        255,
+        255,
+        255
+      ],
+      "ok": true,
+      "width": 960,
+      "height": 640,
+      "minimized": false,
+      "topmost": true
+    },
+    "idle": {
+      "visibility": "hidden",
+      "focus": true,
+      "frames": 0,
+      "elapsed": 3005,
+      "fps": 0,
+      "cpuMs": 640.625,
+      "totalCpuMs": 2984.375,
+      "privateMiB": 189.9,
+      "processes": 7,
+      "covered": true,
+      "minimized": false
+    },
+    "moving": {
+      "visibility": "hidden",
+      "focus": true,
+      "frames": 0,
+      "elapsed": 4507,
+      "fps": 0,
+      "cpuMs": 46.875,
+      "totalCpuMs": 3031.25,
+      "privateMiB": 188.9,
+      "processes": 7,
+      "covered": true,
+      "minimized": false
+    },
+    "background": {
+      "visibility": "hidden",
+      "focus": false,
+      "frames": 0
+    },
+    "switched": [
+      {
+        "visibility": "hidden",
+        "focus": false,
+        "frames": 0
+      },
+      {
+        "visibility": "hidden",
+        "focus": true,
+        "frames": 0
+      }
+    ],
+    "second": {
+      "centerVisible": false,
+      "covered": true,
+      "center": [
+        255,
+        255,
+        255
+      ],
+      "ok": true,
+      "width": 960,
+      "height": 640,
+      "minimized": false,
+      "topmost": true
+    },
+    "uncover": {
+      "centerVisible": true,
+      "covered": false,
+      "height": 640,
+      "ok": true,
+      "width": 960,
+      "minimized": false,
+      "topmost": true
+    },
+    "revealed": [
+      {
+        "visibility": "hidden",
+        "focus": false,
+        "frames": 0
+      },
+      {
+        "visibility": "visible",
+        "focus": true,
+        "frames": 1
+      }
+    ],
+    "visible": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 232,
+      "elapsed": 1408,
+      "fps": 164.77,
+      "cpuMs": 578.125,
+      "totalCpuMs": 3625,
+      "privateMiB": 212.6,
+      "processes": 7,
+      "covered": false,
+      "minimized": false
+    },
+    "minimize": {
+      "centerVisible": false,
+      "covered": false,
+      "height": 28,
+      "ok": true,
+      "width": 160,
+      "minimized": true,
+      "topmost": true
+    },
+    "minimized": {
+      "visibility": "hidden",
+      "focus": false,
+      "frames": 0,
+      "elapsed": 2809,
+      "fps": 0,
+      "cpuMs": 0,
+      "totalCpuMs": 3640.625,
+      "privateMiB": 212.8,
+      "processes": 7,
+      "covered": false,
+      "minimized": true
+    },
+    "restore": {
+      "centerVisible": true,
+      "covered": false,
+      "height": 640,
+      "ok": true,
+      "width": 960,
+      "minimized": false,
+      "topmost": true
+    },
+    "restored": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 182,
+      "elapsed": 1106,
+      "fps": 164.56,
+      "cpuMs": 343.75,
+      "totalCpuMs": 4203.125,
+      "privateMiB": 225.1,
+      "processes": 7,
+      "covered": false,
+      "minimized": false
+    },
+    "last": {
+      "centerVisible": true,
+      "covered": false,
+      "center": [
+        201,
+        76,
+        41
+      ],
+      "ok": true,
+      "width": 960,
+      "height": 640,
+      "minimized": false,
+      "topmost": true
+    },
+    "exit": 0
+  },
+  "control5": {
+    "control": true,
+    "failures": [
+      "first pixels",
+      "covered first frame",
+      "covered animation rate",
+      "second pixels",
+      "covered switch"
+    ],
+    "initial": {
+      "topmost": true,
+      "ok": true,
+      "height": 640,
+      "minimized": false,
+      "covered": false,
+      "width": 960,
+      "centerVisible": true
+    },
+    "start": {
+      "width": 960,
+      "ok": true,
+      "height": 640,
+      "minimized": false,
+      "topmost": true,
+      "covered": false,
+      "center": [
+        34,
+        92,
+        190
+      ],
+      "centerVisible": true
+    },
+    "cover": {
+      "topmost": true,
+      "ok": true,
+      "height": 640,
+      "minimized": false,
+      "covered": true,
+      "width": 960,
+      "centerVisible": false
+    },
+    "before": {
+      "visibility": "hidden",
+      "focus": true,
+      "frames": 1
+    },
+    "loaded": {
+      "visibility": "hidden",
+      "focus": true,
+      "frames": 0
+    },
+    "first": {
+      "width": 960,
+      "ok": true,
+      "height": 640,
+      "minimized": false,
+      "topmost": true,
+      "covered": true,
+      "center": [
+        255,
+        255,
+        255
+      ],
+      "centerVisible": false
+    },
+    "idle": {
+      "visibility": "hidden",
+      "focus": false,
+      "frames": 0,
+      "elapsed": 3011,
+      "fps": 0,
+      "cpuMs": 687.5,
+      "totalCpuMs": 2828.125,
+      "privateMiB": 199.8,
+      "processes": 7,
+      "covered": false,
+      "minimized": false
+    },
+    "moving": {
+      "visibility": "hidden",
+      "focus": false,
+      "frames": 0,
+      "elapsed": 4506,
+      "fps": 0,
+      "cpuMs": 62.5,
+      "totalCpuMs": 2890.625,
+      "privateMiB": 196.3,
+      "processes": 7,
+      "covered": true,
+      "minimized": false
+    },
+    "background": {
+      "visibility": "hidden",
+      "focus": false,
+      "frames": 0
+    },
+    "switched": [
+      {
+        "visibility": "hidden",
+        "focus": false,
+        "frames": 0
+      },
+      {
+        "visibility": "hidden",
+        "focus": true,
+        "frames": 0
+      }
+    ],
+    "second": {
+      "width": 960,
+      "ok": true,
+      "height": 640,
+      "minimized": false,
+      "topmost": true,
+      "covered": true,
+      "center": [
+        255,
+        255,
+        255
+      ],
+      "centerVisible": false
+    },
+    "uncover": {
+      "topmost": true,
+      "ok": true,
+      "height": 640,
+      "minimized": false,
+      "covered": false,
+      "width": 960,
+      "centerVisible": true
+    },
+    "revealed": [
+      {
+        "visibility": "hidden",
+        "focus": false,
+        "frames": 0
+      },
+      {
+        "visibility": "visible",
+        "focus": true,
+        "frames": 1
+      }
+    ],
+    "visible": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 232,
+      "elapsed": 1406,
+      "fps": 165.01,
+      "cpuMs": 421.875,
+      "totalCpuMs": 3343.75,
+      "privateMiB": 220.1,
+      "processes": 7,
+      "covered": false,
+      "minimized": false
+    },
+    "minimize": {
+      "topmost": true,
+      "ok": true,
+      "height": 28,
+      "minimized": true,
+      "covered": false,
+      "width": 160,
+      "centerVisible": false
+    },
+    "minimized": {
+      "visibility": "hidden",
+      "focus": false,
+      "frames": 0,
+      "elapsed": 2812,
+      "fps": 0,
+      "cpuMs": 0,
+      "totalCpuMs": 3375,
+      "privateMiB": 219.8,
+      "processes": 7,
+      "covered": false,
+      "minimized": true
+    },
+    "restore": {
+      "topmost": true,
+      "ok": true,
+      "height": 640,
+      "minimized": false,
+      "covered": false,
+      "width": 960,
+      "centerVisible": true
+    },
+    "restored": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 183,
+      "elapsed": 1109,
+      "fps": 165.01,
+      "cpuMs": 281.25,
+      "totalCpuMs": 3890.625,
+      "privateMiB": 232.2,
+      "processes": 7,
+      "covered": false,
+      "minimized": false
+    },
+    "last": {
+      "width": 960,
+      "ok": true,
+      "height": 640,
+      "minimized": false,
+      "topmost": true,
+      "covered": false,
+      "center": [
+        201,
+        76,
+        41
+      ],
+      "centerVisible": true
+    },
+    "exit": 0
+  },
+  "control6": {
+    "control": true,
+    "failures": [
+      "first pixels",
+      "covered first frame",
+      "covered animation rate",
+      "second pixels",
+      "covered switch"
+    ],
+    "initial": {
+      "topmost": true,
+      "width": 960,
+      "covered": false,
+      "ok": true,
+      "minimized": false,
+      "height": 640,
+      "centerVisible": true
+    },
+    "start": {
+      "center": [
+        34,
+        92,
+        190
+      ],
+      "topmost": true,
+      "width": 960,
+      "covered": false,
+      "ok": true,
+      "minimized": false,
+      "height": 640,
+      "centerVisible": true
+    },
+    "cover": {
+      "topmost": true,
+      "width": 960,
+      "covered": true,
+      "ok": true,
+      "minimized": false,
+      "height": 640,
+      "centerVisible": false
+    },
+    "before": {
+      "visibility": "hidden",
+      "focus": true,
+      "frames": 1
+    },
+    "loaded": {
+      "visibility": "hidden",
+      "focus": true,
+      "frames": 0
+    },
+    "first": {
+      "center": [
+        255,
+        255,
+        255
+      ],
+      "topmost": true,
+      "width": 960,
+      "covered": true,
+      "ok": true,
+      "minimized": false,
+      "height": 640,
+      "centerVisible": false
+    },
+    "idle": {
+      "visibility": "hidden",
+      "focus": true,
+      "frames": 0,
+      "elapsed": 3006,
+      "fps": 0,
+      "cpuMs": 578.125,
+      "totalCpuMs": 2843.75,
+      "privateMiB": 185.9,
+      "processes": 7,
+      "covered": true,
+      "minimized": false
+    },
+    "moving": {
+      "visibility": "hidden",
+      "focus": true,
+      "frames": 0,
+      "elapsed": 4503,
+      "fps": 0,
+      "cpuMs": 15.625,
+      "totalCpuMs": 2906.25,
+      "privateMiB": 184.7,
+      "processes": 7,
+      "covered": true,
+      "minimized": false
+    },
+    "background": {
+      "visibility": "hidden",
+      "focus": false,
+      "frames": 0
+    },
+    "switched": [
+      {
+        "visibility": "hidden",
+        "focus": false,
+        "frames": 0
+      },
+      {
+        "visibility": "hidden",
+        "focus": true,
+        "frames": 0
+      }
+    ],
+    "second": {
+      "center": [
+        255,
+        255,
+        255
+      ],
+      "topmost": true,
+      "width": 960,
+      "covered": true,
+      "ok": true,
+      "minimized": false,
+      "height": 640,
+      "centerVisible": false
+    },
+    "uncover": {
+      "topmost": true,
+      "width": 960,
+      "covered": false,
+      "ok": true,
+      "minimized": false,
+      "height": 640,
+      "centerVisible": true
+    },
+    "revealed": [
+      {
+        "visibility": "hidden",
+        "focus": false,
+        "frames": 0
+      },
+      {
+        "visibility": "visible",
+        "focus": true,
+        "frames": 1
+      }
+    ],
+    "visible": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 232,
+      "elapsed": 1408,
+      "fps": 164.77,
+      "cpuMs": 390.625,
+      "totalCpuMs": 3328.125,
+      "privateMiB": 208.4,
+      "processes": 7,
+      "covered": false,
+      "minimized": false
+    },
+    "minimize": {
+      "topmost": true,
+      "width": 160,
+      "covered": false,
+      "ok": true,
+      "minimized": true,
+      "height": 28,
+      "centerVisible": false
+    },
+    "minimized": {
+      "visibility": "hidden",
+      "focus": false,
+      "frames": 0,
+      "elapsed": 2807,
+      "fps": 0,
+      "cpuMs": 0,
+      "totalCpuMs": 3328.125,
+      "privateMiB": 208.6,
+      "processes": 7,
+      "covered": false,
+      "minimized": true
+    },
+    "restore": {
+      "topmost": true,
+      "width": 960,
+      "covered": false,
+      "ok": true,
+      "minimized": false,
+      "height": 640,
+      "centerVisible": true
+    },
+    "restored": {
+      "visibility": "visible",
+      "focus": false,
+      "frames": 183,
+      "elapsed": 1110,
+      "fps": 164.86,
+      "cpuMs": 281.25,
+      "totalCpuMs": 3765.625,
+      "privateMiB": 221.2,
+      "processes": 7,
+      "covered": false,
+      "minimized": false
+    },
+    "last": {
+      "center": [
+        201,
+        76,
+        41
+      ],
+      "topmost": true,
+      "width": 960,
+      "covered": false,
+      "ok": true,
+      "minimized": false,
+      "height": 640,
+      "centerVisible": true
+    },
+    "exit": 0
+  },
+  "v1d": {
+    "control": false,
+    "failures": [],
+    "initial": {
+      "centerVisible": true,
+      "width": 960,
+      "ok": true,
+      "topmost": true,
+      "minimized": false,
+      "height": 640,
+      "covered": false
+    },
+    "start": {
+      "centerVisible": true,
+      "center": [
+        34,
+        92,
+        190
+      ],
+      "width": 960,
+      "ok": true,
+      "minimized": false,
+      "height": 640,
+      "covered": false,
+      "topmost": true
+    },
+    "cover": {
+      "centerVisible": false,
+      "width": 960,
+      "ok": true,
+      "topmost": true,
+      "minimized": false,
+      "height": 640,
+      "covered": true
+    },
+    "before": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 1
+    },
+    "loaded": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 1
+    },
+    "first": {
+      "centerVisible": false,
+      "center": [
+        15,
+        162,
+        112
+      ],
+      "width": 960,
+      "ok": true,
+      "minimized": false,
+      "height": 640,
+      "covered": true,
+      "topmost": true
+    },
+    "idle": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 0,
+      "elapsed": 3016,
+      "fps": 0,
+      "cpuMs": 0,
+      "totalCpuMs": 3187.5,
+      "privateMiB": 200.3,
+      "processes": 7,
+      "covered": true,
+      "minimized": false
+    },
+    "moving": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 4,
+      "elapsed": 4506,
+      "fps": 0.89,
+      "cpuMs": 15.625,
+      "totalCpuMs": 3203.125,
+      "privateMiB": 208.8,
+      "processes": 7,
+      "covered": true,
+      "minimized": false
+    },
+    "background": {
+      "visibility": "hidden",
+      "focus": false,
+      "frames": 0
+    },
+    "switched": [
+      {
+        "visibility": "hidden",
+        "focus": false,
+        "frames": 7
+      },
+      {
+        "visibility": "visible",
+        "focus": true,
+        "frames": 1
+      }
+    ],
+    "second": {
+      "centerVisible": false,
+      "center": [
+        201,
+        76,
+        41
+      ],
+      "width": 960,
+      "ok": true,
+      "minimized": false,
+      "height": 640,
+      "covered": true,
+      "topmost": true
+    },
+    "uncover": {
+      "centerVisible": true,
+      "width": 960,
+      "ok": true,
+      "topmost": true,
+      "minimized": false,
+      "height": 640,
+      "covered": false
+    },
+    "revealed": [
+      {
+        "visibility": "hidden",
+        "focus": false,
+        "frames": 7
+      },
+      {
+        "visibility": "visible",
+        "focus": true,
+        "frames": 1
+      }
+    ],
+    "visible": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 233,
+      "elapsed": 1416,
+      "fps": 164.55,
+      "cpuMs": 390.625,
+      "totalCpuMs": 3656.25,
+      "privateMiB": 230.7,
+      "processes": 7,
+      "covered": false,
+      "minimized": false
+    },
+    "minimize": {
+      "centerVisible": false,
+      "width": 160,
+      "ok": true,
+      "topmost": true,
+      "minimized": true,
+      "height": 28,
+      "covered": false
+    },
+    "minimized": {
+      "visibility": "hidden",
+      "focus": false,
+      "frames": 0,
+      "elapsed": 2813,
+      "fps": 0,
+      "cpuMs": 0,
+      "totalCpuMs": 3687.5,
+      "privateMiB": 230.6,
+      "processes": 7,
+      "covered": false,
+      "minimized": true
+    },
+    "restore": {
+      "centerVisible": true,
+      "width": 960,
+      "ok": true,
+      "topmost": true,
+      "minimized": false,
+      "height": 640,
+      "covered": false
+    },
+    "restored": {
+      "visibility": "visible",
+      "focus": false,
+      "frames": 183,
+      "elapsed": 1108,
+      "fps": 165.16,
+      "cpuMs": 500,
+      "totalCpuMs": 4437.5,
+      "privateMiB": 236.1,
+      "processes": 7,
+      "covered": false,
+      "minimized": false
+    },
+    "last": {
+      "centerVisible": true,
+      "center": [
+        201,
+        76,
+        41
+      ],
+      "width": 960,
+      "ok": true,
+      "minimized": false,
+      "height": 640,
+      "covered": false,
+      "topmost": true
+    },
+    "exit": 0
+  },
+  "v1e": {
+    "control": false,
+    "failures": [],
+    "initial": {
+      "minimized": false,
+      "centerVisible": true,
+      "width": 960,
+      "covered": false,
+      "height": 640,
+      "topmost": true,
+      "ok": true
+    },
+    "start": {
+      "minimized": false,
+      "center": [
+        34,
+        92,
+        190
+      ],
+      "centerVisible": true,
+      "width": 960,
+      "covered": false,
+      "height": 640,
+      "topmost": true,
+      "ok": true
+    },
+    "cover": {
+      "minimized": false,
+      "centerVisible": false,
+      "width": 960,
+      "covered": true,
+      "height": 640,
+      "topmost": true,
+      "ok": true
+    },
+    "before": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 1
+    },
+    "loaded": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 1
+    },
+    "first": {
+      "minimized": false,
+      "center": [
+        15,
+        162,
+        112
+      ],
+      "centerVisible": false,
+      "width": 960,
+      "covered": true,
+      "height": 640,
+      "topmost": true,
+      "ok": true
+    },
+    "idle": {
+      "visibility": "visible",
+      "focus": false,
+      "frames": 0,
+      "elapsed": 3015,
+      "fps": 0,
+      "cpuMs": 78.125,
+      "totalCpuMs": 3078.125,
+      "privateMiB": 194.7,
+      "processes": 7,
+      "covered": true,
+      "minimized": false
+    },
+    "moving": {
+      "visibility": "visible",
+      "focus": false,
+      "frames": 4,
+      "elapsed": 4516,
+      "fps": 0.89,
+      "cpuMs": 203.125,
+      "totalCpuMs": 3281.25,
+      "privateMiB": 199.7,
+      "processes": 7,
+      "covered": true,
+      "minimized": false
+    },
+    "background": {
+      "visibility": "hidden",
+      "focus": false,
+      "frames": 0
+    },
+    "switched": [
+      {
+        "visibility": "hidden",
+        "focus": false,
+        "frames": 7
+      },
+      {
+        "visibility": "visible",
+        "focus": true,
+        "frames": 1
+      }
+    ],
+    "second": {
+      "minimized": false,
+      "center": [
+        201,
+        76,
+        41
+      ],
+      "centerVisible": false,
+      "width": 960,
+      "covered": true,
+      "height": 640,
+      "topmost": true,
+      "ok": true
+    },
+    "uncover": {
+      "minimized": false,
+      "centerVisible": true,
+      "width": 960,
+      "covered": false,
+      "height": 640,
+      "topmost": true,
+      "ok": true
+    },
+    "revealed": [
+      {
+        "visibility": "hidden",
+        "focus": false,
+        "frames": 7
+      },
+      {
+        "visibility": "visible",
+        "focus": true,
+        "frames": 1
+      }
+    ],
+    "visible": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 232,
+      "elapsed": 1408,
+      "fps": 164.77,
+      "cpuMs": 593.75,
+      "totalCpuMs": 4093.75,
+      "privateMiB": 221.3,
+      "processes": 7,
+      "covered": false,
+      "minimized": false
+    },
+    "minimize": {
+      "minimized": true,
+      "centerVisible": false,
+      "width": 160,
+      "covered": false,
+      "height": 28,
+      "topmost": true,
+      "ok": true
+    },
+    "minimized": {
+      "visibility": "hidden",
+      "focus": false,
+      "frames": 0,
+      "elapsed": 2805,
+      "fps": 0,
+      "cpuMs": 0,
+      "totalCpuMs": 4109.375,
+      "privateMiB": 220.2,
+      "processes": 7,
+      "covered": false,
+      "minimized": true
+    },
+    "restore": {
+      "minimized": false,
+      "centerVisible": true,
+      "width": 960,
+      "covered": false,
+      "height": 640,
+      "topmost": true,
+      "ok": true
+    },
+    "restored": {
+      "visibility": "visible",
+      "focus": false,
+      "frames": 183,
+      "elapsed": 1107,
+      "fps": 165.31,
+      "cpuMs": 484.375,
+      "totalCpuMs": 4828.125,
+      "privateMiB": 234,
+      "processes": 7,
+      "covered": false,
+      "minimized": false
+    },
+    "last": {
+      "minimized": false,
+      "center": [
+        201,
+        76,
+        41
+      ],
+      "centerVisible": true,
+      "width": 960,
+      "covered": false,
+      "height": 640,
+      "topmost": true,
+      "ok": true
+    },
+    "exit": 0
+  },
+  "v1f": {
+    "control": false,
+    "failures": [],
+    "initial": {
+      "width": 960,
+      "ok": true,
+      "topmost": true,
+      "minimized": false,
+      "height": 640,
+      "centerVisible": true,
+      "covered": false
+    },
+    "start": {
+      "width": 960,
+      "minimized": false,
+      "topmost": true,
+      "height": 640,
+      "centerVisible": true,
+      "center": [
+        34,
+        92,
+        190
+      ],
+      "covered": false,
+      "ok": true
+    },
+    "cover": {
+      "width": 960,
+      "ok": true,
+      "topmost": true,
+      "minimized": false,
+      "height": 640,
+      "centerVisible": false,
+      "covered": true
+    },
+    "before": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 1
+    },
+    "loaded": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 1
+    },
+    "first": {
+      "width": 960,
+      "minimized": false,
+      "topmost": true,
+      "height": 640,
+      "centerVisible": false,
+      "center": [
+        15,
+        162,
+        112
+      ],
+      "covered": true,
+      "ok": true
+    },
+    "idle": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 0,
+      "elapsed": 3011,
+      "fps": 0,
+      "cpuMs": 78.125,
+      "totalCpuMs": 3187.5,
+      "privateMiB": 189.2,
+      "processes": 7,
+      "covered": true,
+      "minimized": false
+    },
+    "moving": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 4,
+      "elapsed": 4512,
+      "fps": 0.89,
+      "cpuMs": 93.75,
+      "totalCpuMs": 3281.25,
+      "privateMiB": 189.4,
+      "processes": 7,
+      "covered": true,
+      "minimized": false
+    },
+    "background": {
+      "visibility": "hidden",
+      "focus": false,
+      "frames": 0
+    },
+    "switched": [
+      {
+        "visibility": "hidden",
+        "focus": false,
+        "frames": 7
+      },
+      {
+        "visibility": "visible",
+        "focus": true,
+        "frames": 1
+      }
+    ],
+    "second": {
+      "width": 960,
+      "minimized": false,
+      "topmost": true,
+      "height": 640,
+      "centerVisible": false,
+      "center": [
+        201,
+        76,
+        41
+      ],
+      "covered": true,
+      "ok": true
+    },
+    "uncover": {
+      "width": 960,
+      "ok": true,
+      "topmost": true,
+      "minimized": false,
+      "height": 640,
+      "centerVisible": true,
+      "covered": false
+    },
+    "revealed": [
+      {
+        "visibility": "hidden",
+        "focus": false,
+        "frames": 7
+      },
+      {
+        "visibility": "visible",
+        "focus": true,
+        "frames": 1
+      }
+    ],
+    "visible": {
+      "visibility": "visible",
+      "focus": true,
+      "frames": 231,
+      "elapsed": 1402,
+      "fps": 164.76,
+      "cpuMs": 375,
+      "totalCpuMs": 3703.125,
+      "privateMiB": 209.6,
+      "processes": 7,
+      "covered": false,
+      "minimized": false
+    },
+    "minimize": {
+      "width": 160,
+      "ok": true,
+      "topmost": true,
+      "minimized": true,
+      "height": 28,
+      "centerVisible": false,
+      "covered": false
+    },
+    "minimized": {
+      "visibility": "hidden",
+      "focus": false,
+      "frames": 0,
+      "elapsed": 2814,
+      "fps": 0,
+      "cpuMs": 0,
+      "totalCpuMs": 3703.125,
+      "privateMiB": 208.9,
+      "processes": 7,
+      "covered": false,
+      "minimized": true
+    },
+    "restore": {
+      "width": 960,
+      "ok": true,
+      "topmost": true,
+      "minimized": false,
+      "height": 640,
+      "centerVisible": true,
+      "covered": false
+    },
+    "restored": {
+      "visibility": "visible",
+      "focus": false,
+      "frames": 183,
+      "elapsed": 1106,
+      "fps": 165.46,
+      "cpuMs": 234.375,
+      "totalCpuMs": 4093.75,
+      "privateMiB": 221.5,
+      "processes": 7,
+      "covered": false,
+      "minimized": false
+    },
+    "last": {
+      "width": 960,
+      "minimized": false,
+      "topmost": true,
+      "height": 640,
+      "centerVisible": true,
+      "center": [
+        201,
+        76,
+        41
+      ],
+      "covered": false,
+      "ok": true
+    },
+    "exit": 0
+  }
+}

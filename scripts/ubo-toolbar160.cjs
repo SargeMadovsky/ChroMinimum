@@ -343,6 +343,11 @@ module.exports = async function toolbar({
         // requesting a frame. Capture the page itself only afterwards.
         await delay(900);
         await native('menus','blocked-window-later');
+        if (process.argv.includes('--check-covered-warning')) {
+          assert.equal(result.visibility,'visible','Covered active page should be painted');
+          assert(await notice.evaluate('performance.getEntriesByName("first-paint").length>0'),
+            'Missing first paint of the covered warning');
+        }
         await capture(notice,'blocked-window-page');
         await native('menus','blocked-window-painted');
       }
@@ -543,7 +548,11 @@ module.exports = async function toolbar({
         await withWindow(ctx,out,async native=>{
           if (results.localProtection) {
             await extensionTabs(ctx,bg,native,results.localProtection);
-            await extensionWindows(ctx,bg,native,false,results.localProtection);
+            const check = ui => extensionWindows(ctx,bg,ui,false,results.localProtection);
+            if (process.argv.includes('--check-covered-warning')) {
+              const {withCoveredWarning} = require('./test-occlusion.cjs');
+              await withCoveredWarning(ctx.pid,out,native,check);
+            } else await check(native);
           }
           const tab = await navigate(ctx,bg,'local-update',origin,true);
           await show(ctx,native,bg,tab,'updated',false);
