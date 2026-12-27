@@ -523,6 +523,9 @@ wrap_textfield_delegate! {
                     1
                 }
                 27 => {
+                    if window_hook::cancel_active_drag(&self.nav) {
+                        return 1;
+                    }
                     // Esc steps back once: if a one-time search override is active
                     // alongside a typed query, clear only the override and keep the text.
                     let shown = self.nav.borrow().shown_address.clone();
@@ -969,7 +972,7 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
         label_button_create(Some(&mut security_delegate), Some(&CefString::from("")))?;
     security_indicator.set_id(security_panel::ANCHOR_VIEW_ID);
     security_indicator.set_focusable(0);
-    security_indicator.set_ink_drop_enabled(1);
+    security_indicator.set_ink_drop_enabled(0);
     security_indicator.set_minimum_size(Some(&Size {
         width: 38,
         height: theme::FIELD_HEIGHT,
@@ -1174,12 +1177,16 @@ fn fill_browser_menu(model: &MenuModel, nav: &Nav) {
             .is_some_and(|(h, c)| h.can_execute_chrome_command(c) != 0);
         model.set_enabled(id, enabled.into());
     }
-    // Only shortcuts that test-menu.cjs saw reach Chrome are labelled.
+    // Standard shortcuts mirrored in AppWindow::on_window_created or Chromium.
     for (id, key) in [
         (10, 0xBB),
         (11, 0xBD),
         (12, i32::from(b'0')),
+        (20, i32::from(b'F')),
         (21, i32::from(b'P')),
+        (22, i32::from(b'S')),
+        (23, i32::from(b'O')),
+        (30, i32::from(b'H')),
     ] {
         model.set_accelerator(id, key, 0, 1, 0);
     }
@@ -2506,6 +2513,7 @@ fn run(args: args::Args, sandbox_info: *mut u8) -> i32 {
     startup_mark("cef_initialize_done");
     run_message_loop();
     toolbar_style::clear_images();
+    connection_security::clear_images();
     shutdown();
     smoke_event("shutdown_complete");
     0
@@ -3111,6 +3119,13 @@ wrap_window_delegate! {
                 window.set_accelerator(1001, 76, 0, 1, 0, 1);
                 window.set_accelerator(1004, 68, 0, 0, 1, 1);
                 window.set_accelerator(1005, 117, 0, 0, 0, 1);
+                window.set_accelerator(1006, 70, 0, 1, 0, 1);
+                window.set_accelerator(1007, 83, 0, 1, 0, 1);
+                window.set_accelerator(1008, 79, 0, 1, 0, 1);
+                window.set_accelerator(1009, 72, 0, 1, 0, 1);
+                window.set_accelerator(1010, 82, 0, 1, 0, 1);
+                window.set_accelerator(1011, 37, 0, 0, 1, 1);
+                window.set_accelerator(1012, 39, 0, 0, 1, 1);
             }
             window.set_accelerator(1002, 116, 0, 0, 0, 1);
             if !settings { window.set_accelerator(1003, 74, 0, 1, 0, 1); }
@@ -3210,6 +3225,9 @@ wrap_window_delegate! {
             // code 0x434d with the wheel delta in native_key_code.
             match event {
                 Some(e) if e.windows_key_code == tabs::WHEEL_KEY_CODE => tabs::wheel(&self.nav, e.native_key_code).into(),
+                Some(e) if e.type_ == KeyEventType::RAWKEYDOWN && e.windows_key_code == 27 => {
+                    window_hook::cancel_active_drag(&self.nav).into()
+                }
                 _ => 0,
             }
         }
@@ -3231,9 +3249,41 @@ wrap_window_delegate! {
                 if let Some(field) = field { field.request_focus(); field.select_all(0); }
                 return 1;
             }
-            if command_id == 1002 {
+            if command_id == 1002 || command_id == 1010 {
                 let browser = self.nav.borrow().browser.clone();
                 if let Some(browser) = browser { browser.reload(); }
+                return 1;
+            }
+            if matches!(command_id, 1006..=1008) {
+                let name = match command_id {
+                    1006 => c"IDC_FIND",
+                    1007 => c"IDC_SAVE_PAGE",
+                    _ => c"IDC_OPEN_FILE",
+                };
+                if let Some(host) = self.nav.borrow().browser.as_ref().and_then(|b| b.host())
+                    && let Some(cmd) = chrome_command(name)
+                    && host.can_execute_chrome_command(cmd) != 0
+                {
+                    host.execute_chrome_command(cmd, WindowOpenDisposition::CURRENT_TAB);
+                }
+                return 1;
+            }
+            if command_id == 1009 {
+                navigate(&self.nav, "chrome://history/");
+                return 1;
+            }
+            if command_id == 1011 {
+                let browser = self.nav.borrow().browser.clone();
+                if let Some(browser) = browser && browser.can_go_back() != 0 {
+                    browser.go_back();
+                }
+                return 1;
+            }
+            if command_id == 1012 {
+                let browser = self.nav.borrow().browser.clone();
+                if let Some(browser) = browser && browser.can_go_forward() != 0 {
+                    browser.go_forward();
+                }
                 return 1;
             }
             0

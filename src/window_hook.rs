@@ -331,24 +331,7 @@ mod imp {
                 }
             }
             WM_KEYDOWN if wparam == VK_ESCAPE as WPARAM => {
-                let active_drag = WINDOWS.with_borrow_mut(|map| {
-                    map.get_mut(&key).and_then(|h| match h.drag {
-                        DragState::Active {
-                            tab_id,
-                            original_index,
-                            ..
-                        } => {
-                            h.drag = DragState::None;
-                            Some((tab_id, original_index))
-                        }
-                        _ => None,
-                    })
-                });
-                if let Some((tab_id, original_index)) = active_drag {
-                    unsafe { KillTimer(hwnd, DRAG_SCROLL_TIMER_ID) };
-                    unsafe { ReleaseCapture() };
-                    tabs::move_tab(&nav, tab_id, original_index);
-                    tabs::end_drag(&nav);
+                if cancel_drag_for_hwnd(hwnd, key, &nav) {
                     return 0;
                 }
             }
@@ -446,6 +429,45 @@ mod imp {
         unsafe { CallWindowProcW(Some(prev), hwnd, msg, wparam, lparam) }
     }
 
+    fn cancel_drag_for_hwnd(hwnd: HWND, key: isize, nav: &Nav) -> bool {
+        let active_drag = WINDOWS.with_borrow_mut(|map| {
+            map.get_mut(&key).and_then(|h| match h.drag {
+                DragState::Active {
+                    tab_id,
+                    original_index,
+                    ..
+                } => {
+                    h.drag = DragState::None;
+                    Some((tab_id, original_index))
+                }
+                _ => None,
+            })
+        });
+        if let Some((tab_id, original_index)) = active_drag {
+            unsafe { KillTimer(hwnd, DRAG_SCROLL_TIMER_ID) };
+            unsafe { ReleaseCapture() };
+            tabs::move_tab(nav, tab_id, original_index);
+            tabs::end_drag(nav);
+            return true;
+        }
+        false
+    }
+
+    pub fn cancel_active_drag(nav: &Nav) -> bool {
+        let hwnd = {
+            let state = nav.borrow();
+            state
+                .tab_strip
+                .as_ref()
+                .and_then(|s| s.window())
+                .map(|w| w.window_handle().0 as HWND)
+        };
+        let Some(hwnd) = hwnd.filter(|h| !h.is_null()) else {
+            return false;
+        };
+        cancel_drag_for_hwnd(hwnd, hwnd as isize, nav)
+    }
+
     pub fn attach_window(window: &Window, nav: &Nav) {
         let hwnd = window.window_handle().0 as HWND;
         if hwnd.is_null() {
@@ -495,10 +517,15 @@ mod imp {
 }
 
 #[cfg(target_os = "windows")]
-pub use imp::{attach_window, detach_window};
+pub use imp::{attach_window, cancel_active_drag, detach_window};
 
 #[cfg(not(target_os = "windows"))]
 pub fn attach_window(_window: &cef::Window, _nav: &crate::Nav) {}
+
+#[cfg(not(target_os = "windows"))]
+pub fn cancel_active_drag(_nav: &crate::Nav) -> bool {
+    false
+}
 
 #[cfg(not(target_os = "windows"))]
 pub fn detach_window(_window: &cef::Window) {}
