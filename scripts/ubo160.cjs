@@ -147,6 +147,14 @@ function serve(hits,reports,modifiers,builtinRequests,beforeResponse) {
       res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'});
       res.end(text);
     };
+    const windowCase=searchParams.get('extension-window');
+    if(pathname==='/' && windowCase && /^[a-z0-9-]+$/.test(windowCase)) {
+      return send('text/html',`<!doctype html><meta charset="utf-8"><title>Local extensions test</title>
+        <style>body{margin:10%;background:#f4f6fa;color:#162d47;font:18px "Segoe UI",sans-serif}
+        code{color:#165d9d}h1{font-weight:600}</style>
+        <code>chrome.windows.create</code><h1>${windowCase}</h1>
+        <p>Локальная страница для проверки окон расширений.</p>`);
+    }
     if (pathname === '/') return send('text/html','<!doctype html><title>Local extensions test</title>');
     if (phase && /^[a-z-]+$/.test(phase)) {
       if (pathname==='/redirect' && phase.includes('-redirect-')) {

@@ -218,6 +218,8 @@ struct Navigation {
     pending_search_query: Option<String>,
     /// The window opened on an empty page; start typing in the address field.
     start_blank: bool,
+    // Created hidden for chrome.windows.create. Chromium owns presentation.
+    extension_window: bool,
     http_fallback: HttpFallback,
     /// The settings window (D046): reduced toolbar, own size, no address field.
     settings: bool,
@@ -2796,7 +2798,7 @@ fn open_window_with_nav(
         state.exercise_navigation = smoke && url.ends_with("/smoke.html");
         state.start_blank = url == "about:blank";
     }
-    let mut client = BrowserClient::new(smoke, nav.clone());
+    let mut client = BrowserClient::new(smoke, nav.clone(), nav.borrow().extension_window);
     let mut delegate = PageDelegate::new(nav.clone(), false);
     let mut view = browser_view_create(
         Some(&mut client),
@@ -2898,7 +2900,7 @@ fn show_settings_window(nav: Option<&Nav>) {
         settings: true,
         ..Default::default()
     }));
-    let mut client = BrowserClient::new(SMOKE_LOG.get().is_some(), nav.clone());
+    let mut client = BrowserClient::new(SMOKE_LOG.get().is_some(), nav.clone(), false);
     let mut delegate = PageDelegate::new(nav.clone(), false);
     // Blank first: the page loads from OnAfterCreated, once the scheme
     // handler knows this browser's identifier.
@@ -3081,7 +3083,8 @@ wrap_window_delegate! {
             }
         }
         fn initial_show_state(&self, _window: Option<&mut Window>) -> ShowState {
-            if !self.nav.borrow().settings && saved_window_maximized() { ShowState::MAXIMIZED } else { ShowState::NORMAL }
+            let nav = self.nav.borrow();
+            if !nav.settings && !nav.extension_window && saved_window_maximized() { ShowState::MAXIMIZED } else { ShowState::NORMAL }
         }
 
         fn with_standard_window_buttons(&self, _window: Option<&mut Window>) -> i32 { 1 }
@@ -3173,6 +3176,12 @@ wrap_window_delegate! {
             if !settings && tabs_prototype::enabled() { tabs_prototype::set_accelerators(window); }
             window.layout();
             window.set_title(Some(&CefString::from(application_title(None).as_str())));
+            // Let windows.create populate and size the view before Show or
+            // ShowInactive. An eager Show here would steal focus and flash.
+            if self.nav.borrow().extension_window {
+                window_hook::attach_window(window, &self.nav);
+                return;
+            }
             // Measurement-only tab prototype (D047): a background tab is never shown.
             let tab = if tabs_prototype::enabled() { tabs_prototype::adopt(window) } else { tabs_prototype::Adopt::None };
             startup_mark("window_show_call");
@@ -3219,6 +3228,8 @@ wrap_window_delegate! {
             if self.nav.borrow().settings { return; }
             tabs::window_closing(&self.nav);
             flush_closing_session(&self.nav);
+            // Never save an extension's popup bounds as the user's window size.
+            if self.nav.borrow().extension_window { return; }
             if let Some(window) = window {
                 let bounds = window.bounds();
                 let maximized = window.is_maximized() != 0;
@@ -3333,9 +3344,28 @@ wrap_window_delegate! {
     }
 }
 
+wrap_focus_handler! {
+    struct ExtensionWindowFocus {}
+    impl FocusHandler {
+        fn on_set_focus(&self, browser: Option<&mut Browser>, source: FocusSource) -> i32 {
+            // CEF requests focus even for its initial about:blank. Do not
+            // activate a hidden or inactive window on navigation. Keyboard
+            // and mouse activation still follow the normal system path.
+            if source != FocusSource::NAVIGATION { return 0; }
+            browser_view_get_for_browser(browser)
+                .and_then(|view| view.window())
+                .is_none_or(|window| window.is_active() == 0)
+                .into()
+        }
+    }
+}
+
 wrap_client! {
-    struct BrowserClient { smoke: bool, nav: Nav }
+    struct BrowserClient { smoke: bool, nav: Nav, extension_window: bool }
     impl Client {
+        fn focus_handler(&self) -> Option<FocusHandler> {
+            self.extension_window.then(ExtensionWindowFocus::new)
+        }
         fn life_span_handler(&self) -> Option<LifeSpanHandler> { Some(Lifetime::new(self.smoke, self.nav.clone())) }
         fn load_handler(&self) -> Option<LoadHandler> { Some(LoadObserver::new(self.nav.clone())) }
         fn download_handler(&self) -> Option<DownloadHandler> { Some(DownloadAppearance::new(self.nav.clone())) }
@@ -3902,6 +3932,9 @@ wrap_command_handler! {
     struct SinglePageCommands { nav: Nav }
     impl CommandHandler {
         fn on_chrome_command(&self, _browser: Option<&mut Browser>, id: i32, disposition: WindowOpenDisposition) -> i32 {
+            if id == ubo_toolbar::NEW_EXTENSION_WINDOW {
+                return ubo_toolbar::create_window(_browser, disposition);
+            }
             if tabs::chrome_command(&self.nav, id) { return 1; }
             (opens_another_page(id) || disposition == WindowOpenDisposition::NEW_FOREGROUND_TAB
                 || disposition == WindowOpenDisposition::NEW_BACKGROUND_TAB
@@ -4230,7 +4263,7 @@ wrap_life_span_handler! {
                 POPUP_BOUNDS.with_borrow_mut(|pending| pending.push((opener, popup_id, bounds)));
                 // Own client and state: the popup must not drive the opener's toolbar.
                 let nav = UiRef::new(RefCell::new(Navigation::default()));
-                *client = Some(BrowserClient::new(self.smoke, nav));
+                *client = Some(BrowserClient::new(self.smoke, nav, false));
                 smoke_event("popup_window_allowed");
                 return 0;
             }

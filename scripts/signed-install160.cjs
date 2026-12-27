@@ -67,7 +67,12 @@ async function open(env,native,options,retries=1) {
     await delay(550);
     await native('extensions');
     await delay(250);
-    const top = await native('menus',label+'-menu');
+    let top = await native('menus',label+'-menu');
+    // A cold start can paint the toolbar before its menu HWND is visible.
+    for(let poll=0;!top.menus.length && poll<5;poll++) {
+      await delay(200);
+      top=await native('menus',label+'-menu');
+    }
     menu = top.menus.find(m=>commands(m).some(i=>CRX.test(i.name)));
     if (ctx.regular && !menu && top.menus.some(m=>m.items.some(i=>CRX.test(i.name) && !i.enabled))) {
       // The toolbar can be visible while the extension model is initializing.
@@ -83,7 +88,7 @@ async function open(env,native,options,retries=1) {
       if (ctx.record.deviceScale) for (const size of button.slice(2))
         assert(Math.abs(size-32*ctx.record.deviceScale)<=1,'Unexpected native button size');
     }
-    if(menu || top.foreground) break;
+    if(menu || (top.foreground && top.menus.length)) break;
   }
   assert(menu,'Expected CM extensions menu');
   const index = commands(menu).findIndex(i=>update ? i.name===update.name :

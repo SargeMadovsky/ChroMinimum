@@ -18,8 +18,9 @@ const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
 const exe = path.join(out,'chrominimum.exe');
 const control = process.argv.includes('--control');
 const shellTabs = process.argv.includes('--shell-tabs');
+const shellWindows = process.argv.includes('--shell-windows');
 const oldTabs = process.argv.includes('--old-tabs');
-assert([control,shellTabs,oldTabs].filter(Boolean).length<=1);
+assert([control,shellTabs,shellWindows,oldTabs].filter(Boolean).length<=1);
 const results = [];
 const server = http.createServer((req,res)=>{
   if(req.url!=='/regular') return res.writeHead(404).end();
@@ -235,6 +236,7 @@ async function main() {
   assert.equal(path.basename(source),'chrominimum.exe');
   const runtime = path.dirname(source);
   const pins = require(control?'./redesign-install160.json':
+    shellWindows?'./extension-windows160.json':
     shellTabs?'./extension-tabs160.json':'./regular-install160.json');
   const verify = dir=>execFileSync('pwsh',['-NoProfile','-File',path.join(__dirname,'run-ubo-toolbar160.ps1'),
     '-Runtime',dir,'-Trials',trials,'-Packages',packages,'-VerifyOnly',
@@ -260,7 +262,7 @@ async function main() {
     await install(context,native,ubo,u);
     await checkUbo(native,record,true);
     await install(context,native,tm,t);
-    if(shellTabs || oldTabs) await welcome(native,record);
+    if(shellTabs || shellWindows || oldTabs) await welcome(native,record);
     const pinned = async()=>{
       const s = await native();
       const count = s.toolbar.filter(b=>b.bounds[0]>=s.address[0]+s.address[2] &&
