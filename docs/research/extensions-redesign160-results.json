@@ -1,0 +1,3038 @@
+{
+  "before": "6b154ff3fbdc4a02939abc2a36e709c52eb4c0b5",
+  "experiment": "f23f352045eb17183294787b0ad7b9423e073fa3",
+  "pins": {
+    "engine": "c204560464350dbbbcc2764a2befd4701cdde602d5a46a9fc93ac7526f340ad3",
+    "shell": "b98f01ac8f47d33ef9587667c63aa5d6eb8a5a95c753018669f7b1bd4826a2fb",
+    "resources": "6c7a4502772deab1e7ae3d1266beb05bb49d9fb7fa3f6a3390d2037d4f5fd52b",
+    "settings": "02167cc46c86d134ab788466b4541118e445c18ec433eaa2790f42113351c815"
+  },
+  "settings": {
+    "on": {
+      "redesign": {
+        "live": [
+          "status",
+          "polite"
+        ],
+        "lab": true,
+        "address": [
+          145,
+          42,
+          870,
+          29
+        ],
+        "extensions": 1
+      },
+      "shutdown": true
+    },
+    "off": {
+      "redesign": {
+        "live": [
+          "status",
+          "polite"
+        ],
+        "lab": false,
+        "address": [
+          145,
+          42,
+          906,
+          29
+        ],
+        "extensions": 0
+      },
+      "shutdown": true
+    }
+  },
+  "attempts": {
+    "pair1": {
+      "mode": "signed-manage",
+      "passed": true,
+      "runs": [
+        {
+          "phase": "install",
+          "version": "Chrome/160.0.8195.19",
+          "locale": "ru",
+          "exit": 0,
+          "shutdown": true,
+          "commands": [
+            {
+              "name": "Tampermonkey",
+              "key": "pin",
+              "frame": "unpin-default"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "pin",
+              "frame": "unpin-ubo"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "pin",
+              "frame": "pin-tm"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "pin",
+              "frame": "pin-ubo"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "scripts",
+              "frame": "cancel-scripts",
+              "confirm": "cancel"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "scripts",
+              "frame": "grant-scripts",
+              "confirm": "allow"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "details",
+              "frame": "ubo-details"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "click",
+              "frame": "ubo-click"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "site",
+              "frame": "ubo-site"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "details",
+              "frame": "tm-details"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "click",
+              "frame": "tm-click"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "site",
+              "frame": "tm-site"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "disable",
+              "frame": "disable-tm"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "disable",
+              "frame": "disable-ubo"
+            }
+          ],
+          "placements": [
+            {
+              "frame": "manage-ubo",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                312
+              ],
+              "controls": [
+                [
+                  525,
+                  276,
+                  142,
+                  38
+                ],
+                [
+                  675,
+                  276,
+                  79,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "manage-ubo-rights",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                352
+              ],
+              "controls": [
+                [
+                  544,
+                  316,
+                  101,
+                  38
+                ],
+                [
+                  653,
+                  316,
+                  101,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "manage-tm",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                432
+              ],
+              "controls": [
+                [
+                  544,
+                  396,
+                  101,
+                  38
+                ],
+                [
+                  653,
+                  396,
+                  101,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "cancel-scripts-dialog",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                236
+              ],
+              "controls": [
+                [
+                  550,
+                  200,
+                  98,
+                  38
+                ],
+                [
+                  656,
+                  200,
+                  98,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "grant-scripts-dialog",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                236
+              ],
+              "controls": [
+                [
+                  550,
+                  200,
+                  98,
+                  38
+                ],
+                [
+                  656,
+                  200,
+                  98,
+                  38
+                ]
+              ]
+            }
+          ],
+          "states": [
+            {
+              "states": [
+                "ENABLED",
+                "ENABLED"
+              ],
+              "allowed": false
+            },
+            {
+              "states": [
+                "ENABLED",
+                "ENABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "ENABLED",
+                "DISABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "DISABLED",
+                "DISABLED"
+              ],
+              "allowed": true
+            }
+          ],
+          "sites": [
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_ALL_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_CLICK",
+              "hosts": [
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:18747/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_ALL_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_CLICK",
+              "hosts": [
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:18747/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            }
+          ],
+          "pins": [
+            {
+              "frame": "initial",
+              "ubo": 1,
+              "tm": 1
+            },
+            {
+              "frame": "just-ubo",
+              "ubo": 1,
+              "tm": 0
+            },
+            {
+              "frame": "hidden",
+              "ubo": 0,
+              "tm": 0
+            },
+            {
+              "frame": "single",
+              "ubo": 0,
+              "tm": 1
+            },
+            {
+              "frame": "both-pinned",
+              "ubo": 1,
+              "tm": 1
+            },
+            {
+              "frame": "one-left",
+              "ubo": 1,
+              "tm": 0
+            },
+            {
+              "frame": "disabled",
+              "ubo": 0,
+              "tm": 0
+            }
+          ]
+        },
+        {
+          "phase": "restore",
+          "version": "Chrome/160.0.8195.19",
+          "locale": "ru",
+          "exit": 0,
+          "shutdown": true,
+          "commands": [
+            {
+              "name": "uBlock Origin",
+              "key": "enable",
+              "frame": "decline-mv2",
+              "confirm": "cancel"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "enable",
+              "frame": "enable-ubo",
+              "confirm": "risk"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "enable",
+              "frame": "enable-tm"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "site",
+              "frame": "ubo-add-peer"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "click",
+              "frame": "ubo-drop-first"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "all",
+              "frame": "ubo-all"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "site",
+              "frame": "tm-add-peer"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "click",
+              "frame": "tm-drop-first"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "all",
+              "frame": "tm-all"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "scripts",
+              "frame": "revoke"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "pin",
+              "frame": "unpin-tm"
+            }
+          ],
+          "placements": [
+            {
+              "frame": "decline-mv2-dialog",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                236
+              ],
+              "controls": [
+                [
+                  525,
+                  200,
+                  142,
+                  38
+                ],
+                [
+                  675,
+                  200,
+                  79,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "enable-ubo-dialog",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                236
+              ],
+              "controls": [
+                [
+                  525,
+                  200,
+                  142,
+                  38
+                ],
+                [
+                  675,
+                  200,
+                  79,
+                  38
+                ]
+              ]
+            }
+          ],
+          "states": [
+            {
+              "states": [
+                "DISABLED",
+                "DISABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "DISABLED",
+                "DISABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "ENABLED",
+                "DISABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "ENABLED",
+                "ENABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "ENABLED",
+                "ENABLED"
+              ],
+              "allowed": false
+            }
+          ],
+          "sites": [
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:18747/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:18747/*"
+                },
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.2:18747/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.2:18747/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_ALL_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:18747/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:18747/*"
+                },
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.2:18747/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.2:18747/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_ALL_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "<all_urls>"
+                }
+              ]
+            }
+          ],
+          "pins": [
+            {
+              "frame": "still-disabled",
+              "ubo": 0,
+              "tm": 0
+            },
+            {
+              "frame": "restored",
+              "ubo": 1,
+              "tm": 1
+            },
+            {
+              "frame": "only-ubo",
+              "ubo": 1,
+              "tm": 0
+            }
+          ]
+        },
+        {
+          "phase": "remove",
+          "version": "Chrome/160.0.8195.19",
+          "locale": "ru",
+          "exit": 0,
+          "shutdown": true,
+          "commands": [
+            {
+              "name": "uBlock Origin",
+              "key": "remove",
+              "frame": "keep-ubo",
+              "confirm": "cancel"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "remove",
+              "frame": "remove-ubo",
+              "confirm": "remove"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "disable",
+              "frame": "tm-off"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "remove",
+              "frame": "remove-disabled",
+              "confirm": "remove"
+            }
+          ],
+          "placements": [
+            {
+              "frame": "keep-ubo-dialog",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                236
+              ],
+              "controls": [
+                [
+                  584,
+                  200,
+                  81,
+                  38
+                ],
+                [
+                  673,
+                  200,
+                  81,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "remove-ubo-dialog",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                236
+              ],
+              "controls": [
+                [
+                  584,
+                  200,
+                  81,
+                  38
+                ],
+                [
+                  673,
+                  200,
+                  81,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "remove-disabled-dialog",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                236
+              ],
+              "controls": [
+                [
+                  584,
+                  200,
+                  81,
+                  38
+                ],
+                [
+                  673,
+                  200,
+                  81,
+                  38
+                ]
+              ]
+            }
+          ],
+          "states": [
+            {
+              "states": [
+                "-",
+                "ENABLED"
+              ],
+              "allowed": false
+            },
+            {
+              "states": [
+                "-",
+                "DISABLED"
+              ],
+              "allowed": false
+            },
+            {
+              "states": [
+                "-",
+                "-"
+              ]
+            }
+          ],
+          "pins": [
+            {
+              "frame": "persisted",
+              "ubo": 1,
+              "tm": 0
+            },
+            {
+              "frame": "removed",
+              "ubo": 0,
+              "tm": 0
+            }
+          ]
+        },
+        {
+          "phase": "empty",
+          "version": "Chrome/160.0.8195.19",
+          "locale": "ru",
+          "exit": 0,
+          "shutdown": true,
+          "pins": [
+            {
+              "frame": "empty",
+              "ubo": 0,
+              "tm": 0
+            }
+          ]
+        }
+      ]
+    },
+    "pair150": {
+      "mode": "signed-manage",
+      "passed": true,
+      "runs": [
+        {
+          "phase": "install",
+          "version": "Chrome/160.0.8195.19",
+          "deviceScale": 1.5,
+          "locale": "ru",
+          "exit": 0,
+          "shutdown": true,
+          "commands": [
+            {
+              "name": "Tampermonkey",
+              "key": "pin",
+              "frame": "unpin-default"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "pin",
+              "frame": "unpin-ubo"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "pin",
+              "frame": "pin-tm"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "pin",
+              "frame": "pin-ubo"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "scripts",
+              "frame": "cancel-scripts",
+              "confirm": "cancel"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "scripts",
+              "frame": "grant-scripts",
+              "confirm": "allow"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "details",
+              "frame": "ubo-details"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "click",
+              "frame": "ubo-click"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "site",
+              "frame": "ubo-site"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "details",
+              "frame": "tm-details"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "click",
+              "frame": "tm-click"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "site",
+              "frame": "tm-site"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "disable",
+              "frame": "disable-tm"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "disable",
+              "frame": "disable-ubo"
+            }
+          ],
+          "placements": [
+            {
+              "frame": "manage-ubo",
+              "main": [
+                0,
+                0,
+                1650,
+                1140
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 144,
+              "windowsDpi": 96,
+              "bounds": [
+                479,
+                47,
+                693,
+                468
+              ],
+              "controls": [
+                [
+                  788,
+                  414,
+                  213,
+                  57
+                ],
+                [
+                  1013,
+                  414,
+                  118,
+                  57
+                ]
+              ]
+            },
+            {
+              "frame": "manage-ubo-rights",
+              "main": [
+                0,
+                0,
+                1650,
+                1140
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 144,
+              "windowsDpi": 96,
+              "bounds": [
+                479,
+                47,
+                693,
+                528
+              ],
+              "controls": [
+                [
+                  816,
+                  474,
+                  152,
+                  57
+                ],
+                [
+                  980,
+                  474,
+                  151,
+                  57
+                ]
+              ]
+            },
+            {
+              "frame": "manage-tm",
+              "main": [
+                0,
+                0,
+                1650,
+                1140
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 144,
+              "windowsDpi": 96,
+              "bounds": [
+                479,
+                47,
+                693,
+                648
+              ],
+              "controls": [
+                [
+                  816,
+                  594,
+                  152,
+                  57
+                ],
+                [
+                  980,
+                  594,
+                  151,
+                  57
+                ]
+              ]
+            },
+            {
+              "frame": "cancel-scripts-dialog",
+              "main": [
+                0,
+                0,
+                1650,
+                1140
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 144,
+              "windowsDpi": 96,
+              "bounds": [
+                479,
+                47,
+                693,
+                354
+              ],
+              "controls": [
+                [
+                  825,
+                  300,
+                  147,
+                  57
+                ],
+                [
+                  984,
+                  300,
+                  147,
+                  57
+                ]
+              ]
+            },
+            {
+              "frame": "grant-scripts-dialog",
+              "main": [
+                0,
+                0,
+                1650,
+                1140
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 144,
+              "windowsDpi": 96,
+              "bounds": [
+                479,
+                47,
+                693,
+                354
+              ],
+              "controls": [
+                [
+                  825,
+                  300,
+                  147,
+                  57
+                ],
+                [
+                  984,
+                  300,
+                  147,
+                  57
+                ]
+              ]
+            }
+          ],
+          "states": [
+            {
+              "states": [
+                "ENABLED",
+                "ENABLED"
+              ],
+              "allowed": false
+            },
+            {
+              "states": [
+                "ENABLED",
+                "ENABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "ENABLED",
+                "DISABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "DISABLED",
+                "DISABLED"
+              ],
+              "allowed": true
+            }
+          ],
+          "sites": [
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_ALL_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_CLICK",
+              "hosts": [
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:24665/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_ALL_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_CLICK",
+              "hosts": [
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:24665/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            }
+          ],
+          "pins": [
+            {
+              "frame": "initial",
+              "ubo": 1,
+              "tm": 1
+            },
+            {
+              "frame": "just-ubo",
+              "ubo": 1,
+              "tm": 0
+            },
+            {
+              "frame": "hidden",
+              "ubo": 0,
+              "tm": 0
+            },
+            {
+              "frame": "single",
+              "ubo": 0,
+              "tm": 1
+            },
+            {
+              "frame": "both-pinned",
+              "ubo": 1,
+              "tm": 1
+            },
+            {
+              "frame": "one-left",
+              "ubo": 1,
+              "tm": 0
+            },
+            {
+              "frame": "disabled",
+              "ubo": 0,
+              "tm": 0
+            }
+          ]
+        },
+        {
+          "phase": "restore",
+          "version": "Chrome/160.0.8195.19",
+          "deviceScale": 1.5,
+          "locale": "ru",
+          "exit": 0,
+          "shutdown": true,
+          "commands": [
+            {
+              "name": "uBlock Origin",
+              "key": "enable",
+              "frame": "decline-mv2",
+              "confirm": "cancel"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "enable",
+              "frame": "enable-ubo",
+              "confirm": "risk"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "enable",
+              "frame": "enable-tm"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "site",
+              "frame": "ubo-add-peer"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "click",
+              "frame": "ubo-drop-first"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "all",
+              "frame": "ubo-all"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "site",
+              "frame": "tm-add-peer"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "click",
+              "frame": "tm-drop-first"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "all",
+              "frame": "tm-all"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "scripts",
+              "frame": "revoke"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "pin",
+              "frame": "unpin-tm"
+            }
+          ],
+          "placements": [
+            {
+              "frame": "decline-mv2-dialog",
+              "main": [
+                0,
+                0,
+                1650,
+                1140
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 144,
+              "windowsDpi": 96,
+              "bounds": [
+                479,
+                47,
+                693,
+                354
+              ],
+              "controls": [
+                [
+                  788,
+                  300,
+                  213,
+                  57
+                ],
+                [
+                  1013,
+                  300,
+                  118,
+                  57
+                ]
+              ]
+            },
+            {
+              "frame": "enable-ubo-dialog",
+              "main": [
+                0,
+                0,
+                1650,
+                1140
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 144,
+              "windowsDpi": 96,
+              "bounds": [
+                479,
+                47,
+                693,
+                354
+              ],
+              "controls": [
+                [
+                  788,
+                  300,
+                  213,
+                  57
+                ],
+                [
+                  1013,
+                  300,
+                  118,
+                  57
+                ]
+              ]
+            }
+          ],
+          "states": [
+            {
+              "states": [
+                "DISABLED",
+                "DISABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "DISABLED",
+                "DISABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "ENABLED",
+                "DISABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "ENABLED",
+                "ENABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "ENABLED",
+                "ENABLED"
+              ],
+              "allowed": false
+            }
+          ],
+          "sites": [
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:24665/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:24665/*"
+                },
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.2:24665/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.2:24665/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_ALL_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:24665/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:24665/*"
+                },
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.2:24665/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.2:24665/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_ALL_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "<all_urls>"
+                }
+              ]
+            }
+          ],
+          "pins": [
+            {
+              "frame": "still-disabled",
+              "ubo": 0,
+              "tm": 0
+            },
+            {
+              "frame": "restored",
+              "ubo": 1,
+              "tm": 1
+            },
+            {
+              "frame": "only-ubo",
+              "ubo": 1,
+              "tm": 0
+            }
+          ]
+        },
+        {
+          "phase": "remove",
+          "version": "Chrome/160.0.8195.19",
+          "deviceScale": 1.5,
+          "locale": "ru",
+          "exit": 0,
+          "shutdown": true,
+          "commands": [
+            {
+              "name": "uBlock Origin",
+              "key": "remove",
+              "frame": "keep-ubo",
+              "confirm": "cancel"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "remove",
+              "frame": "remove-ubo",
+              "confirm": "remove"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "disable",
+              "frame": "tm-off"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "remove",
+              "frame": "remove-disabled",
+              "confirm": "remove"
+            }
+          ],
+          "placements": [
+            {
+              "frame": "keep-ubo-dialog",
+              "main": [
+                0,
+                0,
+                1650,
+                1140
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 144,
+              "windowsDpi": 96,
+              "bounds": [
+                479,
+                47,
+                693,
+                354
+              ],
+              "controls": [
+                [
+                  876,
+                  300,
+                  122,
+                  57
+                ],
+                [
+                  1010,
+                  300,
+                  121,
+                  57
+                ]
+              ]
+            },
+            {
+              "frame": "remove-ubo-dialog",
+              "main": [
+                0,
+                0,
+                1650,
+                1140
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 144,
+              "windowsDpi": 96,
+              "bounds": [
+                479,
+                47,
+                693,
+                354
+              ],
+              "controls": [
+                [
+                  876,
+                  300,
+                  122,
+                  57
+                ],
+                [
+                  1010,
+                  300,
+                  121,
+                  57
+                ]
+              ]
+            },
+            {
+              "frame": "remove-disabled-dialog",
+              "main": [
+                0,
+                0,
+                1650,
+                1140
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 144,
+              "windowsDpi": 96,
+              "bounds": [
+                479,
+                47,
+                693,
+                354
+              ],
+              "controls": [
+                [
+                  876,
+                  300,
+                  122,
+                  57
+                ],
+                [
+                  1010,
+                  300,
+                  121,
+                  57
+                ]
+              ]
+            }
+          ],
+          "states": [
+            {
+              "states": [
+                "-",
+                "ENABLED"
+              ],
+              "allowed": false
+            },
+            {
+              "states": [
+                "-",
+                "DISABLED"
+              ],
+              "allowed": false
+            },
+            {
+              "states": [
+                "-",
+                "-"
+              ]
+            }
+          ],
+          "pins": [
+            {
+              "frame": "persisted",
+              "ubo": 1,
+              "tm": 0
+            },
+            {
+              "frame": "removed",
+              "ubo": 0,
+              "tm": 0
+            }
+          ]
+        },
+        {
+          "phase": "empty",
+          "version": "Chrome/160.0.8195.19",
+          "deviceScale": 1.5,
+          "locale": "ru",
+          "exit": 0,
+          "shutdown": true,
+          "pins": [
+            {
+              "frame": "empty",
+              "ubo": 0,
+              "tm": 0
+            }
+          ]
+        }
+      ]
+    },
+    "tm84": {
+      "mode": "tm-install-crx",
+      "passed": true,
+      "runs": [
+        {
+          "version": "Chrome/160.0.8195.19",
+          "locale": "en-US",
+          "exit": 0,
+          "shutdown": true,
+          "commands": [
+            {
+              "name": "Tampermonkey",
+              "key": "scripts",
+              "frame": "allow-scripts",
+              "confirm": "allow"
+            }
+          ],
+          "placements": [
+            {
+              "frame": "decline",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                432
+              ],
+              "controls": [
+                [
+                  604,
+                  396,
+                  71,
+                  38
+                ],
+                [
+                  683,
+                  396,
+                  71,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "install",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                432
+              ],
+              "controls": [
+                [
+                  604,
+                  396,
+                  71,
+                  38
+                ],
+                [
+                  683,
+                  396,
+                  71,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "same",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                160
+              ],
+              "controls": [
+                [
+                  734,
+                  56,
+                  24,
+                  22
+                ],
+                [
+                  690,
+                  124,
+                  64,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "wrong",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                160
+              ],
+              "controls": [
+                [
+                  734,
+                  56,
+                  24,
+                  22
+                ],
+                [
+                  690,
+                  124,
+                  64,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "allow-scripts-dialog",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                236
+              ],
+              "controls": [
+                [
+                  604,
+                  200,
+                  71,
+                  38
+                ],
+                [
+                  683,
+                  200,
+                  71,
+                  38
+                ]
+              ]
+            }
+          ],
+          "tmPopup": {
+            "anchor": [
+              984,
+              40,
+              32,
+              32
+            ],
+            "bounds": [
+              764,
+              68,
+              258,
+              389
+            ],
+            "work": [
+              0,
+              0,
+              2560,
+              1400
+            ],
+            "script": true,
+            "active": 554503973
+          },
+          "tm": [
+            {
+              "path": "/check/before",
+              "actual": null
+            },
+            {
+              "path": "/outside",
+              "actual": null
+            },
+            {
+              "path": "/check/first",
+              "actual": "1"
+            }
+          ],
+          "inDashboard": "document"
+        },
+        {
+          "version": "Chrome/160.0.8195.19",
+          "locale": "en-US",
+          "exit": 0,
+          "shutdown": true,
+          "commands": [
+            {
+              "name": "Tampermonkey",
+              "key": "click",
+              "frame": "script-click"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "site",
+              "frame": "script-site"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "all",
+              "frame": "script-all"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "scripts",
+              "frame": "revoke-scripts",
+              "confirm": null
+            }
+          ],
+          "tm": [
+            {
+              "path": "/check/restart",
+              "actual": "2"
+            },
+            {
+              "path": "/check/second",
+              "actual": "3"
+            },
+            {
+              "path": "/check/no-peer",
+              "actual": null
+            },
+            {
+              "path": "/check/no-ip",
+              "actual": null
+            },
+            {
+              "path": "/check/one-site",
+              "actual": "4"
+            },
+            {
+              "path": "/check/still-no-peer",
+              "actual": null
+            },
+            {
+              "path": "/check/both",
+              "actual": "5"
+            },
+            {
+              "path": "/check/revoked",
+              "actual": null
+            }
+          ]
+        }
+      ]
+    },
+    "ubo84": {
+      "mode": "ubo-toolbar-install-crx",
+      "passed": true,
+      "runs": [
+        {
+          "version": "Chrome/160.0.8195.19",
+          "locale": "ru",
+          "exit": 0,
+          "shutdown": true,
+          "placements": [
+            {
+              "frame": "risk-stop",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                312
+              ],
+              "controls": [
+                [
+                  525,
+                  276,
+                  142,
+                  38
+                ],
+                [
+                  675,
+                  276,
+                  79,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "decline",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                312
+              ],
+              "controls": [
+                [
+                  525,
+                  276,
+                  142,
+                  38
+                ],
+                [
+                  675,
+                  276,
+                  79,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "decline-rights",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                352
+              ],
+              "controls": [
+                [
+                  544,
+                  316,
+                  101,
+                  38
+                ],
+                [
+                  653,
+                  316,
+                  101,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "install",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                312
+              ],
+              "controls": [
+                [
+                  525,
+                  276,
+                  142,
+                  38
+                ],
+                [
+                  675,
+                  276,
+                  79,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "install-rights",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                352
+              ],
+              "controls": [
+                [
+                  544,
+                  316,
+                  101,
+                  38
+                ],
+                [
+                  653,
+                  316,
+                  101,
+                  38
+                ]
+              ]
+            }
+          ],
+          "popups": [
+            {
+              "name": "local-first",
+              "badge": "2",
+              "host": "127.0.0.1",
+              "counter": "2 (40%)"
+            }
+          ],
+          "pages": [
+            {
+              "phase": "toolbar-local-install-ip",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true,
+              "completed": 2
+            }
+          ]
+        },
+        {
+          "version": "Chrome/160.0.8195.19",
+          "locale": "ru",
+          "exit": 0,
+          "shutdown": true,
+          "placements": [
+            {
+              "frame": "abort-update",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                312
+              ],
+              "controls": [
+                [
+                  525,
+                  276,
+                  142,
+                  38
+                ],
+                [
+                  675,
+                  276,
+                  79,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "abort-update-rights",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                372
+              ],
+              "controls": [
+                [
+                  560,
+                  336,
+                  93,
+                  38
+                ],
+                [
+                  661,
+                  336,
+                  93,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "update",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                312
+              ],
+              "controls": [
+                [
+                  525,
+                  276,
+                  142,
+                  38
+                ],
+                [
+                  675,
+                  276,
+                  79,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "update-rights",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                372
+              ],
+              "controls": [
+                [
+                  560,
+                  336,
+                  93,
+                  38
+                ],
+                [
+                  661,
+                  336,
+                  93,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "downgrade",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                180
+              ],
+              "controls": [
+                [
+                  734,
+                  56,
+                  24,
+                  22
+                ],
+                [
+                  690,
+                  144,
+                  64,
+                  38
+                ]
+              ]
+            }
+          ],
+          "popups": [
+            {
+              "name": "updated",
+              "badge": "2",
+              "host": "127.0.0.1",
+              "counter": "2 (40%)"
+            }
+          ],
+          "pages": [
+            {
+              "phase": "toolbar-local-update-ip",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true,
+              "completed": 2
+            }
+          ]
+        },
+        {
+          "version": "Chrome/160.0.8195.19",
+          "locale": "ru",
+          "exit": 0,
+          "shutdown": true,
+          "commands": [
+            {
+              "name": "uBlock Origin",
+              "key": "click",
+              "frame": "filter-click"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "site",
+              "frame": "filter-site"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "all",
+              "frame": "filter-all"
+            }
+          ],
+          "popups": [
+            {
+              "name": "local-again",
+              "badge": "2",
+              "host": "127.0.0.2",
+              "counter": "2 (33%)"
+            }
+          ],
+          "pages": [
+            {
+              "phase": "toolbar-local-restart-peer",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true,
+              "completed": 2
+            },
+            {
+              "phase": "toolbar-blocked-peer",
+              "received": [
+                "allow-data",
+                "allow.js",
+                "deny-data",
+                "deny.js"
+              ],
+              "failures": [],
+              "executed": [
+                "allow",
+                "deny"
+              ],
+              "replies": [
+                "allow",
+                "deny"
+              ],
+              "target": {
+                "display": "block",
+                "rects": 1
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": false,
+              "late": false,
+              "parsed": {
+                "cmLabKeep": 1,
+                "cmLabDrop": 2
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": true,
+              "sibling": true
+            },
+            {
+              "phase": "toolbar-blocked-ip",
+              "received": [
+                "allow-data",
+                "allow.js",
+                "deny-data",
+                "deny.js"
+              ],
+              "failures": [],
+              "executed": [
+                "allow",
+                "deny"
+              ],
+              "replies": [
+                "allow",
+                "deny"
+              ],
+              "target": {
+                "display": "block",
+                "rects": 1
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": false,
+              "late": false,
+              "parsed": {
+                "cmLabKeep": 1,
+                "cmLabDrop": 2
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": true,
+              "sibling": true
+            },
+            {
+              "phase": "toolbar-one-ip",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true
+            },
+            {
+              "phase": "toolbar-other-peer",
+              "received": [
+                "allow-data",
+                "allow.js",
+                "deny-data",
+                "deny.js"
+              ],
+              "failures": [],
+              "executed": [
+                "allow",
+                "deny"
+              ],
+              "replies": [
+                "allow",
+                "deny"
+              ],
+              "target": {
+                "display": "block",
+                "rects": 1
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": false,
+              "late": false,
+              "parsed": {
+                "cmLabKeep": 1,
+                "cmLabDrop": 2
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": true,
+              "sibling": true
+            },
+            {
+              "phase": "toolbar-both-peer",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true
+            },
+            {
+              "phase": "toolbar-both-ip",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
