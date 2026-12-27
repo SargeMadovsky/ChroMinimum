@@ -1,0 +1,140 @@
+{
+  "D085": {
+    "steps": [
+      {
+        "phase": "install",
+        "exit": 0,
+        "seconds": 73.6,
+        "menuCount": 1
+      },
+      {
+        "phase": "restart",
+        "exit": 0,
+        "seconds": 13.5,
+        "menuCount": 1
+      },
+      {
+        "phase": "plain",
+        "exit": 0,
+        "seconds": 10,
+        "menuCount": 1
+      }
+    ],
+    "welcome": {
+      "tabs": [
+        "CM regular"
+      ],
+      "otherWindows": [
+        "Без имени – Chromium"
+      ]
+    },
+    "addressFocused": null,
+    "titles": [
+      "Главная | Tampermonkey – Chromium"
+    ],
+    "pins": [
+      "fkgkibajhfbepljeaefdnfnegdcjomkh",
+      "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+    ],
+    "versions": [
+      "1.78.2",
+      "5.5.1"
+    ]
+  },
+  "D086": {
+    "steps": [
+      {
+        "phase": "install",
+        "exit": 0,
+        "seconds": 60.7,
+        "menuCount": 1
+      },
+      {
+        "phase": "restart",
+        "exit": 0,
+        "seconds": 15.7,
+        "menuCount": 1
+      },
+      {
+        "phase": "plain",
+        "exit": 0,
+        "seconds": 12.2,
+        "menuCount": 1
+      }
+    ],
+    "welcome": {
+      "tabs": [
+        "CM regular",
+        "Главная | Tampermonkey"
+      ],
+      "otherWindows": [],
+      "switched": true
+    },
+    "addressFocused": false,
+    "titles": [],
+    "pins": [
+      "fkgkibajhfbepljeaefdnfnegdcjomkh",
+      "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+    ],
+    "versions": [
+      "1.78.2",
+      "5.5.1"
+    ]
+  },
+  "ubo": [
+    {
+      "active": false,
+      "original": 1759567322,
+      "created": {
+        "id": 1759567323,
+        "win": 1759567321,
+        "active": false
+      },
+      "list": [
+        {
+          "id": 1759567322,
+          "win": 1759567321,
+          "active": true
+        },
+        {
+          "id": 1759567323,
+          "win": 1759567321,
+          "active": false
+        }
+      ]
+    },
+    {
+      "active": true,
+      "original": 1759567322,
+      "created": {
+        "id": 1759567324,
+        "win": 1759567321,
+        "active": true
+      },
+      "list": [
+        {
+          "id": 1759567322,
+          "win": 1759567321,
+          "active": false
+        },
+        {
+          "id": 1759567324,
+          "win": 1759567321,
+          "active": true
+        }
+      ]
+    }
+  ],
+  "uboExits": [
+    0,
+    0,
+    0
+  ],
+  "patch": "d84ddc50efbc7d23eae127040c64b09f5431de88d8c3464536d1b20e6a55c985",
+  "times": {
+    "open_tab_helper": 46.88512069999706,
+    "browser_navigator": 49.816240600004676,
+    "chrome_browser_host_impl": 128.04704109999875,
+    "link": 1063.357
+  }
+}

@@ -27,6 +27,7 @@ for (const flag of process.argv.slice(6)) {
     (flag==='--center-browser' && process.argv[5]==='ubo-toolbar-install-crx' &&
       signed && process.argv.slice(6).includes('--check-position')) ||
     (flag==='--check-position' && (signed || signedModes.includes(process.argv[5]))) ||
+    (flag==='--check-extension-tabs' && signed && process.argv[5]==='ubo-toolbar-install-crx') ||
     (flag==='--check-tm-popup' && signed && manage && process.argv[5]==='tm-install-crx') ||
     (flag==='--manage-control' && signed && process.argv[5]==='tm-install-crx') ||
     (flag==='--manage' && !controlTM && signed && ['tm-install-crx','ubo-toolbar-install-crx'].includes(process.argv[5])) ||

@@ -17,6 +17,9 @@ const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
   !/^(CHROMINIMUM_|GOOGLE_API_KEY|GOOGLE_DEFAULT_CLIENT_)/i.test(key)));
 const exe = path.join(out,'chrominimum.exe');
 const control = process.argv.includes('--control');
+const shellTabs = process.argv.includes('--shell-tabs');
+const oldTabs = process.argv.includes('--old-tabs');
+assert([control,shellTabs,oldTabs].filter(Boolean).length<=1);
 const results = [];
 const server = http.createServer((req,res)=>{
   if(req.url!=='/regular') return res.writeHead(404).end();
@@ -54,7 +57,8 @@ async function install(context,native,item,file) {
   await review.click('accept');
   await waitFor(()=>fs.existsSync(path.join(profile,'Extensions',item.id)),item.name);
   if(item===ubo) {
-    await waitFor(async()=>(await native()).controls.length===1,'registered uBO action',45000);
+    await waitFor(async()=>/^uBlock Origin \(\d+\)$/.test((await native()).controls[0]?.name),
+      'uBO initialized for the fixture',45000);
   }
   await delay(7500);
 }
@@ -134,7 +138,7 @@ async function launch(phase,args,steps) {
   const exit = once(child,'exit');
   const start = performance.now();
   try {
-    await delay(4700);
+    await delay(8000);
     assert.equal(child.exitCode,null,'Early exit');
     const ctx = {regular:true,exe,pid:child.pid,record};
     await withWindow(ctx,out,async native=>{
@@ -150,6 +154,10 @@ async function launch(phase,args,steps) {
       await steps({ctx,waitFor},native,record,start);
     });
     await delay(1700);
+  } catch(error) {
+    record.failedStep = error.message;
+    console.error(error);
+    throw error;
   } finally {
     record.seconds = Math.round((performance.now()-start)/100)/10;
     if(child.exitCode===null) {
@@ -168,13 +176,55 @@ async function launch(phase,args,steps) {
       `],{env:{...env,CM_CHILD:String(child.pid),CM_RUNNER:String(process.pid),CM_EXE:exe},
         windowsHide:true,timeout:16000});
     }
-    await waitFor(()=>child.exitCode!==null,'regular browser exit',4000);
+    try {
+      await waitFor(()=>child.exitCode!==null,'regular browser exit',4000);
+    } catch(error) {
+      // Only our own disposable child. A forced shutdown always fails the run.
+      record.forcedExit = true;
+      child.kill();
+      throw error;
+    }
     [record.exit] = await exit;
     assert.equal(record.exit,0);
   }
   assert(fs.existsSync(path.join(profile,'Preferences')));
   if(!control) record.preferences = preferences();
   console.log(phase,record.seconds,record.menuCount);
+}
+
+// Detect the old Chromium frame as well as a welcome page that was simply
+// suppressed. The extension itself opens this tab after the signed install.
+async function welcome(native,record) {
+  const inspect = frame=>native('extension-tabs',frame);
+  const hasWelcome = s=>s.tabs.some(t=>/Tampermonkey/i.test(t.name));
+  const separate = s=>s.otherWindows.some(t=>/Tampermonkey|Chromium/i.test(t));
+  const read = async()=>{
+    const s=await inspect();
+    return (separate(s) || hasWelcome(s)) && s;
+  };
+  await waitFor(read,'Tampermonkey welcome tab or external frame',45000);
+  const first=await inspect('welcome');
+  record.welcome = {tabs:first.tabs.map(t=>t.name),otherWindows:first.otherWindows};
+  if(oldTabs) {
+    assert(separate(first) && !hasWelcome(first),'Expected the D085 separate frame');
+    return;
+  }
+  assert.deepEqual(first.otherWindows,[],'Unexpected top-level browser window');
+  assert(hasWelcome(first),'Missing welcome tab');
+  const active = s=>/^(?:https:\/\/)?(?:www\.)?tampermonkey\.net\//i.test(s.location);
+  await waitFor(async()=>active(await inspect()),'TM in CM address field');
+  assert.equal((await inspect()).addressFocused,false,'Address stole focus');
+  const select = async(page,check)=>{
+    await native('select-test-tab',undefined,page);
+    await waitFor(async()=>check(await inspect()),page+' selected in CM');
+    const state=await inspect('selected-'+page);
+    assert.deepEqual(state.otherWindows,[]);
+    assert(check(state));
+    assert.equal(state.tabs.filter(t=>/CM regular|Tampermonkey/i.test(t.name)).length,2);
+  };
+  await select('fixture',s=>s.location.includes('127.0.0.1:') && s.controls[0]?.name==='uBlock Origin (off)');
+  await select('welcome',active);
+  record.welcome.switched = true;
 }
 
 async function main() {
@@ -184,7 +234,8 @@ async function main() {
   // lab variables or duplicating files from a previously used installation.
   assert.equal(path.basename(source),'chrominimum.exe');
   const runtime = path.dirname(source);
-  const pins = require(control?'./redesign-install160.json':'./regular-install160.json');
+  const pins = require(control?'./redesign-install160.json':
+    shellTabs?'./extension-tabs160.json':'./regular-install160.json');
   const verify = dir=>execFileSync('pwsh',['-NoProfile','-File',path.join(__dirname,'run-ubo-toolbar160.ps1'),
     '-Runtime',dir,'-Trials',trials,'-Packages',packages,'-VerifyOnly',
     '-EngineSha256',pins.engine,'-ShellSha256',pins.shell,'-ResourcesSha256',pins.resources],
@@ -209,6 +260,7 @@ async function main() {
     await install(context,native,ubo,u);
     await checkUbo(native,record,true);
     await install(context,native,tm,t);
+    if(shellTabs || oldTabs) await welcome(native,record);
     const pinned = async()=>{
       const s = await native();
       const count = s.toolbar.filter(b=>b.bounds[0]>=s.address[0]+s.address[2] &&

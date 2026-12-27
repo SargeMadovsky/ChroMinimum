@@ -391,6 +391,37 @@ function Invoke-TestAction($request) {
             $b = $buttons[0].bounds
             [CmTestWindow]::Click($main,$BrowserId,($b[0]+$b[2]/2),($b[1]+$b[3]/2),$false)
         }
+        { $_ -in 'extension-tabs','select-test-tab' } {
+            if (!$Regular -or !$address) { throw 'Expected a regular test window' }
+            $result.otherWindows = @()
+            foreach ($w in [CmTestWindow]::Others($main,$BrowserId)) {
+                $r = [CmTestWindow]::Bounds($w)
+                if ($r.Width -gt 400 -and $r.Height -gt 250) {
+                    $result.otherWindows += [Windows.Automation.AutomationElement]::FromHandle($w).Current.Name
+                }
+            }
+            $result.addressFocused = $edit.Current.HasKeyboardFocus
+            $result.location = $edit.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
+            $result.tabs = @()
+            foreach ($item in $elements) {
+                $node = $item.Current
+                $b = $node.BoundingRectangle
+                if ($node.IsOffscreen -or $b.IsEmpty -or $b.Y -ge $rect.Y + 35*$dpi/96 -or
+                    $b.Width -lt 60*$dpi/96 -or $node.ProcessId -ne $BrowserId) { continue }
+                $result.tabs += @{name=$node.Name;bounds=(Get-TestBounds $b)}
+            }
+            if ($request.action -eq 'select-test-tab') {
+                $pattern = switch ($request.point) {
+                    'fixture' { '^CM regular$' }
+                    'welcome' { 'Tampermonkey' }
+                    default { throw 'Unexpected test tab' }
+                }
+                $hits = @($result.tabs | Where-Object { $_.name -match $pattern })
+                if ($hits.Count -ne 1) { throw 'Expected one matching CM tab' }
+                $b = $hits[0].bounds
+                [CmTestWindow]::Click($main,$BrowserId,($b[0]+$b[2]/2),($b[1]+$b[3]/2),$false)
+            }
+        }
         'tm-pinned' {
             if (!$Regular -or $extensions.Count -ne 1 -or !$address -or $controls.Count -ne 1) {
                 throw 'Expected both actions'

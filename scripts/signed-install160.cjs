@@ -69,6 +69,13 @@ async function open(env,native,options,retries=1) {
     await delay(250);
     const top = await native('menus',label+'-menu');
     menu = top.menus.find(m=>commands(m).some(i=>CRX.test(i.name)));
+    if (ctx.regular && !menu && top.menus.some(m=>m.items.some(i=>CRX.test(i.name) && !i.enabled))) {
+      // The toolbar can be visible while the extension model is initializing.
+      // Dismiss the disabled menu and let the next attempt rebuild its items.
+      await key(27);
+      await delay(2200);
+      continue;
+    }
     if (menu && checkPosition) {
       inside(top.work,menu.bounds,label+' menu');
       const button = top.extensions[0].bounds;
@@ -429,6 +436,21 @@ async function command(env,native,item,key,frame,confirm) {
     for (let i=0;i<index;i++) await press(40);
     await press(39);
     await delay(270);
+    if (ctx.regular) {
+      // Opening an accessible submenu is asynchronous. Never retry an
+      // activated command, only re-open a root menu that lost selection.
+      const hasSub = m=>m.items.some(i=>i.type==='ControlType.Menu' && i.name===name);
+      for(let poll=0;poll<10;poll++) {
+        const menus = (await native('menus')).menus;
+        if (menus.some(hasSub) || !menus.some(m=>commands(m).length)) break;
+        if (poll===9 && attempt<2 && menus.length===1 &&
+            commands(menus[0]).some(i=>CRX.test(i.name))) {
+          await press(27);
+        }
+        await delay(120);
+      }
+      if(attempt<2 && !(await native('menus')).menus.length) continue;
+    }
     const state = await native('menus',frame);
     if (!state.foreground && !state.menus.some(m=>commands(m).length)) continue;
     selected = state.menus.find(m=>m.items.some(i=>i.type==='ControlType.Menu' && i.name===name));

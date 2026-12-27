@@ -305,6 +305,12 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
         }
         return false;
     }
+    if pending.is_none() {
+        // Chromium, e.g. extensions.tabs.create, owns this navigation. The
+        // active WebContents is final only once insertion has unwound.
+        let mut task = SyncInsertedTab::new(nav.clone(), browser.identifier());
+        post_task(ThreadId::UI, Some(&mut task));
+    }
     let background = pending.as_ref().is_none_or(|p| p.background);
     // Appending beyond an already scrollable right edge changes no visible slot.
     let offscreen = background
@@ -384,8 +390,31 @@ pub fn closed(nav: &Nav, browser: &Browser) -> bool {
     true
 }
 
+wrap_task! {
+    struct SyncInsertedTab { nav: Nav, id: i32 }
+    impl Task {
+        fn execute(&self) {
+            // Read-only CEF query (0047). Ignore a background tab or one
+            // that closed or lost selection before this task ran.
+            const IS_ACTIVE_TAB: i32 = 0x434d5503;
+            let tab = self.nav.borrow().tabs.iter().find(|t| t.id == self.id)
+                .and_then(|t| t.browser().cloned());
+            if let Some(tab) = tab
+                && let Some(host) = tab.host()
+                && host.can_execute_chrome_command(IS_ACTIVE_TAB) != 0
+            {
+                select_tab(&self.nav, &tab, false);
+            }
+        }
+    }
+}
+
 /// Makes `browser` the visible tab and points the toolbar at it.
 pub fn activate(nav: &Nav, browser: &Browser) {
+    select_tab(nav, browser, true);
+}
+
+fn select_tab(nav: &Nav, browser: &Browser, focus_browser: bool) {
     let old = nav.borrow().browser.as_ref().map(|b| b.identifier());
     let target = browser.identifier();
     let switching = old.is_some_and(|id| id != target);
@@ -398,7 +427,7 @@ pub fn activate(nav: &Nav, browser: &Browser) {
         state.tab_reveal = true;
     }
     // OnSetFocus selects the host's tab in Chrome's TabStripModel.
-    if let Some(host) = browser.host() {
+    if focus_browser && let Some(host) = browser.host() {
         host.set_focus(1);
     }
     crate::show_active_tab(nav);
@@ -415,7 +444,9 @@ pub fn activate(nav: &Nav, browser: &Browser) {
         .main_frame()
         .map(|f| CefString::from(&f.url()).to_string())
         .is_none_or(|u| u.is_empty() || u == "about:blank");
-    if blank || has_draft {
+    // An extension-created tab may still have an empty URL here. Leave
+    // focus with Chromium until the navigation commits.
+    if focus_browser && (blank || has_draft) {
         let field = nav.borrow().address.clone();
         if let Some(field) = field {
             field.request_focus();

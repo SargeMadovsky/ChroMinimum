@@ -321,6 +321,41 @@ module.exports = async function toolbar({
     await closed(native,bg,'escape');
   }
 
+  // Exercise chrome.tabs.create from the real signed MV2 background page.
+  // Neither an inactive request nor a foreground one may spawn a new browser.
+  async function extensionTabs(ctx,bg,native) {
+    const original = await tabs(bg);
+    assert.equal(original.length,1,'Expected one initial CM tab');
+    const [first] = original;
+    assert(first.active);
+    for(const active of [false,true]) {
+      const target = origin+'/?extension-tab='+(active?'foreground':'background');
+      const options = {url:target,active,openerTabId:first.id};
+      const created = await bg.evaluate('new Promise(resolve=>chrome.tabs.create('+
+        JSON.stringify(options)+',t=>resolve(t?{id:t.id,win:t.windowId,active:t.active}:'+
+        '{error:chrome.runtime.lastError?.message})))');
+      assert.equal(created.win,first.win,JSON.stringify(created));
+      assert.equal(created.active,active);
+      await waitFor(()=>bg.evaluate('new Promise(resolve=>chrome.tabs.get('+created.id+
+        ',t=>resolve(t?.status==="complete" && t.title==="Local extensions test")))'),
+        'local extension fixture loaded');
+      const list = await waitFor(async()=>{
+        const items=await tabs(bg);
+        return items.some(t=>t.id===created.id && t.url===target) && items;
+      },'extension tab loaded');
+      assert.equal(list.length,2);
+      assert.deepEqual(list.filter(t=>t.active).map(t=>t.id),[active?created.id:first.id]);
+      const state=await native('menus','api-'+(active?'foreground':'background'));
+      assert(!state.menus.some(m=>/Chromium/.test(m.title)),'Unexpected Chromium window');
+      (ctx.record.extensionTabs ||= []).push({active,original:first.id,created,list});
+      await bg.evaluate('new Promise(resolve=>chrome.tabs.remove('+created.id+',()=>resolve(true)))');
+      await waitFor(async()=>{
+        const after=await tabs(bg);
+        return after.length===1 && after[0].active && after[0].id===first.id;
+      },'return to original tab');
+    }
+  }
+
   const setup = async ctx=>{
     await ctx.webui();
     const bg = await installUbo(ctx);
@@ -340,6 +375,9 @@ module.exports = async function toolbar({
     await launch(true,async ctx=>{
       const bg = await setup(ctx);
       await withWindow(ctx,out,async native=>{
+        if (process.argv.slice(6).includes('--check-extension-tabs')) {
+          await extensionTabs(ctx,bg,native);
+        }
         const tab = await navigate(ctx,bg,'local-install',origin,true);
         await show(ctx,native,bg,tab,'local-first',false);
         await closed(native,bg,'escape');

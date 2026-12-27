@@ -1,0 +1,143 @@
+diff --git a/chrome/browser/ui/navigator/chrominimum_extension_tab.h b/chrome/browser/ui/navigator/chrominimum_extension_tab.h
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/ui/navigator/chrominimum_extension_tab.h
+@@ -0,0 +1,17 @@
++#ifndef CHROME_BROWSER_UI_NAVIGATOR_CHROMINIMUM_EXTENSION_TAB_H_
++#define CHROME_BROWSER_UI_NAVIGATOR_CHROMINIMUM_EXTENSION_TAB_H_
++
++struct NavigateParams;
++namespace content {
++class WebContents;
++}
++
++// Browser UI thread only. Do not change the popup type or advertise a
++// Chromium tab strip. Only the synchronous, validated OpenTab request can
++// use the custom strip. Nested navigations have distinct parameter objects.
++namespace cm_extension_tab {
++inline const NavigateParams* request = nullptr;
++inline bool (*has_strip)(content::WebContents*) = nullptr;
++}  // namespace cm_extension_tab
++
++#endif  // CHROME_BROWSER_UI_NAVIGATOR_CHROMINIMUM_EXTENSION_TAB_H_
+diff --git a/chrome/browser/extensions/open_tab_helper.cc b/chrome/browser/extensions/open_tab_helper.cc
+--- a/chrome/browser/extensions/open_tab_helper.cc
++++ b/chrome/browser/extensions/open_tab_helper.cc
+@@ -3,8 +3,9 @@
+ // found in the LICENSE file.
+
+ #include "chrome/browser/extensions/open_tab_helper.h"
+
++#include "base/auto_reset.h"
+ #include "base/feature_list.h"
+ #include "base/memory/weak_ptr.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/time/time.h"
+@@ -18,8 +19,9 @@
+ #include "chrome/browser/tab_list/tab_list_interface.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
+ #include "chrome/browser/ui/navigator/browser_navigator.h"
++#include "chrome/browser/ui/navigator/chrominimum_extension_tab.h"
+ #include "chrome/browser/ui/navigator/browser_navigator_params.h"
+ #include "chrome/browser/ui/tabs/tab_enums.h"
+ #include "chrome/common/webui_url_constants.h"
+ #include "components/split_tabs/split_tab_visual_data.h"
+@@ -254,9 +256,21 @@
+
+   MaybeSetPdfNavigateParams(function, navigate_params);
+   MaybeSetInitiatorOrigin(function, navigate_params);
+
+-  base::WeakPtr<content::NavigationHandle> handle = Navigate(&navigate_params);
++  base::WeakPtr<content::NavigationHandle> handle;
++  {
++    // Preserve validation, initiator, opener, disposition and API return value.
++    const NavigateParams* request =
++        extension && !params.split_with_tab_id.has_value() &&
++                extension->location() == mojom::ManifestLocation::kInternal &&
++                !browser.GetProfile()->IsOffTheRecord()
++            ? &navigate_params
++            : nullptr;
++    base::AutoReset<const NavigateParams*> scoped_request(
++        &cm_extension_tab::request, request);
++    handle = Navigate(&navigate_params);
++  }
+   if (handle && params.bookmark_id) {
+     ChromeNavigationUIData* ui_data =
+         static_cast<ChromeNavigationUIData*>(handle->GetNavigationUIData());
+     ui_data->set_bookmark_id(*params.bookmark_id);
+diff --git a/chrome/browser/ui/navigator/browser_navigator.cc b/chrome/browser/ui/navigator/browser_navigator.cc
+--- a/chrome/browser/ui/navigator/browser_navigator.cc
++++ b/chrome/browser/ui/navigator/browser_navigator.cc
+@@ -24,8 +24,9 @@
+ #include "chrome/browser/apps/app_service/web_contents_app_id_utils.h"
+ #include "chrome/browser/apps/link_capturing/link_capturing_tab_data.h"
+ #include "chrome/browser/browser_about_handler.h"
+ #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
++#include "chrome/browser/ui/navigator/chrominimum_extension_tab.h"
+ #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager_uma_helper.h"
+ #include "chrome/browser/platform_util.h"
+ #include "chrome/browser/prefs/incognito_mode_prefs.h"
+ #include "chrome/browser/profiles/profile.h"
+@@ -145,8 +146,16 @@
+            ->IsUrlInAppScope(params.url)) {
+     return false;
+   }
+
++  if (cm_extension_tab::request == &params && cm_extension_tab::has_strip &&
++      (params.disposition == ui::mojom::WindowOpenDisposition::kNewForegroundTab ||
++       params.disposition == ui::mojom::WindowOpenDisposition::kNewBackgroundTab) &&
++      cm_extension_tab::has_strip(
++          params.browser->tab_strip_model()->GetActiveWebContents())) {
++    return true;
++  }
++
+   return WindowFeatureController::From(params.browser)
+              ->CanSupportWindowFeature(
+                  WindowFeatureController::WindowFeature::kFeatureTabStrip) ||
+          params.browser->tab_strip_model()->empty();
+diff --git a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+--- a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
++++ b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+@@ -16,8 +16,9 @@
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/task/sequenced_task_runner.h"
+ #include "chrome/browser/browser_process.h"
++#include "chrome/browser/ui/navigator/chrominimum_extension_tab.h"
+ #include "chrome/browser/extensions/extension_action_dispatcher.h"
+ #include "chrome/browser/extensions/extension_action_runner.h"
+ #include "chrome/browser/extensions/extension_view_host.h"
+ #include "chrome/browser/extensions/extension_view_host_factory.h"
+@@ -1256,8 +1257,16 @@
+                       : nullptr;
+   if (!button || !ToolbarActionsModel::Get(browser->GetProfile())) {
+     return;
+   }
++  // Store only a stateless capability check. Never retain a window or tab.
++  cm_extension_tab::has_strip = [](content::WebContents* contents) -> bool {
++    if (!contents) {
++      return false;
++    }
++    auto host = ChromeBrowserHostImpl::GetBrowserForContents(contents);
++    return host && host->CanExecuteChromeCommand(kCmAttachUbo);
++  };
+   button->SetBorder(views::CreateEmptyBorder(0));
+   button->SetImageCentered(true);
+   button->SetCallback(base::BindRepeating(
+       &CmExtensions::Menu,
+@@ -1597,8 +1606,14 @@
+   NOTIMPLEMENTED();
+ }
+
+ bool ChromeBrowserHostImpl::CanExecuteChromeCommand(int command_id) {
++  // Read-only query for tabs inserted by Chromium, after OnAfterCreated.
++  if (command_id == 0x434d5503) {
++    return CEF_CURRENTLY_ON_UIT() && is_views_hosted_ &&
++           IsCmUboWindow(browser_) && GetWebContents() &&
++           browser_->tab_strip_model()->GetActiveWebContents() == GetWebContents();
++  }
+   if (command_id == kCmAttachUbo) {
+     return CEF_CURRENTLY_ON_UIT() && is_views_hosted_ &&
+            IsCmUboWindow(browser_);
+   }
