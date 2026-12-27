@@ -31,7 +31,7 @@ def main():
         reject([*stage, args.base, '--extensions-lab'], 'Runtime differs from reviewed installer baseline')
         reject([*stage, args.extensions], 'Runtime differs from reviewed installer baseline')
         for name, sha in pair['replace'].items():
-            policy = json.loads((ROOT / 'installer/seed-baseline.json').read_text())
+            policy = json.loads((ROOT / 'installer/seed-baseline-alpha15.json').read_text())
             policy['files'][name] = sha
             path = work / 'mixed.json'
             path.write_text(json.dumps(policy))

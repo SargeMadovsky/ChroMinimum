@@ -135,13 +135,15 @@ def main():
             'ChroMinimum-0.0.1-alpha.12-test-setup-x64.exe',
             'ChroMinimum-0.0.1-alpha.13-test-setup-x64.exe',
             'ChroMinimum-0.0.1-alpha.14-test-setup-x64.exe',
+            'ChroMinimum-0.0.1-alpha.15-test-setup-x64.exe',
         }
     assert a.installer.name in (
-        'ChroMinimum-0.0.1-alpha.15-test-setup-x64.exe',
-        'ChroMinimum-0.0.1-alpha.15-extensions-test-setup-x64.exe',
+        'ChroMinimum-0.0.1-alpha.16-test-setup-x64.exe',
+        'ChroMinimum-0.0.1-alpha.16-extensions-test-setup-x64.exe',
     ), 'Only the current TestInstall builds are accepted'
     lab = '-extensions-test-' in a.installer.name
-    expected_seed = json.loads((ROOT / 'installer/seed-baseline.json').read_text())['files']
+    baseline = 'seed-baseline-alpha15.json' if lab else 'seed-baseline.json'
+    expected_seed = json.loads((ROOT / 'installer' / baseline).read_text())['files']
     if lab:
         assert a.payload_inspection and not a.previous_installer
         expected_seed.update(json.loads((ROOT / 'installer/extensions-lab.json').read_text())['replace'])

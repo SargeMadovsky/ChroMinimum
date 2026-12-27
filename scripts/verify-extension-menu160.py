@@ -47,7 +47,7 @@ def main():
     doc = json.loads(REPORT.read_bytes())
     pair = json.loads((ROOT / 'installer/extensions-lab.json').read_bytes())
     assert doc['build']['pair'] == pair
-    assert pair['base'] == json.loads((ROOT / 'installer/seed-baseline.json').read_bytes())['files']
+    assert pair['base'] == json.loads((ROOT / 'installer/seed-baseline-alpha15.json').read_bytes())['files']
     assert set(pair['replace']) == {'chrominimum.dll', 'libcef.dll'}
     assert hashlib.sha256(PATCH.read_bytes().replace(b'\r\n', b'\n')).hexdigest() == doc['build']['patch']
     assert set(doc['installers']) == {'base', 'extensions'}

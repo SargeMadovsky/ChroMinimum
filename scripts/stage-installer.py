@@ -31,6 +31,8 @@ def main():
     if a.extensions_lab:
         if a.baseline != default:
             raise ValueError('Custom baselines are not supported in the extensions lab')
+        # The D078 laboratory pair predates the integrated extension host.
+        baseline = json.loads((ROOT / 'installer/seed-baseline-alpha15.json').read_bytes())
         if pair['base'] != baseline['files'] or set(pair['replace']) != {'libcef.dll', 'chrominimum.dll'}:
             raise ValueError('Review the extensions pair against the new baseline')
         baseline['files'].update(pair['replace'])
