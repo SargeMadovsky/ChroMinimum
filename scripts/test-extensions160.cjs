@@ -8,11 +8,43 @@ const {setTimeout: delay} = require('node:timers/promises');
 const {observeChild, waitForTestPort, waitForExit} = require('./diagnose-media.cjs');
 
 const [exe, out, packages] = process.argv.slice(2, 5).map(x => path.resolve(x));
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm]');
+const signed = process.argv.slice(6).includes('--signed');
+const controlTM = process.argv.slice(6).includes('--manage-control');
+const manage = process.argv.slice(6).includes('--manage') || controlTM;
+const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage'];
+const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
+const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--manage|--manage-control] [--check-position] [--test-ui-scale=125|150|200] [--center-browser]');
+if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
+for (const flag of process.argv.slice(6)) {
+  assert((['--extended','--trace','--access','--wait-cache','--navigation'].includes(flag) && process.argv[5]==='ubo') ||
+    (flag==='--late' && ['ubo-toolbar','ubo-toolbar-control'].includes(process.argv[5])) ||
+    (flag==='--diagnostic-csp' && process.argv[5]==='ubo' && process.argv.slice(6).includes('--extended')) ||
+    (flag==='--inspect' && ['ubo-demo','ubo-toolbar-demo'].includes(process.argv[5])) ||
+    (flag==='--check-shell' && ['ubo','ubo-demo',...toolbarModes].includes(process.argv[5])) ||
+    (flag==='--ru' && ['ubo','ubo-control','ubo-off','ubo-other-profile',...localModes,...toolbarModes].includes(process.argv[5])) ||
+    (/^--test-ui-scale=(125|150|200)$/.test(flag) && process.argv.slice(6).includes('--check-position')) ||
+    (flag==='--center-browser' && process.argv[5]==='ubo-toolbar-install-crx' &&
+      signed && process.argv.slice(6).includes('--check-position')) ||
+    (flag==='--check-position' && (signed || signedModes.includes(process.argv[5]))) ||
+    (flag==='--manage-control' && signed && process.argv[5]==='tm-install-crx') ||
+    (flag==='--manage' && !controlTM && signed && ['tm-install-crx','ubo-toolbar-install-crx'].includes(process.argv[5])) ||
+    (flag==='--signed' && /^(?:(?:tm|ubo-toolbar)-install-(?:crx|folder)|tm-install-update)$/.test(process.argv[5])) ||
+    (flag==='--lab' && ['matrix','tm'].includes(process.argv[5])) ||
+    (flag==='--disable-extensions' && process.argv[5]==='ubo-toolbar-cost') ||
+    (flag==='--measure' && ['ubo','ubo-control','ubo-off','ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])), 'Unsupported option '+flag);
+}
+const scales = process.argv.slice(6).filter(s=>s.startsWith('--test-ui-scale='));
+assert(scales.length<=1,'Specify only one UI scale');
 const stock = path.basename(exe).toLowerCase() === 'cefclient.exe';
+const lab = localModes.includes(process.argv[5]) || process.argv.slice(6).includes('--lab');
+const locale = ['ubo-demo','ubo-toolbar-demo'].includes(process.argv[5]) || process.argv.slice(6).includes('--ru') ? 'ru' : 'en-US';
+assert(!stock || !lab, 'The lab flag requires CM');
+const upgradeTM = process.argv[5]==='tm-install-update';
+if (upgradeTM) assert(signed,'Specify --signed for the TM version change');
 assert(stock || path.basename(exe).toLowerCase() === 'chrominimum.exe');
 fs.mkdirSync(out);
-const data = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'cm-ext160-'));
+const data = fs.realpathSync.native(fs.mkdtempSync(path.join(require('node:os').tmpdir(),'cm-ext160-')));
 fs.writeFileSync(path.join(out,'profile-path.txt'),data+'\n');
 const profile = stock ? path.join(data, 'cef') : path.join(data, 'profile-smoke');
 const results = {stock, runs: []};
@@ -21,6 +53,8 @@ function log(values) {
   fs.writeFileSync(path.join(out,'results.json'), JSON.stringify(results, null, 2) + '\n');
 }
 
+class RejectedDebugPort extends Error {}
+
 async function waitFor(f, what, timeout = 5500) {
   const until = Date.now() + timeout;
   let last;
@@ -28,7 +62,10 @@ async function waitFor(f, what, timeout = 5500) {
     try {
       const r = await f();
       if (r) return r;
-    } catch (e) { last = e; }
+    } catch (e) {
+      if (e instanceof RejectedDebugPort) throw e;
+      last = e;
+    }
     await delay(100);
   } while (Date.now() < until);
   throw Error('Timeout: ' + what + (last ? ' ' + last.message : ''));
@@ -36,13 +73,15 @@ async function waitFor(f, what, timeout = 5500) {
 async function connect(t) {
   const socket = new WebSocket(t.webSocketDebuggerUrl);
   const pending = new Map();
+  const observers = new Set();
   let seq = 0;
   await new Promise((resolve,reject) => {
     socket.onopen = resolve;
     socket.onerror = () => reject(Error('Failed to connect to target'));
   });
   socket.onmessage = ({data}) => {
-    const {id,result,error} = JSON.parse(data);
+    const {id,result,error,method,params} = JSON.parse(data);
+    if (method) for (const fn of observers) fn(method,params);
     if (pending.has(id)) pending.get(id)(result,error);
   };
   socket.onclose = () => {
@@ -70,9 +109,13 @@ async function connect(t) {
     if (exceptionDetails) throw Error(exceptionDetails.exception?.description || exceptionDetails.text);
     return result.value;
   }
-  return {call, evaluate, close: () => socket.close()};
+  function observe(callback) {
+    observers.add(callback);
+    return () => observers.delete(callback);
+  }
+  return {call, evaluate, observe, close: () => socket.close()};
 }
-async function run(origin, step) {
+async function run(origin, step, options = {}) {
   const record = {};
   results.runs.push(record);
   const portFile = path.join(profile, 'DevToolsActivePort');
@@ -80,18 +123,60 @@ async function run(origin, step) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     !/^(CHROMINIMUM_|GOOGLE_API_KEY|GOOGLE_DEFAULT_CLIENT_)/i.test(key)));
   env.CHROMINIMUM_DATA_DIR = data;
-  const args = stock ? ['--use-views', '--cache-path=' + profile, '--remote-debugging-port=0',
+  if (lab) {
+    env.CHROMINIMUM_MV2_LAB_ROOT = data;
+    record.optIn = true;
+  }
+  if (options.beforeLaunch) options.beforeLaunch(env,record);
+  const smokeLog = path.join(data,'smoke.log');
+  const offset = fs.existsSync(smokeLog) ? fs.statSync(smokeLog).size : 0;
+  const args = options.preview ? ['--smoke-test']
+    : options.startup ? ['--smoke-test','--test-startup-marks']
+    : stock ? ['--use-views', '--cache-path=' + profile, '--remote-debugging-port=0',
     '--remote-debugging-address=127.0.0.1','--disable-default-apps', '--lang=en-US']
-    : ['--smoke-test','--test-cdp','--test-menu','--test-tabs','--test-cef-locale=en-US'];
-  args.push('--url=' + origin + '/');
+    : ['--smoke-test','--test-cdp','--test-menu','--test-tabs'];
+  if (!stock) {
+    if (mode==='support-control' || mode==='ubo-toolbar-cost') {
+      env.CHROMINIMUM_MV2_LAB_ROOT = data;
+      record.disabled = options.disabled || process.argv.slice(6).includes('--disable-extensions');
+      if (record.disabled) args.push('--test-disable-extensions');
+    }
+    record.locale = locale;
+    args.push('--test-cef-locale='+locale,...scales);
+  }
+  // CM extends the smoke window to ten minutes with --test-menu. This
+  // does not enable DevTools, which has a separate switch.
+  const inspect = options.preview && process.argv.slice(6).includes('--inspect');
+  if (inspect) args.push('--test-menu');
+  args.push('--url=' + (options.preview || origin + (options.startup || '/')));
+  if (options.network && !options.preview) args.push('--test-net-log');
   const child = spawn(exe,args,{cwd:out,env,stdio:'ignore'});
   const state = observeChild(child);
   let list;
   const sockets = [];
   try {
-    const port = await waitForTestPort(child,state,portFile,18000);
-    list = async () => (await fetch('http://127.0.0.1:' + port + '/json/list',
-      {signal:AbortSignal.timeout(2000)})).json();
+    if (options.startup) {
+      await step({record,pid:child.pid});
+      return;
+    }
+    if (options.preview) {
+      record.preview = true;
+      record.previewSeconds = inspect ? 600 : 30;
+      log({previewSeconds:record.previewSeconds});
+      return;
+    }
+    const port = await waitForTestPort(child,state,portFile,45000);
+    list = async () => {
+      try {
+        return await (await fetch('http://127.0.0.1:' + port + '/json/list',
+          {signal:AbortSignal.timeout(2000)})).json();
+      } catch (e) {
+        if (e.cause?.message === 'bad port') {
+          throw new RejectedDebugPort('Node rejected the assigned CDP port. Repeat in a new test directory.');
+        }
+        throw e;
+      }
+    };
     async function target(match, title) {
       const info = await waitFor(async () => (await list()).find(match), title);
       const socket = await connect(info);
@@ -102,15 +187,19 @@ async function run(origin, step) {
     record.version = (await page.call('Browser.getVersion')).product;
     assert.match(record.version, /\/160\.0\.8195\.19$/);
     await waitFor(()=>page.evaluate('document.title === "Local extensions test" && document.readyState === "complete"'), 'loopback ready',35000);
-    const go = async url => {
-      await page.call('Page.navigate', {url});
-      await waitFor(() => page.evaluate('location.href === ' + JSON.stringify(url) +
-        ' && document.readyState === "complete"'),url);
+    const go = async (url,finalUrl=url) => {
+      await page.call('Page.navigate', {url},30000);
+      await waitFor(() => page.evaluate('location.href === ' + JSON.stringify(finalUrl) +
+        ' && document.readyState === "complete"'),finalUrl,30000);
     };
     const webui = async () => {
       await go('chrome://extensions/');
       await waitFor(() => page.evaluate('!!document.querySelector("extensions-manager") && !!chrome.developerPrivate'), 'WebUI');
     };
+    if (scales.length) {
+      record.deviceScale = await page.evaluate('devicePixelRatio');
+      assert.equal(record.deviceScale,Number(scales[0].split('=')[1])/100,'CEF device scale');
+    }
     const api = code => page.evaluate('chrome.developerPrivate.' + code);
     const items = () => page.evaluate('(async()=> (await chrome.developerPrivate.getExtensionsInfo({})).map(' +
       'x=>({id:x.id,name:x.name,version:x.version,state:x.state,location:x.location,' +
@@ -136,9 +225,30 @@ async function run(origin, step) {
       log(entry);
       return entry.item;
     }
-    await step({record,page,go,webui,api,items,install,list,target,origin});
+    await step({record,page,go,webui,api,items,install,list,target,origin,pid:child.pid});
   } catch (error) {
     record.failure = error.message;
+    if (error instanceof RejectedDebugPort && !state.finished) {
+      // The OS can assign a port forbidden by both Fetch and WebSocket
+      // (observed on 1719). No CDP session is possible. Close only this
+      // child through its own window, keep the failure and never reuse it.
+      list = undefined;
+      record.rejectedDebugPort = true;
+      execFileSync('pwsh',['-NoProfile','-NonInteractive','-Command',`
+        $ErrorActionPreference='Stop'
+        $test = Get-CimInstance Win32_Process -Filter "ProcessId=$env:CM_CHILD"
+        if ($test.ParentProcessId -ne $env:CM_RUNNER -or $test.ExecutablePath -ne $env:CM_EXE -or
+            -not $test.CommandLine.Contains("--url=$env:CM_START")) { throw 'Wrong test process' }
+        $p = Get-Process -Id $test.ProcessId
+        for ($i=0; $i -lt 50 -and !$p.HasExited; $i++) {
+          $p.Refresh()
+          if ($p.MainWindowHandle -ne 0 -and $p.CloseMainWindow()) { exit 0 }
+          Start-Sleep -Milliseconds 100
+        }
+        if (!$p.HasExited) { throw 'No window for this child' }
+      `],{env:{...env,CM_CHILD:String(child.pid),CM_RUNNER:String(process.pid),CM_EXE:exe,
+        CM_START:origin+'/'},windowsHide:true,timeout:10000});
+    }
     throw error;
   } finally {
     if (list && !state.finished) {
@@ -152,11 +262,36 @@ async function run(origin, step) {
       }
     }
     for (const socket of sockets) socket.close();
-    record.exit = await waitForExit(state,45000);
-    record.shutdown = stock ? record.exit === 0 :
-      fs.readFileSync(path.join(data,'smoke.log'),'utf8').includes('shutdown_complete');
+    record.exit = await waitForExit(state,inspect ? 625000 : 45000);
+    // CM appends to a single log when the test profile is reused.
+    const smoke = stock ? '' : fs.readFileSync(smokeLog).subarray(offset).toString('utf8');
+    record.shutdown = stock ? record.exit === 0 : smoke.includes('shutdown_complete');
+    if ('disabled' in record) {
+      const marks = Array.from(smoke.matchAll(/extensions_switch=(enabled|disabled)/g),m=>m[1]);
+      assert.deepEqual(marks,[record.disabled?'disabled':'enabled'],'Chromium switch');
+    }
+    if (options.preview) {
+      record.loaded = smoke.includes('main_frame_loaded; status=200');
+      assert(record.loaded && !fs.existsSync(portFile));
+    }
+    if (options.startup) {
+      const marks = {};
+      for (const m of smoke.matchAll(/startup; stage=(\w+); t_us=(\d+)/g)) {
+        marks[m[1]] ??= Number(m[2]);
+      }
+      record.windowMs = (marks.window_shown - marks.core_process_created)/1000;
+      record.firstLoadMs = (marks.main_frame_loaded - marks.core_process_created)/1000;
+      assert(record.windowMs > 0 && record.firstLoadMs > 0 && !fs.existsSync(portFile));
+    }
     log({exit:record.exit, shutdown:record.shutdown});
     assert(record.shutdown && record.exit === 0);
+    if (options.afterExit) options.afterExit(record);
+    if (options.network && !options.preview) {
+      const file = path.join(data,'netlog.json');
+      record.network = options.network(JSON.parse(fs.readFileSync(file,'utf8')));
+      fs.copyFileSync(file,path.join(data,'netlog-'+results.runs.length+'.json'),fs.constants.COPYFILE_EXCL);
+      log(record.network);
+    }
   }
 }
 const hits = [];
@@ -187,7 +322,7 @@ async function check(ctx, name, expected) {
   const {content} = row;
   assert.equal(content.id,expected);
   assert.equal(content.name,name);
-  assert.equal(content.visits,['first','enabled','restart','revoked'].indexOf(name)+1);
+  assert.equal(content.visits,name==='resumed'?2:['first','enabled','restart','revoked'].indexOf(name)+1);
   assert(content.tab && content.window && content.css === 'mv3' && content.background === 'worker');
   assert.equal(content.network,'declarativeNetRequest');
   return row;
@@ -202,6 +337,7 @@ async function inspectWorker(ctx, worker) {
     'tabs:(await chrome.tabs.query({})).length}))()');
   record.apis.popup = await worker.evaluate('chrome.action.openPopup().then(()=>"opened",e=>e.message)');
   log(record.apis);
+  assert(!record.apis.permissions.includes('webRequestBlocking'));
 }
 async function matrix(origin) {
   const {mv2,mv3} = require('./extension-fixtures.cjs')(data);
@@ -277,6 +413,7 @@ async function matrix(origin) {
 const userscript = [
   '// ==UserScript==', '// @name CM Local Test', '// @namespace http://127.0.0.1/',
   '// @version 1.0', '// @match http://127.0.0.1/check/*',
+  ...(manage?['// @match http://127.0.0.2/check/*']:[]),
   '// @grant GM_setValue', '// @grant GM_getValue', '// @run-at document-end',
   '// ==/UserScript==', 'const n = GM_getValue("runs",0)+1;',
   'GM_setValue("runs", n);', 'document.documentElement.dataset.tm = String(n);',
@@ -284,8 +421,11 @@ const userscript = [
 
 async function tampermonkey(origin) {
   let id;
-  async function visit(ctx,path,expected) {
-    await ctx.go(origin + path);
+  const local = mode.startsWith('tm-install-');
+  const userScripts = manage && !controlTM ? require('./signed-install160.cjs').scriptMenu :
+    local ? require('./local-install160.cjs').userScripts : allow;
+  async function visit(ctx,path,expected,host=origin) {
+    await ctx.go(host + path);
     const read = () => ctx.page.evaluate('document.documentElement.dataset.tm || null');
     if (expected) await waitFor(read,'userscript at ' + path,12000);
     else await delay(2300);
@@ -299,9 +439,11 @@ async function tampermonkey(origin) {
     await visit(ctx,'/check/before',null);
     await webui();
     const copy = path.join(data,'tampermonkey');
-    fs.cpSync(path.join(packages,'tampermonkey'),copy,{recursive:true});
-    const item = await install(copy);
-    assert.equal(item?.version,'5.5.1');
+    if (!local) fs.cpSync(path.join(packages,'tampermonkey'),copy,{recursive:true});
+    const item = local
+      ? await require(signed?'./signed-install160.cjs':'./local-install160.cjs').install({ctx,mode,packages,data,out,waitFor,log},'tampermonkey')
+      : await install(copy);
+    assert.equal(item?.version,upgradeTM?'5.4.1':'5.5.1');
     assert.equal(item?.name,'Tampermonkey');
     assert.equal(item.state,'ENABLED');
     id = item.id;
@@ -311,7 +453,13 @@ async function tampermonkey(origin) {
       'manifest:x.manifestErrors.map(e=>e.message.slice(0,320)),views:x.views.map(v=>v.type)}))');
     record.before = await status();
     log(record.before);
-    await allow(ctx,id,true);
+    if (local) {
+      assert.equal(record.before.user.isActive,false);
+      const worker = await workerFor(ctx,id);
+      record.downloads = await worker.evaluate('chrome.permissions.contains({permissions:["downloads"]})');
+      assert.equal(record.downloads,false,'Optional downloads permission granted during installation');
+    }
+    await userScripts(ctx,id,true,waitFor,out);
     await delay(1500);
     record.after = await status();
     log(record.after);
@@ -359,7 +507,14 @@ async function tampermonkey(origin) {
     await delay(1000);
     await visit(ctx,'/outside',null);
     await visit(ctx,'/check/first','1');
-    await go(base+'options.html');
+    const dashboardUrl = base+'options.html';
+    if (upgradeTM) {
+      // Older TM selects the active dashboard tab via a location fragment.
+      await page.call('Page.navigate',{url:dashboardUrl},30000);
+      record.dashboardUrl = await waitFor(()=>page.evaluate('document.readyState === "complete" && '+
+        'location.href.split("#")[0] === '+JSON.stringify(dashboardUrl)+' && location.href'),
+        'pinned TM dashboard',30000);
+    } else await go(dashboardUrl);
     const installedTab = await waitFor(()=>page.evaluate('(()=>{' +
       'const tab=[...document.querySelectorAll("*")].reverse().find(' +
       'e=>e.offsetWidth&&e.innerText?.trim()==="Installed Userscripts");' +
@@ -377,17 +532,49 @@ async function tampermonkey(origin) {
     fs.writeFileSync(path.join(out,'dashboard.png'),Buffer.from((await page.call('Page.captureScreenshot')).data,'base64'));
     log({dashboard: record.inDashboard});
   });
+  if (upgradeTM) {
+    await run(origin,async ctx=>{
+      await require('./signed-install160.cjs').checkBeforeUpdate(ctx);
+      await visit(ctx,'/check/restart','2');
+      await require('./signed-install160.cjs').upgradeTM({ctx,mode,packages,data,out,waitFor,log});
+      await delay(3000);
+      await visit(ctx,'/check/updated','3');
+    });
+  }
   await run(origin,async ctx => {
-    await visit(ctx,'/check/restart','2');
+    if (upgradeTM) await visit(ctx,'/check/reopened','4');
+    else await visit(ctx,'/check/restart','2');
+    if (manage) {
+      const peer = origin.replace('127.0.0.1','127.0.0.2');
+      const menu = require('./signed-install160.cjs');
+      await require('./ubo-toolbar160.cjs').withWindow(ctx,out,async native=>{
+        const site = key=>menu.site({ctx,waitFor},native,'tm',key,'script-'+key);
+        await visit(ctx,'/check/second','3',peer);
+        await site('click');
+        await visit(ctx,'/check/no-peer',null,peer);
+        await visit(ctx,'/check/no-ip',null);
+        await site('site');
+        await visit(ctx,'/check/one-site','4');
+        await visit(ctx,'/check/still-no-peer',null,peer);
+        await site('all');
+        await visit(ctx,'/check/both','5',peer);
+      });
+    }
     await ctx.webui();
-    await allow(ctx,id,false);
+    await userScripts(ctx,id,false,waitFor,out);
     const revoked = (await ctx.items()).find(x=>x.id===id);
     assert.equal(revoked.userScripts.isActive,false);
     await visit(ctx,'/check/revoked',null);
+    if (signed) await require('./signed-install160.cjs').checkTampermonkey(ctx);
   });
   assert(results.runs[0].inDashboard, 'No matching script in dashboard');
 }
 async function main() {
+  results.mode = mode;
+  if (['ubo','ubo-control','ubo-off','ubo-other-profile','ubo-demo',...toolbarModes].includes(mode)) {
+    assert(!stock, 'The experimental run requires the CM smoke profile');
+    return require('./ubo160.cjs')({run,waitFor,results,data,out,packages,log,mode});
+  }
   const server = http.createServer((req,res) => {
     (results.http ||= []).push(req.url.split("?")[0]);
     if (req.url === '/cm.user.js') {
@@ -404,13 +591,65 @@ async function main() {
     server.listen(require('node:crypto').randomInt(18000,28000),'127.0.0.1',resolve);
   });
   const origin = 'http://127.0.0.1:' + server.address().port;
+  const peer = (manage || mode==='signed-manage') ? http.createServer(server.listeners('request')[0]) : null;
   try {
-    if (mode === 'tm') await tampermonkey(origin);
+    if (peer) await new Promise((resolve,reject)=>{
+      peer.once('error',reject);
+      peer.listen(server.address().port,'127.0.0.2',resolve);
+    });
+    if (mode === 'support-control') {
+      assert(!stock);
+      const {mv3} = require('./extension-fixtures.cjs')(data);
+      let id;
+      await run(origin,async ctx=>{
+        await ctx.webui();
+        const item = await ctx.install(mv3);
+        assert.equal(item?.state,'ENABLED');
+        id = item.id;
+        await check(ctx,'first',id);
+      });
+      await run(origin,ctx=>check(ctx,'off',null),{disabled:true});
+      await run(origin,ctx=>check(ctx,'resumed',id));
+    } else if (signedModes.includes(mode)) {
+      const test = require('./signed-install160.cjs');
+      const env = ctx=>({ctx,mode,packages,data,out,waitFor,log});
+      if (mode==='signed-reject') await run(origin,ctx=>test.negative(env(ctx)));
+      if (mode==='signed-manage') {
+        for (const phase of ['install','restore','remove','empty']) {
+          await run(origin,ctx=>test.manage({...env(ctx),phase}));
+        }
+      }
+      if (mode==='signed-pair') {
+        await run(origin,ctx=>test.pair(env(ctx)));
+        await run(origin,ctx=>test.pair({...env(ctx),restart:true}));
+      }
+      if (mode==='signed-mv3') {
+        let updated;
+        await run(origin,async ctx=>{updated=await test.mv3(env(ctx));});
+        await run(origin,ctx=>test.restarted(ctx,updated));
+      }
+    } else if (mode === 'install-both') {
+      const local = require('./local-install160.cjs');
+      await run(origin,ctx=>local.combined({ctx,mode,packages,data,out,waitFor,log}));
+      await run(origin,ctx=>local.pair(ctx,out));
+    } else if (mode === 'install-reject') {
+      await run(origin,ctx=>require('./local-install160.cjs').reject({ctx,mode,packages,data,out,waitFor,log}));
+    } else if (mode === 'tm' || mode.startsWith('tm-install-')) await tampermonkey(origin);
     else if (mode === 'matrix') await matrix(origin);
     else throw Error('Unknown test');
   } finally {
+    peer?.closeAllConnections();
+    peer?.close();
     server.closeAllConnections();
     server.close();
   }
 }
-main().catch(e => {results.error=e.message; log(results); console.error(e); process.exitCode=1;});
+main().then(()=>{
+  const overflow = results.runs.flatMap(r=>r.menuOverflow||[]);
+  assert.deepEqual(overflow,[],'Native submenu extends outside work area');
+}).catch(e => {
+  results.error = e.message;
+  log({failure:e.message});
+  console.error(e);
+  process.exitCode = 1;
+});

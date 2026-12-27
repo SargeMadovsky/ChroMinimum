@@ -1,0 +1,66 @@
+//! Empty Views anchors for the native CEF 160 extensions menu (0039).
+//! Only the isolated lab asks Chromium to bind actions to these controls.
+use crate::{Nav, SMOKE_LOG, theme};
+use cef::*;
+
+const ANCHOR: i32 = 0x434d5501;
+// Keep this range in sync with kCmFirstPin and kCmPinCount.
+const PINS: std::ops::Range<i32> = 0x434d5510..0x434d5516;
+const ATTACH: i32 = 0x434d5502;
+
+wrap_menu_button_delegate! {
+    struct ExtensionAnchor {}
+    impl ViewDelegate {
+        fn on_theme_changed(&self, view: Option<&mut View>) {
+            if let Some(view) = view {
+                view.set_background_color(theme::palette_for_view(view).bg_toolbar);
+            }
+        }
+    }
+    impl ButtonDelegate {}
+    impl MenuButtonDelegate {}
+}
+
+pub fn add_if_available(nav: &Nav, panel: &Panel) {
+    if SMOKE_LOG.get().is_none()
+        || std::env::var_os("CHROMINIMUM_MV2_LAB_ROOT").is_none()
+        || std::env::args().any(|arg| arg == "--test-disable-extensions")
+        || nav.borrow().settings
+    {
+        return;
+    }
+    for id in PINS.chain(std::iter::once(ANCHOR)) {
+        add_anchor(panel, id);
+    }
+}
+
+fn add_anchor(panel: &Panel, id: i32) {
+    let mut delegate = ExtensionAnchor::new();
+    let Some(button) = menu_button_create(Some(&mut delegate), Some(&CefString::from(""))) else {
+        return;
+    };
+    button.set_id(id);
+    button.set_visible(0);
+    button.set_focusable(1);
+    let label = LabelButton::from(&button);
+    label.set_horizontal_alignment(HorizontalAlignment::CENTER);
+    label.set_minimum_size(Some(&Size {
+        width: theme::TOOLBAR_BUTTON,
+        height: theme::TOOLBAR_BUTTON,
+    }));
+    let mut view = View::from(&button);
+    view.set_background_color(theme::palette_for_view(&view).bg_toolbar);
+    panel.add_child_view(Some(&mut view));
+}
+
+pub fn attach(nav: &Nav, window: &Window) {
+    if SMOKE_LOG.get().is_none() || window.view_for_id(ANCHOR).is_none() {
+        return;
+    }
+    let browser = nav.borrow().browser.clone();
+    if let Some(host) = browser.and_then(|b| b.host())
+        && host.can_execute_chrome_command(ATTACH) != 0
+    {
+        host.execute_chrome_command(ATTACH, WindowOpenDisposition::CURRENT_TAB);
+    }
+}

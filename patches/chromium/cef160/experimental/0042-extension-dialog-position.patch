@@ -1,0 +1,54 @@
+--- a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
++++ b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+@@ -24,8 +24,9 @@
+ #include "chrome/browser/ui/extensions/icon_with_badge_image_source.h"
+ #include "chrome/browser/ui/simple_message_box.h"
+ #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
+ #include "chrome/browser/ui/views/extensions/extension_popup.h"
++#include "components/constrained_window/constrained_window_views.h"
+ #include "components/crx_file/crx_verifier.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/services/unzip/content/unzip_service.h"
+ #include "components/services/unzip/public/cpp/unzip.h"
+@@ -79,9 +80,8 @@
+ #include "ui/base/models/dialog_model.h"
+ #include "ui/base/models/image_model.h"
+ #include "ui/base/mojom/dialog_button.mojom.h"
+ #include "ui/base/mojom/menu_source_type.mojom.h"
+-#include "ui/base/mojom/ui_base_types.mojom-shared.h"
+ #include "ui/color/color_provider_manager.h"
+ #include "ui/gfx/image/image_skia.h"
+ #include "ui/menus/simple_menu_model.h"
+ #include "ui/native_theme/native_theme.h"
+@@ -89,14 +89,12 @@
+ #include "ui/shell_dialogs/select_file_policy.h"
+ #include "ui/shell_dialogs/selected_file_info.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/border.h"
+-#include "ui/views/bubble/bubble_dialog_model_host.h"
+ #include "ui/views/controls/button/menu_button.h"
+ #include "ui/views/controls/button/menu_button_controller.h"
+ #include "ui/views/controls/menu/menu_runner.h"
+ #include "ui/views/view_utils.h"
+-#include "ui/views/window/dialog_delegate.h"
+ #include "url/url_constants.h"
+
+ namespace {
+ // ChroMinimum lab. The shell supplies empty Views anchors only. Resolve
+@@ -662,12 +660,12 @@
+     ShowDialog(std::move(model));
+   }
+
+   void ShowDialog(std::unique_ptr<ui::DialogModel> model) {
+-    auto dialog = views::BubbleDialogModelHost::CreateModal(
+-        std::move(model), ui::mojom::ModalType::kWindow);
+-    views::DialogDelegate::CreateDialogWidget(
+-        std::move(dialog), nullptr, button_->GetWidget()->GetNativeView())->Show();
++    // The browser modal host anchors the dialog to the owning window and
++    // keeps it within that display's work area when the window moves.
++    constrained_window::ShowBrowserModal(
++        std::move(model), button_->GetWidget()->GetNativeWindow());
+   }
+
+   void Approved(Import job, Decision decision) {
+     if (busy_ && Current(*job)) {

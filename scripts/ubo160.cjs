@@ -1,0 +1,1078 @@
+// Test the unmodified MV2 package through CM's smoke profile. An explicit
+// --diagnostic-csp run tests a separate pinned one-line variant for comparison.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {execFile,execFileSync} = require('node:child_process');
+const runFile = require('node:util').promisify(execFile);
+const http = require('node:http');
+const {randomInt} = require('node:crypto');
+const {setTimeout: delay} = require('node:timers/promises');
+
+const baseRules = [
+  '/cm-lab-deny.js$script,domain=127.0.0.1',
+  '/cm-lab-deny-data$xhr,domain=127.0.0.1',
+  '127.0.0.1##.cm-lab-promoted',
+  '127.0.0.1##+js(set, cmLabPolicy, true)',
+  '127.0.0.1##+js(json-prune, cmLabDrop, cmLabKeep)',
+  '127.0.0.1###gate:remove-class(cm-gated)',
+  '/cm-lab-query$removeparam=cmTracking,domain=127.0.0.1',
+  "/cm-lab-policy$domain=127.0.0.1,csp=img-src 'none'",
+].join('\n');
+const assets = ['allow.js','deny.js','allow-data','deny-data'];
+function fixture(phase,port) {
+  const early = phase.startsWith('head-') ? `<script>
+window.cmLabPolicy = false;
+window.cmHead = {flag:window.cmLabPolicy,
+  parsed:JSON.parse('{"cmLabKeep":1,"cmLabDrop":2}')};
+</script>` : '';
+  const embedded = phase.includes('-frame-');
+  const toolbar = phase.startsWith('toolbar-');
+  const ru = (embedded || toolbar) && (process.argv[5]==='ubo-toolbar-demo' || process.argv.slice(6).includes('--ru'));
+  const host = phase.endsWith('-peer') ? '127.0.0.2' : '127.0.0.1';
+  const title = toolbar ? host : embedded ? (phase.endsWith('-ip') ? '127.0.0.1' : 'localhost') : 'Local extension test';
+  const caption = toolbar ? 'ChroMinimum &nbsp; / &nbsp; uBlock Origin' : embedded ? (ru ? 'Вложенная страница' : 'Embedded document')
+    : 'ChroMinimum &nbsp; / &nbsp; CEF 160 &nbsp; / &nbsp; '+phase;
+  return `<!doctype html><html lang="${ru?'ru':'en'}"><meta charset="utf-8">
+${early}<title>${toolbar ? host : 'Local extensions test'}</title>
+<style>
+body{margin:0;background:#f3f6fa;color:#1c3043;font:18px/1.55 "Segoe UI",sans-serif}
+main{max-width:750px;margin:7vh auto;padding:0 30px}
+header{color:#486288;text-transform:uppercase;letter-spacing:2px;font-size:14px;font-weight:600}
+h1{font-size:38px;line-height:1.25;letter-spacing:-1px;margin:10px 0 28px}
+article{padding:18px 24px;margin:12px 0;border-radius:12px;background:white}
+section{padding:10px 0;display:flex;justify-content:space-between;border-bottom:1px solid #e1e7ef}
+section:last-child{border:0}
+.cm-lab-promoted{color:#873319;background:#ffe1cc}
+strong{color:#00655e}code{font-size:15px}b{font-weight:600}
+${embedded?`
+body{font-size:16px}
+main{margin:0;padding:16px 12px}
+h1{font-size:29px;margin-bottom:18px}
+article{padding:13px 17px;margin:10px 0}
+section{padding:8px 0}
+code{font-size:14px}`:''}
+${toolbar?`
+body{font-size:16px}
+main{max-width:674px;margin:30px 0 30px max(4vw,calc(50vw - 497px));padding:0 20px}
+@media(min-width:860px){main{width:calc(100vw - 460px)}}
+h1{font-size:34px;margin-bottom:14px}
+p{margin:8px 0}
+a{color:#145796}
+article{padding:14px 20px}
+section{padding:7px 0;gap:10px}
+code{white-space:normal;text-align:right}
+#network{font-weight:600;color:#00655e}
+@media(max-height:650px){main{margin-top:16px}section{padding:5px 0}}`:''}
+</style>
+<main><header>${caption}</header>
+<h1>${title}</h1>
+${toolbar ? `<p>${ru ? 'Нажмите на щит рядом с меню. После смены защиты обновите страницу.' :
+  'Click the shield beside the menu. Reload after changing protection.'}</p>
+<p><a href="http://${host==='127.0.0.2'?'127.0.0.1':'127.0.0.2'}:${port}/probe?p=toolbar-demo-${host==='127.0.0.2'?'ip':'peer'}">${ru?'Второй сайт':'Second site'}</a>
+ · ${ru?'Средняя кнопка мыши откроет его в новой вкладке':'Middle-click to open in a new tab'}</p>
+<article class="cm-lab-allowed"><span id="network" aria-live="polite">${ru?'Проверяем запросы…':'Checking requests…'}</span></article>` :
+`<article class="cm-lab-allowed"><strong>${ru?'Контрольный элемент':'Control element'}</strong> &nbsp; ${ru?'Виден на обеих страницах':'Visible on every page'}</article>`}
+<article class="cm-lab-promoted"><b>${ru?'Рекламный блок':'Cosmetic filter target'}</b> &nbsp; ${ru?'Цель косметического фильтра':'Visible before filtering'}</article>
+<article>
+<section>${ru?'Скрипт':'Script'} <code id="js"></code></section>
+<section>Fetch <code id="xhr"></code></section>
+<section>${ru?'Флаг страницы':'Page flag'} <code id="flag"></code></section>
+<section>${ru?'Поля JSON':'JSON properties'} <code id="keys"></code></section>
+<section id="gate" class="cm-gated">${ru?'Класс цели':'Target class'} <code id="state"></code></section>
+<section id="sibling" class="cm-gated">${ru?'Класс контроля':'Control class'} <code>cm-gated</code></section>
+</article></main>
+<script>
+window.cmLabPolicy = false;
+window.initialPolicy = window.cmLabPolicy;
+${process.argv.slice(6).includes('--trace') ? "performance.mark('CMFirstInline');" : ''}
+window.executed = [];
+</script>
+<script src="/cm-lab-allow.js?p=${phase}"></script>
+<script src="/cm-lab-deny.js?p=${phase}"></script>
+<script>
+const write = (id, value) => document.getElementById(id).textContent = value;
+function show() {
+  write('state', document.getElementById('gate').classList.contains('cm-gated') ? 'cm-gated' : 'removed');
+  write('flag', String(window.cmLabPolicy));
+}
+new MutationObserver(show).observe(document.getElementById('gate'), {attributes:true});
+addEventListener('load', async () => {
+  const replies = await Promise.all(['allow','deny'].map(key =>
+    fetch('/cm-lab-'+key+'-data?p=${phase}', {cache:'no-store'})
+      .then(r => r.text()).catch(e => e.name)));
+  window.cmLabPolicy = false;
+  window.parsed = JSON.parse('{"cmLabKeep":1,"cmLabDrop":2}');
+  window.unmatched = JSON.parse('{"cmLabDrop":2}');
+  write('keys', Object.keys(window.parsed).join(' / '));
+  write('js', window.executed.join(' / '));
+  write('xhr', replies.join(' / '));
+  ${toolbar?`const completed = window.executed.length + replies.filter(x => x === 'allow' || x === 'deny').length;
+  write('network', ${ru?"'Успешные проверочные запросы · ' + completed + ' из 4'":
+    "'Successful test requests · ' + completed + ' of 4'"});`:''}
+  show();
+  window.replies = replies;
+  if ('${phase}' === 'toolbar-demo-ip') {
+    const report = stage => {
+      const card = document.querySelector('.cm-lab-allowed');
+      const snapshot = {visibility:document.visibilityState,focus:document.hasFocus(),
+        width:innerWidth,height:innerHeight,paint:performance.getEntriesByType('paint').map(p=>p.name),
+        cardVisible:card.getClientRects().length===1,background:getComputedStyle(document.body).backgroundColor,
+        elapsed:Math.round(performance.now())};
+      fetch('/report?p=toolbar-demo-'+stage+'&v='+encodeURIComponent(JSON.stringify(snapshot)));
+    };
+    report('load');
+    document.addEventListener('visibilitychange',()=>report('visibility'));
+    requestAnimationFrame(()=>requestAnimationFrame(()=>report('frame')));
+    setTimeout(()=>report('later'),2000);
+  }
+  if ('${phase}'.startsWith('boot-') || '${phase}'.includes('-frame-')) {
+    setTimeout(() => {
+      const row = (${readPage.toString()})();
+      if (window.top !== window) {
+        row.embedded = {parent:new URL(document.referrer).hostname,child:location.hostname};
+      }
+      fetch('/report?p=${phase}&v='+encodeURIComponent(JSON.stringify(row)));
+    },800);
+  }
+});
+</script></html>`;
+}
+
+function serve(hits,reports,modifiers,builtinRequests,beforeResponse) {
+  return http.createServer((req,res) => {
+    const {pathname,searchParams} = new URL(req.url,'http://127.0.0.1/');
+    const phase = searchParams.get('p');
+    const send = (type,text) => {
+      res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'});
+      res.end(text);
+    };
+    if (pathname === '/') return send('text/html','<!doctype html><title>Local extensions test</title>');
+    if (phase && /^[a-z-]+$/.test(phase)) {
+      if (pathname==='/redirect' && phase.includes('-redirect-')) {
+        const host = phase.endsWith('-ip') ? '127.0.0.1' : 'localhost';
+        res.writeHead(302,{'Cache-Control':'no-store',
+          Location:'http://'+host+':'+req.socket.localPort+'/probe?p='+phase});
+        return res.end();
+      }
+      if (pathname==='/frames') {
+        const one = searchParams.get('ip');
+        const two = searchParams.get('dns');
+        if (!one || !two || ![one,two].every(p=>/^head-(?:target|other)-frame-[a-z-]+$/.test(p))) {
+          return res.writeHead(400).end();
+        }
+        const frame = (host,p) => '<iframe src="http://'+host+':'+req.socket.localPort+
+          '/probe?p='+p+'"></iframe>';
+        const ru = process.argv.slice(6).includes('--ru');
+        return send('text/html',`<!doctype html><meta charset="utf-8">
+          <title>Embedded documents</title>
+          <style>
+          body{margin:0;background:#f3f6fa;color:#1c3043;font:16px "Segoe UI",sans-serif}
+          header{background:#17314a;color:white;display:flex;align-items:center;
+          justify-content:space-between;padding:17px 34px;font-size:19px;font-weight:600}
+          span{color:#bdd6ef;font-size:15px;font-weight:400}
+          main{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:12px 22px 0}
+          iframe{width:100%;height:calc(100vh - 80px);border:none}
+          </style>
+          <header>uBlock Origin 1.78.2<span>ChroMinimum &nbsp; / &nbsp; CEF 160 &nbsp; / &nbsp;
+          ${ru?'Два адреса одного сервера':'Two addresses, one server'}</span></header>
+          <main>${frame('127.0.0.1',one)}${frame('localhost',two)}</main>`);
+      }
+      if (pathname === '/probe' && phase.startsWith('stream-')) {
+        // Deliver the same fixture in two pieces, with no script in the
+        // first piece. The ordinary /probe test still arrives in one piece.
+        const body = fixture(phase);
+        const cut = body.indexOf('>')+1;
+        res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});
+        res.write(body.slice(0,cut));
+        setTimeout(()=>res.end(body.slice(cut)),phase==='stream-short' ? 12 : 120);
+        return;
+      }
+      if (pathname === '/probe') return send('text/html',fixture(phase,req.socket.localPort));
+      // EasyList exempts 127.0.0.1 from generic hiding. The uBO lists
+      // replace the generic .ad-slot rule with a more specific rule.
+      // Both synthetic classes match on the other loopback.
+      // Run it before writing any filters into uBO. No real ad code.
+      if (pathname === '/builtin') {
+        return send('text/html',`<!doctype html><meta charset="utf-8">
+          <title>Default filters</title><body>
+          <div class="cm-control-slot">Control element</div>
+          <div class="ad-slot">Static test element</div>
+          <div class="ad_banner">Static banner</div>
+          <script>window.executed=[]</script>
+          <script src="/cm-control-script.js?p=${phase}"></script>
+          <script src="/admanager.js?p=${phase}"></script>
+          <script>
+          addEventListener('load',()=>{
+            for (const cls of ['ad-slot','ad_banner']) {
+              const el = document.createElement('div');
+              el.className=cls;
+              el.textContent='Added after load';
+              document.body.append(el);
+            }
+          });
+          </script>`);
+      }
+      if (pathname==='/admanager.js' || pathname==='/cm-control-script.js') {
+        builtinRequests.push({phase,pathname});
+        return send('application/javascript','window.executed.push('+JSON.stringify(pathname)+')');
+      }
+      if (pathname === '/cm-lab-policy' || pathname === '/origin-policy') {
+        // Only the independent server control sends a policy by itself.
+        if (pathname==='/origin-policy') res.setHeader('Content-Security-Policy',"img-src 'none'");
+        const reply = ()=>send('text/html',`<!doctype html><title>Response policy</title>
+          <script>
+          document.addEventListener('securitypolicyviolation',e=>window.directive=e.effectiveDirective);
+          const img = new Image();
+          img.onload=()=>window.pixel='loaded';
+          img.onerror=()=>window.pixel='error';
+          img.src='/pixel?p=${phase}';
+          fetch('/cm-lab-query?p=${phase}&cmTracking=discard&cmContent=keep')
+            .then(r=>r.text()).then(v=>window.queryReply=v);
+          </script>`);
+        const inspectState = beforeResponse.get(phase);
+        if (!inspectState) return reply();
+        beforeResponse.delete(phase);
+        return void inspectState().then(reply,()=>res.writeHead(500).end());
+      }
+      if (pathname === '/pixel') {
+        modifiers.push({phase,pixel:true});
+        return send('image/svg+xml','<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>');
+      }
+      if (pathname === '/cm-lab-query') {
+        modifiers.push({phase,tracking:searchParams.get('cmTracking'),content:searchParams.get('cmContent')});
+        return send('text/plain','received');
+      }
+      if (pathname === '/report' && (phase.startsWith('boot-') || phase.includes('-frame-') ||
+          phase.startsWith('toolbar-demo-')) && !reports.has(phase)) {
+        reports.set(phase,searchParams.get('v'));
+        return send('text/plain','ok');
+      }
+      for (const asset of assets) {
+        if (pathname !== '/cm-lab-' + asset) continue;
+        hits.push({phase,asset});
+        const key = asset.startsWith('deny') ? 'deny' : 'allow';
+        if (asset.endsWith('.js')) return send('application/javascript','window.executed.push("'+key+'")');
+        return send('text/plain',key);
+      }
+    }
+    res.writeHead(404).end();
+  });
+}
+
+function readPage() {
+  const inspect = selector => {
+    const el = document.querySelector(selector);
+    return {display:getComputedStyle(el).display,rects:el.getClientRects().length};
+  };
+  return {
+    executed:window.executed, replies:window.replies,
+    target:inspect('.cm-lab-promoted'), control:inspect('.cm-lab-allowed'),
+    initial:window.initialPolicy, late:window.cmLabPolicy, head:window.cmHead,
+    parsed:window.parsed, unmatched:window.unmatched,
+    gated:document.querySelector('#gate').classList.contains('cm-gated'),
+    sibling:document.querySelector('#sibling').classList.contains('cm-gated'),
+  };
+}
+function assertPage(row,filtered) {
+  assert.deepEqual(row.received,assets.filter(a=>!filtered || a.startsWith('allow')).sort());
+  if (row.failures) {
+    assert.deepEqual(row.failures.map(f=>f.asset).sort(),filtered ? ['deny-data','deny.js'] : []);
+    for (const f of row.failures) assert.equal(f.error,'net::ERR_BLOCKED_BY_CLIENT');
+  }
+  assert.deepEqual(row.executed,filtered ? ['allow'] : ['allow','deny']);
+  assert.deepEqual(row.replies,['allow',filtered ? 'TypeError' : 'deny']);
+  assert.deepEqual(row.target,filtered ? {display:'none',rects:0} : {display:'block',rects:1});
+  assert.deepEqual(row.control,{display:'block',rects:1});
+  assert.equal(row.late,filtered,'set at load');
+  assert.deepEqual(row.parsed,filtered ? {cmLabKeep:1} : {cmLabKeep:1,cmLabDrop:2});
+  assert.deepEqual(row.unmatched,{cmLabDrop:2});
+  assert.equal(row.gated,!filtered);
+  assert.equal(row.sibling,true);
+  assert.equal(row.initial,filtered,'set at first inline script');
+  if (row.phase.startsWith('head-')) {
+    assert.deepEqual(row.head,{flag:filtered,parsed:row.parsed},'both scriptlets before the first script in head');
+  }
+}
+
+// No writes to extension storage or to the background's internal objects.
+// Enter rules through the built-in editor and let uBO save them itself.
+module.exports = async function ubo({run,waitFor,results,data,out,packages,log,mode}) {
+  const root = mode==='ubo-other-profile' ? path.join(data,'other-root') : data;
+  if (root!==data) fs.mkdirSync(root);
+  const dir = path.join(root,'ubo-1.78.2');
+  const prepare = (action,folder) => execFileSync('python',['-B',
+    path.join(__dirname,'prepare-extensions160.py'),packages,action,folder],{windowsHide:true});
+  const diagnostic = process.argv.slice(6).includes('--diagnostic-csp');
+  results.variant = diagnostic ? 'diagnostic-modified-traffic-js' : 'original';
+  log({variant:results.variant});
+  const signed = process.argv.slice(6).includes('--signed');
+  const localInstall = mode.startsWith('ubo-toolbar-install-');
+  const empty = mode==='ubo-toolbar-cost' || localInstall;
+  if (!empty) prepare(diagnostic ? '--stage-ubo-diagnostic' : '--stage-ubo',dir);
+  results.mode = mode;
+  const toolbar = mode.startsWith('ubo-toolbar');
+  const rules = toolbar ? baseRules + '\n' + baseRules.replaceAll('127.0.0.1','127.0.0.2') : baseRules;
+  results.rules = rules.split('\n');
+  const hits = results.http = [];
+  const reports = new Map();
+  const checks = [];
+  function checkAfterAll(phase,test) {
+    checks.push(() => {
+      try { test(); } catch (e) {
+        (results.failedChecks ||= []).push({phase,message:e.message});
+      }
+    });
+  }
+  const extended = process.argv.slice(6).includes('--extended');
+  const waitCache = process.argv.slice(6).includes('--wait-cache');
+  const beforeResponse = new Map();
+  const server = serve(hits,reports,results.modifiers = [],results.builtinRequests = [],beforeResponse);
+  await new Promise((resolve,reject) => {
+    server.once('error',reject);
+    server.listen(randomInt(18000,28000),'127.0.0.1',resolve);
+  });
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const peer = extended || toolbar ? serve(hits,reports,results.modifiers,results.builtinRequests,beforeResponse) : null;
+  if (peer) {
+    try {
+      await new Promise((resolve,reject)=>{
+        peer.once('error',reject);
+        peer.listen(server.address().port,'127.0.0.2',resolve);
+      });
+    } catch (e) {
+      server.close();
+      throw e;
+    }
+  }
+  let id;
+  const base = () => 'chrome-extension://' + id + '/';
+  const launch = (enabled,step,startup,preview) => run(origin,step,{
+    startup,preview,
+    network({constants,events}) {
+      const counts = new Map();
+      let loopback = 0;
+      for (const {type,params} of events) {
+        if (type !== constants.logEventTypes.URL_REQUEST_START_JOB || !params?.url) continue;
+        if (!/^https?:\/\//.test(params.url)) continue;
+        const {hostname} = new URL(params.url);
+        if (['127.0.0.1','127.0.0.2','localhost'].includes(hostname)) loopback++;
+        else counts.set(hostname,(counts.get(hostname) || 0)+1);
+      }
+      return {loopback,externalJobs:Object.fromEntries(counts)};
+    },
+    beforeLaunch(env,record) {
+      if (localInstall && !signed && results.runs.length>1) prepare('--check-ubo',dir);
+      if (!empty) prepare(diagnostic ? '--check-ubo-diagnostic' : '--check-ubo',dir);
+      record.pinnedPackage = !empty && !diagnostic;
+      if (diagnostic) record.verifiedDiagnosticCopy = true;
+      record.optIn = enabled;
+      if (enabled) env.CHROMINIMUM_MV2_LAB_ROOT = root;
+    },
+    afterExit(record) {
+      // CEF truncates its log on restart. Preserve each process locally and
+      // export counts only. A timer releasing a parser is not a successful ACK.
+      const cef = path.join(data,'cef.log');
+      const checkShell = process.argv.slice(6).includes('--check-shell');
+      if (checkShell) assert(fs.existsSync(cef),'Missing per-process CEF log');
+      if (!fs.existsSync(cef)) return;
+      const lines = fs.readFileSync(cef,'utf8').split(/\r?\n/);
+      record.earlyStyleErrors = lines.filter(l=>l.includes("Cannot read properties of null (reading 'style')")).length;
+      fs.copyFileSync(cef,path.join(data,'cef-'+results.runs.length+'.log'),fs.constants.COPYFILE_EXCL);
+      const count = str=>lines.filter(l=>l.includes('[CM uBO lab] '+str)).length;
+      const life = record.lifecycle = {
+        deferred:count('navigation deferred'),resumed:count('navigation resumed'),
+        timeouts:count('extension startup timeout'),acks:count('parser ack'),
+        parserTimeouts:count('parser timeout'),
+        rendererHints:count('renderer hint'), sent:count('commit ack sent'),
+        infoTimeouts:lines.filter(l=>/browser_info_manager\.cc.*time.?out/i.test(l)).length,
+      };
+      log(life);
+      const phase = 'lifecycle-'+results.runs.length;
+      checkAfterAll(phase,()=>{
+        if (checkShell) assert.equal(record.earlyStyleErrors,0);
+        assert.equal(life.timeouts,0);
+        assert.equal(life.parserTimeouts,0);
+        assert.equal(life.deferred,life.resumed);
+        if (!record.optIn || root!==data) {
+          assert.equal(life.acks+life.deferred+life.rendererHints+life.sent,0);
+        }
+        if (process.argv.slice(6).includes('--trace')) assert.equal(life.infoTimeouts,0);
+      });
+    },
+  });
+  async function sampleStartup(pid) {
+    // Start the local reader late enough to stay out of the normal launch
+    // path but independently of the test page. Its clock uses the browser
+    // process creation time, not the JS timer or the HTTP report.
+    await delay(3000);
+    const {stdout} = await runFile('python',['-B',path.join(__dirname,'sample-ubo160.py'),
+      String(pid)],{encoding:'utf8',windowsHide:true,timeout:15000});
+    return {...JSON.parse(stdout),method:'scheduled'};
+  }
+  async function boot(phase,enabled,filtered) {
+    // The very first navigation is the probe. No CDP, dashboard, warm-up
+    // page or extension API call. The smoke window closes on its own.
+    await launch(enabled,async ({record,pid})=>{
+      record.startup = phase;
+      const [reply,sample] = await Promise.all([
+        waitFor(()=>reports.get(phase),'startup report',20000),
+        process.argv.slice(6).includes('--measure') ? sampleStartup(pid) : null,
+      ]);
+      const row = {phase,received:hits.filter(h=>h.phase===phase).map(h=>h.asset).sort(),
+        ...JSON.parse(reply)};
+      record.pages = [row];
+      log(row);
+      if (sample) {
+        record.sample = sample;
+        log(sample);
+        checkAfterAll('sample-'+phase,()=>{
+          assert.equal(sample.targetSeconds,4);
+          assert(sample.seconds>=3.95 && sample.seconds<=4.25,'Missed the 4s sample window');
+        });
+      }
+    },'/probe?p='+phase);
+    const row = results.runs.at(-1).pages[0];
+    assert.deepEqual(row.received,hits.filter(h=>h.phase===phase).map(h=>h.asset).sort());
+    checkAfterAll(phase,()=>assertPage(row,filtered));
+  }
+  async function capture(page,name) {
+    const {data} = await page.call('Page.captureScreenshot',{format:'png'},15000);
+    fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(data,'base64'));
+  }
+  // A hidden native window can stop receiving animation frames. Request
+  // a real frame only in that case. Never change the document or uBO.
+  async function paintIfHidden(page) {
+    if (await page.evaluate("document.visibilityState==='visible'")) return 0;
+    await page.call('Page.captureScreenshot',{format:'png',clip:{x:0,y:0,width:1,height:1,scale:1}});
+    return 1;
+  }
+  const paintState = page => page.evaluate(`({
+    visibility:document.visibilityState, focus:document.hasFocus(),
+    frameMs:document.timeline.currentTime, elapsedMs:Math.round(performance.now()),
+    loading:document.body.classList.contains('loading'),
+    opacity:getComputedStyle(document.body).opacity
+  })`);
+  async function builtins(ctx,phase,filtered) {
+    if (!extended) return;
+    await checkList(ctx,phase,origin,filtered,false);
+    const onPeer = filtered || phase==='site-allowed';
+    await checkList(ctx,phase+'-peer',origin.replace('127.0.0.1','127.0.0.2'),onPeer,onPeer);
+  }
+  async function checkList(ctx,phase,host,filtered,hideBanners) {
+    const {record,page} = ctx;
+    await ctx.go(host+'/builtin?p='+phase);
+    const firstPaint = await paintState(page);
+    let frameRequests = 0;
+    const read = () => page.evaluate(`({
+      executed:window.executed,
+      control:document.querySelector('.cm-control-slot').getClientRects().length,
+      slots:Array.from(document.querySelectorAll('.ad-slot'),el=>el.getClientRects().length),
+      banners:Array.from(document.querySelectorAll('.ad_banner'),el=>el.getClientRects().length),
+    })`);
+    await waitFor(async()=>{
+      frameRequests += await paintIfHidden(page);
+      const {slots,banners}=await read();
+      return slots.length===2 && banners.length===2 && (!hideBanners || banners.every(n=>n===0));
+    },'default cosmetic filters',5000).catch(()=>{});
+    await delay(300);
+    const paths = results.builtinRequests.filter(h=>h.phase===phase).map(h=>h.pathname).sort();
+    const row = {phase,host:new URL(host).hostname,paths,...await read()};
+    (record.builtins ||= []).push(row);
+    log(row);
+    await capture(page,'builtin-'+phase);
+    const after = await read();
+    row.paint = {first:firstPaint,frameRequests,last:await paintState(page),
+      afterSlots:after.slots,afterBanners:after.banners};
+    checkAfterAll('builtin-'+phase,()=>{
+      const expected = ['/cm-control-script.js'];
+      if (!filtered) expected.push('/admanager.js');
+      assert.deepEqual(row.paths,[...expected].sort());
+      assert.deepEqual(row.executed,expected);
+      assert.deepEqual(row.slots,hideBanners ? [0,0] : [1,1]);
+      assert.deepEqual(row.banners,hideBanners ? [0,0] : [1,1]);
+      assert.deepEqual(after.slots,row.slots);
+      assert.deepEqual(after.banners,row.banners);
+      assert.equal(row.control,1);
+    });
+  }
+  async function visit(ctx,phase,filtered,host=origin,redirectFrom) {
+    const {go,page,record} = ctx;
+    const failures = [];
+    const requests = new Map();
+    const stop = page.observe((method,p) => {
+      if (method === 'Network.requestWillBeSent' && p.request.url.startsWith(host+'/cm-lab-')) {
+        requests.set(p.requestId,new URL(p.request.url).pathname.slice(8));
+      }
+      if (method === 'Network.loadingFailed' && requests.has(p.requestId)) {
+        failures.push({asset:requests.get(p.requestId),error:p.errorText,reason:p.blockedReason});
+      }
+    });
+    await page.call('Network.enable');
+    try {
+      const target = host + '/probe?p=' + phase;
+      await go(redirectFrom ? redirectFrom+'/redirect?p='+phase : target,target);
+      await waitFor(()=>page.evaluate('!!window.replies'),'fixture '+phase,15000);
+      if (filtered) {
+        await waitFor(()=>page.evaluate('document.querySelector(".cm-lab-promoted").getClientRects().length===0 && '+
+          '!document.querySelector("#gate").classList.contains("cm-gated")'),'cosmetic and class',5000).catch(()=>{});
+      }
+      await delay(300);
+      const row = {phase,received:hits.filter(h=>h.phase===phase).map(h=>h.asset).sort(),
+        failures,...await page.evaluate('('+readPage.toString()+')()')};
+      (record.pages ||= []).push(row);
+      log(row);
+      await capture(page,phase);
+      checkAfterAll(phase,()=>assertPage(row,filtered));
+    } finally {
+      stop();
+      await page.call('Network.disable');
+    }
+  }
+  async function navigationCases(ctx,stage,active) {
+    if (!process.argv.slice(6).includes('--navigation')) return;
+    const other = origin.replace('127.0.0.1','localhost');
+    const prefix = ok=>'head-'+(ok?'target':'other');
+    await visit(ctx,prefix(false)+'-redirect-'+stage+'-dns',false,other,origin);
+    await visit(ctx,prefix(active)+'-redirect-'+stage+'-ip',active,origin,other);
+    // Both child frames have first-party resources. One uses its parent's
+    // origin, the other crosses sites. They each report to their own server.
+    for (const [outer,host] of [['ip',origin],['dns',other]]) {
+      const key = stage+'-'+outer;
+      const ip = prefix(active)+'-frame-'+key+'-ip';
+      const dns = prefix(false)+'-frame-'+key+'-dns';
+      await ctx.go(host+'/frames?p='+key+'&ip='+ip+'&dns='+dns);
+      for (const [phase,child,filtered] of [[ip,origin,active],[dns,other,false]]) {
+        const reply = await waitFor(()=>reports.get(phase),'frame report '+phase,15000);
+        const row = {phase,received:hits.filter(h=>h.phase===phase).map(h=>h.asset).sort(),
+          ...JSON.parse(reply)};
+        (ctx.record.pages ||= []).push(row);
+        log(row);
+        checkAfterAll(phase,()=>{
+          assert.deepEqual(row.embedded,{parent:new URL(host).hostname,child:new URL(child).hostname});
+          assertPage(row,filtered);
+        });
+      }
+      await capture(ctx.page,'frames-'+key);
+    }
+  }
+  async function verifyDispatch(ctx,phase) {
+    if (!process.argv.slice(6).includes('--trace')) return visit(ctx,phase,true);
+    const {page,record} = ctx;
+    const events = [];
+    const ordering = [];
+    const selected = new Set([
+      'CMFirstInline', 'DocumentLoader::CommitData', 'HTMLDocumentParser::CommitPreloadedData',
+      'ScriptInjection', 'ScriptInjection execution world', 'ParseHTML', 'EvaluateScript',
+    ]);
+    let done = false;
+    const stop = page.observe((method,p)=>{
+      if (method==='Tracing.tracingComplete') done = true;
+      if (method!=='Tracing.dataCollected') return;
+      for (const event of p.value) {
+        if (event.name?.startsWith('CMUboLab.')) {
+          events.push({name:event.name.slice(9),ts:event.ts,pid:event.pid});
+        } else if (selected.has(event.name)) {
+          ordering.push({name:event.name,ts:event.ts,pid:event.pid});
+        }
+      }
+    });
+    try {
+      await page.call('Tracing.start',{categories:'extensions,blink,blink.user_timing,devtools.timeline',
+        transferMode:'ReportEvents'},15000);
+      try {
+        await visit(ctx,phase,true);
+      } finally {
+        await page.call('Tracing.end',{},15000);
+        await waitFor(()=>done,'trace complete',15000);
+      }
+    } finally {
+      stop();
+    }
+    // Never save the full trace. The timing deltas are relative to document creation.
+    events.sort((a,b)=>a.ts-b.ts);
+    const trace = {phase,events:events.map(e=>({name:e.name,us:e.ts-events[0].ts}))};
+    trace.order = ordering.filter(e=>e.pid===events[0]?.pid).sort((a,b)=>a.ts-b.ts)
+      .map(e=>({name:e.name,us:e.ts-events[0].ts}));
+    (record.traces ||= []).push(trace);
+    log(trace);
+    checkAfterAll('trace-'+phase,()=>{
+      assert.deepEqual(trace.events.map(e=>e.name),['Document','BlockParser','ParserAck']);
+      const mark = trace.order.find(e=>e.name==='CMFirstInline');
+      assert(mark && mark.us>=trace.events.at(-1).us,'first page script ran before parser ACK');
+    });
+  }
+  async function rejected(ctx,folder) {
+    const item = await ctx.install(folder);
+    assert.equal(item,undefined,'Unexpected MV2 acceptance');
+    const expected = ctx.record.locale==='ru'
+      ? 'Не удалось установить расширение, так как в нем используется неподдерживаемая версия манифеста.'
+      : 'Cannot install extension because it uses an unsupported manifest version.';
+    assert.equal(ctx.record.install.at(-1).result,expected);
+  }
+  async function modifiers(ctx,phase,filtered,serverPolicy=false) {
+    const {page,record} = ctx;
+    const endpoint = origin+(serverPolicy ? '/origin-policy?p=' : '/cm-lab-policy?p=')+phase;
+    let csp;
+    const stop = page.observe((method,p)=>{
+      if (method!=='Network.responseReceived' || p.response.url!==endpoint) return;
+      csp = Object.entries(p.response.headers).some(([name,value])=>
+        name.toLowerCase()==='content-security-policy' && value.includes("img-src 'none'"));
+    });
+    await page.call('Network.enable');
+    try {
+      await ctx.go(endpoint);
+    } finally {
+      stop();
+      await page.call('Network.disable');
+    }
+    await waitFor(()=>page.evaluate('window.pixel && window.queryReply==="received" && '+
+      '(window.pixel==="loaded" || window.directive)'),'response policy',7000).catch(()=>{});
+    const reply = await page.evaluate('({pixel:window.pixel,directive:window.directive||null,query:window.queryReply})');
+    const received = results.modifiers.filter(m=>m.phase===phase);
+    (record.policy ||= []).push({phase,csp,serverPolicy,...reply,received});
+    log(record.policy.at(-1));
+    checkAfterAll(phase+'-modifiers',()=>{
+      assert.deepEqual(received.filter(m=>!m.pixel),[
+        {phase,tracking:filtered ? null : 'discard',content:'keep'},
+      ]);
+      const protectedImage = serverPolicy || filtered;
+      assert.equal(received.filter(m=>m.pixel).length,protectedImage ? 0 : 1);
+      assert.equal(reply.query,'received');
+      assert.equal(reply.pixel,protectedImage ? 'error' : 'loaded');
+      assert.equal(reply.directive,protectedImage ? 'img-src' : null);
+      assert.equal(csp,protectedImage);
+    });
+  }
+  async function inspectTrust(ctx,bg,reverse=false) {
+    // Preserve the uninstrumented cross-site test above. Repeat independently
+    // with the synthetic response held until we have read the old tab state.
+    const peerUrl = origin.replace('127.0.0.1','127.0.0.2')+'/';
+    await ctx.go(peerUrl);
+    const tabId = await bg.evaluate('new Promise(resolve=>chrome.tabs.query({},tabs=>'+
+      'resolve(tabs.find(t=>t.url==='+JSON.stringify(peerUrl)+')?.id)))');
+    assert(Number.isInteger(tabId));
+    const read = ()=>bg.evaluate(`(()=>{
+      const store = self.µBlock.pageStoreFromTabId(${tabId});
+      const host = new URL(store.normalURL).hostname;
+      if (!['127.0.0.1','127.0.0.2'].includes(host)) throw Error('unexpected site');
+      return {host,trusted:store.isTrusted(),destinationTrusted:self.µBlock.isTrustedSite(${JSON.stringify(origin+'/')})};
+    })()`);
+    const trial = {before:await read()};
+    ctx.record[reverse ? 'fromTrusted' : 'siteTransition'] = trial;
+    const phase = reverse ? 'from-trusted-held' : 'site-allowed-held';
+    beforeResponse.set(phase,async()=>{trial.beforeHeaders=await read();});
+    await modifiers(ctx,phase,reverse);
+    trial.after = await read();
+    log(trial);
+    assert(trial.beforeHeaders && trial.before.trusted===reverse && trial.after.trusted!==reverse);
+    await modifiers(ctx,phase+'-repeat',reverse);
+  }
+  function tokens(ctx) {
+    const rows = JSON.parse(execFileSync('pwsh.exe',['-NoProfile','-NonInteractive','-File',
+      path.join(__dirname,'inspect-test-process-tokens.ps1'),'-RootProcessId',String(ctx.pid)],
+    {encoding:'utf8',windowsHide:true,timeout:30000}));
+    const network = rows.filter(t=>t.Subtype==='network.mojom.NetworkService');
+    const renderers = rows.filter(t=>t.Role==='renderer');
+    ctx.record.tokens = [...network,...renderers].map(({Pid,...rest})=>rest);
+    log(ctx.record.tokens);
+    assert(network.length && network.every(t=>t.AppContainer===1 && t.IntegrityRid<=4096 &&
+      t.SandboxType==='network' && !t.Error),'Network sandbox');
+    assert(renderers.length && renderers.every(t=>t.Restricted && t.IntegrityRid<=4096 &&
+      !t.Error),'Renderer restrictions');
+  }
+  async function inspect(ctx) {
+    await ctx.webui();
+    const info = await ctx.page.evaluate('chrome.developerPrivate.getExtensionInfo("'+id+'").then(x=>({' +
+      'state:x.state,reasons:x.disableReasons,views:x.views.map(v=>v.type),' +
+      'manifest:x.manifestErrors.map(e=>e.message),runtime:x.runtimeErrors.map(e=>e.message)}))');
+    (ctx.record.observations ||= []).push(info);
+    log(info);
+    assert.deepEqual(info.runtime,[]);
+    if (info.state==='ENABLED') assert(info.views.includes('EXTENSION_BACKGROUND_PAGE'));
+    if (info.state==='DISABLED') assert(!info.views.includes('EXTENSION_BACKGROUND_PAGE'));
+    return info;
+  }
+  async function background(ctx,expectedHosts='all') {
+    const bg = await ctx.target(t=>t.type==='background_page' && t.url===base()+'background.html','uBO background');
+    const state = ctx.record.background = await bg.evaluate(`new Promise(resolve=>{
+      const m=chrome.runtime.getManifest();
+      chrome.permissions.getAll(p=>resolve({name:m.name,version:m.version,mv:m.manifest_version,
+        id:chrome.runtime.id,permissions:p.permissions,origins:p.origins,
+        blockingListener:chrome.webRequest.onBeforeRequest.hasListeners()}));
+    })`);
+    log(state);
+    assert.equal(state.mv,2);
+    const beforeUpdate = signed && mode.endsWith('-crx') && results.runs.length===1;
+    assert.equal(state.version,beforeUpdate?'1.78.0':'1.78.2');
+    assert.equal(state.id,id);
+    assert(state.permissions.includes('webRequestBlocking') && state.permissions.includes('storage'));
+    if (expectedHosts==='all') assert(state.origins.includes('<all_urls>'));
+    else assert.deepEqual(state.origins.filter(h=>h!=='chrome://favicon/*').sort(),expectedHosts);
+    // On a fresh install the page may exist before uBO has connected its
+    // message handlers. Never delay either restart probe on this condition.
+    const start = performance.now();
+    const snapshot = () => bg.evaluate(`({
+      document:document.readyState, init:!!self.µBlock, ready:self.µBlock?.readyToFilter,
+      uiLanguage:chrome.i18n.getUILanguage(),
+      lists:self.µBlock?.selectedFilterLists?.length,
+      easyList:self.µBlock?.selectedFilterLists?.includes('easylist'),
+      listener:chrome.webRequest.onBeforeRequest.hasListeners()
+    })`);
+    await waitFor(async()=>{
+      ctx.record.initialized = await snapshot();
+      return ctx.record.initialized.ready && ctx.record.initialized.listener;
+    },'uBO filter engine and blocking listener',60000);
+    ctx.record.initialized.waitMs = Math.round(performance.now()-start);
+    assert.equal(ctx.record.initialized.uiLanguage.split('-')[0],ctx.record.locale.split('-')[0]);
+    log(ctx.record.initialized);
+    return bg;
+  }
+  async function settings(ctx,bg,edit) {
+    const {page,go,record} = ctx;
+    await go(base()+'dashboard.html#settings.html');
+    const read = (expr) => page.evaluate('((d)=>'+expr+')(document.querySelector("#iframe").contentDocument)');
+    const checked = name=>'d.querySelector(\'[data-setting-name="'+name+'"]\').checked';
+    const storage = () => bg.evaluate('new Promise(r=>chrome.storage.local.get(["showIconBadge"],x=>r(x)))');
+    await waitFor(()=>read('!document.body.classList.contains("notReady") && '+checked('collapseBlocked')),
+      'dashboard settings',45000);
+    const before = await read(checked('showIconBadge'));
+    const config = record.config = {before};
+    assert.equal(before,edit || toolbar);
+    if (edit && !toolbar) {
+      await read('d.querySelector(\'[data-setting-name="showIconBadge"]\').click()');
+      await waitFor(async()=>(await storage()).showIconBadge===false,'storage write',12000);
+    }
+    config.badge = await read(checked('showIconBadge'));
+    config.storage = await storage();
+    assert.equal(config.badge,toolbar);
+    if (!toolbar) assert.equal(config.storage.showIconBadge,false);
+    await capture(page,edit?'settings':'settings-restart');
+    await page.evaluate('document.querySelector(\'button[data-pane="1p-filters.html"]\').click()');
+    const editor = 'd.querySelector("#userFilters .CodeMirror").CodeMirror';
+    await waitFor(()=>read('d.querySelector("#enableMyFilters input").checked && !!'+editor),'My filters',15000);
+    config.trusted = await read('d.querySelector("#trustMyFilters input").checked');
+    assert.equal(config.trusted,false);
+    const value = ()=>read(editor+'.getValue().trim()');
+    if (edit) {
+      assert.equal(await value(),'');
+      await read(editor+'.setValue('+JSON.stringify(rules+'\n')+')');
+      await waitFor(()=>read('!d.querySelector("#userFiltersApply").disabled'),'Apply changes active');
+      await read('d.querySelector("#userFiltersApply").click()');
+      await waitFor(()=>read('d.querySelector("#userFiltersApply").disabled'),'Apply changes saved',15000);
+    }
+    config.filters = await value();
+    log(config);
+    assert.equal(config.filters,rules);
+    await capture(page,edit?'filters':'filters-restart');
+  }
+
+  async function installUbo(ctx) {
+    const item = localInstall
+      ? await require(signed?'./signed-install160.cjs':'./local-install160.cjs').install({ctx,mode,packages,data,out,waitFor,log},'ubo')
+      : await ctx.install(dir);
+    if (localInstall && !signed) prepare('--check-ubo',dir);
+    assert.equal(item?.state,'ENABLED');
+    assert.equal(item.name,'uBlock Origin');
+    id = item.id;
+    const bg = await background(ctx);
+    await ctx.go(base()+'dashboard.html#settings.html');
+    await waitFor(()=>ctx.page.evaluate('!document.body.classList.contains("notReady") && '+
+      '!!document.querySelector("#iframe").contentDocument.querySelector("#storageUsed")'),'uBO ready',45000);
+    return bg;
+  }
+  async function changeHostAccess(ctx,before,next) {
+    await ctx.webui();
+    const read = ()=>ctx.page.evaluate('chrome.developerPrivate.getExtensionInfo("'+id+'").then('+
+      'e=>e.permissions.runtimeHostPermissions?.hostAccess)');
+    const change = ctx.record.hostAccess = {before:await read()};
+    assert.equal(change.before,before);
+    await ctx.api('updateExtensionConfiguration('+JSON.stringify({extensionId:id,hostAccess:next})+')');
+    await waitFor(async()=>(await read())===next,'site access '+next,12000);
+    change.after = await read();
+    log(change);
+  }
+  async function toggleSite(ctx,bg,turnOff,hostname='127.0.0.1') {
+    // Use uBO's own in-tab panel format. This does not exercise the toolbar.
+    const state = {turnOff};
+    (ctx.record.siteSwitch ||= []).push(state);
+    const tab = await bg.evaluate('new Promise(resolve=>chrome.tabs.query({},tabs=>{' +
+      'const t=tabs.find(t=>t.url==='+JSON.stringify(await ctx.page.evaluate('location.href'))+');' +
+      'resolve(t&&{id:t.id,win:t.windowId})}))');
+    assert(Number.isInteger(tab?.id));
+    const panelUrl = base()+'popup-fenix.html?tabId='+tab.id+'&intab=1';
+    const created = await bg.evaluate('new Promise(resolve=>chrome.tabs.create({active:true,url:'+
+      JSON.stringify(panelUrl)+'},t=>resolve({win:t?.windowId,error:chrome.runtime.lastError?.message})))');
+    assert(!created.error && Number.isInteger(created.win), created.error);
+    state.separateWindow = created.win!==tab.win;
+    const panel = await ctx.target(t=>t.type==='page' && t.url===panelUrl,'in-tab site panel');
+    const stored = () => bg.evaluate('new Promise(resolve=>chrome.storage.local.get("netWhitelist",x=>'+
+      'resolve(Array.isArray(x.netWhitelist)&&x.netWhitelist.includes('+JSON.stringify(hostname)+'))))');
+    try {
+      await panel.call('Page.bringToFront');
+      // The hostname contains a soft hyphen between its subdomain and domain.
+      const name = 'Array.from(document.querySelectorAll("#hostname > span"),' +
+        'part=>part.textContent).join("").trim()';
+      state.hostname = await waitFor(async()=>{
+        const host = await panel.evaluate(name);
+        return host===hostname && host;
+      },'site panel hostname',15000);
+      state.firstPaint = await paintState(panel);
+      state.frameRequests = 0;
+      const point = await waitFor(async()=>{
+        state.frameRequests += await paintIfHidden(panel);
+        return panel.evaluate(`(()=>{
+        const button = document.querySelector('#switch');
+        if (!button || document.body.classList.contains('loading') ||
+            getComputedStyle(document.body).opacity!=='1') return null;
+        const rect = button.getBoundingClientRect();
+        const x = rect.x+rect.width/2, y = rect.y+rect.height/2;
+        return button.contains(document.elementFromPoint(x,y)) ? {x,y} : null;
+        })()`);
+      },'visible site switch',10000);
+      state.visible = true;
+      state.lastPaint = await paintState(panel);
+      state.counter = await panel.evaluate(`document.querySelector(
+        '[data-i18n^="popupBlockedOnThisPage"] + span')?.textContent.trim()`);
+      state.offBefore = await panel.evaluate('document.body.classList.contains("off")');
+      state.allowedBefore = await stored();
+      assert.equal(state.offBefore,!turnOff);
+      assert.equal(state.allowedBefore,!turnOff);
+      const prefix = hostname==='127.0.0.1' ? 'panel-' : 'panel-peer-';
+      await capture(panel,prefix+(turnOff?'blocking':'allowed'));
+      for (const type of ['mousePressed','mouseReleased']) {
+        await panel.call('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});
+      }
+      await waitFor(async()=>(await stored())===turnOff,'persisted trusted site',12000);
+      state.offAfter = await panel.evaluate('document.body.classList.contains("off")');
+      state.allowedAfter = await stored();
+      log(state);
+      assert.equal(state.offAfter,turnOff);
+      assert.equal(state.allowedAfter,turnOff);
+    } catch (e) {
+      state.lastPaint = await paintState(panel).catch(()=>null);
+      await capture(panel,'panel-error').catch(()=>{});
+      state.afterCapture = await paintState(panel).catch(()=>null);
+      log(state);
+      throw e;
+    } finally {
+      await panel.call('Page.close',{},3000).catch(()=>{});
+      await ctx.page.call('Page.bringToFront');
+    }
+  }
+  async function runCases() {
+    if (toolbar) {
+      return require('./ubo-toolbar160.cjs')({
+        mode,launch,boot,origin,installUbo,settings,background,visit,assertPage,readPage,data,packages,signed,
+        waitFor,base,log,out,paintIfHidden,capture,checkAfterAll,reports,results,
+      });
+    }
+    if (mode==='ubo-demo') {
+      await launch(true,async ctx=>{
+        await ctx.webui();
+        await installUbo(ctx);
+        // Wait for the settings page to apply its asynchronous reply.
+        await waitFor(()=>ctx.page.evaluate(`(()=>{
+          const d = document.querySelector('#iframe')?.contentDocument;
+          return ['collapseBlocked','showIconBadge'].every(name =>
+            d?.querySelector('[data-setting-name="'+name+'"]')?.checked);
+        })()`),'default dashboard values',15000);
+        ctx.record.frameRequests = await paintIfHidden(ctx.page);
+        if (ctx.record.frameRequests) ctx.record.frameRequests += await paintIfHidden(ctx.page);
+        ctx.record.dashboardDefaults = true;
+        await capture(ctx.page,'dashboard');
+      });
+      // The preview has no DevTools. CM closes it after 30s or 10min.
+      await launch(true,null,null,base()+'dashboard.html#settings.html');
+      return;
+    }
+    const {mv2} = require('./extension-fixtures.cjs')(data);
+    await launch(mode!=='ubo-off',async ctx=>{
+      await visit(ctx,'baseline',false);
+      await navigationCases(ctx,'before',false);
+      await modifiers(ctx,'baseline',false);
+      if (extended) await modifiers(ctx,'origin-baseline',false,true);
+      await builtins(ctx,'baseline',false);
+      await ctx.webui();
+      await rejected(ctx,mv2);
+      if (mode!=='ubo') {
+        await rejected(ctx,dir);
+        await visit(ctx,'rejected',false);
+        tokens(ctx);
+        return;
+      }
+      const elsewhere = path.join(data,'other-path');
+      prepare('--stage-ubo',elsewhere);
+      await rejected(ctx,elsewhere);
+      const bg = await installUbo(ctx);
+      await visit(ctx,'defaults',false);
+      await builtins(ctx,'defaults',true);
+      await settings(ctx,bg,true);
+      await delay(1500);
+      await verifyDispatch(ctx,'filtered');
+      if (process.argv.slice(6).includes('--trace')) {
+        await verifyDispatch(ctx,'stream-short');
+        await verifyDispatch(ctx,'stream-long');
+      }
+      ctx.record.listenerReady = await bg.evaluate('chrome.webRequest.onBeforeRequest.hasListeners()');
+      assert(ctx.record.listenerReady);
+      await modifiers(ctx,'filtered',true);
+      await navigationCases(ctx,'installed',true);
+      tokens(ctx);
+      await visit(ctx,'other-host',false,origin.replace('127.0.0.1','localhost'));
+      assert.equal((await inspect(ctx)).state,'ENABLED');
+      if (waitCache) {
+        // The engine sets selfieIsInvalid=false before assets.js saves its
+        // index. Wait for both signals without calling create(), changing
+        // preferences or reading any filter content.
+        const start = performance.now();
+        const snapshotStatus = () => bg.evaluate(`(async () => {
+          const ready = self.µBlock.selfieIsInvalid === false;
+          if (!ready) return {ready};
+          const {deserializeAsync} = await import(chrome.runtime.getURL('js/s14e-serializer.js'));
+          const raw = await new Promise(resolve=>chrome.storage.local.get(
+            ['assetCacheRegistry'],x=>resolve(x.assetCacheRegistry)));
+          const registry = await deserializeAsync(raw);
+          const indexed = ['staticMain','staticExtFilteringEngine','staticNetFilteringEngine']
+            .every(name=>registry?.['selfie/'+name]?.writeTime>0);
+          return {ready,indexed};
+        })()`);
+        const init = ctx.record.initialized;
+        for (;;) {
+          const status = await snapshotStatus();
+          if (status.ready) init.snapshotWaitMs ??= Math.round(performance.now()-start);
+          if (status.indexed) break;
+          assert(performance.now()-start < 180000,'uBO did not save a filter snapshot');
+          await delay(1000);
+        }
+        init.indexedAfterMs = Math.round(performance.now()-start);
+        log({snapshotWaitMs:init.snapshotWaitMs,indexedAfterMs:init.indexedAfterMs});
+      }
+    });
+    if (mode!=='ubo') {
+      await boot('boot-rejected',mode!=='ubo-off',false);
+      return;
+    }
+    await launch(true,async ctx=>{
+      // No dashboard or background connection until the fresh page was checked.
+      await visit(ctx,'restart',true);
+      await modifiers(ctx,'restart',true);
+      const bg = await background(ctx);
+      const ready = await bg.evaluate('self.µBlock.supportStats.allReadyAfter');
+      ctx.record.initialized.allReadyAfter = ready;
+      log({allReadyAfter:ready});
+      if (waitCache) {
+        checkAfterAll('restart-cache',()=>assert.match(ready,/^\d+ ms \(selfie\)$/));
+      }
+      await settings(ctx,bg,false);
+      await verifyDispatch(ctx,'after-restart');
+      await navigationCases(ctx,'restart',true);
+      if (extended) {
+        await builtins(ctx,'restart',true);
+        const other = origin.replace('127.0.0.1','localhost');
+        for (const token of ['a','b','c']) {
+          await visit(ctx,'head-other-'+token,false,other);
+          await visit(ctx,'head-target-'+token,true);
+        }
+        await toggleSite(ctx,bg,true);
+        await visit(ctx,'site-allowed',false);
+        await builtins(ctx,'site-allowed',false);
+        await modifiers(ctx,'site-allowed',false);
+        await modifiers(ctx,'site-allowed-repeat',false);
+        await modifiers(ctx,'origin-trusted',false,true);
+        await inspectTrust(ctx,bg);
+        await toggleSite(ctx,bg,false);
+        await visit(ctx,'site-restored',true);
+        await modifiers(ctx,'site-restored',true);
+        // Check the opposite direction without editing the rule set. Trust
+        // the peer, then cross to a protected page with a CSP rule.
+        const peerHome = origin.replace('127.0.0.1','127.0.0.2')+'/';
+        await ctx.go(peerHome);
+        await toggleSite(ctx,bg,true,'127.0.0.2');
+        await ctx.go(peerHome+'?trusted');
+        await modifiers(ctx,'from-trusted',true);
+        await modifiers(ctx,'from-trusted-repeat',true);
+        await inspectTrust(ctx,bg,true);
+        await ctx.go(peerHome);
+        await toggleSite(ctx,bg,false,'127.0.0.2');
+        await visit(ctx,'both-restored',true);
+      }
+      assert.equal((await inspect(ctx)).state,'ENABLED');
+    });
+    await boot('boot-active',true,true);
+    if (process.argv.slice(6).includes('--access')) {
+      // Unlike a site marked as trusted inside uBO, these are browser-enforced
+      // host permissions. No extension action is clicked on the test site.
+      await launch(true,async ctx=>{
+        await changeHostAccess(ctx,'ON_ALL_SITES','ON_CLICK');
+        await visit(ctx,'withheld',false);
+        await modifiers(ctx,'withheld',false);
+      });
+      await launch(true,async ctx=>{
+        await visit(ctx,'withheld-restart',false);
+        await navigationCases(ctx,'withheld',false);
+        await modifiers(ctx,'withheld-restart',false);
+        await changeHostAccess(ctx,'ON_CLICK','ON_ALL_SITES');
+        await background(ctx);
+        await visit(ctx,'host-access-restored',true);
+        await navigationCases(ctx,'restored',true);
+        await modifiers(ctx,'host-access-restored',true);
+      });
+    }
+    await launch(false,async ctx=>{
+      await visit(ctx,'opt-out',false);
+      const item = await inspect(ctx);
+      assert.equal(item.state,'DISABLED');
+      assert.equal(item.reasons.unsupportedManifestVersion,true);
+    });
+    await launch(true,async ctx=>{
+      assert.equal((await inspect(ctx)).state,'ENABLED');
+      await visit(ctx,'opt-in-again',true);
+      await ctx.webui();
+      await ctx.page.evaluate('chrome.management.setEnabled("'+id+'",false)');
+      await waitFor(async()=>(await ctx.items()).find(x=>x.id===id)?.state==='DISABLED','disable');
+      await visit(ctx,'disabled',false);
+      await navigationCases(ctx,'disabled',false);
+      await modifiers(ctx,'disabled',false);
+      if (extended) await modifiers(ctx,'origin-disabled',false,true);
+      await builtins(ctx,'disabled',false);
+    });
+    await launch(true,async ctx=>{
+      await visit(ctx,'disabled-restart',false);
+      const item = await inspect(ctx);
+      assert.equal(item.state,'DISABLED');
+      assert.equal(item.reasons.unsupportedManifestVersion,false);
+      if (process.argv.slice(6).includes('--check-shell') && process.argv.slice(6).includes('--navigation')) {
+        const colors = () => ctx.page.evaluate(`({
+          scheme:document.documentElement.style.colorScheme,
+          background:document.documentElement.style.backgroundColor
+        })`);
+        await ctx.go('about:blank');
+        const blank = await waitFor(async()=>{
+          const style = await colors();
+          return style.scheme && style;
+        },'blank tab palette',5000);
+        assert(['dark','light'].includes(blank.scheme));
+        assert.equal(blank.background,blank.scheme==='dark'?'rgb(39, 39, 37)':'rgb(255, 255, 255)');
+        await ctx.go(origin+'/');
+        const website = await colors();
+        assert.deepEqual(website,{scheme:'',background:''});
+        ctx.record.canvas = {blank,website};
+      }
+    });
+    await boot('boot-disabled',true,false);
+  }
+  try {
+    await runCases();
+  } finally {
+    server.closeAllConnections();
+    server.close();
+    peer?.closeAllConnections();
+    peer?.close();
+    // Keep every probe strict but still run the restart/disable cases when a
+    // page differs. A broken expectation makes the entire trial fail.
+    for (const check of checks) check();
+    if (results.failedChecks) log(results.failedChecks);
+  }
+  assert.deepEqual(results.failedChecks || [],[]);
+};

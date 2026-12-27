@@ -1,0 +1,289 @@
+--- a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
++++ b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+@@ -7,8 +7,9 @@
+ #include "base/files/file_enumerator.h"
+ #include "base/files/file_util.h"
+ #include "base/files/scoped_temp_dir.h"
+ #include "base/functional/bind.h"
++#include "base/functional/callback_helpers.h"
+ #include "base/json/json_writer.h"
+ #include "base/memory/ref_counted_delete_on_sequence.h"
+ #include "base/memory/weak_ptr.h"
+ #include "base/scoped_observation.h"
+@@ -66,9 +67,16 @@
+ #include "extensions/browser/extension_action_icon_factory.h"
+ #include "extensions/browser/extension_action_manager.h"
+ #include "extensions/browser/extension_file_task_runner.h"
+ #include "extensions/browser/extension_host_observer.h"
++#include "extensions/browser/disable_reason.h"
++#include "extensions/browser/extension_prefs.h"
++#include "extensions/browser/extension_registrar.h"
+ #include "extensions/browser/extension_registry.h"
++#include "extensions/browser/extension_system.h"
++#include "extensions/browser/management_policy.h"
++#include "extensions/browser/uninstall_reason.h"
++#include "extensions/browser/user_script_manager.h"
+ #include "extensions/browser/install/crx_install_error.h"
+ #include "extensions/browser/permissions/site_permissions_helper.h"
+ #include "extensions/browser/permissions_manager.h"
+ #include "extensions/browser/pref_names.h"
+@@ -282,14 +290,17 @@
+                            public ui::SimpleMenuModel::Delegate {
+   using Permissions = extensions::PermissionsManager;
+   using Access = Permissions::UserSiteAccess;
+   using Id = extensions::ExtensionId;
+-  enum Command { kGroup, kOpen, kPin, kClick, kSite, kAll, kUpdate, kStride };
++  enum Command { kGroup, kOpen, kPin, kClick, kSite, kAll, kUpdate,
++                 kScripts, kDetails, kToggle, kRemove, kStride };
+   struct Item {
+     scoped_refptr<const extensions::Extension> extension;
+     bool pinned;
+     std::optional<Access> access;
+     std::unique_ptr<ui::SimpleMenuModel> submenu;
++    bool disabled;
++    bool scripts;
+   };
+   struct Pin {
+     Id id;
+     std::unique_ptr<extensions::ExtensionActionIconFactory> icons;
+@@ -343,8 +354,21 @@
+       for (const auto& id : model_.GetSource()->action_ids()) {
+         if (const auto* ext = Enabled(id)) {
+           AddItem(*ext, contents, ru);
+         }
++      }
++      bool first = true;
++      for (const auto& ext : registry_.GetSource()->disabled_extensions()) {
++        if (!Local(*ext)) {
++          continue;
++        }
++        if (first) {
++          menu_->AddTitle(ru ? u"Отключены" : u"Disabled");
++          first = false;
++        }
++        FinishItem(*ext, static_cast<int>(items_.size() + 1) * kStride,
++                   std::make_unique<ui::SimpleMenuModel>(this), ru,
++                   true, false, std::nullopt);
+       }
+     }
+     if (items_.empty()) {
+       menu_->AddTitle(ru ? u"Нет активных расширений" : u"No active extensions");
+@@ -733,8 +757,170 @@
+     return command == kClick ? Access::kOnClick :
+            command == kSite ? Access::kOnSite : Access::kOnAllSites;
+   }
+
++  bool Local(const extensions::Extension& ext) const {
++    return Ready() && !browser_->GetProfile()->IsOffTheRecord() &&
++           extensions::cm_ubo_lab::IsProfile(browser_->GetProfile()->GetPath()) &&
++           ext.location() == extensions::mojom::ManifestLocation::kInternal &&
++           ext.is_extension() && !ext.from_webstore() &&
++           (ext.manifest_version() == 3 || extensions::cm_ubo_lab::IsPackage(ext));
++  }
++
++  static constexpr auto kUserOff = extensions::disable_reason::DISABLE_USER_ACTION;
++
++  bool Allowed(const extensions::Extension& ext, int key, bool disabled) const {
++    if (!Local(ext) || !button_->GetWidget() || selecting_ || busy_) {
++      return false;
++    }
++    const auto* registry = registry_.GetSource();
++    const auto& set = disabled ? registry->disabled_extensions()
++                               : registry->enabled_extensions();
++    if (set.GetByID(ext.id()) != &ext) {
++      return false;
++    }
++    auto* profile = browser_->GetProfile();
++    auto* system = extensions::ExtensionSystem::Get(profile);
++    auto* policy = system->management_policy();
++    if (key == kDetails) {
++      return true;
++    }
++    if (!policy || !policy->UserMayModifySettings(&ext, nullptr)) {
++      return false;
++    }
++    if (key == kRemove) {
++      return !policy->MustRemainInstalled(&ext, nullptr);
++    }
++    if (key == kScripts) {
++      return !disabled && system->user_script_manager() &&
++             extensions::UserScriptManager::IsUserScriptsAPIPermissionAvailable(ext);
++    }
++    if (key != kToggle) {
++      return false;
++    }
++    if (!disabled) {
++      return !policy->MustRemainEnabled(&ext, nullptr);
++    }
++    // Never clear a blocklist, policy or permission-increase disable reason.
++    return extensions::ExtensionPrefs::Get(profile)->HasOnlyDisableReason(
++               ext.id(), kUserOff) && !policy->MustRemainDisabled(&ext, nullptr);
++  }
++
++  bool Scripts(const extensions::Extension& ext) const {
++    return extensions::ExtensionSystem::Get(browser_->GetProfile())
++        ->user_script_manager()->AreUserScriptsAllowed(ext);
++  }
++
++  void FinishItem(const extensions::Extension& ext, int base_id,
++                  std::unique_ptr<ui::SimpleMenuModel> sub, bool ru,
++                  bool disabled, bool pinned, std::optional<Access> access) {
++    bool scripts = false;
++    if (Local(ext)) {
++      if (!disabled) {
++        sub->AddSeparator(ui::NORMAL_SEPARATOR);
++      }
++      if (Allowed(ext, kScripts, disabled)) {
++        scripts = Scripts(ext);
++        sub->AddCheckItem(base_id + kScripts,
++            ru ? u"Пользовательские скрипты" : u"Allow user scripts");
++      }
++      auto add = [&](int key, const char16_t* label) {
++        sub->AddItem(base_id + key, label);
++        sub->SetEnabledAt(sub->GetItemCount() - 1, Allowed(ext, key, disabled));
++      };
++      add(kDetails, ru ? u"Разрешения и сведения" : u"Permissions and details");
++      add(kToggle, disabled ? (ru ? u"Включить" : u"Enable")
++                            : (ru ? u"Отключить" : u"Disable"));
++      add(kRemove, ru ? u"Удалить…" : u"Remove…");
++    }
++    menu_->AddSubMenu(base_id, Clean(ext.name()), sub.get());
++    items_.push_back({base::WrapRefCounted(&ext), pinned, access, std::move(sub),
++                      disabled, scripts});
++  }
++
++  void Manage(Package ext, int key, bool disabled, bool scripts,
++              base::WeakPtr<content::WebContents> tab, bool confirmed) {
++    if (!tab || tab.get() != ActiveContents() || !Allowed(*ext, key, disabled) ||
++        (key == kScripts && Scripts(*ext) != scripts)) {
++      return;
++    }
++    const bool ru = Russian();
++    if (key == kDetails) {
++      // These CEF windows use TYPE_POPUP. Insert into their own tab strip.
++      const GURL url("chrome://extensions/?id=" + ext->id());
++      auto* tabs = browser_->GetTabStripModel();
++      for (int i = 0; i < tabs->count(); ++i) {
++        if (tabs->GetWebContentsAt(i)->GetVisibleURL() == url) {
++          tabs->ActivateTabAt(i);
++          return;
++        }
++      }
++      auto page = content::WebContents::Create(
++          content::WebContents::CreateParams(browser_->GetProfile()));
++      browser_->GetFeatures().OnWebContentsCreated(browser_.get(), page.get());
++      auto target = page->GetWeakPtr();
++      tabs->AddWebContents(std::move(page), TabStripModel::kNoTab,
++                           ui::PAGE_TRANSITION_TYPED, AddTabTypes::ADD_ACTIVE);
++      if (target) {
++        target->GetController().LoadURL(url, content::Referrer(),
++                                        ui::PAGE_TRANSITION_TYPED, {});
++      }
++      return;
++    }
++    if (!confirmed && (key == kRemove || (key == kScripts && !scripts) ||
++                       (key == kToggle && disabled && ext->manifest_version() == 2))) {
++      std::u16string title, message, accept;
++      if (key == kRemove) {
++        title = ru ? u"Удалить расширение?" : u"Remove extension?";
++        message = ru ? u"Настройки и локальные данные расширения будут удалены. Это действие нельзя отменить."
++                     : u"Extension settings and local data will be deleted. This cannot be undone.";
++        accept = ru ? u"Удалить" : u"Remove";
++      } else if (key == kScripts) {
++        title = ru ? u"Разрешить пользовательские скрипты?" : u"Allow user scripts?";
++        message = ru ? u"Расширение сможет запускать скрипты на доступных ему сайтах. Скрипты могут читать и изменять данные страниц."
++                     : u"Scripts can read and change page data on sites this extension can access.";
++        accept = ru ? u"Разрешить" : u"Allow";
++      } else {
++        title = ru ? u"Включить расширение Manifest V2?" : u"Enable Manifest V2 extension?";
++        message = ru ? u"Chromium больше не поддерживает MV2. Расширение может перехватывать запросы, изменять страницы и работать в фоне."
++                     : u"Chromium no longer supports MV2. The extension can intercept requests, change pages and run in the background.";
++        accept = ru ? u"Я принимаю риск" : u"I accept the risk";
++      }
++      ShowDialog(ui::DialogModel::Builder()
++          .SetTitle(title)
++          .AddParagraph(ui::DialogModelLabel(Clean(ext->name()) + u"  " +
++              Clean(ext->VersionString()) + u"\nID: " + Clean(ext->id())))
++          .AddParagraph(ui::DialogModelLabel(message))
++          .AddOkButton(base::BindOnce(&CmExtensions::Manage, weak_.GetWeakPtr(),
++                                      ext, key, disabled, scripts, tab, true),
++                       ui::DialogModel::Button::Params().SetLabel(accept))
++          .AddCancelButton(base::DoNothing(), ui::DialogModel::Button::Params()
++              .SetLabel(ru ? u"Отмена" : u"Cancel"))
++          .OverrideDefaultButton(ui::mojom::DialogButton::kCancel)
++          .Build());
++      return;
++    }
++    auto* profile = browser_->GetProfile();
++    auto* registrar = extensions::ExtensionRegistrar::Get(profile);
++    if (key == kRemove) {
++      std::u16string reason;
++      auto weak = weak_.GetWeakPtr();
++      if (!registrar->UninstallExtension(ext->id(),
++              extensions::UNINSTALL_REASON_USER_INITIATED, &reason) && weak &&
++          button_->GetWidget()) {
++        chrome::ShowWarningMessageBoxAsync(button_->GetWidget()->GetNativeWindow(),
++            ru ? u"Расширение не удалено" : u"Extension not removed", reason);
++      }
++    } else if (key == kScripts) {
++      extensions::ExtensionSystem::Get(profile)->user_script_manager()
++          ->SetUserScriptPrefEnabled(ext->id(), !scripts);
++    } else if (disabled) {
++      registrar->EnableExtension(ext->id());
++    } else {
++      registrar->DisableExtension(ext->id(), {kUserOff});
++    }
++  }
++
+   void AddItem(const extensions::Extension& ext, content::WebContents* contents,
+                bool ru) {
+     const int base_id = static_cast<int>(items_.size() + 1) * kStride;
+     auto sub = std::make_unique<ui::SimpleMenuModel>(this);
+@@ -770,10 +956,9 @@
+       sub->AddSeparator(ui::NORMAL_SEPARATOR);
+       sub->AddItem(base_id + kUpdate, ru ? u"Обновить из CRX…" : u"Update from CRX…");
+       sub->SetEnabledAt(sub->GetItemCount() - 1, !busy_ && !selecting_);
+     }
+-    menu_->AddSubMenu(base_id, base::UTF8ToUTF16(ext.name()), sub.get());
+-    items_.push_back({base::WrapRefCounted(&ext), pinned, access, std::move(sub)});
++    FinishItem(ext, base_id, std::move(sub), ru, false, pinned, access);
+   }
+
+   bool IsCommandIdChecked(int command) const override {
+     const auto index = static_cast<size_t>(command / kStride - 1);
+@@ -782,9 +967,10 @@
+     }
+     const auto& item = items_[index];
+     const int key = command % kStride;
+     return key == kPin ? item.pinned :
+-           key >= kClick && item.access == Choice(key);
++           key == kScripts ? item.scripts :
++           key >= kClick && key <= kAll && item.access == Choice(key);
+   }
+
+   void ExecuteCommand(int command, int event_flags) override {
+     if (command == kInstallCrx || command == kInstallFolder) {
+@@ -798,13 +984,22 @@
+     if (index >= items_.size() || !contents || tab_.get() != contents) {
+       return;
+     }
+     const auto& item = items_[index];
++    const int key = command % kStride;
++    if (key >= kScripts && key <= kRemove) {
++      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++          FROM_HERE, base::BindOnce(&CmExtensions::Manage, weak_.GetWeakPtr(),
++              item.extension, key, item.disabled, item.scripts, tab_, false));
++      return;
++    }
++    if (item.disabled) {
++      return;
++    }
+     auto* ext = Enabled(item.extension->id());
+     if (!ext || ext != item.extension.get()) {
+       return;
+     }
+-    const int key = command % kStride;
+     if (key == kUpdate) {
+       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+           FROM_HERE, base::BindOnce(&CmExtensions::Choose, weak_.GetWeakPtr(),
+                                      true, item.extension, base::FilePath()));

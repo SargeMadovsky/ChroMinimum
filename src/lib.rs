@@ -4,6 +4,9 @@
 #[cfg(target_os = "macos")]
 mod mac;
 
+#[cfg(all(target_os = "windows", feature = "display-lab"))]
+mod display_probe;
+
 mod address_input;
 mod browser_features;
 mod connection_security;
@@ -23,6 +26,7 @@ mod tabs;
 mod tabs_prototype;
 mod theme;
 mod toolbar_style;
+mod ubo_toolbar;
 mod window_hook;
 mod window_state;
 
@@ -822,8 +826,13 @@ fn sync_blank_canvas(nav: &Nav, browser: Option<&Browser>) {
         } else {
             ("#ffffff", "light")
         };
+        // CEF queues this in the renderer. A navigation can replace the blank
+        // document before it runs, including before the new HTML has a root.
         let script = format!(
-            "if (!document.body || document.body.childNodes.length === 0) {{ document.documentElement.style.backgroundColor = '{bg}'; document.documentElement.style.colorScheme = '{scheme}'; }}"
+            "if ((document.URL === 'about:blank' || document.URL === '') && \
+             document.documentElement && (!document.body || document.body.childNodes.length === 0)) {{ \
+             document.documentElement.style.backgroundColor = '{bg}'; \
+             document.documentElement.style.colorScheme = '{scheme}'; }}"
         );
         frame.execute_java_script(
             Some(&CefString::from(script.as_str())),
@@ -1079,6 +1088,7 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     download_button.set_visible(0);
     let mut view = View::from(&download_button);
     panel.add_child_view(Some(&mut view));
+    ubo_toolbar::add_if_available(nav, &panel);
     let mut delegate = BrowserMenuButton::new(nav.clone());
     let menu_button = menu_button_create(Some(&mut delegate), Some(&CefString::from("")))?;
     let menu_label = i18n::t("Меню", "Menu");
@@ -2529,11 +2539,25 @@ wrap_app! {
             }
             if let Some(command) = command.as_ref() {
                 browser_features::apply(command);
+                #[cfg(all(target_os = "windows", feature = "display-lab"))]
+                if self.smoke && display_probe::enabled() {
+                    display_probe::configure(command);
+                }
             }
             if self.smoke && std::env::args().any(|arg| arg == "--test-cdp")
                 && let Some(command) = command.as_ref() {
                 command.append_switch_with_value(Some(&CefString::from("remote-debugging-port")), Some(&CefString::from("0")));
                 command.append_switch_with_value(Some(&CefString::from("remote-debugging-address")), Some(&CefString::from("127.0.0.1")));
+                // Only the isolated extension test may override the native UI scale.
+                if std::env::args().any(|arg| arg == "--test-menu")
+                    && let Some(scale) = std::env::args().find_map(|arg| match arg.as_str() {
+                        "--test-ui-scale=125" => Some("1.25"),
+                        "--test-ui-scale=150" => Some("1.5"),
+                        "--test-ui-scale=200" => Some("2"),
+                        _ => None,
+                    }) {
+                    command.append_switch_with_value(Some(&CefString::from("force-device-scale-factor")), Some(&CefString::from(scale)));
+                }
                 // A public-looking name served by the local HTTP-only fixture,
                 // to exercise the typed HTTPS→HTTP retry without the network.
                 if std::env::args().any(|arg| arg == "--test-address-input") {
@@ -2571,6 +2595,17 @@ wrap_app! {
                 // bundled-extension providers. Do not globally disable extensions;
                 // do not disable the separate security component updater.
                 command.append_switch(Some(&CefString::from("disable-default-apps")));
+                // Benchmark only. CEF intentionally removes the original command line.
+                if self.smoke && std::env::args().any(|arg| arg == "--test-disable-extensions") {
+                    command.append_switch(Some(&CefString::from("disable-extensions")));
+                }
+                if self.smoke && std::env::var_os("CHROMINIMUM_MV2_LAB_ROOT").is_some() {
+                    smoke_event(if command.has_switch(Some(&CefString::from("disable-extensions"))) != 0 {
+                        "extensions_switch=disabled"
+                    } else {
+                        "extensions_switch=enabled"
+                    });
+                }
             }
             // This variant is explicitly built for the verified system-codec core.
             // Apply in every process, including Chromium relaunch, without test flags.
@@ -3093,6 +3128,7 @@ wrap_window_delegate! {
                 let mut toolbar = View::from(&toolbar);
                 toolbar.set_id(NAVIGATION_TOOLBAR_ID);
                 window.add_child_view_at(Some(&mut toolbar), 0);
+                ubo_toolbar::attach(&self.nav, window);
                 let mut divider_delegate = ToolbarDivider::new();
                 if let Some(divider) = panel_create(Some(&mut divider_delegate)) {
                     let mut divider = View::from(&divider);
@@ -4085,6 +4121,8 @@ fn smoke_close_timeout(nav: &Nav) -> i64 {
             || a == "--test-native-security-panel"
             || a == "--test-address-input"
             || a == "--test-menu"
+            // Manual import review needs time, without enabling the menu title probe.
+            || a == "--test-extensions-inspect"
             || a == "--test-tabs-prototype"
     }) {
         600000
@@ -4285,6 +4323,12 @@ wrap_load_handler! {
                     core_updates::healthy();
                 }
                 startup_mark("main_frame_loaded");
+                #[cfg(all(target_os = "windows", feature = "display-lab"))]
+                if SMOKE_LOG.get().is_some() && display_probe::enabled()
+                    && let Some(page) = browser_view_get_for_browser(browser)
+                    && let Some(window) = page.window() {
+                    display_probe::start(&window, page);
+                }
                 smoke_event(&format!("main_frame_loaded; status={status}"));
                 eprintln!("ChroMinimum main frame loaded; status={status}");
                 let start_probe = {

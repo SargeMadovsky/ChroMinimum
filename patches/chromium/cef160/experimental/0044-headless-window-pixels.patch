@@ -1,0 +1,34 @@
+--- a/ui/display/win/screen_win_headless.cc
++++ b/ui/display/win/screen_win_headless.cc
+@@ -285,19 +285,29 @@
+     DWORD default_options) const {
+   CHECK(hwnd);
+   const gfx::Rect bounds = GetHeadlessWindowBounds(hwnd);
+
++  // The headless HWND stores native pixels, while GetAllDisplays()
++  // exposes DIPs. Match its rect against the virtual MONITORINFOEX
++  // rectangles in the same coordinate space, including negative origins.
++  auto physical = GetAllDisplays();
++  for (auto& display : physical) {
++    if (auto info = GetMONITORINFOFromDisplayId(display.id())) {
++      display.set_bounds(gfx::Rect(info->rcMonitor));
++    }
++  }
++
+   // ScreenWin::MonitorInfoFromWindow() calls Win32 ::MonitorFromWindow() so
+   // replicate its behavior according to
+   // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-monitorfromwindow
+   if (const Display* display =
+-          FindDisplayWithBiggestIntersection(GetAllDisplays(), bounds)) {
++          FindDisplayWithBiggestIntersection(physical, bounds)) {
+     return GetMONITORINFOFromDisplayId(display->id());
+   }
+
+   if (default_options == MONITOR_DEFAULTTONEAREST) {
+     if (const Display* display =
+-            FindDisplayNearestPoint(GetAllDisplays(), bounds.CenterPoint())) {
++            FindDisplayNearestPoint(physical, bounds.CenterPoint())) {
+       return GetMONITORINFOFromDisplayId(display->id());
+     }
+   } else if (default_options == MONITOR_DEFAULTTOPRIMARY) {
+     return GetMONITORINFOFromDisplayId(GetPrimaryDisplay().id());

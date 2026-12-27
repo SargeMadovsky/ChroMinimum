@@ -5,12 +5,28 @@
 #ifndef OutputDir
   #error OutputDir is required
 #endif
+#ifdef ExtensionsLab
+  #ifndef TestInstall
+    #error ExtensionsLab is test-only
+  #endif
+  #if !FileExists(PayloadDir + "\extensions-lab.flag")
+    #error Expected a validated extension lab payload
+  #endif
+#else
+  #if FileExists(PayloadDir + "\extensions-lab.flag")
+    #error Extension lab files must not ship in a regular installer
+  #endif
+#endif
 #ifdef TestInstall
   #define ProductName "ChroMinimum Installer Test"
   #define ProductKey "ChroMinimumInstallerTest"
   #define ApplicationKey "chrominimum-installer-test.exe"
   #define ProductId "{A2E35663-B679-48AC-B955-93675043DB12}"
-  #define OutputName "ChroMinimum-0.0.1-alpha.15-test-setup-x64"
+  #ifdef ExtensionsLab
+    #define OutputName "ChroMinimum-0.0.1-alpha.15-extensions-test-setup-x64"
+  #else
+    #define OutputName "ChroMinimum-0.0.1-alpha.15-test-setup-x64"
+  #endif
 #else
   #define ProductName "ChroMinimum"
   #define ProductKey "ChroMinimum"
@@ -50,12 +66,21 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [Types]
+#ifdef ExtensionsLab
+Name: "standard"; Description: "Extension lab + English + Russian / Стенд расширений + английский + русский"
+Name: "minimal"; Description: "Extension lab + English / Стенд расширений + английский"
+#else
 Name: "standard"; Description: "Core + English + Russian / Ядро + английский + русский"
 Name: "minimal"; Description: "Core + English / Ядро + английский"
+#endif
 Name: "custom"; Description: "Custom / Выбор компонентов"; Flags: iscustom
 
 [Components]
+#ifdef ExtensionsLab
+Name: "core"; Description: "Extension lab core and PDF / Ядро стенда расширений и PDF"; Types: standard minimal custom; Flags: fixed
+#else
 Name: "core"; Description: "Browser core and PDF / Ядро браузера и PDF"; Types: standard minimal custom; Flags: fixed
+#endif
 Name: "english"; Description: "English (required fallback) / Английский (обязательный)"; Types: standard minimal custom; Flags: fixed
 Name: "russian"; Description: "Russian CEF interface / Русский интерфейс CEF"; Types: standard
 

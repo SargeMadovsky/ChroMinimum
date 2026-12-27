@@ -1,0 +1,614 @@
+--- a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
++++ b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+@@ -8,16 +8,22 @@
+ #include "base/memory/weak_ptr.h"
+ #include "base/scoped_observation.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/utf_string_conversions.h"
++#include "base/task/sequenced_task_runner.h"
++#include "chrome/browser/browser_process.h"
+ #include "chrome/browser/extensions/extension_action_dispatcher.h"
+ #include "chrome/browser/extensions/extension_action_runner.h"
+ #include "chrome/browser/extensions/extension_view_host.h"
+ #include "chrome/browser/extensions/extension_view_host_factory.h"
+ #include "chrome/browser/tab_contents/tab_util.h"
+ #include "chrome/browser/ui/extensions/icon_with_badge_image_source.h"
++#include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
+ #include "chrome/browser/ui/views/extensions/extension_popup.h"
++#include "components/prefs/pref_service.h"
+ #include "components/sessions/content/session_tab_helper.h"
++#include "components/vector_icons/vector_icons.h"
++#include "content/public/browser/render_frame_host.h"
+ #include "content/public/browser/site_instance.h"
+ #include "base/logging.h"
+ #include "base/notimplemented.h"
+ #include "base/strings/string_util.h"
+@@ -47,151 +53,332 @@
+ #include "extensions/browser/extension_action_icon_factory.h"
+ #include "extensions/browser/extension_action_manager.h"
+ #include "extensions/browser/extension_host_observer.h"
+ #include "extensions/browser/extension_registry.h"
++#include "extensions/browser/permissions/site_permissions_helper.h"
++#include "extensions/browser/permissions_manager.h"
++#include "extensions/browser/pref_names.h"
+ #include "extensions/common/chrominimum_ubo_lab.h"
++#include "extensions/common/permissions/permissions_data.h"
+ #include "ui/base/models/image_model.h"
++#include "ui/base/mojom/menu_source_type.mojom.h"
+ #include "ui/color/color_provider_manager.h"
+ #include "ui/gfx/image/image_skia.h"
++#include "ui/menus/simple_menu_model.h"
+ #include "ui/native_theme/native_theme.h"
++#include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/border.h"
+ #include "ui/views/controls/button/menu_button.h"
+ #include "ui/views/controls/button/menu_button_controller.h"
++#include "ui/views/controls/menu/menu_runner.h"
+ #include "ui/views/view_utils.h"
+ #include "url/url_constants.h"
+
+ namespace {
+-// ChroMinimum lab. The toolbar supplies only an empty Views anchor. Never
+-// accept an extension ID, popup URL, tab ID or a grant request from the shell.
++// ChroMinimum lab. The shell supplies empty Views anchors only. Resolve
++// actions, permissions, the current origin and the active tab in Chromium.
+ constexpr int kCmUboButtonId = 0x434d5501;
+ constexpr int kCmAttachUbo = 0x434d5502;
++constexpr int kCmFirstPin = 0x434d5510;
++constexpr size_t kCmPinCount = 6;
+
+ bool IsCmUboWindow(Browser* browser) {
+   return browser && !browser->GetProfile()->IsOffTheRecord() &&
+          extensions::cm_ubo_lab::IsProfile(browser->GetProfile()->GetPath());
+ }
+
+-// Owned by the menu button callback. One instance per window, even when the
+-// first tab closes. The native popup owns its host, focus and dismissal.
+-class CmUboButton final : public extensions::ExtensionRegistryObserver,
+-                          public extensions::ExtensionActionDispatcher::Observer,
+-                          public extensions::ExtensionActionIconFactory::Observer,
+-                          public extensions::ExtensionHostObserver,
+-                          public TabStripModelObserver {
++class CmExtensions final : public ToolbarActionsModel::Observer,
++                           public extensions::ExtensionRegistryObserver,
++                           public extensions::ExtensionActionIconFactory::Observer,
++                           public extensions::ExtensionHostObserver,
++                           public TabStripModelObserver,
++                           public ui::SimpleMenuModel::Delegate {
++  using Permissions = extensions::PermissionsManager;
++  using Access = Permissions::UserSiteAccess;
++  using Id = extensions::ExtensionId;
++  enum Command { kGroup, kOpen, kPin, kClick, kSite, kAll, kStride };
++  struct Item {
++    scoped_refptr<const extensions::Extension> extension;
++    bool pinned;
++    std::optional<Access> access;
++    std::unique_ptr<ui::SimpleMenuModel> submenu;
++  };
++  struct Pin {
++    Id id;
++    std::unique_ptr<extensions::ExtensionActionIconFactory> icons;
++  };
++
+  public:
+-  CmUboButton(Browser* browser, views::MenuButton* button)
++  CmExtensions(Browser* browser, views::MenuButton* button)
+       : browser_(browser->GetWeakPtr()), button_(button) {
+     auto* profile = browser->GetProfile();
+-    auto* registry = extensions::ExtensionRegistry::Get(profile);
+-    registry_.Observe(registry);
+-    dispatcher_.Observe(extensions::ExtensionActionDispatcher::Get(profile));
++    registry_.Observe(extensions::ExtensionRegistry::Get(profile));
++    model_.Observe(ToolbarActionsModel::Get(profile));
+     browser->GetTabStripModel()->AddObserver(this);
+-    for (const auto& extension : registry->enabled_extensions()) {
+-      if (extensions::cm_ubo_lab::IsPackage(*extension)) {
+-        OnExtensionLoaded(profile, extension.get());
+-        break;
++    const auto label = Russian() ? u"Расширения" : u"Extensions";
++    button_->GetViewAccessibility().SetName(label);
++    button_->SetTooltipText(label);
++    button_->SetImageModel(views::Button::STATE_NORMAL,
++        ui::ImageModel::FromVectorIcon(vector_icons::kChromeExtensionIcon,
++                                       ui::kColorIcon, 18));
++    button_->SetVisible(true);
++    for (size_t i = 0; i < kCmPinCount; ++i) {
++      if (auto* pin = Anchor(i)) {
++        pin->SetBorder(views::CreateEmptyBorder(0));
++        pin->SetImageCentered(true);
++        pin->SetCallback(base::BindRepeating(&CmExtensions::PressPin,
++                                              weak_.GetWeakPtr(), i));
+       }
+     }
+-  }
+-  ~CmUboButton() override = default;
+-
+-  void Press() {
++    Sync();
++  }
++
++  void Menu() {
++    auto* contents = ActiveContents();
++    if (!contents || (runner_ && runner_->IsRunning())) {
++      return;
++    }
++    runner_.reset();
++    menu_.reset();
++    items_.clear();
++    menu_ = std::make_unique<ui::SimpleMenuModel>(this);
++    tab_ = contents->GetWeakPtr();
++    origin_ = contents->GetPrimaryMainFrame()->GetLastCommittedOrigin();
++    const bool ru = Russian();
++    menu_->AddTitle(ru ? u"Расширения" : u"Extensions");
++    if (Ready()) {
++      for (const auto& id : model_.GetSource()->action_ids()) {
++        if (const auto* ext = Enabled(id)) {
++          AddItem(*ext, contents, ru);
++        }
++      }
++    }
++    if (items_.empty()) {
++      menu_->AddTitle(ru ? u"Нет активных расширений" : u"No active extensions");
++    }
++    runner_ = std::make_unique<views::MenuRunner>(menu_.get(), 0);
++    runner_->RunMenuAt(button_->GetWidget(), button_->button_controller(),
++                       button_->GetBoundsInScreen(), views::MenuAnchorPosition::kTopRight,
++                       ui::mojom::MenuSourceType::kNone);
++  }
++
++ private:
++  static bool Russian() {
++    return g_browser_process->GetApplicationLocale().starts_with("ru");
++  }
++
++  bool Ready() const {
++    return browser_ && registry_.IsObserving() && model_.IsObserving() &&
++           model_.GetSource()->actions_initialized();
++  }
++
++  views::MenuButton* Anchor(size_t i) const {
++    auto* parent = button_->parent();
++    return parent ? views::AsViewClass<views::MenuButton>(
++                        parent->GetViewByID(kCmFirstPin + static_cast<int>(i)))
++                  : nullptr;
++  }
++
++  content::WebContents* ActiveContents() const {
++    auto* contents = browser_ ? browser_->GetTabStripModel()->GetActiveWebContents()
++                              : nullptr;
++    return contents && contents->GetBrowserContext() == browser_->GetProfile()
++               ? contents : nullptr;
++  }
++
++  const extensions::Extension* Enabled(const Id& id) const {
++    if (!Ready() || !model_.GetSource()->HasAction(id)) {
++      return nullptr;
++    }
++    auto* ext = registry_.GetSource()->enabled_extensions().GetByID(id);
++    return ext && ext->is_extension() &&
++           !extensions::Manifest::IsComponentLocation(ext->location()) &&
++           (ext->manifest_version() == 3 || extensions::cm_ubo_lab::IsPackage(*ext))
++               ? ext : nullptr;
++  }
++
++  extensions::ExtensionAction* Action(const extensions::Extension& extension) {
++    return extensions::ExtensionActionManager::Get(browser_->GetProfile())
++        ->GetExtensionAction(extension);
++  }
++
++  std::optional<Access> SiteAccess(const extensions::Extension& ext,
++                                   content::WebContents* contents) const {
++    const auto& url = contents->GetLastCommittedURL();
++    auto* manager = Permissions::Get(contents->GetBrowserContext());
++    if (!url.SchemeIsHTTPOrHTTPS() || origin_.opaque() ||
++        !origin_.IsSameOriginWith(url) ||
++        !origin_.IsSameOriginWith(contents->GetPrimaryMainFrame()->GetLastCommittedOrigin()) ||
++        !manager->CanAffectExtension(ext) || !manager->HasRequestedHostPermissions(ext) ||
++        ext.permissions_data()->IsPolicyBlockedHost(url) ||
++        manager->GetUserSiteSetting(origin_) !=
++            Permissions::UserSiteSetting::kCustomizeByExtension ||
++        !manager->CanUserSelectSiteAccess(ext, url, Access::kOnClick)) {
++      return std::nullopt;
++    }
++    return manager->GetUserSiteAccess(ext, url);
++  }
++
++  static Access Choice(int command) {
++    return command == kClick ? Access::kOnClick :
++           command == kSite ? Access::kOnSite : Access::kOnAllSites;
++  }
++
++  void AddItem(const extensions::Extension& ext, content::WebContents* contents,
++               bool ru) {
++    const int base_id = static_cast<int>(items_.size() + 1) * kStride;
++    auto sub = std::make_unique<ui::SimpleMenuModel>(this);
++    auto* model = model_.GetSource();
++    const bool pinned = model->IsActionPinned(ext.id());
++    const int tab = sessions::SessionTabHelper::IdForTab(contents).id();
++    auto* action = Action(ext);
++    sub->AddItem(base_id + kOpen, ru ? u"Открыть" : u"Open");
++    sub->SetEnabledAt(0, tab > 0 && action && action->GetIsVisible(tab));
++    const bool full = !pinned && model->pinned_action_ids().size() >= kCmPinCount;
++    sub->AddCheckItem(base_id + kPin,
++        full ? (ru ? u"Панель заполнена" : u"Toolbar full")
++             : (ru ? u"Закрепить на панели" : u"Pin to toolbar"));
++    sub->SetEnabledAt(1, action && !full && !model->IsActionForcePinned(ext.id()));
++    sub->AddSeparator(ui::NORMAL_SEPARATOR);
++    const auto access = SiteAccess(ext, contents);
++    if (access) {
++      sub->AddTitle((ru ? u"Доступ · " : u"Access · ") +
++                    base::UTF8ToUTF16(origin_.Serialize()));
++      sub->AddRadioItem(base_id + kClick, ru ? u"По нажатию" : u"On click", base_id);
++      sub->AddRadioItem(base_id + kSite, ru ? u"На этом сайте" : u"On this site", base_id);
++      sub->AddRadioItem(base_id + kAll, ru ? u"На всех сайтах" : u"On all sites", base_id);
++      auto* manager = Permissions::Get(contents->GetBrowserContext());
++      for (int i = kClick; i <= kAll; ++i) {
++        sub->SetEnabledAt(sub->GetItemCount() - 1 - (kAll - i),
++            manager->CanUserSelectSiteAccess(ext, contents->GetLastCommittedURL(), Choice(i)));
++      }
++    } else {
++      sub->AddTitle(ru ? u"Доступ здесь не настраивается" : u"Site access unavailable here");
++    }
++    menu_->AddSubMenu(base_id, base::UTF8ToUTF16(ext.name()), sub.get());
++    items_.push_back({base::WrapRefCounted(&ext), pinned, access, std::move(sub)});
++  }
++
++  bool IsCommandIdChecked(int command) const override {
++    const auto index = static_cast<size_t>(command / kStride - 1);
++    if (index >= items_.size()) {
++      return false;
++    }
++    const auto& item = items_[index];
++    const int key = command % kStride;
++    return key == kPin ? item.pinned :
++           key >= kClick && item.access == Choice(key);
++  }
++
++  void ExecuteCommand(int command, int event_flags) override {
++    const auto index = static_cast<size_t>(command / kStride - 1);
++    auto* contents = ActiveContents();
++    if (index >= items_.size() || !contents || tab_.get() != contents) {
++      return;
++    }
++    const auto& item = items_[index];
++    auto* ext = Enabled(item.extension->id());
++    if (!ext || ext != item.extension.get()) {
++      return;
++    }
++    const int key = command % kStride;
++    if (key == kPin) {
++      auto* model = model_.GetSource();
++      if (Action(*ext) && !model->IsActionForcePinned(ext->id()) &&
++          (item.pinned || model->pinned_action_ids().size() < kCmPinCount) &&
++          model->IsActionPinned(ext->id()) == item.pinned) {
++        model->SetActionVisibility(ext->id(), !item.pinned);
++      }
++      return;
++    }
++    if (!origin_.IsSameOriginWith(contents->GetPrimaryMainFrame()->GetLastCommittedOrigin())) {
++      return;
++    }
++    if (key == kOpen) {
++      Press(ext->id(), button_);
++      return;
++    }
++    if (key >= kClick && key <= kAll && item.access &&
++        SiteAccess(*ext, contents) == item.access && item.access != Choice(key) &&
++        Permissions::Get(contents->GetBrowserContext())->CanUserSelectSiteAccess(
++            *ext, contents->GetLastCommittedURL(), Choice(key))) {
++      extensions::SitePermissionsHelper(contents->GetBrowserContext())
++          .UpdateSiteAccess(*ext, contents, Choice(key), origin_);
++    }
++  }
++
++  void PressPin(size_t index) {
++    Press(pins_[index].id, Anchor(index));
++  }
++
++  void Press(Id id, views::MenuButton* anchor) {
+     if (popup_.IsObserving()) {
+       popup_.GetSource()->Close();
+       return;
+     }
+     auto* contents = ActiveContents();
+-    auto* extension = EnabledExtension();
+-    if (!contents || !extension || !button_->IsDrawn() ||
+-        contents->GetBrowserContext() != browser_->GetProfile()) {
++    auto* extension = Enabled(id);
++    if (!contents || !extension || !anchor || !anchor->IsDrawn()) {
+       return;
+     }
+     const int tab_id = sessions::SessionTabHelper::IdForTab(contents).id();
+     auto* action = Action(*extension);
+-    auto* runner =
+-        extensions::ExtensionActionRunner::GetForWebContents(contents);
+-    if (tab_id <= 0 || !action || !runner || !action->GetIsVisible(tab_id) ||
+-        action->GetPopupUrl(tab_id) !=
+-            extension->GetResourceURL("popup-fenix.html")) {
+-      return;
+-    }
+-    // Respect Chromium's handling of blocked actions and withheld permissions.
+-    // Running a blocked action can consume the click or change the active tab.
++    auto* runner = extensions::ExtensionActionRunner::GetForWebContents(contents);
++    if (tab_id <= 0 || !action || !runner || !action->GetIsVisible(tab_id)) {
++      return;
++    }
++    auto url = action->GetPopupUrl(tab_id);
++    if (action->HasPopup(tab_id) &&
++        (!url.SchemeIs("chrome-extension") || url.host() != id)) {
++      return;
++    }
++    const bool ubo = extensions::cm_ubo_lab::IsPackage(*extension);
++    if (ubo && url != extension->GetResourceURL("popup-fenix.html")) {
++      return;
++    }
++    auto alive = weak_.GetWeakPtr();
+     if (runner->RunAction(extension, /*grant_tab_permissions=*/true) !=
+             extensions::ExtensionAction::ShowAction::kShowPopup ||
+-        ActiveContents() != contents || EnabledExtension() != extension) {
+-      return;
+-    }
+-    // uBO accepts tabId directly. Do not query a last-focused window, use
+-    // intab mode, or create an ordinary tab for the popup.
+-    const auto url = extension->GetResourceURL(
+-        "popup-fenix.html?tabId=" + base::NumberToString(tab_id));
++        !alive || ActiveContents() != contents || Enabled(id) != extension ||
++        !url.is_valid() || action->GetPopupUrl(tab_id) != url) {
++      return;
++    }
++    if (ubo) {
++      url = extension->GetResourceURL(
++          "popup-fenix.html?tabId=" + base::NumberToString(tab_id));
++    }
+     auto host = extensions::ExtensionViewHostFactory::CreatePopupHost(
+         *extension, url, browser_.get());
+     if (!host) {
+       return;
+     }
+     popup_.Observe(host.get());
+-    pressed_ = button_->button_controller()->TakeLock();
++    pressed_ = anchor->button_controller()->TakeLock();
+     ExtensionPopup::ShowPopup(browser_.get(), std::move(host),
+-                              views::BubbleAnchor(button_.get()),
++                              views::BubbleAnchor(anchor),
+                               views::BubbleBorder::TOP_RIGHT,
+                               PopupShowAction::kShow, ShowPopupCallback());
+   }
+
+- private:
+-  content::WebContents* ActiveContents() const {
+-    return browser_ ? browser_->GetTabStripModel()->GetActiveWebContents()
+-                    : nullptr;
+-  }
+-
+-  const extensions::Extension* EnabledExtension() const {
+-    if (!browser_ || !registry_.IsObserving() || extension_id_.empty()) {
+-      return nullptr;
+-    }
+-    auto* extension =
+-        registry_.GetSource()->enabled_extensions().GetByID(extension_id_);
+-    return extension && extensions::cm_ubo_lab::IsPackage(*extension)
+-               ? extension
+-               : nullptr;
+-  }
+-
+-  extensions::ExtensionAction* Action(const extensions::Extension& extension) {
+-    return extensions::ExtensionActionManager::Get(browser_->GetProfile())
+-        ->GetExtensionAction(extension);
+-  }
+-
+-  void OnExtensionLoaded(content::BrowserContext* context,
+-                         const extensions::Extension* extension) override {
+-    if (!browser_ || context != browser_->GetProfile() ||
+-        !extensions::cm_ubo_lab::IsPackage(*extension)) {
+-      return;
+-    }
+-    if (auto* action = Action(*extension)) {
+-      extension_id_ = extension->id();
+-      icons_ = std::make_unique<extensions::ExtensionActionIconFactory>(
+-          extension, action, this);
+-      Refresh();
+-    }
+-  }
++  void OnToolbarModelInitialized() override { Sync(); }
++  void OnToolbarActionAdded(const Id& id) override { Sync(); }
++  void OnToolbarActionRemoved(const Id& id) override { Sync(); }
++  void OnToolbarPinnedActionsChanged() override { Sync(); }
++  void OnToolbarActionUpdated(const Id& id) override { Refresh(&id); }
++  void OnToolbarActionsModelShutdown() override { model_.Reset(); }
+
+   void OnExtensionUnloaded(content::BrowserContext* context,
+                            const extensions::Extension* extension,
+                            extensions::UnloadedExtensionReason reason) override {
+-    if (extension_id_ == extension->id()) {
+-      icons_.reset();
+-      extension_id_.clear();
+-      button_->SetVisible(false);
+-      button_->SetImageModel(views::Button::STATE_NORMAL, ui::ImageModel());
+-    }
++    Sync();
+   }
+
+   void OnShutdown(extensions::ExtensionRegistry* registry) override {
+     registry_.Reset();
+-    icons_.reset();
+-  }
+-
+-  void OnShuttingDown() override { dispatcher_.Reset(); }
++    for (auto& pin : pins_) {
++      pin = {};
++    }
++  }
+
+   void OnTabStripModelDestroyed(TabStripModel* model) override {
+     browser_.reset();
+   }
+@@ -210,24 +397,78 @@
+   }
+
+   void OnIconUpdated() override { Refresh(); }
+
+-  void OnExtensionActionUpdated(extensions::ExtensionAction* action,
+-                                content::WebContents* contents,
+-                                content::BrowserContext* context) override {
+-    if (browser_ && action && context == browser_->GetProfile() &&
+-        action->extension_id() == extension_id_ &&
+-        (!contents || contents == ActiveContents())) {
+-      Refresh();
+-    }
+-  }
+-
+-  void Refresh() {
++  void PinDefault(Id id) {
++    if (Enabled(id) && !model_.GetSource()->IsActionPinned(id) &&
++        !model_.GetSource()->IsActionForcePinned(id) &&
++        !browser_->GetProfile()->GetPrefs()->GetUserPrefValue(
++            extensions::pref_names::kPinnedExtensions)) {
++      model_.GetSource()->SetActionVisibility(id, true);
++    }
++  }
++
++  void Sync() {
++    if (!Ready()) {
++      return;
++    }
++    auto* model = model_.GetSource();
++    // Preserve D077 for a fresh lab profile only. An explicitly empty list
++    // means the user unpinned the last action.
++    if (!browser_->GetProfile()->GetPrefs()->GetUserPrefValue(
++            extensions::pref_names::kPinnedExtensions)) {
++      for (const auto& id : model->action_ids()) {
++        const auto* ext = Enabled(id);
++        if (ext && extensions::cm_ubo_lab::IsPackage(*ext) &&
++            !model->IsActionPinned(id) && !model->IsActionForcePinned(id)) {
++          base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++              FROM_HERE, base::BindOnce(&CmExtensions::PinDefault,
++                                         weak_.GetWeakPtr(), id));
++          break;
++        }
++      }
++    }
++    size_t i = 0;
++    for (const auto& id : model->pinned_action_ids()) {
++      if (i == kCmPinCount) {
++        break;
++      }
++      auto* ext = Enabled(id);
++      auto* action = ext ? Action(*ext) : nullptr;
++      if (!action) {
++        continue;
++      }
++      auto& pin = pins_[i++];
++      if (pin.id != id) {
++        pin.id = id;
++        pin.icons = std::make_unique<extensions::ExtensionActionIconFactory>(
++            ext, action, this);
++      }
++    }
++    while (i < kCmPinCount) {
++      pins_[i++] = {};
++    }
++    Refresh();
++  }
++
++  void Refresh(const Id* changed = nullptr) {
++    for (size_t i = 0; i < kCmPinCount; ++i) {
++      const auto& pin = pins_[i];
++      if (!changed || *changed == pin.id) {
++        if (auto* anchor = Anchor(i)) {
++          Draw(pin, anchor);
++        }
++      }
++    }
++  }
++
++  void Draw(const Pin& pin, views::MenuButton* anchor) {
+     auto* contents = ActiveContents();
+-    auto* extension = EnabledExtension();
++    auto* extension = pin.icons ? Enabled(pin.id) : nullptr;
+     auto* action = extension ? Action(*extension) : nullptr;
+-    if (!icons_ || !contents || !action) {
+-      button_->SetVisible(false);
++    if (!contents || !action) {
++      anchor->SetVisible(false);
++      anchor->SetImageModel(views::Button::STATE_NORMAL, ui::ImageModel());
+       return;
+     }
+     const int tab = sessions::SessionTabHelper::IdForTab(contents).id();
+     constexpr gfx::Size size(28, 28);
+@@ -238,56 +479,60 @@
+                               : ui::ColorProviderManager::Get().GetColorProviderFor(
+                                     ui::NativeTheme::GetInstanceForNativeUi()
+                                         ->GetColorProviderKey(nullptr));
+                   }, contents->GetWeakPtr()));
+-    source->SetIcon(icons_->GetIcon(tab));
++    source->SetIcon(pin.icons->GetIcon(tab));
+     const auto badge = action->GetDisplayBadgeText(tab);
+     if (!badge.empty()) {
+       source->SetBadge(std::make_unique<IconWithBadgeImageSource::Badge>(
+           badge, action->GetBadgeTextColor(tab),
+           action->GetBadgeBackgroundColor(tab)));
+     }
+-    button_->SetImageModel(views::Button::STATE_NORMAL,
++    anchor->SetImageModel(views::Button::STATE_NORMAL,
+                            ui::ImageModel::FromImageSkia(
+                                gfx::ImageSkia(std::move(source), size)));
+     const auto title = action->GetTitle(tab);
+-    button_->SetTooltipText(title.empty() ? u"uBlock Origin"
+-                                           : base::UTF8ToUTF16(title));
+-    button_->SetEnabled(tab > 0 && action->GetIsVisible(tab) &&
+-                        action->HasPopup(tab));
+-    button_->SetVisible(true);
++    const auto label = base::UTF8ToUTF16(title.empty() ? extension->name() : title);
++    anchor->SetTooltipText(label);
++    anchor->GetViewAccessibility().SetName(label);
++    anchor->SetEnabled(tab > 0 && action->GetIsVisible(tab));
++    anchor->SetVisible(true);
+   }
+
+   base::WeakPtr<BrowserWindowInterface> browser_;
+   const raw_ptr<views::MenuButton> button_;
+-  extensions::ExtensionId extension_id_;
+-  std::unique_ptr<extensions::ExtensionActionIconFactory> icons_;
++  std::array<Pin, kCmPinCount> pins_;
++  base::ScopedObservation<ToolbarActionsModel, ToolbarActionsModel::Observer>
++      model_{this};
+   std::unique_ptr<views::MenuButtonController::PressedLock> pressed_;
+   base::ScopedObservation<extensions::ExtensionRegistry,
+                           extensions::ExtensionRegistryObserver>
+       registry_{this};
+-  base::ScopedObservation<extensions::ExtensionActionDispatcher,
+-                          extensions::ExtensionActionDispatcher::Observer>
+-      dispatcher_{this};
+   base::ScopedObservation<extensions::ExtensionHost,
+                           extensions::ExtensionHostObserver>
+       popup_{this};
++  base::WeakPtr<content::WebContents> tab_;
++  url::Origin origin_;
++  std::vector<Item> items_;
++  std::unique_ptr<ui::SimpleMenuModel> menu_;
++  std::unique_ptr<views::MenuRunner> runner_;
++  base::WeakPtrFactory<CmExtensions> weak_{this};
+ };
+
+ void AttachCmUbo(Browser* browser, ChromeBrowserView* view) {
+   auto* widget = view ? view->GetWidget() : nullptr;
+   auto* root = widget ? widget->GetRootView() : nullptr;
+   auto* button = root ? views::AsViewClass<views::MenuButton>(
+                             root->GetViewByID(kCmUboButtonId))
+                       : nullptr;
+-  if (!button) {
++  if (!button || !ToolbarActionsModel::Get(browser->GetProfile())) {
+     return;
+   }
+   button->SetBorder(views::CreateEmptyBorder(0));
+   button->SetImageCentered(true);
+   button->SetCallback(base::BindRepeating(
+-      &CmUboButton::Press,
+-      base::Owned(std::make_unique<CmUboButton>(browser, button))));
++      &CmExtensions::Menu,
++      base::Owned(std::make_unique<CmExtensions>(browser, button))));
+ }
+
+ // ChroMinimum private command: open about:blank as a tab of this window.
+ constexpr int kChroMinimumNewBlankTab = 0x434d5304;
