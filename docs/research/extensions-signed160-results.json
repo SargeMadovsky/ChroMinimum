@@ -1,0 +1,2133 @@
+{
+  "engine": "b4169704e08b35abc6fcd9522dc7f24065ca0d4f3fbc18bd8ec197792ae5eb8d",
+  "shell": "bc042f07f36d263e1802ba64f2f4d6b72e8f47e0c4c4a53fc30ddb4fe433414b",
+  "patch": "2058bb62dc1e273e86ea853d4739293d929e90e24dc3b54fb0eb9df9001ec28b",
+  "oldEngine": "01eb2faaf3570445ae34eb81eac11ceeb6249dbba5e76a2e63936d706a867696",
+  "runs": [
+    {
+      "name": "pair1",
+      "mode": "signed-pair",
+      "launches": [
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "versionHistory": [
+            [],
+            [],
+            [],
+            [
+              "1.78.2"
+            ],
+            [
+              "1.78.2"
+            ],
+            [
+              "5.5.1",
+              "1.78.2"
+            ],
+            [
+              "5.5.1",
+              "1.78.2"
+            ]
+          ],
+          "installed": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "name": "uBlock Origin",
+              "version": "1.78.2",
+              "state": "ENABLED",
+              "location": "UNKNOWN"
+            }
+          ],
+          "menus": [
+            "Tampermonkey",
+            "uBlock Origin",
+            "Установить из CRX…",
+            "Выбрать папку и CRX…"
+          ],
+          "reviews": [
+            {
+              "label": "one",
+              "lines": [
+                "Устаревший формат Manifest V2",
+                "uBlock Origin  1.78.2",
+                "Chromium больше не поддерживает MV2. Это расширение может читать и изменять данные на сайтах, перехватывать запросы и постоянно работать в фоне.",
+                "Подпись подтверждает источник пакета, но не гарантирует его безопасность. Продолжайте, только если доверяете издателю. Далее проверьте разрешения.",
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "buttons": [
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "choice": "Я принимаю риск"
+            },
+            {
+              "label": "one-rights",
+              "lines": [
+                "Установить расширение?",
+                "uBlock Origin  1.78.2 · MV2\nID: fkgkibajhfbepljeaefdnfnegdcjomkh",
+                "• Просмотр и изменение ваших данных на всех сайтах\n• Изменение настроек конфиденциальности\nЗапрошено: alarms, contextMenus, privacy, storage, tabs, unlimitedStorage, webNavigation, webRequest, webRequestBlocking, <all_urls>",
+                "Подпись CRX3 проверена. Обновления вручную. Устанавливайте пакеты только из доверенных источников.",
+                "Установить",
+                "Отмена"
+              ],
+              "buttons": [
+                "Установить",
+                "Отмена"
+              ],
+              "choice": "Установить"
+            },
+            {
+              "label": "two",
+              "lines": [
+                "Установить расширение?",
+                "Tampermonkey  5.5.1 · MV3\nID: dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "• Просмотр и изменение ваших данных на всех сайтах\n• Показ уведомлений\n• Изменение копируемых и вставляемых данных\nЗапрошено: notifications, unlimitedStorage, tabs, idle, webNavigation, webRequest, webRequestBlocking, storage, contextMenus, chrome://favicon/, clipboardWrite, cookies, alarms, declarativeNetRequestWithHostAccess, scripting, userScripts, offscreen, <all_urls>\nОтдельно, без выдачи сейчас: downloads",
+                "Подпись CRX3 проверена. Обновления вручную. Устанавливайте пакеты только из доверенных источников.",
+                "Установить",
+                "Отмена"
+              ],
+              "buttons": [
+                "Установить",
+                "Отмена"
+              ],
+              "choice": "Установить"
+            }
+          ]
+        },
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false
+          ],
+          "versionHistory": [
+            [
+              "5.5.1",
+              "1.78.2"
+            ]
+          ],
+          "installed": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "name": "uBlock Origin",
+              "version": "1.78.2",
+              "state": "ENABLED",
+              "location": "UNKNOWN"
+            }
+          ],
+          "menus": [
+            "Tampermonkey",
+            "uBlock Origin",
+            "Установить из CRX…",
+            "Выбрать папку и CRX…"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ucrx2",
+      "mode": "ubo-toolbar-install-crx",
+      "launches": [
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "versionHistory": [
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [
+              "1.78.0"
+            ]
+          ],
+          "installed": [
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "name": "uBlock Origin",
+              "version": "1.78.0",
+              "state": "ENABLED",
+              "location": "UNKNOWN"
+            }
+          ],
+          "reviews": [
+            {
+              "label": "risk-stop",
+              "lines": [
+                "Устаревший формат Manifest V2",
+                "uBlock Origin  1.78.0",
+                "Chromium больше не поддерживает MV2. Это расширение может читать и изменять данные на сайтах, перехватывать запросы и постоянно работать в фоне.",
+                "Подпись подтверждает источник пакета, но не гарантирует его безопасность. Продолжайте, только если доверяете издателю. Далее проверьте разрешения.",
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "buttons": [
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "choice": "Отмена"
+            },
+            {
+              "label": "decline",
+              "lines": [
+                "Устаревший формат Manifest V2",
+                "uBlock Origin  1.78.0",
+                "Chromium больше не поддерживает MV2. Это расширение может читать и изменять данные на сайтах, перехватывать запросы и постоянно работать в фоне.",
+                "Подпись подтверждает источник пакета, но не гарантирует его безопасность. Продолжайте, только если доверяете издателю. Далее проверьте разрешения.",
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "buttons": [
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "choice": "Я принимаю риск"
+            },
+            {
+              "label": "decline-rights",
+              "lines": [
+                "Установить расширение?",
+                "uBlock Origin  1.78.0 · MV2\nID: fkgkibajhfbepljeaefdnfnegdcjomkh",
+                "• Просмотр и изменение ваших данных на всех сайтах\n• Изменение настроек конфиденциальности\nЗапрошено: alarms, contextMenus, privacy, storage, tabs, unlimitedStorage, webNavigation, webRequest, webRequestBlocking, <all_urls>",
+                "Подпись CRX3 проверена. Обновления вручную. Устанавливайте пакеты только из доверенных источников.",
+                "Установить",
+                "Отмена"
+              ],
+              "buttons": [
+                "Установить",
+                "Отмена"
+              ],
+              "choice": "Отмена"
+            },
+            {
+              "label": "install",
+              "lines": [
+                "Устаревший формат Manifest V2",
+                "uBlock Origin  1.78.0",
+                "Chromium больше не поддерживает MV2. Это расширение может читать и изменять данные на сайтах, перехватывать запросы и постоянно работать в фоне.",
+                "Подпись подтверждает источник пакета, но не гарантирует его безопасность. Продолжайте, только если доверяете издателю. Далее проверьте разрешения.",
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "buttons": [
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "choice": "Я принимаю риск"
+            },
+            {
+              "label": "install-rights",
+              "lines": [
+                "Установить расширение?",
+                "uBlock Origin  1.78.0 · MV2\nID: fkgkibajhfbepljeaefdnfnegdcjomkh",
+                "• Просмотр и изменение ваших данных на всех сайтах\n• Изменение настроек конфиденциальности\nЗапрошено: alarms, contextMenus, privacy, storage, tabs, unlimitedStorage, webNavigation, webRequest, webRequestBlocking, <all_urls>",
+                "Подпись CRX3 проверена. Обновления вручную. Устанавливайте пакеты только из доверенных источников.",
+                "Установить",
+                "Отмена"
+              ],
+              "buttons": [
+                "Установить",
+                "Отмена"
+              ],
+              "choice": "Установить"
+            }
+          ],
+          "ubo": {
+            "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "version": "1.78.0",
+            "filters": "/cm-lab-deny.js$script,domain=127.0.0.1\n/cm-lab-deny-data$xhr,domain=127.0.0.1\n127.0.0.1##.cm-lab-promoted\n127.0.0.1##+js(set, cmLabPolicy, true)\n127.0.0.1##+js(json-prune, cmLabDrop, cmLabKeep)\n127.0.0.1###gate:remove-class(cm-gated)\n/cm-lab-query$removeparam=cmTracking,domain=127.0.0.1\n/cm-lab-policy$domain=127.0.0.1,csp=img-src 'none'\n/cm-lab-deny.js$script,domain=127.0.0.2\n/cm-lab-deny-data$xhr,domain=127.0.0.2\n127.0.0.2##.cm-lab-promoted\n127.0.0.2##+js(set, cmLabPolicy, true)\n127.0.0.2##+js(json-prune, cmLabDrop, cmLabKeep)\n127.0.0.2###gate:remove-class(cm-gated)\n/cm-lab-query$removeparam=cmTracking,domain=127.0.0.2\n/cm-lab-policy$domain=127.0.0.2,csp=img-src 'none'",
+            "page": {
+              "phase": "toolbar-local-install-ip",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true,
+              "completed": 2
+            },
+            "badge": "2",
+            "active": true,
+            "popup": true,
+            "host": "127.0.0.1",
+            "blocking": true,
+            "network": {
+              "loopback": 7,
+              "externalJobs": {
+                "clients2.google.com": 1,
+                "raw.githubusercontent.com": 15,
+                "pgl.yoyo.org": 1,
+                "curbengh.github.io": 1
+              }
+            }
+          }
+        },
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "versionHistory": [
+            [
+              "1.78.0"
+            ],
+            [
+              "1.78.0"
+            ],
+            [
+              "1.78.0"
+            ],
+            [
+              "1.78.0"
+            ],
+            [
+              "1.78.0"
+            ],
+            [
+              "1.78.0"
+            ],
+            [
+              "1.78.2"
+            ],
+            [
+              "1.78.2"
+            ]
+          ],
+          "installed": [
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "name": "uBlock Origin",
+              "version": "1.78.2",
+              "state": "ENABLED",
+              "location": "UNKNOWN"
+            }
+          ],
+          "reviews": [
+            {
+              "label": "abort-update",
+              "lines": [
+                "Устаревший формат Manifest V2",
+                "uBlock Origin  1.78.2",
+                "Chromium больше не поддерживает MV2. Это расширение может читать и изменять данные на сайтах, перехватывать запросы и постоянно работать в фоне.",
+                "Подпись подтверждает источник пакета, но не гарантирует его безопасность. Продолжайте, только если доверяете издателю. Далее проверьте разрешения.",
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "buttons": [
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "choice": "Я принимаю риск"
+            },
+            {
+              "label": "abort-update-rights",
+              "lines": [
+                "Обновить расширение?",
+                "uBlock Origin  1.78.0 → 1.78.2 · MV2\nID: fkgkibajhfbepljeaefdnfnegdcjomkh",
+                "• Просмотр и изменение ваших данных на всех сайтах\n• Изменение настроек конфиденциальности\nЗапрошено: alarms, contextMenus, privacy, storage, tabs, unlimitedStorage, webNavigation, webRequest, webRequestBlocking, <all_urls>",
+                "Подпись CRX3 проверена. Проверьте права новой версии перед обновлением. Обновления вручную. Устанавливайте пакеты только из доверенных источников.",
+                "Обновить",
+                "Отмена"
+              ],
+              "buttons": [
+                "Обновить",
+                "Отмена"
+              ],
+              "choice": "Отмена"
+            },
+            {
+              "label": "update",
+              "lines": [
+                "Устаревший формат Manifest V2",
+                "uBlock Origin  1.78.2",
+                "Chromium больше не поддерживает MV2. Это расширение может читать и изменять данные на сайтах, перехватывать запросы и постоянно работать в фоне.",
+                "Подпись подтверждает источник пакета, но не гарантирует его безопасность. Продолжайте, только если доверяете издателю. Далее проверьте разрешения.",
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "buttons": [
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "choice": "Я принимаю риск"
+            },
+            {
+              "label": "update-rights",
+              "lines": [
+                "Обновить расширение?",
+                "uBlock Origin  1.78.0 → 1.78.2 · MV2\nID: fkgkibajhfbepljeaefdnfnegdcjomkh",
+                "• Просмотр и изменение ваших данных на всех сайтах\n• Изменение настроек конфиденциальности\nЗапрошено: alarms, contextMenus, privacy, storage, tabs, unlimitedStorage, webNavigation, webRequest, webRequestBlocking, <all_urls>",
+                "Подпись CRX3 проверена. Проверьте права новой версии перед обновлением. Обновления вручную. Устанавливайте пакеты только из доверенных источников.",
+                "Обновить",
+                "Отмена"
+              ],
+              "buttons": [
+                "Обновить",
+                "Отмена"
+              ],
+              "choice": "Обновить"
+            },
+            {
+              "label": "downgrade",
+              "lines": [
+                "Расширение не установлено",
+                "Закрыть",
+                "Выберите более новую версию. Повторная установка и откат запрещены.",
+                "ОК"
+              ],
+              "buttons": [
+                "Закрыть",
+                "ОК"
+              ],
+              "choice": "ОК"
+            }
+          ],
+          "ubo": {
+            "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "version": "1.78.2",
+            "filters": "/cm-lab-deny.js$script,domain=127.0.0.1\n/cm-lab-deny-data$xhr,domain=127.0.0.1\n127.0.0.1##.cm-lab-promoted\n127.0.0.1##+js(set, cmLabPolicy, true)\n127.0.0.1##+js(json-prune, cmLabDrop, cmLabKeep)\n127.0.0.1###gate:remove-class(cm-gated)\n/cm-lab-query$removeparam=cmTracking,domain=127.0.0.1\n/cm-lab-policy$domain=127.0.0.1,csp=img-src 'none'\n/cm-lab-deny.js$script,domain=127.0.0.2\n/cm-lab-deny-data$xhr,domain=127.0.0.2\n127.0.0.2##.cm-lab-promoted\n127.0.0.2##+js(set, cmLabPolicy, true)\n127.0.0.2##+js(json-prune, cmLabDrop, cmLabKeep)\n127.0.0.2###gate:remove-class(cm-gated)\n/cm-lab-query$removeparam=cmTracking,domain=127.0.0.2\n/cm-lab-policy$domain=127.0.0.2,csp=img-src 'none'",
+            "page": {
+              "phase": "toolbar-local-update-ip",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true,
+              "completed": 2
+            },
+            "badge": "2",
+            "active": true,
+            "popup": true,
+            "host": "127.0.0.1",
+            "blocking": true,
+            "network": {
+              "loopback": 7,
+              "externalJobs": {
+                "raw.githubusercontent.com": 30,
+                "pgl.yoyo.org": 2,
+                "malware-filter.gitlab.io": 1,
+                "ublockorigin.pages.dev": 7,
+                "cdn.jsdelivr.net": 2,
+                "ublockorigin.github.io": 3,
+                "curbengh.github.io": 1
+              }
+            }
+          }
+        },
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false
+          ],
+          "versionHistory": [
+            [
+              "1.78.2"
+            ]
+          ],
+          "installed": [
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "name": "uBlock Origin",
+              "version": "1.78.2",
+              "state": "ENABLED",
+              "location": "UNKNOWN"
+            }
+          ],
+          "ubo": {
+            "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "version": "1.78.2",
+            "filters": "/cm-lab-deny.js$script,domain=127.0.0.1\n/cm-lab-deny-data$xhr,domain=127.0.0.1\n127.0.0.1##.cm-lab-promoted\n127.0.0.1##+js(set, cmLabPolicy, true)\n127.0.0.1##+js(json-prune, cmLabDrop, cmLabKeep)\n127.0.0.1###gate:remove-class(cm-gated)\n/cm-lab-query$removeparam=cmTracking,domain=127.0.0.1\n/cm-lab-policy$domain=127.0.0.1,csp=img-src 'none'\n/cm-lab-deny.js$script,domain=127.0.0.2\n/cm-lab-deny-data$xhr,domain=127.0.0.2\n127.0.0.2##.cm-lab-promoted\n127.0.0.2##+js(set, cmLabPolicy, true)\n127.0.0.2##+js(json-prune, cmLabDrop, cmLabKeep)\n127.0.0.2###gate:remove-class(cm-gated)\n/cm-lab-query$removeparam=cmTracking,domain=127.0.0.2\n/cm-lab-policy$domain=127.0.0.2,csp=img-src 'none'",
+            "page": {
+              "phase": "toolbar-local-restart-peer",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true,
+              "completed": 2
+            },
+            "badge": "2",
+            "active": true,
+            "popup": true,
+            "host": "127.0.0.2",
+            "blocking": true,
+            "network": {
+              "loopback": 8,
+              "externalJobs": {
+                "raw.githubusercontent.com": 15,
+                "pgl.yoyo.org": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ufolder1",
+      "mode": "ubo-toolbar-install-folder",
+      "launches": [
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "versionHistory": [
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [
+              "1.78.2"
+            ]
+          ],
+          "installed": [
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "name": "uBlock Origin",
+              "version": "1.78.2",
+              "state": "ENABLED",
+              "location": "UNKNOWN"
+            }
+          ],
+          "reviews": [
+            {
+              "label": "risk-stop",
+              "lines": [
+                "Устаревший формат Manifest V2",
+                "uBlock Origin  1.78.2",
+                "Chromium больше не поддерживает MV2. Это расширение может читать и изменять данные на сайтах, перехватывать запросы и постоянно работать в фоне.",
+                "Подпись подтверждает источник пакета, но не гарантирует его безопасность. Продолжайте, только если доверяете издателю. Далее проверьте разрешения.",
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "buttons": [
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "choice": "Отмена"
+            },
+            {
+              "label": "decline",
+              "lines": [
+                "Устаревший формат Manifest V2",
+                "uBlock Origin  1.78.2",
+                "Chromium больше не поддерживает MV2. Это расширение может читать и изменять данные на сайтах, перехватывать запросы и постоянно работать в фоне.",
+                "Подпись подтверждает источник пакета, но не гарантирует его безопасность. Продолжайте, только если доверяете издателю. Далее проверьте разрешения.",
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "buttons": [
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "choice": "Я принимаю риск"
+            },
+            {
+              "label": "decline-rights",
+              "lines": [
+                "Установить расширение?",
+                "uBlock Origin  1.78.2 · MV2\nID: fkgkibajhfbepljeaefdnfnegdcjomkh",
+                "• Просмотр и изменение ваших данных на всех сайтах\n• Изменение настроек конфиденциальности\nЗапрошено: alarms, contextMenus, privacy, storage, tabs, unlimitedStorage, webNavigation, webRequest, webRequestBlocking, <all_urls>",
+                "Папка совпадает с подписанным CRX3. Установится пакет CRX. Обновления вручную. Устанавливайте пакеты только из доверенных источников.",
+                "Установить",
+                "Отмена"
+              ],
+              "buttons": [
+                "Установить",
+                "Отмена"
+              ],
+              "choice": "Отмена"
+            },
+            {
+              "label": "install",
+              "lines": [
+                "Устаревший формат Manifest V2",
+                "uBlock Origin  1.78.2",
+                "Chromium больше не поддерживает MV2. Это расширение может читать и изменять данные на сайтах, перехватывать запросы и постоянно работать в фоне.",
+                "Подпись подтверждает источник пакета, но не гарантирует его безопасность. Продолжайте, только если доверяете издателю. Далее проверьте разрешения.",
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "buttons": [
+                "Я принимаю риск",
+                "Отмена"
+              ],
+              "choice": "Я принимаю риск"
+            },
+            {
+              "label": "install-rights",
+              "lines": [
+                "Установить расширение?",
+                "uBlock Origin  1.78.2 · MV2\nID: fkgkibajhfbepljeaefdnfnegdcjomkh",
+                "• Просмотр и изменение ваших данных на всех сайтах\n• Изменение настроек конфиденциальности\nЗапрошено: alarms, contextMenus, privacy, storage, tabs, unlimitedStorage, webNavigation, webRequest, webRequestBlocking, <all_urls>",
+                "Папка совпадает с подписанным CRX3. Установится пакет CRX. Обновления вручную. Устанавливайте пакеты только из доверенных источников.",
+                "Установить",
+                "Отмена"
+              ],
+              "buttons": [
+                "Установить",
+                "Отмена"
+              ],
+              "choice": "Установить"
+            }
+          ],
+          "ubo": {
+            "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "version": "1.78.2",
+            "filters": "/cm-lab-deny.js$script,domain=127.0.0.1\n/cm-lab-deny-data$xhr,domain=127.0.0.1\n127.0.0.1##.cm-lab-promoted\n127.0.0.1##+js(set, cmLabPolicy, true)\n127.0.0.1##+js(json-prune, cmLabDrop, cmLabKeep)\n127.0.0.1###gate:remove-class(cm-gated)\n/cm-lab-query$removeparam=cmTracking,domain=127.0.0.1\n/cm-lab-policy$domain=127.0.0.1,csp=img-src 'none'\n/cm-lab-deny.js$script,domain=127.0.0.2\n/cm-lab-deny-data$xhr,domain=127.0.0.2\n127.0.0.2##.cm-lab-promoted\n127.0.0.2##+js(set, cmLabPolicy, true)\n127.0.0.2##+js(json-prune, cmLabDrop, cmLabKeep)\n127.0.0.2###gate:remove-class(cm-gated)\n/cm-lab-query$removeparam=cmTracking,domain=127.0.0.2\n/cm-lab-policy$domain=127.0.0.2,csp=img-src 'none'",
+            "page": {
+              "phase": "toolbar-local-install-ip",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true,
+              "completed": 2
+            },
+            "badge": "2",
+            "active": true,
+            "popup": true,
+            "host": "127.0.0.1",
+            "blocking": true,
+            "network": {
+              "loopback": 7,
+              "externalJobs": {
+                "clients2.google.com": 1,
+                "raw.githubusercontent.com": 15,
+                "pgl.yoyo.org": 1,
+                "curbengh.github.io": 1
+              }
+            }
+          }
+        },
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false
+          ],
+          "versionHistory": [
+            [
+              "1.78.2"
+            ]
+          ],
+          "installed": [
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "name": "uBlock Origin",
+              "version": "1.78.2",
+              "state": "ENABLED",
+              "location": "UNKNOWN"
+            }
+          ],
+          "ubo": {
+            "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "version": "1.78.2",
+            "filters": "/cm-lab-deny.js$script,domain=127.0.0.1\n/cm-lab-deny-data$xhr,domain=127.0.0.1\n127.0.0.1##.cm-lab-promoted\n127.0.0.1##+js(set, cmLabPolicy, true)\n127.0.0.1##+js(json-prune, cmLabDrop, cmLabKeep)\n127.0.0.1###gate:remove-class(cm-gated)\n/cm-lab-query$removeparam=cmTracking,domain=127.0.0.1\n/cm-lab-policy$domain=127.0.0.1,csp=img-src 'none'\n/cm-lab-deny.js$script,domain=127.0.0.2\n/cm-lab-deny-data$xhr,domain=127.0.0.2\n127.0.0.2##.cm-lab-promoted\n127.0.0.2##+js(set, cmLabPolicy, true)\n127.0.0.2##+js(json-prune, cmLabDrop, cmLabKeep)\n127.0.0.2###gate:remove-class(cm-gated)\n/cm-lab-query$removeparam=cmTracking,domain=127.0.0.2\n/cm-lab-policy$domain=127.0.0.2,csp=img-src 'none'",
+            "page": {
+              "phase": "toolbar-local-restart-peer",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true,
+              "completed": 2
+            },
+            "badge": "2",
+            "active": true,
+            "popup": true,
+            "host": "127.0.0.2",
+            "blocking": true,
+            "network": {
+              "loopback": 8,
+              "externalJobs": {
+                "raw.githubusercontent.com": 15,
+                "pgl.yoyo.org": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "tcrx2",
+      "mode": "tm-install-crx",
+      "launches": [
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "versionHistory": [
+            [],
+            [],
+            [],
+            [],
+            [
+              "5.5.1"
+            ],
+            [
+              "5.5.1"
+            ],
+            [
+              "5.5.1"
+            ]
+          ],
+          "installed": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "reviews": [
+            {
+              "label": "decline",
+              "lines": [
+                "Install extension?",
+                "Tampermonkey  5.5.1 · MV3\nID: dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "• Read and change all your data on all websites\n• Display notifications\n• Modify data you copy and paste\nRequested: notifications, unlimitedStorage, tabs, idle, webNavigation, webRequest, webRequestBlocking, storage, contextMenus, chrome://favicon/, clipboardWrite, cookies, alarms, declarativeNetRequestWithHostAccess, scripting, userScripts, offscreen, <all_urls>\nOptional, not granted now: downloads",
+                "CRX3 signature verified. Manual updates. Only install packages from trusted sources.",
+                "Install",
+                "Cancel"
+              ],
+              "buttons": [
+                "Install",
+                "Cancel"
+              ],
+              "choice": "Cancel"
+            },
+            {
+              "label": "install",
+              "lines": [
+                "Install extension?",
+                "Tampermonkey  5.5.1 · MV3\nID: dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "• Read and change all your data on all websites\n• Display notifications\n• Modify data you copy and paste\nRequested: notifications, unlimitedStorage, tabs, idle, webNavigation, webRequest, webRequestBlocking, storage, contextMenus, chrome://favicon/, clipboardWrite, cookies, alarms, declarativeNetRequestWithHostAccess, scripting, userScripts, offscreen, <all_urls>\nOptional, not granted now: downloads",
+                "CRX3 signature verified. Manual updates. Only install packages from trusted sources.",
+                "Install",
+                "Cancel"
+              ],
+              "buttons": [
+                "Install",
+                "Cancel"
+              ],
+              "choice": "Install"
+            },
+            {
+              "label": "same",
+              "lines": [
+                "Extension not installed",
+                "Close",
+                "Choose a newer version. Reinstall and downgrade are blocked.",
+                "OK"
+              ],
+              "buttons": [
+                "Close",
+                "OK"
+              ],
+              "choice": "OK"
+            },
+            {
+              "label": "wrong",
+              "lines": [
+                "Extension not installed",
+                "Close",
+                "The ID or signing key does not match the installed extension.",
+                "OK"
+              ],
+              "buttons": [
+                "Close",
+                "OK"
+              ],
+              "choice": "OK"
+            }
+          ],
+          "tampermonkey": {
+            "visits": [
+              {
+                "path": "/check/before",
+                "actual": null
+              },
+              {
+                "path": "/outside",
+                "actual": null
+              },
+              {
+                "path": "/check/first",
+                "actual": "1"
+              }
+            ],
+            "downloads": false,
+            "scripts": [
+              false,
+              true,
+              true
+            ],
+            "warnings": [],
+            "accepted": true,
+            "dashboard": "document"
+          }
+        },
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false
+          ],
+          "versionHistory": [
+            [
+              "5.5.1"
+            ]
+          ],
+          "installed": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "tampermonkey": {
+            "visits": [
+              {
+                "path": "/check/restart",
+                "actual": "2"
+              },
+              {
+                "path": "/check/revoked",
+                "actual": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "tfolder2",
+      "mode": "tm-install-folder",
+      "launches": [
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "versionHistory": [
+            [],
+            [],
+            [],
+            [],
+            [
+              "5.5.1"
+            ]
+          ],
+          "installed": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "reviews": [
+            {
+              "label": "decline",
+              "lines": [
+                "Install extension?",
+                "Tampermonkey  5.5.1 · MV3\nID: dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "• Read and change all your data on all websites\n• Display notifications\n• Modify data you copy and paste\nRequested: notifications, unlimitedStorage, tabs, idle, webNavigation, webRequest, webRequestBlocking, storage, contextMenus, chrome://favicon/, clipboardWrite, cookies, alarms, declarativeNetRequestWithHostAccess, scripting, userScripts, offscreen, <all_urls>\nOptional, not granted now: downloads",
+                "Folder matches the signed CRX3. The CRX will be installed. Manual updates. Only install packages from trusted sources.",
+                "Install",
+                "Cancel"
+              ],
+              "buttons": [
+                "Install",
+                "Cancel"
+              ],
+              "choice": "Cancel"
+            },
+            {
+              "label": "install",
+              "lines": [
+                "Install extension?",
+                "Tampermonkey  5.5.1 · MV3\nID: dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "• Read and change all your data on all websites\n• Display notifications\n• Modify data you copy and paste\nRequested: notifications, unlimitedStorage, tabs, idle, webNavigation, webRequest, webRequestBlocking, storage, contextMenus, chrome://favicon/, clipboardWrite, cookies, alarms, declarativeNetRequestWithHostAccess, scripting, userScripts, offscreen, <all_urls>\nOptional, not granted now: downloads",
+                "Folder matches the signed CRX3. The CRX will be installed. Manual updates. Only install packages from trusted sources.",
+                "Install",
+                "Cancel"
+              ],
+              "buttons": [
+                "Install",
+                "Cancel"
+              ],
+              "choice": "Install"
+            }
+          ],
+          "tampermonkey": {
+            "visits": [
+              {
+                "path": "/check/before",
+                "actual": null
+              },
+              {
+                "path": "/outside",
+                "actual": null
+              },
+              {
+                "path": "/check/first",
+                "actual": "1"
+              }
+            ],
+            "downloads": false,
+            "scripts": [
+              false,
+              true,
+              true
+            ],
+            "warnings": [],
+            "accepted": true,
+            "dashboard": "document"
+          }
+        },
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false
+          ],
+          "versionHistory": [
+            [
+              "5.5.1"
+            ]
+          ],
+          "installed": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "tampermonkey": {
+            "visits": [
+              {
+                "path": "/check/restart",
+                "actual": "2"
+              },
+              {
+                "path": "/check/revoked",
+                "actual": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "tup3",
+      "mode": "tm-install-update",
+      "launches": [
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "versionHistory": [
+            [],
+            [],
+            [],
+            [],
+            [
+              "5.4.1"
+            ]
+          ],
+          "installed": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "reviews": [
+            {
+              "label": "decline",
+              "lines": [
+                "Install extension?",
+                "Tampermonkey  5.4.1 · MV3\nID: dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "• Read and change all your data on all websites\n• Display notifications\n• Modify data you copy and paste\nRequested: notifications, unlimitedStorage, tabs, idle, webNavigation, webRequest, webRequestBlocking, storage, contextMenus, chrome://favicon/, clipboardWrite, cookies, alarms, declarativeNetRequestWithHostAccess, scripting, userScripts, offscreen, <all_urls>\nOptional, not granted now: downloads",
+                "CRX3 signature verified. Manual updates. Only install packages from trusted sources.",
+                "Install",
+                "Cancel"
+              ],
+              "buttons": [
+                "Install",
+                "Cancel"
+              ],
+              "choice": "Cancel"
+            },
+            {
+              "label": "install",
+              "lines": [
+                "Install extension?",
+                "Tampermonkey  5.4.1 · MV3\nID: dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "• Read and change all your data on all websites\n• Display notifications\n• Modify data you copy and paste\nRequested: notifications, unlimitedStorage, tabs, idle, webNavigation, webRequest, webRequestBlocking, storage, contextMenus, chrome://favicon/, clipboardWrite, cookies, alarms, declarativeNetRequestWithHostAccess, scripting, userScripts, offscreen, <all_urls>\nOptional, not granted now: downloads",
+                "CRX3 signature verified. Manual updates. Only install packages from trusted sources.",
+                "Install",
+                "Cancel"
+              ],
+              "buttons": [
+                "Install",
+                "Cancel"
+              ],
+              "choice": "Install"
+            }
+          ],
+          "tampermonkey": {
+            "visits": [
+              {
+                "path": "/check/before",
+                "actual": null
+              },
+              {
+                "path": "/outside",
+                "actual": null
+              },
+              {
+                "path": "/check/first",
+                "actual": "1"
+              }
+            ],
+            "downloads": false,
+            "scripts": [
+              false,
+              true,
+              true
+            ],
+            "warnings": [],
+            "accepted": true,
+            "dashboard": "document"
+          }
+        },
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "versionHistory": [
+            [
+              "5.4.1"
+            ],
+            [
+              "5.4.1"
+            ],
+            [
+              "5.4.1"
+            ],
+            [
+              "5.4.1"
+            ],
+            [
+              "5.4.1"
+            ],
+            [
+              "5.5.1"
+            ],
+            [
+              "5.5.1"
+            ]
+          ],
+          "installed": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "reviews": [
+            {
+              "label": "decline-upgrade",
+              "lines": [
+                "Update extension?",
+                "Tampermonkey  5.4.1 → 5.5.1 · MV3\nID: dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "• Read and change all your data on all websites\n• Display notifications\n• Modify data you copy and paste\nRequested: notifications, unlimitedStorage, tabs, idle, webNavigation, webRequest, webRequestBlocking, storage, contextMenus, chrome://favicon/, clipboardWrite, cookies, alarms, declarativeNetRequestWithHostAccess, scripting, userScripts, offscreen, <all_urls>\nOptional, not granted now: downloads",
+                "CRX3 signature verified. Review the new version’s permissions before updating. Manual updates. Only install packages from trusted sources.",
+                "Update",
+                "Cancel"
+              ],
+              "buttons": [
+                "Update",
+                "Cancel"
+              ],
+              "choice": "Cancel"
+            },
+            {
+              "label": "upgrade",
+              "lines": [
+                "Update extension?",
+                "Tampermonkey  5.4.1 → 5.5.1 · MV3\nID: dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "• Read and change all your data on all websites\n• Display notifications\n• Modify data you copy and paste\nRequested: notifications, unlimitedStorage, tabs, idle, webNavigation, webRequest, webRequestBlocking, storage, contextMenus, chrome://favicon/, clipboardWrite, cookies, alarms, declarativeNetRequestWithHostAccess, scripting, userScripts, offscreen, <all_urls>\nOptional, not granted now: downloads",
+                "CRX3 signature verified. Review the new version’s permissions before updating. Manual updates. Only install packages from trusted sources.",
+                "Update",
+                "Cancel"
+              ],
+              "buttons": [
+                "Update",
+                "Cancel"
+              ],
+              "choice": "Update"
+            },
+            {
+              "label": "downgrade",
+              "lines": [
+                "Extension not installed",
+                "Close",
+                "Choose a newer version. Reinstall and downgrade are blocked.",
+                "OK"
+              ],
+              "buttons": [
+                "Close",
+                "OK"
+              ],
+              "choice": "OK"
+            }
+          ],
+          "tampermonkey": {
+            "visits": [
+              {
+                "path": "/check/restart",
+                "actual": "2"
+              },
+              {
+                "path": "/check/updated",
+                "actual": "3"
+              }
+            ]
+          }
+        },
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false
+          ],
+          "versionHistory": [
+            [
+              "5.5.1"
+            ]
+          ],
+          "installed": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "tampermonkey": {
+            "visits": [
+              {
+                "path": "/check/reopened",
+                "actual": "4"
+              },
+              {
+                "path": "/check/revoked",
+                "actual": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "mv1",
+      "mode": "signed-mv3",
+      "launches": [
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "versionHistory": [
+            [],
+            [],
+            [
+              "1.0"
+            ],
+            [
+              "1.0"
+            ],
+            [
+              "1.0"
+            ],
+            [
+              "1.0"
+            ],
+            [
+              "1.0"
+            ],
+            [
+              "2.0"
+            ],
+            [
+              "2.0"
+            ]
+          ],
+          "installed": [
+            {
+              "id": "apkddcjljnbjnpfglhnhnpnphjhenmic",
+              "name": "CM permission check",
+              "version": "2.0",
+              "state": "ENABLED",
+              "location": "UNKNOWN"
+            }
+          ],
+          "reviews": [
+            {
+              "label": "initial",
+              "lines": [
+                "Установить расширение?",
+                "CM permission check  1.0 · MV3\nID: apkddcjljnbjnpfglhnhnpnphjhenmic",
+                "Запрошено: storage",
+                "Подпись CRX3 проверена. Обновления вручную. Устанавливайте пакеты только из доверенных источников.",
+                "Установить",
+                "Отмена"
+              ],
+              "buttons": [
+                "Установить",
+                "Отмена"
+              ],
+              "choice": "Установить"
+            },
+            {
+              "label": "other",
+              "lines": [
+                "Расширение не установлено",
+                "Закрыть",
+                "ID или ключ подписи не совпадает с установленным расширением.",
+                "ОК"
+              ],
+              "buttons": [
+                "Закрыть",
+                "ОК"
+              ],
+              "choice": "ОК"
+            },
+            {
+              "label": "decline-rights",
+              "lines": [
+                "Обновить расширение?",
+                "CM permission check  1.0 → 2.0 · MV3\nID: apkddcjljnbjnpfglhnhnpnphjhenmic",
+                "• Просмотр и изменение данных: example.org\n• Просмотр и изменение закладок\nЗапрошено: storage, bookmarks, https://example.org/*",
+                "Подпись CRX3 проверена. Проверьте права новой версии перед обновлением. Обновления вручную. Устанавливайте пакеты только из доверенных источников.",
+                "Обновить",
+                "Отмена"
+              ],
+              "buttons": [
+                "Обновить",
+                "Отмена"
+              ],
+              "choice": "Отмена"
+            },
+            {
+              "label": "accept-rights",
+              "lines": [
+                "Обновить расширение?",
+                "CM permission check  1.0 → 2.0 · MV3\nID: apkddcjljnbjnpfglhnhnpnphjhenmic",
+                "• Просмотр и изменение данных: example.org\n• Просмотр и изменение закладок\nЗапрошено: storage, bookmarks, https://example.org/*",
+                "Подпись CRX3 проверена. Проверьте права новой версии перед обновлением. Обновления вручную. Устанавливайте пакеты только из доверенных источников.",
+                "Обновить",
+                "Отмена"
+              ],
+              "buttons": [
+                "Обновить",
+                "Отмена"
+              ],
+              "choice": "Обновить"
+            },
+            {
+              "label": "downgrade",
+              "lines": [
+                "Расширение не установлено",
+                "Закрыть",
+                "Выберите более новую версию. Повторная установка и откат запрещены.",
+                "ОК"
+              ],
+              "buttons": [
+                "Закрыть",
+                "ОК"
+              ],
+              "choice": "ОК"
+            }
+          ],
+          "grants": {
+            "before": {
+              "simplePermissions": []
+            },
+            "after": {
+              "runtimeHostPermissions": {
+                "hasAllHosts": false,
+                "hostAccess": "ON_ALL_SITES",
+                "hosts": [
+                  {
+                    "granted": true,
+                    "host": "https://example.org/*"
+                  }
+                ]
+              },
+              "simplePermissions": [
+                {
+                  "message": "Просмотр и изменение закладок",
+                  "submessages": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false
+          ],
+          "versionHistory": [
+            [
+              "2.0"
+            ]
+          ],
+          "installed": [
+            {
+              "id": "apkddcjljnbjnpfglhnhnpnphjhenmic",
+              "name": "CM permission check",
+              "version": "2.0",
+              "state": "ENABLED",
+              "location": "UNKNOWN"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "reject1",
+      "mode": "signed-reject",
+      "launches": [
+        {
+          "shutdown": true,
+          "exit": 0,
+          "developerChecks": [
+            false,
+            false,
+            false
+          ],
+          "versionHistory": [
+            [],
+            [],
+            []
+          ],
+          "installed": [],
+          "reviews": [
+            {
+              "label": "corrupt",
+              "lines": [
+                "Расширение не установлено",
+                "Закрыть",
+                "Проверьте папку или подпись файла CRX3.",
+                "ОК"
+              ],
+              "buttons": [
+                "Закрыть",
+                "ОК"
+              ],
+              "choice": "ОК"
+            },
+            {
+              "label": "modified",
+              "lines": [
+                "Расширение не установлено",
+                "Закрыть",
+                "Содержимое папки не совпадает с подписанным CRX.",
+                "ОК"
+              ],
+              "buttons": [
+                "Закрыть",
+                "ОК"
+              ],
+              "choice": "ОК"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "bench": [
+    {
+      "name": "a1",
+      "launches": [
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 651.981,
+          "load": 789.932,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 192024576,
+          "liveCpuSeconds": 2.5156,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "clients2.google.com": 1
+            }
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 219.357,
+          "load": 296.229,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 204902400,
+          "liveCpuSeconds": 1.875,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 250.533,
+          "load": 315.303,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 202211328,
+          "liveCpuSeconds": 2.0625,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        }
+      ]
+    },
+    {
+      "name": "b1",
+      "launches": [
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 231.764,
+          "load": 331.652,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 189435904,
+          "liveCpuSeconds": 2.4375,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "clients2.google.com": 1
+            }
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 231.453,
+          "load": 296.304,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 192905216,
+          "liveCpuSeconds": 2.2344,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 223.731,
+          "load": 301.656,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 201703424,
+          "liveCpuSeconds": 2.0938,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        }
+      ]
+    },
+    {
+      "name": "b2",
+      "launches": [
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 223.447,
+          "load": 317.728,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 183300096,
+          "liveCpuSeconds": 2.3125,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "clients2.google.com": 1
+            }
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 201.321,
+          "load": 261.811,
+          "targetSeconds": 4,
+          "seconds": 4.005,
+          "processes": 6,
+          "privateBytes": 214802432,
+          "liveCpuSeconds": 1.8125,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 208.18,
+          "load": 265.984,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 210006016,
+          "liveCpuSeconds": 2,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        }
+      ]
+    },
+    {
+      "name": "a2",
+      "launches": [
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 232.944,
+          "load": 333.537,
+          "targetSeconds": 4,
+          "seconds": 4.005,
+          "processes": 6,
+          "privateBytes": 180920320,
+          "liveCpuSeconds": 2.4219,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "clients2.google.com": 1
+            }
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 209.975,
+          "load": 271.276,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 208105472,
+          "liveCpuSeconds": 1.9688,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 213.264,
+          "load": 273.368,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 197713920,
+          "liveCpuSeconds": 1.9062,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        }
+      ]
+    },
+    {
+      "name": "b3",
+      "launches": [
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 250.871,
+          "load": 350.412,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 184430592,
+          "liveCpuSeconds": 2.5,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "clients2.google.com": 1
+            }
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 214.683,
+          "load": 275.502,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 200531968,
+          "liveCpuSeconds": 2.0156,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 214.898,
+          "load": 287.194,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 212074496,
+          "liveCpuSeconds": 1.9531,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        }
+      ]
+    },
+    {
+      "name": "a3",
+      "launches": [
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 223.961,
+          "load": 319.616,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 182652928,
+          "liveCpuSeconds": 2.1875,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "clients2.google.com": 1
+            }
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 254.364,
+          "load": 320.082,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 201998336,
+          "liveCpuSeconds": 2.0781,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 301.111,
+          "load": 369.85,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 198639616,
+          "liveCpuSeconds": 2.1875,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        }
+      ]
+    },
+    {
+      "name": "a4",
+      "launches": [
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 251.328,
+          "load": 342.672,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 187617280,
+          "liveCpuSeconds": 1.875,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "clients2.google.com": 1
+            }
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 210.808,
+          "load": 284.349,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 215834624,
+          "liveCpuSeconds": 2,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 202.601,
+          "load": 304.952,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 184930304,
+          "liveCpuSeconds": 1.375,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        }
+      ]
+    },
+    {
+      "name": "b4",
+      "launches": [
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 232.054,
+          "load": 331.74,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 193028096,
+          "liveCpuSeconds": 2.3906,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "clients2.google.com": 1
+            }
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 210.973,
+          "load": 269.695,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 213291008,
+          "liveCpuSeconds": 2.0312,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "disabled": false,
+          "installed": false,
+          "window": 211.168,
+          "load": 288.897,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 216485888,
+          "liveCpuSeconds": 1.9844,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        }
+      ]
+    }
+  ]
+}
