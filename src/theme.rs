@@ -22,6 +22,7 @@ pub struct Palette {
     pub bg_hover: u32,
     pub bg_pressed: u32,
     pub border_subtle: u32,
+    pub border_field: u32,
     pub bevel_highlight: u32,
     pub bevel_inset: u32,
     pub fg_primary: u32,
@@ -141,15 +142,54 @@ pub fn blank_canvas_color(is_dark: bool) -> u32 {
     if is_dark { 0xff27_2725 } else { 0xffff_ffff }
 }
 
+/// WCAG 2.1 relative luminance (0.0..=1.0) for an opaque sRGB ARGB colour.
+pub fn relative_luminance(argb: u32) -> f64 {
+    let [_, r, g, b] = argb.to_be_bytes();
+    let linear = |v: u8| {
+        let s = f64::from(v) / 255.0;
+        if s <= 0.03928 {
+            s / 12.92
+        } else {
+            ((s + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+}
+
+/// WCAG 2.1 contrast ratio (1.0..=21.0) between two opaque ARGB colours.
+pub fn contrast_ratio(a: u32, b: u32) -> f64 {
+    let la = relative_luminance(a);
+    let lb = relative_luminance(b);
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+fn chroma(argb: u32) -> u8 {
+    let [_, r, g, b] = argb.to_be_bytes();
+    r.max(g).max(b) - r.min(g).min(b)
+}
+
 /// Keeps the user's system accent legible on dark toolbars and light fields.
+/// Falls back to a saturated default when the system accent is near-neutral
+/// (e.g. Windows Graphite `#3A3A3A`) and enforces WCAG AA >= 4.5:1 against the
+/// tightest button hover surface in each theme.
 pub fn tune_accent(raw_argb: u32, is_dark: bool) -> u32 {
-    if is_dark && luma(raw_argb) < 145 {
-        mix_argb(raw_argb, 0xffff_ffff, 96)
-    } else if !is_dark && luma(raw_argb) > 165 {
-        mix_argb(raw_argb, 0xff00_0000, 64)
+    let base = if chroma(raw_argb) < 28 {
+        if is_dark { 0xff3b_82f6 } else { 0xff00_63b1 }
     } else {
         0xff00_0000 | (raw_argb & 0x00ff_ffff)
+    };
+    let ref_bg = if is_dark { 0xff32_302d } else { 0xffe2_dfd7 };
+    if contrast_ratio(base, ref_bg) >= 4.5 {
+        return base;
     }
+    let target = if is_dark { 0xffff_ffff } else { 0xff00_0000 };
+    for weight in 1..=255 {
+        let candidate = mix_argb(base, target, weight);
+        if contrast_ratio(candidate, ref_bg) >= 4.5 {
+            return candidate;
+        }
+    }
+    target
 }
 
 pub fn palette(base_argb: u32) -> Palette {
@@ -166,11 +206,12 @@ pub fn palette(base_argb: u32) -> Palette {
             bg_hover: 0xff32_302d,
             bg_pressed: 0xff3d_3a36,
             border_subtle: 0xff36_3330,
+            border_field: 0xff57_524c,
             bevel_highlight: 0xff44_403b,
             bevel_inset: 0xff11_100f,
             fg_primary: 0xfff2_efe9,
             fg_secondary: 0xffa3_9d94,
-            fg_disabled: 0xff60_5c56,
+            fg_disabled: 0xff73_6e67,
             accent,
             danger_hover: 0xffc4_2b1c,
             danger_pressed: 0xffa8_2417,
@@ -186,11 +227,12 @@ pub fn palette(base_argb: u32) -> Palette {
             bg_hover: 0xffe2_dfd7,
             bg_pressed: 0xffd4_d0c7,
             border_subtle: 0xffcc_c7bd,
+            border_field: 0xff8c_867c,
             bevel_highlight: 0xffff_fffa,
             bevel_inset: 0xffd5_d0c6,
             fg_primary: 0xff1c_1a17,
             fg_secondary: 0xff5f_5b53,
-            fg_disabled: 0xff9f_9a90,
+            fg_disabled: 0xff87_8177,
             accent,
             danger_hover: 0xffc4_2b1c,
             danger_pressed: 0xffa8_2417,
@@ -338,7 +380,7 @@ pub fn compose_button_bitmap(
 
 #[cfg(test)]
 mod tests {
-    use super::{compose_button_bitmap, is_dark_color, luma, palette, tune_accent};
+    use super::{chroma, compose_button_bitmap, contrast_ratio, luma, palette, tune_accent};
 
     #[test]
     fn dark_and_light_palettes_have_distinct_surfaces_and_contrast() {
@@ -361,10 +403,40 @@ mod tests {
     }
 
     #[test]
-    fn tune_accent_lifts_dark_blue_for_dark_mode() {
-        let dark_blue = 0xff00_63b1;
-        let lifted = tune_accent(dark_blue, true);
-        assert!(!is_dark_color(lifted) || luma(lifted) > luma(dark_blue) + 40);
+    fn tune_accent_enforces_wcag_contrast_and_chroma() {
+        let dark = palette(0xff27_2725);
+        let light = palette(0xfff6_f5f1);
+        for raw in [
+            0xff3a_3a3a,
+            0xff00_0000,
+            0xffff_ffff,
+            0xffff_b900,
+            0xff00_cc6a,
+            0xff00_63b1,
+            0xffe8_1123,
+            0xff88_1798,
+        ] {
+            let d = tune_accent(raw, true);
+            assert!(
+                contrast_ratio(d, dark.bg_hover) >= 4.5,
+                "dark {raw:#x} -> {d:#x} hover contrast {}",
+                contrast_ratio(d, dark.bg_hover)
+            );
+            assert!(contrast_ratio(d, dark.bg_toolbar) >= 4.5);
+            let l = tune_accent(raw, false);
+            assert!(
+                contrast_ratio(l, light.bg_hover) >= 4.5,
+                "light {raw:#x} -> {l:#x} hover contrast {}",
+                contrast_ratio(l, light.bg_hover)
+            );
+            assert!(contrast_ratio(l, light.bg_toolbar) >= 4.5);
+        }
+        assert!(contrast_ratio(dark.border_field, dark.bg_toolbar) >= 1.9);
+        assert!(contrast_ratio(light.border_field, light.bg_toolbar) >= 3.0);
+        assert!(contrast_ratio(dark.fg_disabled, dark.bg_toolbar) >= 2.9);
+        assert!(contrast_ratio(light.fg_disabled, light.bg_toolbar) >= 3.5);
+        assert!(chroma(tune_accent(0xff3a_3a3a, true)) >= 28);
+        assert!(chroma(tune_accent(0xff3a_3a3a, false)) >= 28);
         assert_eq!(tune_accent(0xff00_63b1, false), 0xff00_63b1);
     }
 

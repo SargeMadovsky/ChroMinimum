@@ -523,11 +523,18 @@ wrap_textfield_delegate! {
                     1
                 }
                 27 => {
-                    // Esc discards an edit (or one-time search override) and restores the page address.
+                    // Esc steps back once: if a one-time search override is active
+                    // alongside a typed query, clear only the override and keep the text.
                     let shown = self.nav.borrow().shown_address.clone();
+                    let current = CefString::from(&field.text()).to_string();
                     let had_override = active_search_override(&self.nav).is_some();
-                    if CefString::from(&field.text()).to_string() == shown && !had_override {
+                    if current == shown && !had_override {
                         return 0;
+                    }
+                    if had_override && !current.is_empty() && current != shown {
+                        clear_active_search_override(&self.nav);
+                        refresh_search_switcher(&self.nav);
+                        return 1;
                     }
                     self.nav.borrow_mut().pending_search_query = None;
                     clear_active_tab_draft(&self.nav);
@@ -621,7 +628,7 @@ fn recolor_address_frame(nav: &Nav, focused: bool) {
     view.set_background_color(if focused {
         pal.accent
     } else {
-        pal.border_subtle
+        pal.border_field
     });
 }
 
@@ -661,7 +668,7 @@ wrap_panel_delegate! {
                     if focused {
                         recolor_address_frame(&self.nav, true);
                     } else {
-                        view.set_background_color(theme::palette_for_view(view).border_subtle);
+                        view.set_background_color(theme::palette_for_view(view).border_field);
                     }
                 }
                 AddressPart::Inner | AddressPart::Row => {
@@ -988,9 +995,13 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     let mut switcher_view = View::from(&search_switcher);
     let mut delegate = AddressInput::new(nav.clone());
     let field = textfield_create(Some(&mut delegate))?;
+    field.set_accessible_name(Some(&CefString::from(i18n::t(
+        "Адресная строка и строка поиска",
+        "Address and search bar",
+    ))));
     field.set_placeholder_text(Some(&CefString::from(i18n::t(
-        "Выберите поисковик или введите адрес",
-        "Choose a search engine or enter address",
+        "Выберите поиск или введите адрес",
+        "Choose search or enter address",
     ))));
     field.set_font_list(Some(&CefString::from("Segoe UI, 14px")));
     // The lock sits inside the address field's frame (Maxthon-style, without
@@ -1396,8 +1407,8 @@ fn refresh_search_switcher_with(nav: &Nav, search: &search::SearchConfig) {
             }
         } else {
             i18n::t(
-                "Выберите поисковик или введите адрес",
-                "Choose a search engine or enter address",
+                "Выберите поиск или введите адрес",
+                "Choose search or enter address",
             )
             .to_owned()
         };
@@ -1715,10 +1726,110 @@ wrap_menu_button_delegate! {
     }
 }
 
+const ABOUT_ESC_ID: i32 = 2001;
+
+#[derive(Clone)]
+enum AboutAction {
+    None,
+    OpenUrl { url: String, close_about: bool },
+    RetryUpdate,
+}
+
+struct AboutUpdateCtx {
+    button: LabelButton,
+    action: UiRef<RefCell<AboutAction>>,
+    window: Window,
+    panel: Panel,
+    active_check: UiRef<RefCell<Option<release_check::ActiveCheck>>>,
+    alive: UiRef<std::cell::Cell<bool>>,
+}
+
+impl Clone for AboutUpdateCtx {
+    fn clone(&self) -> Self {
+        Self {
+            button: self.button.clone(),
+            action: self.action.clone(),
+            window: self.window.clone(),
+            panel: self.panel.clone(),
+            active_check: self.active_check.clone(),
+            alive: self.alive.clone(),
+        }
+    }
+}
+
+fn start_about_update_check(ctx: AboutUpdateCtx) {
+    if let Some(mut old) = ctx.active_check.borrow_mut().take() {
+        old.cancel();
+    }
+    let alive = ctx.alive.clone();
+    let win_ref = ctx.window.clone();
+    let panel_ref = ctx.panel.clone();
+    let update_button = ctx.button.clone();
+    let action_cell = ctx.action.clone();
+    let check = release_check::start_check(Box::new(move |result| {
+        if !alive.get() || win_ref.is_closed() != 0 {
+            return;
+        }
+        let pal = theme::palette_for_window(Some(&win_ref));
+        match result {
+            release_check::CheckResult::UpToDate => {
+                let label = i18n::t("Установлена актуальная версия", "ChroMinimum is up to date");
+                *action_cell.borrow_mut() = AboutAction::None;
+                update_button.set_text(Some(&CefString::from(label)));
+                update_button.set_accessible_name(Some(&CefString::from(label)));
+                update_button.set_enabled(0);
+                update_button.set_focusable(0);
+                update_button.set_ink_drop_enabled(0);
+                update_button.set_text_color(ButtonState::NORMAL, pal.fg_secondary);
+                update_button.set_text_color(ButtonState::DISABLED, pal.fg_secondary);
+                View::from(&update_button).set_background_color(pal.bg_toolbar);
+            }
+            release_check::CheckResult::Available(rel) => {
+                let label = if i18n::is_en() {
+                    format!("Version v{} available — download", rel.version)
+                } else {
+                    format!("Доступна версия v{} — скачать", rel.version)
+                };
+                *action_cell.borrow_mut() = AboutAction::OpenUrl {
+                    url: rel.url,
+                    close_about: true,
+                };
+                update_button.set_text(Some(&CefString::from(label.as_str())));
+                update_button.set_accessible_name(Some(&CefString::from(label.as_str())));
+                update_button.set_enabled(1);
+                update_button.set_focusable(1);
+                update_button.set_ink_drop_enabled(1);
+                update_button.set_text_color(ButtonState::NORMAL, pal.accent);
+                update_button.set_text_color(ButtonState::DISABLED, pal.accent);
+                View::from(&update_button).set_background_color(pal.bg_toolbar);
+            }
+            release_check::CheckResult::Failed => {
+                let label = i18n::t(
+                    "Не удалось проверить обновления — повторить",
+                    "Could not check for updates — retry",
+                );
+                *action_cell.borrow_mut() = AboutAction::RetryUpdate;
+                update_button.set_text(Some(&CefString::from(label)));
+                update_button.set_accessible_name(Some(&CefString::from(label)));
+                update_button.set_enabled(1);
+                update_button.set_focusable(1);
+                update_button.set_ink_drop_enabled(1);
+                update_button.set_text_color(ButtonState::NORMAL, pal.accent);
+                update_button.set_text_color(ButtonState::DISABLED, pal.accent);
+                View::from(&update_button).set_background_color(pal.bg_toolbar);
+            }
+        }
+        panel_ref.layout();
+        win_ref.layout();
+    }));
+    *ctx.active_check.borrow_mut() = check;
+}
+
 wrap_button_delegate! {
     struct AboutTextButton {
         nav: Nav,
-        url: UiRef<RefCell<Option<String>>>,
+        action: UiRef<RefCell<AboutAction>>,
+        retry: UiRef<RefCell<Option<AboutUpdateCtx>>>,
         is_title: bool,
     }
     impl ViewDelegate {
@@ -1727,7 +1838,8 @@ wrap_button_delegate! {
             let pal = theme::palette_for_view(view);
             view.set_background_color(pal.bg_toolbar);
             if let Some(button) = view.as_button().and_then(|b| b.as_label_button()) {
-                let color = if self.url.borrow().is_some() {
+                let is_link = !matches!(*self.action.borrow(), AboutAction::None);
+                let color = if is_link {
                     pal.accent
                 } else if self.is_title {
                     pal.fg_primary
@@ -1742,21 +1854,51 @@ wrap_button_delegate! {
         }
     }
     impl ButtonDelegate {
-        fn on_button_pressed(&self, _button: Option<&mut Button>) {
-            let target = self.url.borrow().clone();
-            if let Some(url) = target {
-                if tabs::open(&self.nav, &url, false) {
-                    let window = self
-                        .nav
-                        .borrow()
-                        .tab_strip
-                        .as_ref()
-                        .and_then(|s| View::from(s).window());
-                    if let Some(window) = window {
-                        window.activate();
+        fn on_button_pressed(&self, button: Option<&mut Button>) {
+            let action = self.action.borrow().clone();
+            match action {
+                AboutAction::None => {}
+                AboutAction::OpenUrl { url, close_about } => {
+                    if tabs::open(&self.nav, &url, false) {
+                        let window = self
+                            .nav
+                            .borrow()
+                            .tab_strip
+                            .as_ref()
+                            .and_then(|s| View::from(s).window());
+                        if let Some(window) = window {
+                            window.activate();
+                        }
+                    } else {
+                        open_window(&url, false);
                     }
-                } else {
-                    open_window(&url, false);
+                    if close_about {
+                        close_about_window();
+                    }
+                }
+                AboutAction::RetryUpdate => {
+                    let Some(ctx) = self.retry.borrow().clone() else {
+                        return;
+                    };
+                    if !ctx.alive.get() || ctx.window.is_closed() != 0 {
+                        return;
+                    }
+                    let pal = theme::palette_for_window(Some(&ctx.window));
+                    let label = i18n::t("Проверка обновлений…", "Checking for updates…");
+                    *self.action.borrow_mut() = AboutAction::None;
+                    if let Some(button) = button.and_then(|b| b.as_label_button()) {
+                        button.set_text(Some(&CefString::from(label)));
+                        button.set_accessible_name(Some(&CefString::from(label)));
+                        button.set_enabled(0);
+                        button.set_focusable(0);
+                        button.set_ink_drop_enabled(0);
+                        button.set_text_color(ButtonState::NORMAL, pal.fg_secondary);
+                        button.set_text_color(ButtonState::DISABLED, pal.fg_secondary);
+                        View::from(&button).set_background_color(pal.bg_toolbar);
+                    }
+                    ctx.panel.layout();
+                    ctx.window.layout();
+                    start_about_update_check(ctx);
                 }
             }
         }
@@ -1767,7 +1909,7 @@ wrap_panel_delegate! {
     struct AboutPanel {}
     impl ViewDelegate {
         fn preferred_size(&self, _view: Option<&mut View>) -> Size {
-            Size { width: 440, height: 272 }
+            Size { width: 440, height: 292 }
         }
         fn on_theme_changed(&self, view: Option<&mut View>) {
             if let Some(view) = view {
@@ -1814,7 +1956,7 @@ wrap_window_delegate! {
         fn can_minimize(&self, _window: Option<&mut Window>) -> i32 { 0 }
         fn on_window_created(&self, window: Option<&mut Window>) {
             let Some(window) = window else { return };
-            let pal = theme::palette(View::from(&*window).background_color());
+            let pal = theme::palette_for_window(Some(window));
             let Some(window_layout) = window.set_to_box_layout(Some(&BoxLayoutSettings {
                 horizontal: 0,
                 cross_axis_alignment: AxisAlignment::STRETCH,
@@ -1855,7 +1997,12 @@ wrap_window_delegate! {
                 ("https://chrominimum.download".to_owned(), Some("https://chrominimum.download"), "Segoe UI, 13px", false, false),
                 ("GitHub: SargeMadovsky/ChroMinimum".to_owned(), Some("https://github.com/SargeMadovsky/ChroMinimum"), "Segoe UI, 13px", false, false),
             ];
-            let mut update_slot: Option<(LabelButton, UiRef<RefCell<Option<String>>>)> = None;
+            struct AboutUpdateSlot {
+                button: LabelButton,
+                action: UiRef<RefCell<AboutAction>>,
+                retry: UiRef<RefCell<Option<AboutUpdateCtx>>>,
+            }
+            let mut update_slot: Option<AboutUpdateSlot> = None;
             for (text, url, font, is_title, is_update) in rows {
                 if text.is_empty() {
                     let mut div_delegate = AboutDivider::new();
@@ -1866,22 +2013,37 @@ wrap_window_delegate! {
                     }
                     continue;
                 }
-                let url_cell = UiRef::new(RefCell::new(url.map(str::to_owned)));
-                let mut button_delegate = AboutTextButton::new(self.nav.clone(), url_cell.clone(), is_title);
+                let initial_action = match url {
+                    Some(u) => AboutAction::OpenUrl {
+                        url: u.to_owned(),
+                        close_about: false,
+                    },
+                    None => AboutAction::None,
+                };
+                let action_cell = UiRef::new(RefCell::new(initial_action));
+                let retry_cell = UiRef::new(RefCell::new(None));
+                let mut button_delegate = AboutTextButton::new(
+                    self.nav.clone(),
+                    action_cell.clone(),
+                    retry_cell.clone(),
+                    is_title,
+                );
                 let Some(button) = label_button_create(
                     Some(&mut button_delegate),
                     Some(&CefString::from(text.as_str())),
                 ) else { return };
                 button.set_font_list(Some(&CefString::from(font)));
                 button.set_horizontal_alignment(HorizontalAlignment::LEFT);
-                button.set_focusable(0);
                 if url.is_none() {
+                    button.set_focusable(0);
                     button.set_enabled(0);
                 } else {
+                    button.set_focusable(1);
                     button.set_ink_drop_enabled(1);
                 }
                 if is_title && let Some(mut image) = image_create() {
                     image.add_png(1.0, Some(include_bytes!("../assets/chrominimum-32.png")));
+                    image.add_png(2.0, Some(include_bytes!("../assets/chrominimum-64.png")));
                     button.set_image(ButtonState::NORMAL, Some(&mut image));
                     button.set_image(ButtonState::DISABLED, Some(&mut image));
                 }
@@ -1901,13 +2063,19 @@ wrap_window_delegate! {
                 button.set_text_color(ButtonState::HOVERED, pal.fg_primary);
                 button.set_text_color(ButtonState::PRESSED, pal.fg_primary);
                 if is_update {
-                    update_slot = Some((button, url_cell));
+                    update_slot = Some(AboutUpdateSlot {
+                        button,
+                        action: action_cell,
+                        retry: retry_cell,
+                    });
                 }
             }
             let mut panel_view = View::from(&panel);
             window.add_child_view(Some(&mut panel_view));
             window_layout.set_flex_for_view(Some(&mut panel_view), 1);
             panel_view.set_background_color(pal.bg_toolbar);
+            set_window_icons(window);
+            window.set_accelerator(ABOUT_ESC_ID, 27, 0, 0, 0, 1);
             window.set_title(Some(&CefString::from(i18n::t(
                 "О программе — ChroMinimum",
                 "About — ChroMinimum",
@@ -1924,55 +2092,41 @@ wrap_window_delegate! {
                     y: work.y + (work.height - bounds.height) / 2,
                 }));
             }
+            window.activate();
             smoke_event("about_window_opened");
-            if let Some((update_button, update_url)) = update_slot {
-                let alive = self.alive.clone();
-                let win_ref = window.clone();
-                let panel_ref = panel;
-                let check = release_check::start_check(Box::new(move |result| {
-                    if !alive.get() || win_ref.is_closed() != 0 {
-                        return;
-                    }
-                    let pal = theme::palette(View::from(&win_ref).background_color());
-                    match result {
-                        release_check::CheckResult::UpToDate => {
-                            let label = i18n::t(
-                                "Установлена актуальная версия",
-                                "ChroMinimum is up to date",
-                            );
-                            update_button.set_text(Some(&CefString::from(label)));
-                            update_button.set_accessible_name(Some(&CefString::from(label)));
-                        }
-                        release_check::CheckResult::Available(rel) => {
-                            let label = if i18n::is_en() {
-                                format!("Version v{} available — download", rel.version)
-                            } else {
-                                format!("Доступна версия v{} — скачать", rel.version)
-                            };
-                            *update_url.borrow_mut() = Some(rel.url);
-                            update_button.set_text(Some(&CefString::from(label.as_str())));
-                            update_button
-                                .set_accessible_name(Some(&CefString::from(label.as_str())));
-                            update_button.set_enabled(1);
-                            update_button.set_ink_drop_enabled(1);
-                            update_button.set_text_color(ButtonState::NORMAL, pal.accent);
-                            update_button.set_text_color(ButtonState::DISABLED, pal.accent);
-                            View::from(&update_button).set_background_color(pal.bg_toolbar);
-                        }
-                        release_check::CheckResult::Failed => {
-                            let label = i18n::t(
-                                "Не удалось проверить обновления",
-                                "Could not check for updates",
-                            );
-                            update_button.set_text(Some(&CefString::from(label)));
-                            update_button.set_accessible_name(Some(&CefString::from(label)));
-                        }
-                    }
-                    panel_ref.layout();
-                    win_ref.layout();
-                }));
-                *self.active_check.borrow_mut() = check;
+            if let Some(slot) = update_slot {
+                let ctx = AboutUpdateCtx {
+                    button: slot.button,
+                    action: slot.action,
+                    window: window.clone(),
+                    panel,
+                    active_check: self.active_check.clone(),
+                    alive: self.alive.clone(),
+                };
+                *slot.retry.borrow_mut() = Some(ctx.clone());
+                start_about_update_check(ctx);
             }
+        }
+        fn on_key_event(&self, window: Option<&mut Window>, event: Option<&KeyEvent>) -> i32 {
+            if let Some(e) = event
+                && e.type_ == KeyEventType::RAWKEYDOWN
+                && e.windows_key_code == 27
+            {
+                if let Some(window) = window {
+                    window.close();
+                }
+                return 1;
+            }
+            0
+        }
+        fn on_accelerator(&self, window: Option<&mut Window>, command_id: i32) -> i32 {
+            if command_id == ABOUT_ESC_ID {
+                if let Some(window) = window {
+                    window.close();
+                }
+                return 1;
+            }
+            0
         }
         fn can_close(&self, _window: Option<&mut Window>) -> i32 { 1 }
         fn on_window_destroyed(&self, _window: Option<&mut Window>) {
@@ -2953,7 +3107,11 @@ wrap_window_delegate! {
                 tabs::register_window(&self.nav);
                 tabs::rebuild(&self.nav);
             }
-            if !settings { window.set_accelerator(1001, 76, 0, 1, 0, 1); }
+            if !settings {
+                window.set_accelerator(1001, 76, 0, 1, 0, 1);
+                window.set_accelerator(1004, 68, 0, 0, 1, 1);
+                window.set_accelerator(1005, 117, 0, 0, 0, 1);
+            }
             window.set_accelerator(1002, 116, 0, 0, 0, 1);
             if !settings { window.set_accelerator(1003, 74, 0, 1, 0, 1); }
             if !settings && tabs_prototype::enabled() { tabs_prototype::set_accelerators(window); }
@@ -3068,7 +3226,7 @@ wrap_window_delegate! {
                 show_downloads(&self.nav);
                 return 1;
             }
-            if command_id == 1001 {
+            if matches!(command_id, 1001 | 1004 | 1005) {
                 let field = self.nav.borrow().address.clone();
                 if let Some(field) = field { field.request_focus(); field.select_all(0); }
                 return 1;

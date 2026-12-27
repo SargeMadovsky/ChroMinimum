@@ -69,6 +69,8 @@ fn host(nav: &Nav) -> Option<BrowserHost> {
 pub fn add_to_toolbar(nav: &Nav, panel: &Panel) -> Option<()> {
     let mut delegate = ZoomIndicator::new(nav.clone());
     let zoom = label_button_create(Some(&mut delegate), Some(&CefString::from("100%")))?;
+    let zoom_name = CefString::from(crate::i18n::t("Масштаб 100%", "Zoom 100%"));
+    zoom.set_accessible_name(Some(&zoom_name));
     zoom.set_font_list(Some(&CefString::from("Segoe UI, 12px")));
     zoom.set_focusable(0);
     zoom.set_ink_drop_enabled(1);

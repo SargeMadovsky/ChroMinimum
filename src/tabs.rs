@@ -481,23 +481,30 @@ pub fn set_title(nav: &Nav, browser: &Browser, title: &str) {
         }
     };
     if changed {
-        let title_button = {
+        let title_slot = {
             let state = nav.borrow();
             let Some(slot) = state.tab_slots.iter().find(|s| s.id == target) else {
                 return;
             };
+            let has_favicon = state
+                .tabs
+                .iter()
+                .find(|t| t.id == target)
+                .is_some_and(|t| t.favicon.is_some());
             slot.parts
                 .as_ref()
                 .filter(|_| !slot.pinned)
-                .map(|r| r.title.clone())
+                .map(|r| (r.title.clone(), r.label_width, has_favicon))
         };
-        if let Some(button) = title_button {
+        if let Some((button, label_w, has_favicon)) = title_slot {
             let full = CefString::from(if title.is_empty() {
                 blank_title()
             } else {
                 title
             });
-            button.set_text(Some(&CefString::from(label(title).as_str())));
+            button.set_text(Some(&CefString::from(
+                label_for_width(title, label_w, has_favicon).as_str(),
+            )));
             button.set_tooltip_text(Some(&full));
             button.set_accessible_name(Some(&full));
         } else {
@@ -1203,9 +1210,15 @@ fn build_drag_ghost(
         cross_axis_alignment: AxisAlignment::STRETCH,
         ..Default::default()
     }));
-    let top_h = 2;
-    let row_h = (height - top_h).max(1);
-    tab_edge(&tab_panel, width, top_h, pal.accent);
+    let top_h = if is_active { 2 } else { 1 };
+    let bottom_h = i32::from(!is_active);
+    let row_h = (height - top_h - bottom_h).max(1);
+    let top_color = if is_active {
+        pal.accent
+    } else {
+        pal.bevel_highlight
+    };
+    tab_edge(&tab_panel, width, top_h, top_color);
     if pinned {
         let text = if favicon.is_some() {
             String::new()
@@ -1242,10 +1255,13 @@ fn build_drag_ghost(
             ..Default::default()
         }));
         let label_w = (width - CLOSE_W).max(MIN_LABEL);
+        let has_favicon = favicon.is_some();
         let mut delegate = TabButton::new(nav.clone(), id, false);
         let button = label_button_create(
             Some(&mut delegate),
-            Some(&CefString::from(label(&title).as_str())),
+            Some(&CefString::from(
+                label_for_width(&title, label_w, has_favicon).as_str(),
+            )),
         )?;
         button.set_font_list(Some(&CefString::from("Segoe UI, 12px")));
         button.set_horizontal_alignment(HorizontalAlignment::LEFT);
@@ -1290,6 +1306,9 @@ fn build_drag_ghost(
         let mut row_view = View::from(&row);
         tab_panel.add_child_view(Some(&mut row_view));
         row_view.set_background_color(bg);
+    }
+    if bottom_h > 0 {
+        tab_edge(&tab_panel, width, bottom_h, pal.border_subtle);
     }
     let tab_view = View::from(&tab_panel);
     tab_view.set_size(Some(&Size { width, height }));
@@ -2029,14 +2048,18 @@ impl TabAppearance {
         if is_dragging {
             return Self {
                 background: pal.bg_strip,
-                top_height: 2,
-                top_color: pal.accent,
+                top_height: if is_active { 2 } else { 1 },
+                top_color: if is_active {
+                    pal.accent
+                } else {
+                    pal.border_subtle
+                },
                 row_height: if is_active {
                     TAB_HEIGHT - 2
                 } else {
                     INACTIVE_HEIGHT - 2
                 },
-                bottom_border: None,
+                bottom_border: (!is_active).then_some(pal.border_subtle),
             };
         }
         Self {
@@ -2228,18 +2251,29 @@ fn update_drag(nav: &Nav) {
     window.set_draggable_regions(Some(&regions));
 }
 
-fn label(title: &str) -> String {
+fn label_limited(title: &str, max_chars: usize) -> String {
     let title = if title.is_empty() {
         blank_title()
     } else {
         title
     };
     let mut chars = title.chars();
-    let mut text: String = chars.by_ref().take(24).collect();
+    let mut text: String = chars.by_ref().take(max_chars).collect();
     if chars.next().is_some() {
         text.push('…');
     }
     text
+}
+
+fn label_for_width(title: &str, label_width: i32, has_favicon: bool) -> String {
+    let avail_px = label_width - 12 - if has_favicon { 20 } else { 0 };
+    let max_chars = (avail_px / 7).clamp(5, 34) as usize;
+    label_limited(title, max_chars)
+}
+
+#[cfg(test)]
+fn label(title: &str) -> String {
+    label_limited(title, 24)
 }
 
 // Verify both slots before changing any views. Pinned and regular groups
@@ -2615,7 +2649,9 @@ pub fn rebuild(nav: &Nav) {
         let mut delegate = TabButton::new(nav.clone(), *id, false);
         let Some(button) = label_button_create(
             Some(&mut delegate),
-            Some(&CefString::from(label(title).as_str())),
+            Some(&CefString::from(
+                label_for_width(title, fit_res.label_width, favicon.is_some()).as_str(),
+            )),
         ) else {
             continue;
         };
@@ -2908,6 +2944,20 @@ mod fit_tests {
         let text = "я".repeat(24);
         assert_eq!(super::label(&text), text);
         assert_eq!(super::label(&format!("{text}a")), format!("{text}…"));
+    }
+
+    #[test]
+    fn title_limit_adapts_to_tab_width_and_favicon() {
+        let long = "а".repeat(40);
+        let wide_no_icon = super::label_for_width(&long, 220, false);
+        let wide_with_icon = super::label_for_width(&long, 220, true);
+        let narrow = super::label_for_width(&long, 56, true);
+        assert_eq!(wide_no_icon.chars().count(), 30); // 29 + '…'
+        assert_eq!(wide_with_icon.chars().count(), 27); // 26 + '…'
+        assert_eq!(narrow.chars().count(), 6); // 5 + '…'
+        assert!(wide_no_icon.ends_with('…'));
+        assert!(wide_with_icon.ends_with('…'));
+        assert!(narrow.ends_with('…'));
     }
 
     use super::{

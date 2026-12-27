@@ -96,6 +96,12 @@ fn surface(icon: Icon) -> Surface {
             inset: 2.0,
             radius: 5.0,
         },
+        Icon::Muted => Surface {
+            width: 32,
+            height: theme::FIELD_HEIGHT as usize,
+            inset: 2.0,
+            radius: 5.0,
+        },
         _ => Surface {
             width: TOOLBAR_BUTTON as usize,
             height: TOOLBAR_BUTTON as usize,
