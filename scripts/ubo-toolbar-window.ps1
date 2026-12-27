@@ -136,7 +136,7 @@ public static class CmTestWindow {
             throw new Exception("Test click failed");
     }
     public static void MenuKey(IntPtr h, int pid, int key) {
-        if (!Valid(h,pid) || !(key==13 || key==27 || key==39 || key==40) ||
+        if (!Valid(h,pid) || !(key==13 || key==27 || key==36 || key==39 || key==40) ||
             !PostMessage(h,0x100,key,1) || !PostMessage(h,0x101,key,unchecked((int)0xc0000001)))
             throw new Exception("Test menu key failed");
     }
@@ -239,10 +239,15 @@ function Invoke-TestAction($request) {
         'menus' {}
         'confirm-install' {
             $labels = if ($request.point -eq 'accept') { @('Install','Установить') }
+                      elseif ($request.point -eq 'risk') { @('I accept the risk','Я принимаю риск') }
+                      elseif ($request.point -eq 'update') { @('Update','Обновить') }
+                      elseif ($request.point -eq 'dismiss') { @('OK','ОК') }
                       elseif ($request.point -eq 'cancel') { @('Cancel','Отмена') }
                       else { throw 'Invalid confirmation' }
             $matchesFound = @()
             foreach ($dialog in [CmTestWindow]::Others($main,$BrowserId)) {
+                # Ignore other full browser windows opened by an extension.
+                if ([CmTestWindow]::Bounds($dialog).Width -ge 850) { continue }
                 $top = [Windows.Automation.AutomationElement]::FromHandle($dialog)
                 $buttons = $top.FindAll([Windows.Automation.TreeScope]::Descendants,$match)
                 foreach ($b in $buttons) {

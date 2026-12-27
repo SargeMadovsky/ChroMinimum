@@ -8,9 +8,11 @@ const {setTimeout: delay} = require('node:timers/promises');
 const {observeChild, waitForTestPort, waitForExit} = require('./diagnose-media.cjs');
 
 const [exe, out, packages] = process.argv.slice(2, 5).map(x => path.resolve(x));
-const localModes = ['tm-install-crx','tm-install-folder','install-reject','install-both'];
+const signed = process.argv.slice(6).includes('--signed');
+const signedModes = ['signed-reject','signed-pair','signed-mv3'];
+const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
 const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed]');
 if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
 for (const flag of process.argv.slice(6)) {
   assert((['--extended','--trace','--access','--wait-cache','--navigation'].includes(flag) && process.argv[5]==='ubo') ||
@@ -19,6 +21,7 @@ for (const flag of process.argv.slice(6)) {
     (flag==='--inspect' && ['ubo-demo','ubo-toolbar-demo'].includes(process.argv[5])) ||
     (flag==='--check-shell' && ['ubo','ubo-demo',...toolbarModes].includes(process.argv[5])) ||
     (flag==='--ru' && ['ubo','ubo-control','ubo-off','ubo-other-profile',...localModes,...toolbarModes].includes(process.argv[5])) ||
+    (flag==='--signed' && /^(?:(?:tm|ubo-toolbar)-install-(?:crx|folder)|tm-install-update)$/.test(process.argv[5])) ||
     (flag==='--lab' && ['matrix','tm'].includes(process.argv[5])) ||
     (flag==='--disable-extensions' && process.argv[5]==='ubo-toolbar-cost') ||
     (flag==='--measure' && ['ubo','ubo-control','ubo-off','ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])), 'Unsupported option '+flag);
@@ -27,6 +30,8 @@ const stock = path.basename(exe).toLowerCase() === 'cefclient.exe';
 const lab = localModes.includes(process.argv[5]) || process.argv.slice(6).includes('--lab');
 const locale = ['ubo-demo','ubo-toolbar-demo'].includes(process.argv[5]) || process.argv.slice(6).includes('--ru') ? 'ru' : 'en-US';
 assert(!stock || !lab, 'The lab flag requires CM');
+const upgradeTM = process.argv[5]==='tm-install-update';
+if (upgradeTM) assert(signed,'Specify --signed for the TM version change');
 assert(stock || path.basename(exe).toLowerCase() === 'chrominimum.exe');
 fs.mkdirSync(out);
 const data = fs.realpathSync.native(fs.mkdtempSync(path.join(require('node:os').tmpdir(),'cm-ext160-')));
@@ -420,9 +425,9 @@ async function tampermonkey(origin) {
     const copy = path.join(data,'tampermonkey');
     if (!local) fs.cpSync(path.join(packages,'tampermonkey'),copy,{recursive:true});
     const item = local
-      ? await require('./local-install160.cjs').install({ctx,mode,packages,data,out,waitFor,log},'tampermonkey')
+      ? await require(signed?'./signed-install160.cjs':'./local-install160.cjs').install({ctx,mode,packages,data,out,waitFor,log},'tampermonkey')
       : await install(copy);
-    assert.equal(item?.version,'5.5.1');
+    assert.equal(item?.version,upgradeTM?'5.4.1':'5.5.1');
     assert.equal(item?.name,'Tampermonkey');
     assert.equal(item.state,'ENABLED');
     id = item.id;
@@ -486,7 +491,14 @@ async function tampermonkey(origin) {
     await delay(1000);
     await visit(ctx,'/outside',null);
     await visit(ctx,'/check/first','1');
-    await go(base+'options.html');
+    const dashboardUrl = base+'options.html';
+    if (upgradeTM) {
+      // Older TM selects the active dashboard tab via a location fragment.
+      await page.call('Page.navigate',{url:dashboardUrl},30000);
+      record.dashboardUrl = await waitFor(()=>page.evaluate('document.readyState === "complete" && '+
+        'location.href.split("#")[0] === '+JSON.stringify(dashboardUrl)+' && location.href'),
+        'pinned TM dashboard',30000);
+    } else await go(dashboardUrl);
     const installedTab = await waitFor(()=>page.evaluate('(()=>{' +
       'const tab=[...document.querySelectorAll("*")].reverse().find(' +
       'e=>e.offsetWidth&&e.innerText?.trim()==="Installed Userscripts");' +
@@ -504,13 +516,24 @@ async function tampermonkey(origin) {
     fs.writeFileSync(path.join(out,'dashboard.png'),Buffer.from((await page.call('Page.captureScreenshot')).data,'base64'));
     log({dashboard: record.inDashboard});
   });
+  if (upgradeTM) {
+    await run(origin,async ctx=>{
+      await require('./signed-install160.cjs').checkBeforeUpdate(ctx);
+      await visit(ctx,'/check/restart','2');
+      await require('./signed-install160.cjs').upgradeTM({ctx,mode,packages,data,out,waitFor,log});
+      await delay(3000);
+      await visit(ctx,'/check/updated','3');
+    });
+  }
   await run(origin,async ctx => {
-    await visit(ctx,'/check/restart','2');
+    if (upgradeTM) await visit(ctx,'/check/reopened','4');
+    else await visit(ctx,'/check/restart','2');
     await ctx.webui();
     await userScripts(ctx,id,false,waitFor,out);
     const revoked = (await ctx.items()).find(x=>x.id===id);
     assert.equal(revoked.userScripts.isActive,false);
     await visit(ctx,'/check/revoked',null);
+    if (signed) await require('./signed-install160.cjs').checkTampermonkey(ctx);
   });
   assert(results.runs[0].inDashboard, 'No matching script in dashboard');
 }
@@ -550,6 +573,19 @@ async function main() {
       });
       await run(origin,ctx=>check(ctx,'off',null),{disabled:true});
       await run(origin,ctx=>check(ctx,'resumed',id));
+    } else if (signedModes.includes(mode)) {
+      const test = require('./signed-install160.cjs');
+      const env = ctx=>({ctx,mode,packages,data,out,waitFor,log});
+      if (mode==='signed-reject') await run(origin,ctx=>test.negative(env(ctx)));
+      if (mode==='signed-pair') {
+        await run(origin,ctx=>test.pair(env(ctx)));
+        await run(origin,ctx=>test.pair({...env(ctx),restart:true}));
+      }
+      if (mode==='signed-mv3') {
+        let updated;
+        await run(origin,async ctx=>{updated=await test.mv3(env(ctx));});
+        await run(origin,ctx=>test.restarted(ctx,updated));
+      }
     } else if (mode === 'install-both') {
       const local = require('./local-install160.cjs');
       await run(origin,ctx=>local.combined({ctx,mode,packages,data,out,waitFor,log}));

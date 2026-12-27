@@ -1,0 +1,795 @@
+--- a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
++++ b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+@@ -25,9 +25,8 @@
+ #include "chrome/browser/ui/simple_message_box.h"
+ #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
+ #include "chrome/browser/ui/views/extensions/extension_popup.h"
+ #include "components/crx_file/crx_verifier.h"
+-#include "components/crx_file/id_util.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/services/unzip/content/unzip_service.h"
+ #include "components/services/unzip/public/cpp/unzip.h"
+ #include "components/services/unzip/public/mojom/unzipper.mojom.h"
+@@ -56,26 +55,27 @@
+ #include "chrome/browser/ui/tabs/tab_enums.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/views/frame/contents_web_view.h"
+ #include "chrome/browser/ui/views/frame/multi_contents_view.h"
+-#include "chrome/common/pref_names.h"
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/web_contents.h"
+ #include "crypto/hash.h"
++#include "extensions/browser/crx_file_info.h"
++#include "extensions/browser/crx_installer.h"
+ #include "extensions/browser/extension_action.h"
+ #include "extensions/browser/extension_action_icon_factory.h"
+ #include "extensions/browser/extension_action_manager.h"
+ #include "extensions/browser/extension_file_task_runner.h"
+ #include "extensions/browser/extension_host_observer.h"
+ #include "extensions/browser/extension_registry.h"
++#include "extensions/browser/install/crx_install_error.h"
+ #include "extensions/browser/permissions/site_permissions_helper.h"
+ #include "extensions/browser/permissions_manager.h"
+ #include "extensions/browser/pref_names.h"
+-#include "extensions/browser/unpacked_installer.h"
+ #include "extensions/browser/zipfile_installer.h"
+ #include "extensions/common/chrominimum_ubo_lab.h"
+-#include "extensions/common/file_util.h"
+ #include "extensions/common/permissions/permission_message.h"
++#include "extensions/common/permissions/permission_set.h"
+ #include "extensions/common/permissions/permissions_data.h"
+ #include "ui/base/models/dialog_model.h"
+ #include "ui/base/models/image_model.h"
+ #include "ui/base/mojom/dialog_button.mojom.h"
+@@ -116,18 +116,16 @@
+ class CmImport final : public base::RefCountedDeleteOnSequence<CmImport> {
+  public:
+   using Path = base::FilePath;
+   static constexpr uint64_t kLimit = 128 * 1024 * 1024;
+-  static constexpr char kUboTree[] =
+-      "179bdc559db4566245856f15e16df4d89ce48d7172fa28161662491027b4f5ee";
+-
+-  CmImport(Path source, bool signed_file)
++  CmImport(Path source, Path compare, scoped_refptr<const extensions::Extension> old)
+       : RefCountedDeleteOnSequence(extensions::GetExtensionFileTaskRunner()),
+-        input(std::move(source)), crx(signed_file) {}
++        input(std::move(source)), compare_to(std::move(compare)),
++        previous(std::move(old)) {}
+
+   // On the extension file sequence. Descend only into actual directories,
+   // never reparse points. Hash the exact private copy shown for review.
+-  static std::string Tree(const Path& source, const Path& dest = {}) {
++  static std::string Tree(const Path& source) {
+     using Walk = base::FileEnumerator;
+     std::vector<Path> todo{source};
+     std::map<std::string, std::string> files;
+     int entries = 0;
+@@ -146,17 +144,13 @@
+             (info.find_data().dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+           return {};
+         }
+         if (info.IsDirectory()) {
+-          if (!dest.empty() && !base::CreateDirectory(dest.Append(relative))) {
+-            return {};
+-          }
+           todo.push_back(path);
+           continue;
+         }
+         std::string bytes;
+-        if (!base::ReadFileToStringWithMaxSize(path, &bytes, remaining) ||
+-            (!dest.empty() && !base::WriteFile(dest.Append(relative), bytes))) {
++        if (!base::ReadFileToStringWithMaxSize(path, &bytes, remaining)) {
+           return {};
+         }
+         remaining -= bytes.size();
+         const auto name = relative.NormalizePathSeparatorsTo('/').AsUTF8Unsafe();
+@@ -177,21 +171,22 @@
+   }
+
+   bool Prepare() {
+     const auto& root = extensions::cm_ubo_lab::Root();
+-    if (!input.IsAbsolute() || input.IsNetwork() || input.ReferencesParent() ||
+-        input == root || input.IsParent(root) || base::IsLink(input) ||
+-        !work.CreateUniqueTempDirUnderPath(root)) {
++    auto valid = [&](const Path& path) {
++      return path.IsAbsolute() && !path.IsNetwork() && !path.ReferencesParent() &&
++             path != root && !path.IsParent(root) && !base::IsLink(path);
++    };
++    if (!valid(input) || !work.CreateUniqueTempDirUnderPath(root)) {
++      return false;
++    }
++    if (!compare_to.empty() &&
++        (!valid(compare_to) || (digest = Tree(compare_to)).empty())) {
+       return false;
+     }
+     folder = work.GetPath().AppendASCII("files");
+     if (!base::CreateDirectory(folder)) {
+       return false;
+-    }
+-    if (!crx) {
+-      const auto manifest = input.AppendASCII("manifest.json");
+-      return !base::IsLink(manifest) && base::PathExists(manifest) &&
+-             !base::DirectoryExists(manifest) && !Tree(input, folder).empty();
+     }
+     archive = work.GetPath().AppendASCII("source.crx");
+     const auto size = base::GetFileSize(input);
+     if (!input.MatchesExtension(FILE_PATH_LITERAL(".crx")) ||
+@@ -206,63 +201,79 @@
+         crx_file::Verify(archive, crx_file::VerifierFormat::CRX3, {}, {},
+                          &key, &signer, nullptr) == crx_file::VerifierResult::OK_FULL;
+   }
+
+-  bool Inspect() {
+-    if (Tree(folder).empty()) {
+-      return false;
+-    }
+-    extensions::file_util::MaybeCleanupMetadataFolder(folder);
+-    digest = Tree(folder);
+-    if (digest.empty()) {
+-      return false;
+-    }
+-    const bool ubo = digest == kUboTree;
+-    destination = extensions::cm_ubo_lab::Root().AppendASCII(
+-        ubo ? "ubo-1.78.2" : "local-" + digest.substr(0, 32));
+-    std::u16string error;
+-    extension = extensions::file_util::LoadExtension(
+-        folder, extensions::mojom::ManifestLocation::kUnpacked,
+-        extensions::Extension::REQUIRE_MODERN_MANIFEST_VERSION, &error);
+-    if (!extension || !extension->is_extension() ||
+-        (extension->manifest_version() != 3 &&
+-         !(ubo && extensions::cm_ubo_lab::MatchesManifest(*extension)))) {
+-      return false;
+-    }
+-    // Never borrow an existing ID from an unsigned manifest.
+-    if (!extension->public_key().empty() &&
+-        (!crx || key != extension->public_key() || extension->id() != signer)) {
+-      return false;
+-    }
+-    id = extension->public_key().empty()
+-             ? crx_file::id_util::GenerateIdForPath(destination) : signer;
+-    return true;
+-  }
+-
+-  bool Commit() {
+-    if (base::PathExists(destination) || Tree(folder) != digest ||
+-        !base::Move(folder, destination)) {
+-      return false;
+-    }
+-    if (!pending.Set(destination)) {
+-      return false;
+-    }
+-    return Tree(destination) == digest;
+-  }
+-
+-  const Path input;
+-  const bool crx;
++  bool CheckTree() {
++    const auto actual = Tree(folder);
++    return !actual.empty() && (compare_to.empty() || actual == digest);
++  }
++
++  const Path input, compare_to;
++  const scoped_refptr<const extensions::Extension> previous;
+   base::ScopedTempDir work;
+-  base::ScopedTempDir pending;
+   base::File lock;
+-  Path archive, folder, destination;
+-  std::string digest, key, signer, id;
+-  scoped_refptr<extensions::Extension> extension;
++  Path archive, folder;
++  std::string key, signer, digest;
+
+  private:
+   friend class base::RefCountedDeleteOnSequence<CmImport>;
+   friend class base::DeleteHelper<CmImport>;
+   ~CmImport() = default;
++};
++
++// Chromium's installer calls this after its own CRX verification, sandboxed
++// unpack, manifest processing and policy checks. Always fail closed on teardown.
++using CmClient = extensions::ExtensionInstallPromptClient;
++class CmDecision final : public base::RefCounted<CmDecision> {
++ public:
++  explicit CmDecision(CmClient::DoneCallback done) : done_(std::move(done)) {}
++  void Finish(bool accept) {
++    if (done_) {
++      std::move(done_).Run(CmClient::DoneCallbackPayload(
++          accept ? CmClient::Result::ACCEPTED : CmClient::Result::USER_CANCELED));
++    }
++  }
++ private:
++  friend class base::RefCounted<CmDecision>;
++  ~CmDecision() { Finish(false); }
++  CmClient::DoneCallback done_;
++};
++
++class CmPrompt final : public CmClient {
++ public:
++  using Show = base::OnceCallback<void(scoped_refptr<CmDecision>,
++                                      scoped_refptr<const extensions::Extension>)>;
++  explicit CmPrompt(Show show) : show_(std::move(show)) {}
++  ~CmPrompt() override {
++    if (extensions::cm_ubo_lab::active_prompt == this) {
++      extensions::cm_ubo_lab::active_prompt = nullptr;
++    }
++  }
++  void ConfirmInstall(DoneCallback done, const extensions::Extension* ext) override {
++    auto choice = base::MakeRefCounted<CmDecision>(std::move(done));
++    if (show_ && ext && extensions::cm_ubo_lab::active_prompt == this) {
++      std::move(show_).Run(choice, base::WrapRefCounted(ext));
++    }
++  }
++  void ConfirmReEnable(DoneCallback done, const extensions::Extension*,
++                       content::BrowserContext*) override {
++    std::move(done).Run(DoneCallbackPayload(Result::ABORTED));
++  }
++  void ConfirmPermissions(DoneCallback done, const extensions::Extension*,
++                          std::unique_ptr<const extensions::PermissionSet>) override {
++    std::move(done).Run(DoneCallbackPayload(Result::ABORTED));
++  }
++  void ShowInstallDialog(DoneCallback done, const extensions::Extension*,
++                         const SkBitmap*) override {
++    std::move(done).Run(DoneCallbackPayload(Result::ABORTED));
++  }
++  void OnInstallSuccess(scoped_refptr<const extensions::Extension>, SkBitmap*) override {}
++  void OnInstallFailure(const extensions::CrxInstallError&) override {}
++  void SetUseAppInstalledBubble(bool) override {}
++  void SetSkipPostInstallUI(bool) override {}
++
++ private:
++  Show show_;
+ };
+
+ class CmExtensions final : public ToolbarActionsModel::Observer,
+                            public extensions::ExtensionRegistryObserver,
+@@ -273,9 +284,9 @@
+                            public ui::SimpleMenuModel::Delegate {
+   using Permissions = extensions::PermissionsManager;
+   using Access = Permissions::UserSiteAccess;
+   using Id = extensions::ExtensionId;
+-  enum Command { kGroup, kOpen, kPin, kClick, kSite, kAll, kStride };
++  enum Command { kGroup, kOpen, kPin, kClick, kSite, kAll, kUpdate, kStride };
+   struct Item {
+     scoped_refptr<const extensions::Extension> extension;
+     bool pinned;
+     std::optional<Access> access;
+@@ -342,9 +353,9 @@
+     }
+     menu_->AddSeparator(ui::NORMAL_SEPARATOR);
+     const auto install = menu_->GetItemCount();
+     menu_->AddItem(kInstallCrx, ru ? u"Установить из CRX…" : u"Install from CRX…");
+-    menu_->AddItem(kInstallFolder, ru ? u"Выбрать папку…" : u"Choose folder…");
++    menu_->AddItem(kInstallFolder, ru ? u"Выбрать папку и CRX…" : u"Choose folder and CRX…");
+     for (size_t i = install; i < menu_->GetItemCount(); ++i) {
+       menu_->SetEnabledAt(i, Ready() && !busy_ && !selecting_);
+     }
+     runner_ = std::make_unique<views::MenuRunner>(menu_.get(), 0);
+@@ -358,35 +369,55 @@
+   static constexpr int kInstallCrx = 1;
+   static constexpr int kInstallFolder = 2;
+   using Import = scoped_refptr<CmImport>;
+
+-  void Choose(bool crx) {
++  void Choose(bool crx, scoped_refptr<const extensions::Extension> previous = nullptr,
++              base::FilePath folder = {}) {
+     if (!Ready() || selecting_ || busy_ || !button_->GetWidget()) {
+       return;
+     }
+     selecting_ = true;
+     crx_ = crx;
++    previous_ = std::move(previous);
++    compare_ = std::move(folder);
+     chooser_ = ui::SelectFileDialog::Create(this, nullptr, /*run_from_cef=*/true);
+     ui::SelectFileDialog::FileTypeInfo types;
+     types.extensions = {{FILE_PATH_LITERAL("crx")}};
+     types.allowed_paths = ui::SelectFileDialog::FileTypeInfo::NATIVE_PATH;
+-    const auto title = crx ? (Russian() ? u"Выберите файл CRX" : u"Select a CRX file")
++    const auto title = !compare_.empty()
++        ? (Russian() ? u"Выберите подписанный CRX для сверки с папкой" : u"Choose signed CRX to verify this folder")
++        : previous_
++        ? (Russian() ? u"Выберите новую версию CRX" : u"Choose updated CRX")
++        : crx ? (Russian() ? u"Выберите файл CRX" : u"Select a CRX file")
+                            : (Russian() ? u"Выберите папку расширения" : u"Select extension folder");
+     chooser_->SelectFile(crx ? ui::SelectFileDialog::SELECT_OPEN_FILE
+                              : ui::SelectFileDialog::SELECT_EXISTING_FOLDER,
+                          title, {}, crx ? &types : nullptr, crx ? 1 : 0, {},
+                          button_->GetWidget()->GetNativeWindow());
+   }
+
+-  void FileSelectionCanceled() override { selecting_ = false; }
++  void FileSelectionCanceled() override {
++    selecting_ = false;
++    previous_.reset();
++    compare_.clear();
++  }
+
+   void FileSelected(const ui::SelectedFileInfo& file, int index) override {
+     if (!selecting_ || !Ready()) {
+       return;
+     }
+     selecting_ = false;
++    if (!crx_) {
++      if (!file.local_path.empty()) {
++        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++            FROM_HERE, base::BindOnce(&CmExtensions::Choose, weak_.GetWeakPtr(),
++                                       true, nullptr, file.local_path));
++      }
++      return;
++    }
+     busy_ = true;
+-    auto job = base::MakeRefCounted<CmImport>(file.local_path, crx_);
++    auto job = base::MakeRefCounted<CmImport>(file.local_path, std::move(compare_),
++                                              std::move(previous_));
+     extensions::GetExtensionFileTaskRunner()->PostTaskAndReplyWithResult(
+         FROM_HERE, base::BindOnce(&CmImport::Prepare, job),
+         base::BindOnce(&CmExtensions::Prepared, weak_.GetWeakPtr(), job));
+   }
+@@ -406,10 +437,12 @@
+       Error(Russian() ? u"Проверьте папку или подпись файла CRX3."
+                       : u"Check the folder or the CRX3 signature.");
+       return;
+     }
+-    if (!job->crx) {
+-      Inspect(job);
++    if (job->previous && (job->signer != job->previous->id() ||
++                          job->key != job->previous->public_key())) {
++      Error(Russian() ? u"ID или ключ подписи не совпадает с установленным расширением."
++                      : u"The ID or signing key does not match the installed extension.");
+       return;
+     }
+     unzip::GetExtractedInfo(unzip::LaunchUnzipper(), job->archive,
+         base::BindOnce(&CmExtensions::ArchiveInfo, weak_.GetWeakPtr(), job));
+@@ -421,8 +454,12 @@
+       Error(Russian() ? u"Архив повреждён, зашифрован или слишком велик."
+                       : u"The archive is damaged, encrypted or too large.");
+       return;
+     }
++    if (job->compare_to.empty()) {
++      Begin(job, true);
++      return;
++    }
+     extensions::ZipFileInstaller::Create(
+         extensions::GetExtensionFileTaskRunner(),
+         base::BindOnce(&CmExtensions::Unzipped, weak_.GetWeakPtr(), job))
+         ->LoadFromZipFileInDir(job->archive, job->folder);
+@@ -438,10 +475,10 @@
+   }
+
+   void Inspect(Import job) {
+     extensions::GetExtensionFileTaskRunner()->PostTaskAndReplyWithResult(
+-        FROM_HERE, base::BindOnce(&CmImport::Inspect, job),
+-        base::BindOnce(&CmExtensions::Review, weak_.GetWeakPtr(), job));
++        FROM_HERE, base::BindOnce(&CmImport::CheckTree, job),
++        base::BindOnce(&CmExtensions::Begin, weak_.GetWeakPtr(), job));
+   }
+
+   static std::u16string Clean(const std::string& value) {
+     std::u16string text = base::UTF8ToUTF16(value);
+@@ -453,27 +490,108 @@
+     }
+     return text;
+   }
+
+-  bool CanInstall(const CmImport& job) const {
+-    if (!Ready() || !extensions::cm_ubo_lab::IsProfile(browser_->GetProfile()->GetPath()) ||
+-        browser_->GetProfile()->IsOffTheRecord() ||
+-        registry_.GetSource()->GetInstalledExtension(job.id)) {
++  using Decision = scoped_refptr<CmDecision>;
++  using Package = scoped_refptr<const extensions::Extension>;
++
++  bool Current(const CmImport& job) const {
++    if (!Ready() || !button_->GetWidget() ||
++        !extensions::cm_ubo_lab::IsProfile(browser_->GetProfile()->GetPath()) ||
++        browser_->GetProfile()->IsOffTheRecord()) {
+       return false;
+     }
+-    auto* prefs = browser_->GetProfile()->GetPrefs();
+-    return prefs->GetBoolean(prefs::kExtensionsUIDeveloperMode) ||
+-           prefs->IsUserModifiablePreference(prefs::kExtensionsUIDeveloperMode);
+-  }
+-
+-  void Review(Import job, bool ok) {
++    const auto* now = registry_.GetSource()->GetInstalledExtension(job.signer);
++    return job.previous ? now == job.previous.get() && Enabled(job.signer) == now &&
++                              now->location() == extensions::mojom::ManifestLocation::kInternal &&
++                              !now->from_webstore() && job.key == now->public_key()
++                        : !now;
++  }
++
++  void Begin(Import job, bool matched) {
+     const bool ru = Russian();
+-    if (!ok || !CanInstall(*job) || !button_->GetWidget()) {
+-      Error(ru ? u"Проверьте манифест, версию и наличие расширения в профиле. Из MV2 доступен только проверенный uBlock Origin 1.78.2."
+-               : u"Check the manifest, version and existing installations. Only the verified uBlock Origin 1.78.2 is supported for MV2.");
+-      return;
+-    }
+-    const auto& ext = *job->extension;
++    if (!matched) {
++      Error(ru ? u"Содержимое папки не совпадает с подписанным CRX."
++               : u"Folder contents do not match the signed CRX.");
++      return;
++    }
++    if (!Current(*job) || extensions::cm_ubo_lab::active_prompt) {
++      Error(ru ? u"Уже установлено или занято. Для обновления выберите «Обновить из CRX» в меню расширения."
++               : u"Already installed or busy. To update, choose Update from CRX in the extension menu.");
++      return;
++    }
++    auto prompt = std::make_unique<CmPrompt>(
++        base::BindOnce(&CmExtensions::Review, weak_.GetWeakPtr(), job, false));
++    extensions::cm_ubo_lab::active_prompt = prompt.get();
++    auto installer = extensions::CrxInstaller::Create(browser_->GetProfile(),
++                                                       std::move(prompt));
++    installer->set_expected_id(job->signer);
++    installer->set_install_immediately(true);
++    installer->set_do_not_sync(true);
++    installer->set_error_on_unsupported_requirements(true);
++    installer->AddInstallerCallback(base::BindOnce(
++        [](Import job, base::WeakPtr<CmExtensions> owner,
++           const std::optional<extensions::CrxInstallError>& error) {
++          if (!owner || !owner->Ready()) {
++            return;
++          }
++          owner->busy_ = false;
++          if (error) {
++            if (error->type() == extensions::CrxInstallErrorType::OTHER &&
++                error->detail() == extensions::CrxInstallErrorDetail::USER_CANCELED) {
++              return;
++            }
++            owner->Error(!error->message().empty() ? error->message() :
++                (Russian() ? u"Chromium отклонил пакет." : u"Chromium rejected the package."));
++            return;
++          }
++          owner->Sync();
++        }, job, weak_.GetWeakPtr()));
++    installer->InstallCrxFile(extensions::CRXFileInfo(
++        job->archive, crx_file::VerifierFormat::CRX3));
++  }
++
++  void RiskAccepted(Import job, Decision decision, Package package) {
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, base::BindOnce(&CmExtensions::Review, weak_.GetWeakPtr(),
++                                   job, true, decision, package));
++  }
++
++  void Review(Import job, bool acknowledged, Decision decision, Package package) {
++    const bool ru = Russian();
++    const auto& ext = *package;
++    if (!Current(*job) || ext.id() != job->signer || ext.public_key() != job->key ||
++        !ext.is_extension() || ext.location() != extensions::mojom::ManifestLocation::kInternal ||
++        (ext.manifest_version() != 3 && !extensions::cm_ubo_lab::IsPackage(ext))) {
++      Error(ru ? u"Не удалось подтвердить ID, подпись или поддерживаемую версию манифеста."
++               : u"Could not verify the ID, signature or supported manifest version.");
++      return;
++    }
++    if (job->previous && ext.version().CompareTo(job->previous->version()) <= 0) {
++      Error(ru ? u"Выберите более новую версию. Повторная установка и откат запрещены."
++               : u"Choose a newer version. Reinstall and downgrade are blocked.");
++      return;
++    }
++    if (ext.manifest_version() == 2 && !acknowledged) {
++      auto warning = ui::DialogModel::Builder()
++          .SetTitle(ru ? u"Устаревший формат Manifest V2" : u"Legacy Manifest V2")
++          .AddParagraph(ui::DialogModelLabel(Clean(ext.name()) + u"  " + Clean(ext.VersionString())))
++          .AddParagraph(ui::DialogModelLabel(ru
++              ? u"Chromium больше не поддерживает MV2. Это расширение может читать и изменять данные на сайтах, перехватывать запросы и постоянно работать в фоне."
++              : u"Chromium no longer supports MV2. This extension can read and change site data, intercept requests and keep running in the background."))
++          .AddParagraph(ui::DialogModelLabel(ru
++              ? u"Подпись подтверждает источник пакета, но не гарантирует его безопасность. Продолжайте, только если доверяете издателю. Далее проверьте разрешения."
++              : u"A signature does not guarantee safety. Continue only if you trust the publisher. Review permissions next."))
++          .AddOkButton(base::BindOnce(&CmExtensions::RiskAccepted, weak_.GetWeakPtr(),
++                                      job, decision, package),
++                       ui::DialogModel::Button::Params().SetLabel(ru ? u"Я принимаю риск" : u"I accept the risk"))
++          .AddCancelButton(base::BindOnce(&CmDecision::Finish, decision, false),
++                           ui::DialogModel::Button::Params().SetLabel(ru ? u"Отмена" : u"Cancel"))
++          .OverrideDefaultButton(ui::mojom::DialogButton::kCancel)
++          .Build();
++      ShowDialog(std::move(warning));
++      return;
++    }
+     const auto& manifest = *ext.manifest()->value();
+     std::vector<std::u16string> required;
+     std::vector<std::u16string> optional;
+     auto append = [](const base::ListValue* list, auto& out) {
+@@ -498,14 +616,16 @@
+           required.push_back(pattern);
+         }
+       }
+     }
+-    std::u16string name = Clean(ext.name()) + u"  " + Clean(ext.VersionString());
+-    name += job->crx ? (ru ? u" · Подписанный CRX3" : u" · Signed CRX3")
+-                     : (ru ? u" · Папка без подписи" : u" · Unsigned folder");
+-    if (job->crx) {
+-      name += u"\nID CRX: " + Clean(job->signer);
+-    }
++    const bool update = !!job->previous;
++    std::u16string name = Clean(ext.name()) + u"  ";
++    if (update) {
++      name += Clean(job->previous->VersionString()) + u" → ";
++    }
++    name += Clean(ext.VersionString()) + u" · MV" +
++            base::NumberToString16(ext.manifest_version());
++    name += u"\nID: " + Clean(job->signer);
+     std::u16string summary;
+     for (const auto& warning : ext.permissions_data()->GetPermissionMessages()) {
+       summary += u"• " + warning.message() + u"\n";
+     }
+@@ -515,76 +635,45 @@
+     if (!optional.empty()) {
+       list += (ru ? u"\nОтдельно, без выдачи сейчас: " : u"\nOptional, not granted now: ") +
+               base::JoinString(optional, u", ");
+     }
+-    const auto notice = ru
+-        ? u"Установить локальную копию и включить режим разработчика в тестовом профиле? Без автообновлений. Доступ к файлам выключен."
+-        : u"Install a local copy and enable developer mode in this test profile? No automatic updates. File access is off.";
++    std::u16string notice = job->compare_to.empty()
++        ? (ru ? u"Подпись CRX3 проверена." : u"CRX3 signature verified.")
++        : (ru ? u"Папка совпадает с подписанным CRX3. Установится пакет CRX."
++              : u"Folder matches the signed CRX3. The CRX will be installed.");
++    if (update) {
++      notice += ru ? u" Проверьте права новой версии перед обновлением."
++                   : u" Review the new version’s permissions before updating.";
++    }
++    notice += ru ? u" Обновления вручную. Устанавливайте пакеты только из доверенных источников."
++                 : u" Manual updates. Only install packages from trusted sources.";
+     auto model = ui::DialogModel::Builder()
+-        .SetTitle(ru ? u"Установить расширение?" : u"Install extension?")
++        .SetTitle(update ? (ru ? u"Обновить расширение?" : u"Update extension?")
++                         : (ru ? u"Установить расширение?" : u"Install extension?"))
+         .AddParagraph(ui::DialogModelLabel(name))
+         .AddParagraph(ui::DialogModelLabel(summary + list))
+         .AddParagraph(ui::DialogModelLabel(notice))
+-        .AddOkButton(base::BindOnce(&CmExtensions::Approved, weak_.GetWeakPtr(), job),
+-                     ui::DialogModel::Button::Params().SetLabel(ru ? u"Установить" : u"Install"))
+-        .AddCancelButton(base::BindOnce(&CmExtensions::Declined, weak_.GetWeakPtr()),
++        .AddOkButton(base::BindOnce(&CmExtensions::Approved, weak_.GetWeakPtr(), job, decision),
++                     ui::DialogModel::Button::Params().SetLabel(
++                         update ? (ru ? u"Обновить" : u"Update") : (ru ? u"Установить" : u"Install")))
++        .AddCancelButton(base::BindOnce(&CmDecision::Finish, decision, false),
+                          ui::DialogModel::Button::Params().SetLabel(ru ? u"Отмена" : u"Cancel"))
+-        .SetCloseActionCallback(base::BindOnce(&CmExtensions::Declined, weak_.GetWeakPtr()))
+         .OverrideDefaultButton(ui::mojom::DialogButton::kCancel)
+         .Build();
++    ShowDialog(std::move(model));
++  }
++
++  void ShowDialog(std::unique_ptr<ui::DialogModel> model) {
+     auto dialog = views::BubbleDialogModelHost::CreateModal(
+         std::move(model), ui::mojom::ModalType::kWindow);
+     views::DialogDelegate::CreateDialogWidget(
+         std::move(dialog), nullptr, button_->GetWidget()->GetNativeView())->Show();
+   }
+
+-  void Declined() { busy_ = false; }
+-
+-  void Approved(Import job) {
+-    if (!busy_ || !CanInstall(*job)) {
+-      Declined();
+-      return;
+-    }
+-    extensions::GetExtensionFileTaskRunner()->PostTaskAndReplyWithResult(
+-        FROM_HERE, base::BindOnce(&CmImport::Commit, job),
+-        base::BindOnce(&CmExtensions::LoadApproved, weak_.GetWeakPtr(), job));
+-  }
+-
+-  void LoadApproved(Import job, bool committed) {
+-    if (!committed || !CanInstall(*job)) {
+-      Error(Russian() ? u"Копия изменилась или уже установлена."
+-                      : u"The copy changed or is already installed.");
+-      return;
+-    }
+-    auto* profile = browser_->GetProfile();
+-    auto* prefs = profile->GetPrefs();
+-    const bool changed = !prefs->GetBoolean(prefs::kExtensionsUIDeveloperMode);
+-    if (changed) {
+-      prefs->SetBoolean(prefs::kExtensionsUIDeveloperMode, true);
+-    }
+-    auto loader = extensions::UnpackedInstaller::Create(profile);
+-    loader->set_allow_file_access(false);
+-    loader->set_be_noisy_on_failure(false);
+-    loader->set_completion_callback(base::BindOnce(
+-        [](Import job, base::WeakPtr<CmExtensions> owner, bool changed,
+-           const extensions::Extension* installed, const base::FilePath& path,
+-           const std::u16string& error) {
+-          if (installed) {
+-            // Keep the approved files even when the initiating window closed.
+-            (void)job->pending.Take();
+-            if (owner) {
+-              owner->busy_ = false;
+-              owner->Sync();
+-            }
+-          } else if (owner && owner->Ready()) {
+-            if (changed) {
+-              owner->browser_->GetProfile()->GetPrefs()->SetBoolean(
+-                  prefs::kExtensionsUIDeveloperMode, false);
+-            }
+-            owner->Error(error);
+-          }
+-        }, job, weak_.GetWeakPtr(), changed));
+-    loader->Load(job->destination);
++  void Approved(Import job, Decision decision) {
++    if (busy_ && Current(*job)) {
++      decision->Finish(true);
++    }
+   }
+
+   static bool Russian() {
+     return g_browser_process->GetApplicationLocale().starts_with("ru");
+@@ -677,8 +766,14 @@
+       }
+     } else {
+       sub->AddTitle(ru ? u"Доступ здесь не настраивается" : u"Site access unavailable here");
+     }
++    if (ext.location() == extensions::mojom::ManifestLocation::kInternal &&
++        !ext.from_webstore()) {
++      sub->AddSeparator(ui::NORMAL_SEPARATOR);
++      sub->AddItem(base_id + kUpdate, ru ? u"Обновить из CRX…" : u"Update from CRX…");
++      sub->SetEnabledAt(sub->GetItemCount() - 1, !busy_ && !selecting_);
++    }
+     menu_->AddSubMenu(base_id, base::UTF8ToUTF16(ext.name()), sub.get());
+     items_.push_back({base::WrapRefCounted(&ext), pinned, access, std::move(sub)});
+   }
+
+@@ -696,9 +791,9 @@
+   void ExecuteCommand(int command, int event_flags) override {
+     if (command == kInstallCrx || command == kInstallFolder) {
+       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+           FROM_HERE, base::BindOnce(&CmExtensions::Choose, weak_.GetWeakPtr(),
+-                                     command == kInstallCrx));
++                                     command == kInstallCrx, nullptr, base::FilePath()));
+       return;
+     }
+     const auto index = static_cast<size_t>(command / kStride - 1);
+     auto* contents = ActiveContents();
+@@ -710,8 +805,14 @@
+     if (!ext || ext != item.extension.get()) {
+       return;
+     }
+     const int key = command % kStride;
++    if (key == kUpdate) {
++      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++          FROM_HERE, base::BindOnce(&CmExtensions::Choose, weak_.GetWeakPtr(),
++                                     true, item.extension, base::FilePath()));
++      return;
++    }
+     if (key == kPin) {
+       auto* model = model_.GetSource();
+       if (Action(*ext) && !model->IsActionForcePinned(ext->id()) &&
+           (item.pinned || model->pinned_action_ids().size() < kCmPinCount) &&
+@@ -947,8 +1048,10 @@
+   std::unique_ptr<views::MenuRunner> runner_;
+   bool busy_ = false;
+   bool selecting_ = false;
+   bool crx_ = false;
++  Package previous_;
++  base::FilePath compare_;
+   scoped_refptr<ui::SelectFileDialog> chooser_;
+   base::WeakPtrFactory<CmExtensions> weak_{this};
+ };
+
+--- a/extensions/common/chrominimum_ubo_lab.h
++++ b/extensions/common/chrominimum_ubo_lab.h
+@@ -1,6 +1,5 @@
+-// ChroMinimum test build only. The external runner verifies the CRX and
+-// unpacked files before launch. No manifest field is proof of authorship.
++// Signed extension experiment. CM never loads the selected directory as code.
+ #ifndef EXTENSIONS_COMMON_CHROMINIMUM_UBO_LAB_H_
+ #define EXTENSIONS_COMMON_CHROMINIMUM_UBO_LAB_H_
+
+ #include "base/environment.h"
+@@ -30,21 +29,26 @@
+   return !root.empty() &&
+          path == root.AppendASCII("profile-smoke").AppendASCII("Default");
+ }
+
++// This is the ID of the author's Chromium CRX, not the ID of the store listing.
++inline constexpr char kSignedUbo[] = "fkgkibajhfbepljeaefdnfnegdcjomkh";
++
++// Browser UI thread only. One native review per lab process, from verification
++// through the end of installation. No renderer or command-line grant.
++inline const void* active_prompt = nullptr;
++
+ inline bool MatchesManifest(const Extension& extension) {
+   return extension.manifest_version() == 2 &&
+          extension.GetType() == Manifest::Type::kExtension &&
+-         extension.location() == mojom::ManifestLocation::kUnpacked &&
++         extension.location() == mojom::ManifestLocation::kInternal &&
+          !(extension.creation_flags() & Extension::INSTALLED_VIA_CDP) &&
+-         extension.name() == "uBlock Origin" &&
+-         extension.VersionString() == "1.78.2" &&
+-         extension.public_key().empty();
++         extension.id() == kSignedUbo && !extension.public_key().empty() &&
++         extension.name() == "uBlock Origin";
+ }
+
+ inline bool IsPackage(const Extension& extension) {
+-  return MatchesManifest(extension) && !Root().empty() &&
+-         extension.path() == Root().AppendASCII("ubo-1.78.2");
++  return MatchesManifest(extension) && !Root().empty();
+ }
+
+ // A scheduling hint for Windows renderers, whose sandbox filters their
+ // environment. It cannot admit an extension or grant a host permission.
+--- a/cef/libcef/browser/chrome/chrome_content_browser_client_cef.cc
++++ b/cef/libcef/browser/chrome/chrome_content_browser_client_cef.cc
+@@ -246,9 +246,9 @@
+   ChromeContentBrowserClient::AppendExtraCommandLineSwitches(command_line,
+                                                              child_process_id);
+
+   // Windows deliberately filters the renderer environment. Send just the
+-  // unpacked ID for parser scheduling, never a profile path or credentials.
++  // signed ID for parser scheduling, never a profile path or credentials.
+   // Admission and the event recipient check remain in the browser process.
+   namespace lab = extensions::cm_ubo_lab;
+   if (!lab::Root().empty() &&
+       command_line->GetSwitchValueASCII(switches::kProcessType) ==
+@@ -256,11 +256,9 @@
+     auto* host = content::RenderProcessHost::FromID(child_process_id);
+     auto* context = host ? host->GetBrowserContext() : nullptr;
+     if (context && !context->IsOffTheRecord() &&
+         lab::IsProfile(context->GetPath())) {
+-      const auto path = lab::Root().AppendASCII("ubo-1.78.2");
+-      command_line->AppendSwitchASCII(lab::kRendererHint,
+-                                      crx_file::id_util::GenerateIdForPath(path));
++      command_line->AppendSwitchASCII(lab::kRendererHint, lab::kSignedUbo);
+       LOG(WARNING) << "[CM uBO lab] renderer hint";
+     }
+   }
+
+--- a/chrome/browser/extensions/updater/extension_updater.cc
++++ b/chrome/browser/extensions/updater/extension_updater.cc
+@@ -52,8 +52,9 @@
+ #include "extensions/browser/pref_names.h"
+ #include "extensions/browser/updater/extension_cache.h"
+ #include "extensions/browser/updater/extension_update_data.h"
+ #include "extensions/buildflags/buildflags.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/constants.h"
+ #include "extensions/common/extension.h"
+ #include "extensions/common/extension_id.h"
+ #include "extensions/common/extension_set.h"
+@@ -393,8 +394,13 @@
+       return true;
+     }
+     const Extension* extension = registry_->GetInstalledExtension(id);
+     if (extension) {
++      // Local signed CRX updates in this isolated profile are user initiated.
++      if (extension->location() == mojom::ManifestLocation::kInternal &&
++          cm_ubo_lab::IsProfile(profile_->GetPath()) && !extension->from_webstore()) {
++        return true;
++      }
+       // Remove extensions converted from user scripts with empty update
+       // URLs.
+       if (extension->converted_from_user_script() &&
+           GetEffectiveUpdateURL(*extension).is_empty()) {
+--- a/extensions/browser/crx_installer.cc
++++ b/extensions/browser/crx_installer.cc
+@@ -62,8 +62,9 @@
+ #include "extensions/browser/requirements_checker.h"
+ #include "extensions/browser/scoped_extension_keep_alive.h"
+ #include "extensions/browser/ui_util.h"
+ #include "extensions/buildflags/buildflags.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/extension_features.h"
+ #include "extensions/common/extension_id.h"
+ #include "extensions/common/extension_urls.h"
+ #include "extensions/common/file_util.h"
+@@ -807,9 +808,19 @@
+       return;
+     }
+   }
+
++  // In the CM lab, do not replace local packages through an unattended
++  // update or admit MV2 through a different CRX installation flow.
++  if (cm_ubo_lab::IsProfile(browser_context_->GetPath()) &&
++      install_source_ == mojom::ManifestLocation::kInternal &&
++      (!client_ || client_.get() != cm_ubo_lab::active_prompt)) {
++    ReportFailureFromUIThread(CrxInstallError(
++        CrxInstallErrorType::OTHER, CrxInstallErrorDetail::USER_ABORTED));
++    return;
++  }
++
+   // Check whether this install is initiated from the settings page to
+   // update an existing extension or app.
+   CheckUpdateFromSettingsPage();
+
+   GURL overlapping_url;

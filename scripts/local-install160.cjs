@@ -19,6 +19,8 @@ function fixture({packages,data},pkg,crx) {
   return crx ? archive : unpacked;
 }
 
+exports.fixture = fixture;
+
 async function choose({ctx,waitFor},native,source,label) {
   const crx = source.endsWith('.crx');
   const key = async code=>{await native('key',undefined,code); await delay(90);};

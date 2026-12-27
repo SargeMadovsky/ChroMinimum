@@ -69,7 +69,7 @@ function popupState() {
 }
 
 module.exports = async function toolbar({
-  mode,launch,boot,origin,installUbo,settings,background,visit,assertPage,readPage,data,
+  mode,launch,boot,origin,installUbo,settings,background,visit,assertPage,readPage,data,packages,signed,
   waitFor,base,log,out,paintIfHidden,capture,checkAfterAll,reports,results,
 }) {
   const demo = mode==='ubo-toolbar-demo';
@@ -336,8 +336,22 @@ module.exports = async function toolbar({
         await closed(native,bg,'escape');
       });
     });
+    if (signed && mode.endsWith('-crx')) {
+      await launch(true,async ctx=>{
+        await require('./signed-install160.cjs').upgrade({ctx,mode,packages,data,out,waitFor,log});
+        const bg = await background(ctx);
+        await settings(ctx,bg,false);
+        await withWindow(ctx,out,async native=>{
+          const tab = await navigate(ctx,bg,'local-update',origin,true);
+          await show(ctx,native,bg,tab,'updated',false);
+          await closed(native,bg,'escape');
+        });
+      });
+    }
     await launch(true,ctx=>withWindow(ctx,out,async native=>{
+      if (signed) await require('./signed-install160.cjs').checkUbo(ctx);
       const bg = await background(ctx);
+      if (signed) await settings(ctx,bg,false);
       const tab = await navigate(ctx,bg,'local-restart',peer,true);
       await show(ctx,native,bg,tab,'local-again',false);
       await closed(native,bg,'escape');

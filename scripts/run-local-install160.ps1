@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][string]$Runtime,
     [Parameter(Mandatory)][string]$Packages,
     [Parameter(Mandatory)][string]$Trials,
+    [switch]$Signed,
     [Parameter(ParameterSetName='Inspect')][switch]$Inspect,
     [Parameter(ParameterSetName='Check',Mandatory)][switch]$Check,
     [Parameter(ParameterSetName='VerifyOnly',Mandatory)][switch]$VerifyOnly
@@ -13,15 +14,22 @@ $ErrorActionPreference='Stop'
 $bin=(Get-Item -LiteralPath $Runtime).FullName
 $pkg=(Get-Item -LiteralPath $Packages).FullName
 $lab=(New-Item -ItemType Directory -Path $Trials -Force).FullName
-$pair=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'local-install160.json') | ConvertFrom-Json -AsHashtable
+$pins=if($Signed){'signed-install160.json'}else{'local-install160.json'}
+$pair=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot $pins) | ConvertFrom-Json -AsHashtable
 & (Join-Path $PSScriptRoot 'run-ubo-toolbar160.ps1') -Runtime $bin -Packages $pkg -Trials $lab -VerifyOnly -EngineSha256 $pair.engine -ShellSha256 $pair.shell
 if ($VerifyOnly) {return}
 $exe=Join-Path $bin 'chrominimum.exe'
 if ($Check) {
     $runner=Join-Path $PSScriptRoot 'test-extensions160.cjs'
-    foreach($case in 'install-reject','ubo-toolbar-install-crx','ubo-toolbar-install-folder','tm-install-crx','tm-install-folder','install-both') {
+    $imports=@('ubo-toolbar-install-crx','ubo-toolbar-install-folder','tm-install-crx','tm-install-folder')
+    if($Signed){$imports+='tm-install-update'}
+    $cases=if($Signed){@('signed-reject','signed-mv3')+$imports+'signed-pair'}else{@('install-reject')+$imports+'install-both'}
+    foreach($case in $cases) {
         $dest=Join-Path $lab ($case+'-'+[guid]::NewGuid().ToString('N'))
-        $extra=if($case.StartsWith('ubo-')){@('--ru','--check-shell')}else{@()}
+        $extra=@()
+        if($case.StartsWith('ubo-')){$extra+=@('--ru','--check-shell')}
+        if($Signed -and $case -in $imports){$extra+='--signed'}
+        if($case.StartsWith('signed-')){$extra+='--ru'}
         Write-Output $dest
         node $runner $exe $dest $pkg $case @extra | Set-Content -LiteralPath ($dest+'.log') -Encoding utf8
         if($LASTEXITCODE){throw "Test failed: $dest"}
@@ -44,6 +52,9 @@ foreach($arg in '--smoke-test','--test-extensions-inspect','--test-cef-locale=ru
 }
 Write-Output "Тестовый профиль в $dir"
 Write-Output "Проверочные пакеты в $pkg"
+if($Signed){
+    Write-Output 'Для обновления откройте подменю установленного расширения. Для сверки папки нужен подписанный CRX.'
+}
 Write-Output 'Откройте меню с пазлом. После подтверждения расширения могут обращаться к сети. Окно работает до десяти минут.'
 $process=[Diagnostics.Process]::Start($start)
 $process.WaitForExit()

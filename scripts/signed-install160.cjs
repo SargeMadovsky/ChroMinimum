@@ -1,0 +1,322 @@
+// Real CRX installation, updates, cancellation and errors. CDP observes state.
+// No developerPrivate install, preference edits or direct profile writes.
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const {createHash} = require('node:crypto');
+const {execFileSync} = require('node:child_process');
+const {setTimeout:delay} = require('node:timers/promises');
+const {withWindow} = require('./ubo-toolbar160.cjs');
+const {fixture} = require('./local-install160.cjs');
+
+const ubo = {name:'uBlock Origin',id:'fkgkibajhfbepljeaefdnfnegdcjomkh',version:'1.78.2',mv:2};
+const tm = {name:'Tampermonkey',id:'dhdgffkkebhmkfjojejmpbldmpobfkfo',version:'5.5.1',mv:3};
+const old = {...ubo,version:'1.78.0'};
+const tmOld = {...tm,version:'5.4.1'};
+const copies = (data,name)=>path.join(data,'inputs-'+name);
+const archive = (data,name)=>path.join(copies(data,name),
+  name==='ubo'?'uBlock0_1.78.2.chromium.crx':'tampermonkey.chrome.crx');
+function original(env) {
+  const file = path.join(env.packages,'uBlock0_1.78.0.chromium.crx');
+  const bytes = fs.readFileSync(file);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),
+    '5f2c1669a1307f2f9dbac6ff1473dab1f014ddf44cb0a460084a3dd006878d14');
+  return file;
+}
+async function inspect(ctx,expected) {
+  const developer = await ctx.api('getProfileConfiguration().then(p=>p.inDeveloperMode)');
+  assert.equal(developer,false,'Developer mode enabled');
+  const list = await ctx.items();
+  assert.equal(list.length,expected.length);
+  for (const item of expected) {
+    const installed = list.find(x=>x.id===item.id);
+    assert(installed,JSON.stringify(list));
+    for (const field of ['name','version']) assert.equal(installed[field],item[field]);
+    assert.equal(installed.state,'ENABLED');
+    assert.notEqual(installed.location,'UNPACKED');
+    const access = await ctx.api('getExtensionInfo("'+item.id+'").then(x=>({file:x.fileAccess.isActive,private:x.incognitoAccess.isActive}))');
+    assert.deepEqual(access,{file:false,private:false});
+    if (item.mv===3 && item.id===tm.id) assert.equal(installed.userScripts.isActive,item.scripts ?? false);
+  }
+  if (!expected.length) {
+    assert(!(await ctx.list()).some(t=>t.url?.startsWith('chrome-extension://') &&
+      ['service_worker','background_page'].includes(t.type)));
+  }
+  (ctx.record.snapshots ||= []).push({developer,list:list.map(({id,name,version,state,location})=>
+    ({id,name,version,state,location}))});
+  return list;
+}
+
+const CRX = /^(Install from CRX|Установить из CRX)/;
+const FOLDER = /^(Choose folder|Выбрать папку)/;
+const UPDATE = /^(Update from CRX|Обновить из CRX)/;
+const RISK = ['Я принимаю риск','I accept the risk'];
+const commands = m=>m.items.filter(i=>i.enabled && i.type==='ControlType.MenuItem');
+async function open(env,native,{file,folder,update,label}) {
+  const {ctx,waitFor} = env;
+  const key = async code=>{await native('key',undefined,code); await delay(120);};
+  let menu;
+  for(let attempt=0;attempt<3;attempt++) {
+    await ctx.page.call('Page.bringToFront');
+    await delay(550);
+    await native('extensions');
+    await delay(250);
+    const top = await native('menus',label+'-menu');
+    menu = top.menus.find(m=>commands(m).some(i=>CRX.test(i.name)));
+    if(menu || top.foreground) break;
+  }
+  assert(menu,'Expected CM extensions menu');
+  const index = commands(menu).findIndex(i=>update ? i.name===update.name :
+    (folder?FOLDER:CRX).test(i.name));
+  assert(index>=0,JSON.stringify(commands(menu)));
+  // Reset selection even if a pointer happened to hover over a command.
+  await key(36);
+  for(let n=0;n<index;n++) await key(40);
+  if (update) {
+    await key(39);
+    await delay(300);
+    const sub = (await native('menus',label+'-sub')).menus.find(m=>
+      commands(m).some(i=>UPDATE.test(i.name)));
+    assert(sub,'Expected update command for '+update.name);
+    // Views includes the pin checkbox and site radio buttons in keyboard order.
+    const nth = sub.items.filter(i=>i.enabled &&
+      ['ControlType.MenuItem','ControlType.CheckBox','ControlType.RadioButton'].includes(i.type))
+      .findIndex(i=>UPDATE.test(i.name));
+    await key(36);
+    for(let n=0;n<nth;n++) await key(40);
+  }
+  await key(13);
+  const pick = input=>execFileSync('python',['-B',path.join(__dirname,'extension-folder.py'),
+    String(ctx.pid),input],{timeout:18000,windowsHide:true});
+  if (folder) {
+    pick(folder);
+    await delay(1000);
+  }
+  pick(file);
+  return dialog(env,native,label);
+}
+
+async function dialog({ctx,waitFor},native,label,skipRisk=false) {
+  const read = result=>result.menus.find(m=>m.bounds[2]<850 &&
+    m.items.some(i=>i.type==='ControlType.Button' && i.enabled &&
+      ['OK','ОК','Отмена','Cancel','Install','Установить','Update','Обновить',...RISK].includes(i.name)) &&
+    (!skipRisk || !m.items.some(i=>RISK.includes(i.name))));
+  await waitFor(async()=>read(await native('menus')),'native dialog '+label,25000);
+  await delay(550);
+  const view = read(await native('menus',label));
+  assert(view,'Dialog disappeared');
+  const lines = [...new Set([view.title,...view.items.map(x=>x.name)].filter(Boolean))];
+  const buttons = view.items.filter(i=>i.type==='ControlType.Button' && i.enabled).map(i=>i.name);
+  const info = {label,lines,buttons};
+  (ctx.record.reviews ||= []).push(info);
+  return {text:lines.join('\n'),buttons,async click(action){
+    info.choice = (await native('confirm-install',undefined,action)).choice;
+    await delay(750);
+  }};
+}
+
+async function reject(env,native,options,reason,before) {
+  const review = await open(env,native,options);
+  assert.match(review.text,reason);
+  assert(!review.buttons.some(b=>RISK.includes(b)||['Install','Установить','Update','Обновить'].includes(b)));
+  await review.click('dismiss');
+  await inspect(env.ctx,before);
+}
+
+async function submit(env,native,options,item,before,choice) {
+  const {ctx,waitFor} = env;
+  let review = await open(env,native,options);
+  const title = item.name+'  '+item.version;
+  if (item.mv===2) {
+    assert(review.text.includes(title),review.text);
+    assert.match(review.text,/Manifest V2/);
+    assert.match(review.text,/перехватывать запросы|intercept requests/);
+    assert(review.buttons.some(b=>RISK.includes(b)));
+    await inspect(ctx,before);
+    if (choice==='cancel-risk') {
+      await review.click('cancel');
+      return inspect(ctx,before);
+    }
+    await review.click('risk');
+    review = await dialog(env,native,options.label+'-rights',true);
+  } else assert(!review.buttons.some(b=>RISK.includes(b)));
+  const text = review.text;
+  for(const word of [item.name,item.id,item.version,'MV'+item.mv,'CRX']) assert(text.includes(word),text);
+  assert(!/developer mode|режим разработчика/i.test(text),text);
+  if (options.update) assert(text.includes(options.update.version+' → '+item.version),text);
+  if (options.folder) assert.match(text,/Folder matches|Папка совпадает/);
+  if (item.id===tm.id || item.id===ubo.id) {
+    assert.match(text,/<all_urls>/);
+    assert.match(text,/webRequestBlocking/);
+    if (item.id===tm.id) {
+      assert.match(text,/userScripts/);
+      assert.match(text,/(?:Optional|Отдельно).*downloads/);
+    }
+  } else if (options.update) {
+    assert.match(text,/bookmarks/);
+    assert.match(text,/https:\/\/example\.org/);
+  }
+  await inspect(ctx,before);
+  if (choice==='cancel') {
+    await review.click('cancel');
+    return inspect(ctx,before);
+  }
+  if (options.folder) fs.writeFileSync(path.join(options.folder,'manifest.json'),'{}');
+  await review.click(options.update?'update':'accept');
+  await waitFor(async()=>(await ctx.items()).find(x=>x.id===item.id && x.version===item.version &&
+    x.state==='ENABLED'),'registered '+title,25000);
+  const list = await inspect(ctx,[...before.filter(x=>x.id!==item.id),item]);
+  return list.find(x=>x.id===item.id);
+}
+
+exports.install = async function install(env,pkg) {
+  const {ctx,out,mode,data} = env;
+  const upgradeTM = mode==='tm-install-update';
+  const crx = mode.endsWith('-crx') || upgradeTM;
+  const input = fixture(env,pkg,crx);
+  const item = pkg==='ubo' ? (crx?old:ubo) : upgradeTM?tmOld:tm;
+  const opts = {file:item===old?original(env):archive(data,pkg),folder:crx?null:input};
+  if (upgradeTM) opts.file = previousTampermonkey(env);
+  await inspect(ctx,[]);
+  await withWindow(ctx,out,async native=>{
+    if (item.mv===2) await submit(env,native,{...opts,label:'risk-stop'},item,[],'cancel-risk');
+    await submit(env,native,{...opts,label:'decline'},item,[],'cancel');
+    ctx.record.installed = await submit(env,native,{...opts,label:'install'},item,[],'accept');
+    if (item===tm && crx) {
+      await reject(env,native,{file:opts.file,update:tm,label:'same'},
+        /newer version|новую версию/,[tm]);
+      const wrong = fixture(env,'ubo',true);
+      await reject(env,native,{file:wrong,update:tm,label:'wrong'},
+        /ID or signing key|ID или ключ/,[tm]);
+    }
+    await native('probe','installed');
+  });
+  return ctx.record.installed;
+};
+
+exports.upgrade = async function upgrade(env) {
+  const {ctx,out,data} = env;
+  await ctx.webui();
+  await inspect(ctx,[old]);
+  const file = archive(data,'ubo');
+  await withWindow(ctx,out,async native=>{
+    const options = {file,update:old};
+    await submit(env,native,{...options,label:'abort-update'},ubo,[old],'cancel');
+    ctx.record.installed = await submit(env,native,{...options,label:'update'},ubo,[old],'accept');
+    await reject(env,native,{file:original(env),update:ubo,label:'downgrade'},
+      /более новую версию|newer version/,[ubo]);
+  });
+};
+
+function previousTampermonkey(env) {
+  const file = path.join(env.packages,'tampermonkey-5.4.1.crx');
+  assert.equal(createHash('sha256').update(fs.readFileSync(file)).digest('hex'),
+    'a124e3189ecc0981ce79ef182dd3897a75fe22fc7bf0828e9d293ad7122d3d4d');
+  return file;
+}
+
+exports.checkBeforeUpdate = async function checkBeforeUpdate(ctx) {
+  await ctx.webui();
+  await inspect(ctx,[{...tmOld,scripts:true}]);
+  // The old worker can invalidate its initial extension context at startup.
+  // Separate this explicit readiness control from the first-navigation test.
+  await delay(2500);
+};
+
+exports.upgradeTM = async function upgradeTM(env) {
+  const {ctx,out,data} = env;
+  const before = {...tmOld,scripts:true};
+  const after = {...tm,scripts:true};
+  await ctx.webui();
+  await inspect(ctx,[before]);
+  await withWindow(ctx,out,async native=>{
+    const opts = {file:archive(data,'tampermonkey'),update:before};
+    await submit(env,native,{...opts,label:'decline-upgrade'},after,[before],'cancel');
+    ctx.record.installed = await submit(env,native,{...opts,label:'upgrade'},after,[before],'accept');
+    await reject(env,native,{file:previousTampermonkey(env),update:after,label:'downgrade'},
+      /newer version|новую версию/,[after]);
+  });
+};
+
+exports.checkUbo = async function checkUbo(ctx) {
+  await ctx.webui();
+  await inspect(ctx,[ubo]);
+};
+
+exports.checkTampermonkey = async function checkTampermonkey(ctx) {
+  await ctx.webui();
+  await inspect(ctx,[tm]);
+};
+
+exports.negative = async function negative(env) {
+  const {ctx,out,data} = env;
+  await ctx.webui();
+  await inspect(ctx,[]);
+  const folder = fixture(env,'ubo',false);
+  const file = archive(data,'ubo');
+  const bad = path.join(data,'corrupt.crx');
+  const bytes = fs.readFileSync(file);
+  bytes[bytes.length-1] ^= 1;
+  fs.writeFileSync(bad,bytes,{flag:'wx'});
+  fs.appendFileSync(path.join(folder,'js/traffic.js'),'\n');
+  await withWindow(ctx,out,async native=>{
+    await reject(env,native,{file:bad,label:'corrupt'},/подпис|signature/i,[]);
+    await reject(env,native,{folder,file,label:'modified'},/не совпадает|do not match/i,[]);
+  });
+};
+
+exports.pair = async function pair(env) {
+  const {ctx,out} = env;
+  await ctx.webui();
+  const first = !env.restart;
+  if(first) await inspect(ctx,[]);
+  await withWindow(ctx,out,async native=>{
+    if(first) {
+      await submit(env,native,{file:fixture(env,'ubo',true),label:'one'},ubo,[],'accept');
+      await submit(env,native,{file:fixture(env,'tampermonkey',true),label:'two'},tm,[ubo],'accept');
+    }
+    await inspect(ctx,[ubo,tm]);
+    await ctx.page.call('Page.bringToFront');
+    await delay(650);
+    await native('extensions');
+    await delay(350);
+    const menu = (await native('menus',first?'both':'restart')).menus.find(m=>
+      commands(m).some(i=>CRX.test(i.name)));
+    assert(menu,'Expected the CM menu');
+    ctx.record.actions = commands(menu).map(x=>x.name);
+    for (const pkg of [ubo,tm]) assert(ctx.record.actions.includes(pkg.name));
+    await native('key',undefined,27);
+  });
+};
+
+exports.mv3 = async function mv3(env) {
+  const {ctx,data,out} = env;
+  const sample = JSON.parse(execFileSync('python',['-B',path.join(__dirname,'signed-fixture160.py'),
+    data],{windowsHide:true,encoding:'utf8'}));
+  const v1 = {...sample,version:'1.0'};
+  const v2 = {...sample,version:'2.0'};
+  await ctx.webui();
+  await inspect(ctx,[]);
+  const file = s=>path.join(data,'probe-'+s+'.crx');
+  await withWindow(ctx,out,async native=>{
+    await submit(env,native,{file:file('1'),label:'initial'},v1,[],'accept');
+    await reject(env,native,{file:file('other'),label:'other',update:v1},
+      /ID or signing key|ID или ключ/,[v1]);
+    const options = {file:file('2'),update:v1};
+    await submit(env,native,{...options,label:'decline-rights'},v2,[v1],'cancel');
+    const grants = () => ctx.api('getExtensionInfo("'+sample.id+'").then(x=>x.permissions)');
+    const before = ctx.record.before = await grants();
+    assert(!JSON.stringify(before).includes('example.org'));
+    await submit(env,native,{...options,label:'accept-rights'},v2,[v1],'accept');
+    const after = ctx.record.after = await grants();
+    assert(JSON.stringify(after).includes('example.org'));
+    await reject(env,native,{file:file('1'),label:'downgrade',update:v2},
+      /более новую версию|newer version/,[v2]);
+  });
+  return v2;
+};
+
+exports.restarted = async function restarted(ctx,expected) {
+  await ctx.webui();
+  await inspect(ctx,[expected]);
+};
