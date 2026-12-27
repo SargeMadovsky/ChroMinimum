@@ -7,6 +7,8 @@ param(
     [Parameter(Mandatory)][string]$Trials,
     [switch]$Signed,
     [switch]$Positioned,
+    [switch]$Fractional,
+    [Parameter(ParameterSetName='Check')][ValidateSet(100,125,150,200)][int]$UiScale=100,
     [Parameter(ParameterSetName='Inspect')][switch]$Inspect,
     [Parameter(ParameterSetName='Check',Mandatory)][switch]$Check,
     [Parameter(ParameterSetName='VerifyOnly',Mandatory)][switch]$VerifyOnly
@@ -15,8 +17,13 @@ $ErrorActionPreference='Stop'
 $bin=(Get-Item -LiteralPath $Runtime).FullName
 $pkg=(Get-Item -LiteralPath $Packages).FullName
 $lab=(New-Item -ItemType Directory -Path $Trials -Force).FullName
+if($UiScale -ne 100 -and !$Fractional){throw 'A UI scale override requires the fractional DPI test build'}
+if($Fractional){$Positioned=$true}
 if($Positioned){$Signed=$true}
-$pins=if($Positioned){'positioned-install160.json'}elseif($Signed){'signed-install160.json'}else{'local-install160.json'}
+$pins=if($Fractional){'fractional-install160.json'}
+    elseif($Positioned){'positioned-install160.json'}
+    elseif($Signed){'signed-install160.json'}
+    else{'local-install160.json'}
 $pair=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot $pins) | ConvertFrom-Json -AsHashtable
 & (Join-Path $PSScriptRoot 'run-ubo-toolbar160.ps1') -Runtime $bin -Packages $pkg -Trials $lab -VerifyOnly -EngineSha256 $pair.engine -ShellSha256 $pair.shell
 if ($VerifyOnly) {return}
@@ -30,6 +37,7 @@ if ($Check) {
         $dest=Join-Path $lab ($case+'-'+[guid]::NewGuid().ToString('N'))
         $extra=@()
         if($Positioned){$extra+='--check-position'}
+        if($UiScale -ne 100){$extra+="--test-ui-scale=$UiScale"}
         if($case.StartsWith('ubo-')){$extra+=@('--ru','--check-shell')}
         if($Signed -and $case -in $imports){$extra+='--signed'}
         if($case.StartsWith('signed-')){$extra+='--ru'}

@@ -251,6 +251,31 @@ $test = @{ Runtime=$ui; Packages=$packages; Trials='C:\lab\dialog'; Positioned=$
 
 Для короткой проверки вызовите только `node scripts/test-extensions160.cjs "$ui\chrominimum.exe" C:\lab\dialog-pair $packages signed-pair --ru --check-position` с новым каталогом. Нужен интерактивный рабочий стол. В процессе тест перемещает только окно своего браузера. Проверяются положение относительно родителя, видимость кнопок и границы рабочей области монитора в физических пикселях. В `results.json` смотрите `runs[].placements`. Для контроля укажите прежнюю DLL в отдельном комплекте D080 в той же команде Node. При положении родителя (0, 0) ожидается отказ на проверке границ предупреждения MV2.
 
+## Масштаб и несколько дисплеев D082
+
+Для проверки на Windows поверх 0042 примените [0043](0043-modal-fractional-work-area.patch). Пересоберите `components/constrained_window/constrained_window_views.cc`, его библиотеку и libcef. Соберите оболочку с `windows-platform-codecs` и подготовьте отдельный комплект по инструкции D080. Проверенные хеши записаны в [fractional-install160.json](../../../../scripts/fractional-install160.json). Для каждой сборки проверяйте происхождение и состав комплекта.
+
+```powershell
+$test = @{ Runtime=$ui; Packages=$packages; Trials='C:\lab\scales'; Fractional=$true }
+& .\scripts\run-local-install160.ps1 @test -Inspect
+# Полная серия для одного масштаба
+& .\scripts\run-local-install160.ps1 @test -Check -UiScale 150
+```
+
+Короткий повтор без изменения DPI Windows. Нужны новые каталоги, интерактивный рабочий стол и подписанные пакеты D080. Перед запуском выберите комплект командой с `-VerifyOnly`. Контроль 100% запускается без `--test-ui-scale`.
+
+```powershell
+foreach ($percent in 125,150,200) {
+    $scale = "--test-ui-scale=$percent"
+    node scripts/test-extensions160.cjs "$ui\chrominimum.exe" "C:\lab\pair-$percent" $packages signed-pair --ru --check-position $scale
+    node scripts/test-extensions160.cjs "$ui\chrominimum.exe" "C:\lab\ubo-$percent" $packages ubo-toolbar-install-crx --signed --ru --check-shell --check-position $scale
+}
+```
+
+При 200% проверка HWND у правого края может завершиться сообщением `Native submenu extends outside work area`. Сверяйте координаты `runs[].menuOverflow[].items` с рабочей областью. Сохраняйте результат даже при выходе только внешней тени. Для контрольного запуска с окном по центру добавьте `--center-browser` к команде `ubo-toolbar-install-crx` и укажите новый каталог.
+
+Отдельный виртуальный стенд использует [0044](0044-headless-window-pixels.patch) поверх 0043. Пересоберите `ui/display/win/screen_win_headless.cc`, библиотеку ui_display и libcef. Для оболочки используйте `--features windows-platform-codecs,display-lab`. После подготовки отдельного комплекта выполните `node scripts/test-displays160.cjs "$virtual\chrominimum.exe" C:\lab\virtual`. Повтор без 0044 проверяет ошибку выбора виртуального дисплея. Положение измеряется в логических единицах Chromium. Это модельное окно CEF, вызывающее общий код размещения модальных окон, без загрузки CRX. Для подтверждения реальной смены DPI нужен второй монитор Windows.
+
 ## Расход ресурсов
 
 Необязательный аргумент `--measure` после `ubo`, `ubo-off` или `ubo-control` включает [пробу ресурсов](../../../../scripts/sample-ubo160.py). Только для неё нужен psutil из тестовой среды Python. В окончательных прогонах для пятой DLL счётчик запускается по таймеру через три секунды и ждёт отметки четыре секунды с момента создания процесса. Принимаются только замеры в интервале от 3,95 до 4,25 с. Получение отчёта HTTP не управляет измерением. В сводке этот метод обозначен как `scheduled`. В более ранних сериях ориентир был три секунды, но в `four-measure-a` ответ страницы и запуск счётчика заняли больше этого интервала. Эти результаты учитываются отдельно. Учитываются Private Bytes и процессорное время живых процессов дерева CM, число процессов и фактическая отметка времени. Это разовый снимок на локальной странице, без оценки долговременного потребления.

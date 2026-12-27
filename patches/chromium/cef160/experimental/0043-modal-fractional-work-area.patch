@@ -1,0 +1,34 @@
+--- a/components/constrained_window/constrained_window_views.cc
++++ b/components/constrained_window/constrained_window_views.cc
+@@ -4,8 +4,9 @@
+
+ #include "components/constrained_window/constrained_window_views.h"
+
+ #include <algorithm>
++#include <cmath>
+ #include <memory>
+
+ #include "base/check_op.h"
+ #include "base/functional/callback.h"
+@@ -132,9 +133,20 @@
+     gfx::Rect display_rect = gfx::Rect(position, size);
+     const display::Display display =
+         display::Screen::Get()->GetDisplayNearestView(
+             dialog_host->GetHostView());
+-    const gfx::Rect work_area = display.work_area();
++    gfx::Rect work_area = display.work_area();
++#if BUILDFLAG(IS_WIN)
++    // ScreenWin encloses the native work area in integer DIPs. On a
++    // fractional scale the outermost DIP can overlap the taskbar or a
++    // neighbouring monitor. Keep a DIP clear only when the dialog fits.
++    const float scale = display.device_scale_factor();
++    if (scale != std::floor(scale)) {
++      const int dx = work_area.width() >= size.width() + 2 ? 1 : 0;
++      const int dy = work_area.height() >= size.height() + 2 ? 1 : 0;
++      work_area.Inset(gfx::Insets::VH(dy, dx));
++    }
++#endif
+     if (!work_area.Contains(display_rect)) {
+       display_rect.AdjustToFit(work_area);
+     }
+     position = display_rect.origin();

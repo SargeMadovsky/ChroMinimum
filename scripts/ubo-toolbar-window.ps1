@@ -57,14 +57,19 @@ public static class CmTestWindow {
         return Rectangle.FromLTRB(r.X,r.Y,r.Width,r.Height);
     }
     static Rectangle original;
-    public static void Place(IntPtr h, int pid, string layout) {
+    public static void Place(IntPtr h, int pid, string layout, int dpi) {
         if (!Valid(h,pid)) throw new Exception("Missing test browser");
         var w = WorkArea(h);
         if (original.IsEmpty) original = Bounds(h);
-        int width = Math.Min(w.Width,(int)(660*GetDpiForWindow(h)/96));
-        int height = Math.Min(w.Height,(int)(550*GetDpiForWindow(h)/96));
+        int width = Math.Min(w.Width,(int)(660*dpi/96));
+        int height = Math.Min(w.Height,(int)(550*dpi/96));
         var r = new Rectangle(w.Right-width,w.Bottom-height,width,height);
         switch (layout) {
+            case "center":
+                r = original;
+                r.X = w.Left+(w.Width-r.Width)/2;
+                r.Y = w.Top+(w.Height-r.Height)/2;
+                break;
             case "bottom-right": break;
             case "bottom": r.Y = w.Bottom-height/3; break;
             case "left": r.X = w.Left-width/3; r.Y = w.Top; break;
@@ -193,12 +198,14 @@ function Invoke-TestAction($request) {
     Assert-TestBrowser
     if (![CmTestWindow]::Valid($main,$BrowserId)) { throw 'Test window closed' }
     $rect = [CmTestWindow]::Bounds($main)
+    $windowsDpi = [CmTestWindow]::GetDpiForWindow($main)
+    $dpi = if ($cmd -match '--test-ui-scale=(125|150|200)\b') { [int]$Matches[1]*96/100 } else { $windowsDpi }
     $owner = [Windows.Automation.AutomationElement]::FromHandle($main)
     $elements = $owner.FindAll([Windows.Automation.TreeScope]::Descendants, $match)
     $address = $null
     foreach ($edit in $owner.FindAll([Windows.Automation.TreeScope]::Descendants, $editMatch)) {
         $b = $edit.Current.BoundingRectangle
-        if (!$b.IsEmpty -and $b.Width -gt 150 -and $b.Y -lt $rect.Y + 90 * [CmTestWindow]::GetDpiForWindow($main) / 96) {
+        if (!$b.IsEmpty -and $b.Width -gt 150 -and $b.Y -lt $rect.Y + 90 * $dpi / 96) {
             $address = Get-TestBounds $b
             break
         }
@@ -210,7 +217,7 @@ function Invoke-TestAction($request) {
         $node = $item.Current
         $box = $node.BoundingRectangle
         if ($node.IsOffscreen -or $box.IsEmpty -or $box.Width -lt 1 -or $box.Height -lt 1) { continue }
-        $scale = [CmTestWindow]::GetDpiForWindow($main) / 96
+        $scale = $dpi / 96
         if ($box.Y -gt $rect.Y + 74*$scale -or $box.Y -lt $rect.Y + 34*$scale -or
             $box.Height -gt 41*$scale -or $box.Width -gt 100*$scale) { continue }
         $info = @{type=$node.ControlType.ProgrammaticName;enabled=$node.IsEnabled
@@ -226,7 +233,7 @@ function Invoke-TestAction($request) {
     })
     $children = @()
     foreach ($child in $owned) { $children += ,(Get-TestBounds ([CmTestWindow]::Bounds($child))) }
-    $result = @{main=(Get-TestBounds $rect);dpi=[CmTestWindow]::GetDpiForWindow($main)
+    $result = @{main=(Get-TestBounds $rect);dpi=$dpi;windowsDpi=$windowsDpi
         work=(Get-TestBounds ([CmTestWindow]::WorkArea($main)))
         address=$address;controls=$controls;children=$children;extensions=$extensions;mv3=$mv3}
     if ($request.action -eq 'menus') {
@@ -241,7 +248,10 @@ function Invoke-TestAction($request) {
                 $v = $e.Current
                 if (!$v.BoundingRectangle.IsEmpty -and $v.Name) {
                     $item = @{name=$v.Name;type=$v.ControlType.ProgrammaticName;enabled=$v.IsEnabled}
-                    if ($item.type -eq 'ControlType.Button') { $item.bounds = Get-TestBounds $v.BoundingRectangle }
+                    if ($item.type -in 'ControlType.Button','ControlType.Menu','ControlType.MenuItem',
+                        'ControlType.CheckBox','ControlType.RadioButton') {
+                        $item.bounds = Get-TestBounds $v.BoundingRectangle
+                    }
                     $nodes += $item
                 }
             }
@@ -269,6 +279,29 @@ function Invoke-TestAction($request) {
     switch ($request.action) {
         'probe' {}
         'menus' {}
+        'update-item' {
+            $hits = @()
+            foreach ($w in [CmTestWindow]::Others($main,$BrowserId)) {
+                $root = [Windows.Automation.AutomationElement]::FromHandle($w)
+                $entries = $root.FindAll([Windows.Automation.TreeScope]::Descendants,
+                    [Windows.Automation.Condition]::TrueCondition)
+                $menu = @($entries | Where-Object {
+                    $_.Current.ControlType -eq [Windows.Automation.ControlType]::Menu -and
+                    $_.Current.Name -eq $request.point
+                })
+                if ($menu.Count -ne 1) { continue }
+                $hits += @($menu[0].FindAll([Windows.Automation.TreeScope]::Descendants,
+                    [Windows.Automation.Condition]::TrueCondition) | Where-Object {
+                    $_.Current.ControlType -eq [Windows.Automation.ControlType]::MenuItem -and
+                    $_.Current.IsEnabled -and !$_.Current.IsOffscreen -and
+                    $_.Current.Name -match '^(Update from CRX|Обновить из CRX)'
+                })
+            }
+            if ($hits.Count -ne 1 -or $hits[0].Current.ProcessId -ne $BrowserId) {
+                throw 'Expected one update item in the selected extension menu'
+            }
+            $hits[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        }
         'confirm-install' {
             $labels = if ($request.point -eq 'accept') { @('Install','Установить') }
                       elseif ($request.point -eq 'risk') { @('I accept the risk','Я принимаю риск') }
@@ -277,9 +310,8 @@ function Invoke-TestAction($request) {
                       elseif ($request.point -eq 'cancel') { @('Cancel','Отмена') }
                       else { throw 'Invalid confirmation' }
             $matchesFound = @()
-            foreach ($dialog in [CmTestWindow]::Others($main,$BrowserId)) {
-                # Ignore other full browser windows opened by an extension.
-                if ([CmTestWindow]::Bounds($dialog).Width -ge 850) { continue }
+            # Match the owner, not a fixed pixel width (924 px at 200%).
+            foreach ($dialog in $owned) {
                 $top = [Windows.Automation.AutomationElement]::FromHandle($dialog)
                 $buttons = $top.FindAll([Windows.Automation.TreeScope]::Descendants,$match)
                 foreach ($b in $buttons) {
@@ -295,7 +327,7 @@ function Invoke-TestAction($request) {
             [CmTestWindow]::Click($hit.h,$BrowserId,($b.X+$b.Width/2),($b.Y+$b.Height/2),$false)
             $result.choice = $hit.label
         }
-        'place' { [CmTestWindow]::Place($main,$BrowserId,$request.point) }
+        'place' { [CmTestWindow]::Place($main,$BrowserId,$request.point,$dpi) }
         'narrow' { [CmTestWindow]::Narrow($main,$BrowserId) }
         'key' { [CmTestWindow]::MenuKey($main,$BrowserId,[int]$request.point) }
         { $_ -in 'extensions','mv3' } {

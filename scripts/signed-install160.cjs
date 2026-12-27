@@ -57,6 +57,10 @@ async function open(env,native,options,retries=1) {
   const {file,folder,update,label} = options;
   const {ctx,waitFor} = env;
   const key = async code=>{await native('key',undefined,code); await delay(120);};
+  if (process.argv.slice(6).includes('--center-browser')) {
+    await native('place',undefined,'center');
+    await delay(300);
+  }
   let menu;
   for(let attempt=0;attempt<3;attempt++) {
     await ctx.page.call('Page.bringToFront');
@@ -65,7 +69,13 @@ async function open(env,native,options,retries=1) {
     await delay(250);
     const top = await native('menus',label+'-menu');
     menu = top.menus.find(m=>commands(m).some(i=>CRX.test(i.name)));
-    if (menu && checkPosition) inside(top.work,menu.bounds,label+' menu');
+    if (menu && checkPosition) {
+      inside(top.work,menu.bounds,label+' menu');
+      const button = top.extensions[0].bounds;
+      inside(top.work,button,label+' extensions button');
+      if (ctx.record.deviceScale) for (const size of button.slice(2))
+        assert(Math.abs(size-32*ctx.record.deviceScale)<=1,'Unexpected native button size');
+    }
     if(menu || top.foreground) break;
   }
   assert(menu,'Expected CM extensions menu');
@@ -89,15 +99,25 @@ async function open(env,native,options,retries=1) {
       return open(env,native,options,retries-1);
     }
     assert(sub,'Expected update command for '+update.name);
-    if (checkPosition) inside(state.work,sub.bounds,label+' submenu');
-    // Views includes the pin checkbox and site radio buttons in keyboard order.
-    const nth = sub.items.filter(i=>i.enabled &&
-      ['ControlType.MenuItem','ControlType.CheckBox','ControlType.RadioButton'].includes(i.type))
-      .findIndex(i=>UPDATE.test(i.name));
-    await key(36);
-    for(let n=0;n<nth;n++) await key(40);
+    if (checkPosition) {
+      // Keep a strict check of the entire native window. If only its outer
+      // border crosses a monitor, collect all frames before failing the run.
+      const controls = sub.items.filter(i=>i.bounds && i.type!=='ControlType.Menu');
+      assert(controls.length>0,'Missing menu item geometry');
+      for (const c of controls) inside(state.work,c.bounds,label+' '+c.name);
+      try { inside(state.work,sub.bounds,label+' submenu'); }
+      catch (error) {
+        if (error.code!=='ERR_ASSERTION') throw error;
+        (ctx.record.menuOverflow ||= []).push({label,work:state.work,bounds:sub.bounds,
+          items:controls.map(i=>i.bounds)});
+      }
+    }
+    // A pointer crossing the submenu can reset keyboard selection to Open.
+    // Invoke the specific accessible item belonging to this extension.
+    await native('update-item',undefined,update.name);
+  } else {
+    await key(13);
   }
-  await key(13);
   const pick = input=>execFileSync('python',['-B',path.join(__dirname,'extension-folder.py'),
     String(ctx.pid),input],{timeout:18000,windowsHide:true});
   if (folder) {
@@ -109,7 +129,8 @@ async function open(env,native,options,retries=1) {
 }
 
 async function dialog({ctx,waitFor},native,label,skipRisk=false) {
-  const read = result=>result.menus.find(m=>m.bounds[2]<850 &&
+  const read = result=>result.menus.find(m=>
+    result.children.some(rect=>rect.every((v,i)=>v===m.bounds[i])) &&
     m.items.some(i=>i.type==='ControlType.Button' && i.enabled &&
       ['OK','ОК','Отмена','Cancel','Install','Установить','Update','Обновить',...RISK].includes(i.name)) &&
     (!skipRisk || !m.items.some(i=>RISK.includes(i.name))));
@@ -123,13 +144,17 @@ async function dialog({ctx,waitFor},native,label,skipRisk=false) {
   const info = {label,lines,buttons};
   (ctx.record.reviews ||= []).push(info);
   if (checkPosition) {
-    const verify = ({main,work,dpi,children},dialog,frame)=>{
+    const verify = ({main,work,dpi,windowsDpi,children},dialog,frame)=>{
       assert(dialog,'Missing dialog '+frame);
       const {bounds} = dialog;
       const controls = dialog.items.filter(i=>i.type==='ControlType.Button' && i.enabled);
-      (ctx.record.placements ||= []).push({frame,main,work,dpi,bounds,controls:controls.map(i=>i.bounds)});
+      (ctx.record.placements ||= []).push({frame,main,work,dpi,windowsDpi,bounds,controls:controls.map(i=>i.bounds)});
       assert(children.some(rect=>rect.every((v,i)=>v===bounds[i])),'Unexpected owner '+frame);
       inside(work,bounds,frame);
+      if (ctx.record.deviceScale && label==='one') {
+        assert(Math.abs(bounds[2]-462*ctx.record.deviceScale)<=2,'Unexpected MV2 dialog width');
+        assert(Math.abs(bounds[3]-312*ctx.record.deviceScale)<=2,'Unexpected MV2 dialog height');
+      }
       for (const b of controls) inside(bounds,b.bounds,frame+' '+b.name);
       assert(bounds[1] < main[1]+main[3] && bounds[1]+bounds[3] > main[1],
         frame+' dialog outside owner vertically');
@@ -323,13 +348,19 @@ exports.pair = async function pair(env) {
       await submit(env,native,{file:fixture(env,'tampermonkey',true),label:'two'},tm,[ubo],'accept');
     }
     await inspect(ctx,[ubo,tm]);
-    await ctx.page.call('Page.bringToFront');
-    await delay(650);
-    await native('extensions');
-    await delay(350);
-    const state = await native('menus',first?'both':'restart');
-    const menu = state.menus.find(m=>
-      commands(m).some(i=>CRX.test(i.name)));
+    const label = first?'both':'restart';
+    let state, menu;
+    for (let attempt=0;attempt<2;attempt++) {
+      await ctx.page.call('Page.bringToFront');
+      await delay(650);
+      await native('extensions');
+      await delay(350);
+      state = await native('menus',label);
+      menu = state.menus.find(m=>commands(m).some(i=>CRX.test(i.name)));
+      if (menu || state.foreground || state.menus.some(m=>commands(m).length) ||
+          !state.menus.some(m=>!state.children.some(rect=>rect.every((v,i)=>v===m.bounds[i])))) break;
+      (ctx.record.dismissedMenus ||= []).push(label);
+    }
     assert(menu,'Expected the CM menu');
     if (checkPosition) inside(state.work,menu.bounds,'installed menu');
     ctx.record.actions = commands(menu).map(x=>x.name);

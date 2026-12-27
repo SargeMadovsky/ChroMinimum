@@ -4,6 +4,9 @@
 #[cfg(target_os = "macos")]
 mod mac;
 
+#[cfg(all(target_os = "windows", feature = "display-lab"))]
+mod display_probe;
+
 mod address_input;
 mod browser_features;
 mod connection_security;
@@ -2374,11 +2377,25 @@ wrap_app! {
             }
             if let Some(command) = command.as_ref() {
                 browser_features::apply(command);
+                #[cfg(all(target_os = "windows", feature = "display-lab"))]
+                if self.smoke && display_probe::enabled() {
+                    display_probe::configure(command);
+                }
             }
             if self.smoke && std::env::args().any(|arg| arg == "--test-cdp")
                 && let Some(command) = command.as_ref() {
                 command.append_switch_with_value(Some(&CefString::from("remote-debugging-port")), Some(&CefString::from("0")));
                 command.append_switch_with_value(Some(&CefString::from("remote-debugging-address")), Some(&CefString::from("127.0.0.1")));
+                // Only the isolated extension test may override the native UI scale.
+                if std::env::args().any(|arg| arg == "--test-menu")
+                    && let Some(scale) = std::env::args().find_map(|arg| match arg.as_str() {
+                        "--test-ui-scale=125" => Some("1.25"),
+                        "--test-ui-scale=150" => Some("1.5"),
+                        "--test-ui-scale=200" => Some("2"),
+                        _ => None,
+                    }) {
+                    command.append_switch_with_value(Some(&CefString::from("force-device-scale-factor")), Some(&CefString::from(scale)));
+                }
                 // A public-looking name served by the local HTTP-only fixture,
                 // to exercise the typed HTTPS→HTTP retry without the network.
                 if std::env::args().any(|arg| arg == "--test-address-input") {
@@ -4098,6 +4115,12 @@ wrap_load_handler! {
                     core_updates::healthy();
                 }
                 startup_mark("main_frame_loaded");
+                #[cfg(all(target_os = "windows", feature = "display-lab"))]
+                if SMOKE_LOG.get().is_some() && display_probe::enabled()
+                    && let Some(page) = browser_view_get_for_browser(browser)
+                    && let Some(window) = page.window() {
+                    display_probe::start(&window, page);
+                }
                 smoke_event(&format!("main_frame_loaded; status={status}"));
                 eprintln!("ChroMinimum main frame loaded; status={status}");
                 let start_probe = {

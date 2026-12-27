@@ -25,6 +25,7 @@ path = "src/bin/helper.rs"
 [features]
 default = []
 windows-platform-codecs = []
+display-lab = []
 
 [dependencies]
 # Pinned upstream source, including the Windows sandbox bootstrap support.
