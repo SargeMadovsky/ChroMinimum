@@ -22,6 +22,8 @@ const ENGINE_SETTINGS: &str = "chrome://settings";
 const PAGE: &[u8] = include_bytes!("settings_page/index.html");
 const STYLE: &[u8] = include_bytes!("settings_page/settings.css");
 const SCRIPT: &[u8] = include_bytes!("settings_page/settings.js");
+const PROTECTION: &str = include_str!("settings_page/protection.js");
+const NOTICE_CSP: &str = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 /// Engine settings linked from the page: (key, chrome:// address).
@@ -48,6 +50,9 @@ pub enum Route {
 pub enum Call {
     State,
     Prewarm(bool),
+    ProtectionState,
+    ProtectionConsent(bool),
+    ProtectionUpdate,
     StartupMode(crate::startup::StartupMode),
     StartupUrls(String),
     SearchDefault(String),
@@ -77,7 +82,12 @@ pub fn route(method: &str, url: &str) -> Route {
         ("GET", "", "") => Route::Asset("text/html", PAGE),
         ("GET", "settings.css", "") => Route::Asset("text/css", STYLE),
         ("GET", "settings.js", "") => Route::Asset("text/javascript", SCRIPT),
+        ("GET", "protection.js", "") => Route::Asset("text/javascript", PROTECTION.as_bytes()),
         ("POST", "api/state", "") => Route::Api(Call::State),
+        ("POST", "api/protection/state", "") => Route::Api(Call::ProtectionState),
+        ("POST", "api/protection", "on=1") => Route::Api(Call::ProtectionConsent(true)),
+        ("POST", "api/protection", "on=0") => Route::Api(Call::ProtectionConsent(false)),
+        ("POST", "api/protection/update", "") => Route::Api(Call::ProtectionUpdate),
         ("POST", "api/prewarm", "on=1") => Route::Api(Call::Prewarm(true)),
         ("POST", "api/prewarm", "on=0") => Route::Api(Call::Prewarm(false)),
         ("POST", "api/startup", query) => query
@@ -256,6 +266,32 @@ pub fn state_json(state: &State) -> String {
     out
 }
 
+fn protection_json(ok: bool, state: &crate::local_protection::Status) -> String {
+    let mut out = format!(
+        r#"{{"ok":{ok},"locale":"{}","googleChecksOff":{},"consent":{},"revocationFailed":{},"updating":{},"sources":["#,
+        crate::i18n::active().cef_code(),
+        crate::protection_privacy::ready(),
+        state.consent,
+        state.revocation_failed,
+        state.updating,
+    );
+    for (i, source) in state.sources.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str(r#"{"name":"#);
+        json_string(&mut out, source.name);
+        out.push_str(r#","host":"#);
+        json_string(&mut out, source.host);
+        out.push_str(&format!(
+            r#","timestamp":{},"failed":{}}}"#,
+            source.timestamp, source.failed
+        ));
+    }
+    out.push_str("]}");
+    out
+}
+
 // --- CEF glue -------------------------------------------------------------
 
 /// Identifier of the settings browser; CEF identifiers start at 1.
@@ -352,6 +388,61 @@ pub fn notify_state() {
     );
 }
 
+fn protection_page(url: &str) -> bool {
+    matches!(
+        url.split(['?', '#']).next(),
+        Some(SECTION_URL | "chrome://settings/chrominimum/" | URL)
+    )
+}
+
+// The shipped Windows WebUI asks for api/state when its shell component
+// connects. Attach the same static control used by the standalone page.
+// Never interpolate state, URLs or downloaded data into executable code.
+wrap_task! {
+    struct AttachProtection { frame: Frame }
+    impl Task {
+        fn execute(&self) {
+            let frame = &self.frame;
+            if frame.is_valid() != 0 && frame.is_main() != 0
+                && protection_page(&CefString::from(&frame.url()).to_string())
+            {
+                frame.execute_java_script(
+                    Some(&CefString::from(PROTECTION)),
+                    Some(&CefString::from(SECTION_URL)), 0,
+                );
+            }
+        }
+    }
+}
+
+/// May be called by the list updater off the UI thread.
+pub fn notify_protection() {
+    let mut task = ProtectionChanged::new();
+    post_task(ThreadId::UI, Some(&mut task));
+}
+
+wrap_task! {
+    struct ProtectionChanged;
+    impl Task {
+        fn execute(&self) {
+            let section = SECTION.lock().unwrap().clone();
+            for b in [section, browser()].into_iter().flatten() {
+                if b.is_valid() != 0
+                    && let Some(frame) = b.main_frame()
+                    && protection_page(&CefString::from(&frame.url()).to_string())
+                {
+                    frame.execute_java_script(
+                        Some(&CefString::from(
+                            "document.dispatchEvent(new Event('chrominimum-protection'))",
+                        )),
+                        Some(&CefString::from(&frame.url())), 0,
+                    );
+                }
+            }
+        }
+    }
+}
+
 pub fn register_scheme(registrar: Option<&mut SchemeRegistrar>) {
     use sys::cef_scheme_options_t as o;
     let Some(registrar) = registrar else { return };
@@ -376,11 +467,13 @@ pub fn register_scheme(registrar: Option<&mut SchemeRegistrar>) {
 /// Browser process, after CefInitialize.
 pub fn register_handler() -> bool {
     let mut factory = SettingsScheme::new();
-    register_scheme_handler_factory(
-        Some(&CefString::from(SCHEME)),
-        Some(&CefString::from(HOST)),
-        Some(&mut factory),
-    ) == 1
+    [HOST, "blocked"].into_iter().all(|host| {
+        register_scheme_handler_factory(
+            Some(&CefString::from(SCHEME)),
+            Some(&CefString::from(host)),
+            Some(&mut factory),
+        ) == 1
+    })
 }
 
 fn current_state() -> State {
@@ -431,6 +524,15 @@ fn current_state() -> State {
 fn execute(call: Call) -> String {
     match call {
         Call::State => {}
+        Call::ProtectionState | Call::ProtectionConsent(_) | Call::ProtectionUpdate => {
+            use crate::local_protection as guard;
+            let ok = match call {
+                Call::ProtectionConsent(on) => guard::set_consent(on),
+                Call::ProtectionUpdate => guard::update_now(),
+                _ => true,
+            };
+            return protection_json(ok, &guard::status());
+        }
         Call::Prewarm(on) => {
             #[cfg(target_os = "windows")]
             if let Some(launcher) = super::core_updates::launcher() {
@@ -527,6 +629,8 @@ fn execute(call: Call) -> String {
             ));
         }
         Call::ShellReset => {
+            let protection_ok = crate::local_protection::set_consent(false);
+            notify_protection();
             let settings_ok = crate::startup::reset_all();
             let window_ok = super::reset_window_size();
             SEARCH_PROMPT.store(false, Ordering::Relaxed);
@@ -541,7 +645,7 @@ fn execute(call: Call) -> String {
             };
             #[cfg(not(target_os = "windows"))]
             let prewarm_ok = true;
-            let ok = settings_ok && window_ok && prewarm_ok;
+            let ok = settings_ok && window_ok && prewarm_ok && protection_ok;
             super::smoke_event(&format!(
                 "settings_api; call=shell_reset; settings={settings_ok}; window={window_ok}; prewarm={prewarm_ok}; ok={ok}"
             ));
@@ -581,6 +685,7 @@ struct Reply {
     status: i32,
     mime: &'static str,
     asset: bool,
+    notice: bool,
     /// Access-Control-Allow-Origin for an allowed engine settings call.
     cors: bool,
     /// An allowed API call, run once in Open.
@@ -649,6 +754,14 @@ fn handler(
         mime: "text/plain",
         ..Default::default()
     };
+    let main = frame.as_deref().is_some_and(|f| f.is_main() != 0);
+    if main && method == "GET" && url == crate::local_protection::NOTICE {
+        reply.status = 200;
+        reply.mime = "text/html";
+        reply.body = crate::local_protection::body().to_vec();
+        reply.notice = true;
+        return Some(SettingsResource::new(Arc::new(Mutex::new(reply))));
+    }
     match route(&method, &url) {
         Route::Asset(mime, body) if settings => {
             reply = Reply {
@@ -660,11 +773,23 @@ fn handler(
             };
         }
         Route::Api(call) => {
-            let main = frame.is_some_and(|f| f.is_main() != 0);
-            if api_allowed(settings, main, initiator) {
+            let changes_protection =
+                matches!(call, Call::ProtectionConsent(_) | Call::ProtectionUpdate);
+            if api_allowed(settings, main, initiator)
+                && (!changes_protection
+                    || frame
+                        .as_deref()
+                        .is_some_and(|f| protection_page(&CefString::from(&f.url()).to_string())))
+            {
                 let cors = initiator == ENGINE_SETTINGS;
                 if cors {
                     *SECTION.lock().unwrap() = browser.map(|b| b.clone());
+                    if call == Call::State
+                        && let Some(frame) = frame
+                    {
+                        let mut task = AttachProtection::new(frame.clone());
+                        post_task(ThreadId::UI, Some(&mut task));
+                    }
                 }
                 let pending = match call {
                     Call::StartupUrls(_) => {
@@ -672,6 +797,7 @@ fn handler(
                             .map(Call::StartupUrls)
                     }
                     Call::SearchAdd(_) => read_post_body(request, 8_192).map(Call::SearchAdd),
+                    _ if changes_protection => read_post_body(request, 0).map(|_| call),
                     other => Ok(other),
                 };
                 reply.cors = cors;
@@ -741,6 +867,10 @@ wrap_resource_handler! {
             response.set_charset(Some(&CefString::from("utf-8")));
             let mut headers = vec![("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")];
             if reply.asset { headers.push(("Content-Security-Policy", CSP)); }
+            if reply.notice {
+                headers.push(("Content-Security-Policy", NOTICE_CSP));
+                headers.push(("Referrer-Policy", "no-referrer"));
+            }
             if reply.cors { headers.push(("Access-Control-Allow-Origin", ENGINE_SETTINGS)); }
             for (name, value) in headers {
                 response.set_header_by_name(Some(&CefString::from(name)), Some(&CefString::from(value)), 1);
@@ -905,6 +1035,51 @@ mod tests {
         ] {
             assert_eq!(route(method, url), Route::NotFound, "{method} {url}");
         }
+    }
+
+    #[test]
+    fn protection_uses_fixed_routes_and_exact_pages() {
+        for (path, expected) in [
+            ("/state", Call::ProtectionState),
+            ("?on=1", Call::ProtectionConsent(true)),
+            ("?on=0", Call::ProtectionConsent(false)),
+            ("/update", Call::ProtectionUpdate),
+        ] {
+            let url = format!("{URL}api/protection{path}");
+            assert_eq!(route("POST", &url), Route::Api(expected));
+            assert_eq!(route("GET", &url), Route::NotFound);
+        }
+        for path in ["", "?on=2", "?on=1&on=0", "/update?url=https://example.org"] {
+            let url = format!("{URL}api/protection{path}");
+            assert_eq!(route("POST", &url), Route::NotFound);
+        }
+        assert!(protection_page(URL));
+        assert!(protection_page(SECTION_URL));
+        assert!(protection_page("chrome://settings/chrominimum#lists"));
+        assert!(!protection_page("chrome://settings/chrominimum-other"));
+        assert!(!protection_page("https://settings/chrominimum"));
+        assert!(!protection_page(crate::local_protection::NOTICE));
+        assert!(!api_allowed(true, true, "chrominimum://blocked"));
+    }
+
+    #[test]
+    fn protection_status_is_escaped_and_contains_only_list_metadata() {
+        let state = crate::local_protection::Status {
+            consent: true,
+            revocation_failed: false,
+            updating: false,
+            sources: vec![crate::local_protection::SourceStatus {
+                name: "<sample>",
+                host: "example.org",
+                timestamp: 1_700_000_000,
+                failed: true,
+            }],
+        };
+        let response = protection_json(false, &state);
+        assert!(response.starts_with(r#"{"ok":false,"locale":""#));
+        assert!(response.ends_with(
+            r#""consent":true,"revocationFailed":false,"updating":false,"sources":[{"name":"\u003csample>","host":"example.org","timestamp":1700000000,"failed":true}]}"#
+        ));
     }
 
     #[test]

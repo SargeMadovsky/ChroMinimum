@@ -8,3 +8,4 @@
 *.png binary
 *.ico binary
 *.pdf binary
+src/local_protection/*.bin binary

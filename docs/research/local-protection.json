@@ -1,0 +1,984 @@
+{
+  "windows": "CEF 160.1.0 Chromium 160.0.8195.19",
+  "base": "766de06",
+  "tests": {
+    "trial1": {
+      "passed": false,
+      "checks": [
+        "direct",
+        "exact-path",
+        "subdomain",
+        "idn",
+        "mixed-case",
+        "redirect",
+        "post",
+        "307-post",
+        "script",
+        "https",
+        "trailing-dot",
+        "subframe",
+        "safe-sibling",
+        "safe-query",
+        "safe-path",
+        "different-query",
+        "offline-before",
+        "enable-startup",
+        "enable-before",
+        "enable-after",
+        "restart-startup",
+        "restart-before",
+        "restart-after",
+        "revoked-startup"
+      ],
+      "attempts": [
+        {
+          "name": "offline",
+          "clean_exit": true,
+          "blocked": 12,
+          "fetches": 0,
+          "net": {
+            "hosts": {
+              "clients2.google.com": 1
+            },
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 0
+          },
+          "google": false,
+          "stale_or_failed": []
+        },
+        {
+          "name": "enable",
+          "clean_exit": true,
+          "blocked": 1,
+          "fetches": 5,
+          "net": {
+            "hosts": {
+              "hole.cert.pl": 1,
+              "malware-filter.gitlab.io": 2,
+              "ublockorigin.github.io": 1,
+              "cdn.jsdelivr.net": 1
+            },
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 5
+          },
+          "google": false,
+          "stale_or_failed": []
+        },
+        {
+          "name": "restart",
+          "clean_exit": true,
+          "blocked": 1,
+          "fetches": 0,
+          "net": {
+            "hosts": {},
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 0
+          },
+          "google": false,
+          "stale_or_failed": []
+        },
+        {
+          "name": "revoked",
+          "clean_exit": true,
+          "blocked": 1,
+          "fetches": 0,
+          "net": {
+            "hosts": {},
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 0
+          },
+          "google": false,
+          "stale_or_failed": []
+        }
+      ]
+    },
+    "trial2": {
+      "passed": true,
+      "checks": [
+        "direct",
+        "exact-path",
+        "subdomain",
+        "idn",
+        "mixed-case",
+        "redirect",
+        "post",
+        "307-post",
+        "script",
+        "https",
+        "trailing-dot",
+        "subframe",
+        "safe-sibling",
+        "safe-query",
+        "safe-path",
+        "different-query",
+        "offline-before",
+        "enable-startup",
+        "enable-before",
+        "enable-after",
+        "restart-startup",
+        "restart-before",
+        "restart-after",
+        "cancel-update",
+        "revoked-startup",
+        "revoked-before"
+      ],
+      "attempts": [
+        {
+          "name": "offline",
+          "clean_exit": true,
+          "blocked": 12,
+          "fetches": 0,
+          "net": {
+            "hosts": {
+              "clients2.google.com": 1
+            },
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 0
+          },
+          "google": false,
+          "stale_or_failed": []
+        },
+        {
+          "name": "enable",
+          "clean_exit": true,
+          "blocked": 1,
+          "fetches": 5,
+          "net": {
+            "hosts": {
+              "hole.cert.pl": 1,
+              "malware-filter.gitlab.io": 2,
+              "ublockorigin.github.io": 1,
+              "cdn.jsdelivr.net": 1
+            },
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 5
+          },
+          "google": false,
+          "stale_or_failed": []
+        },
+        {
+          "name": "restart",
+          "clean_exit": true,
+          "blocked": 1,
+          "fetches": 1,
+          "net": {
+            "hosts": {
+              "hole.cert.pl": 1
+            },
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 1
+          },
+          "google": false,
+          "stale_or_failed": []
+        },
+        {
+          "name": "revoked",
+          "clean_exit": true,
+          "blocked": 1,
+          "fetches": 0,
+          "net": {
+            "hosts": {},
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 0
+          },
+          "google": false,
+          "stale_or_failed": []
+        }
+      ]
+    },
+    "trial3": {
+      "passed": false,
+      "checks": [
+        "direct",
+        "exact-path",
+        "subdomain",
+        "idn",
+        "mixed-case",
+        "redirect",
+        "post",
+        "307-post",
+        "script",
+        "https",
+        "trailing-dot",
+        "subframe",
+        "safe-sibling",
+        "safe-query",
+        "safe-path",
+        "different-query",
+        "offline-before",
+        "enable-startup",
+        "enable-before",
+        "enable-after",
+        "due-startup",
+        "due-before"
+      ],
+      "attempts": [
+        {
+          "name": "offline",
+          "clean_exit": true,
+          "blocked": 12,
+          "fetches": 0,
+          "net": {
+            "hosts": {
+              "clients2.google.com": 1
+            },
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 0
+          },
+          "google": false,
+          "stale_or_failed": []
+        },
+        {
+          "name": "enable",
+          "clean_exit": true,
+          "blocked": 1,
+          "fetches": 5,
+          "net": {
+            "hosts": {
+              "hole.cert.pl": 1,
+              "malware-filter.gitlab.io": 2,
+              "ublockorigin.github.io": 1,
+              "cdn.jsdelivr.net": 1
+            },
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 5
+          },
+          "google": false,
+          "stale_or_failed": []
+        },
+        {
+          "name": "due",
+          "clean_exit": true,
+          "blocked": 1,
+          "fetches": 5,
+          "net": {
+            "hosts": {
+              "hole.cert.pl": 1,
+              "malware-filter.gitlab.io": 2,
+              "ublockorigin.github.io": 1,
+              "cdn.jsdelivr.net": 1
+            },
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 5
+          },
+          "google": false,
+          "stale_or_failed": [
+            "CERT Polska"
+          ]
+        }
+      ]
+    },
+    "trial4": {
+      "passed": true,
+      "checks": [
+        "direct",
+        "exact-path",
+        "subdomain",
+        "idn",
+        "mixed-case",
+        "redirect",
+        "post",
+        "307-post",
+        "script",
+        "https",
+        "trailing-dot",
+        "subframe",
+        "safe-sibling",
+        "safe-query",
+        "safe-path",
+        "different-query",
+        "offline-before",
+        "enable-startup",
+        "enable-before",
+        "enable-after",
+        "due-startup",
+        "due-before",
+        "auto-refresh",
+        "restart-startup",
+        "restart-before",
+        "restart-after",
+        "cancel-update",
+        "revoked-startup",
+        "revoked-before"
+      ],
+      "attempts": [
+        {
+          "name": "offline",
+          "clean_exit": true,
+          "blocked": 12,
+          "fetches": 0,
+          "net": {
+            "hosts": {
+              "clients2.google.com": 1
+            },
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 0
+          },
+          "google": false,
+          "stale_or_failed": []
+        },
+        {
+          "name": "enable",
+          "clean_exit": true,
+          "blocked": 1,
+          "fetches": 5,
+          "net": {
+            "hosts": {
+              "hole.cert.pl": 1,
+              "malware-filter.gitlab.io": 2,
+              "ublockorigin.github.io": 1,
+              "cdn.jsdelivr.net": 1
+            },
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 5
+          },
+          "google": false,
+          "stale_or_failed": []
+        },
+        {
+          "name": "due",
+          "clean_exit": true,
+          "blocked": 1,
+          "fetches": 5,
+          "net": {
+            "hosts": {
+              "hole.cert.pl": 1,
+              "malware-filter.gitlab.io": 2,
+              "ublockorigin.github.io": 1,
+              "cdn.jsdelivr.net": 1
+            },
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 5
+          },
+          "google": false,
+          "stale_or_failed": []
+        },
+        {
+          "name": "restart",
+          "clean_exit": true,
+          "blocked": 1,
+          "fetches": 1,
+          "net": {
+            "hosts": {
+              "hole.cert.pl": 1
+            },
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 1
+          },
+          "google": false,
+          "stale_or_failed": []
+        },
+        {
+          "name": "revoked",
+          "clean_exit": true,
+          "blocked": 1,
+          "fetches": 0,
+          "net": {
+            "hosts": {},
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 0
+          },
+          "google": false,
+          "stale_or_failed": []
+        }
+      ]
+    },
+    "trial5": {
+      "passed": true,
+      "checks": [
+        "direct",
+        "exact-path",
+        "path-with-query",
+        "subdomain",
+        "idn",
+        "mixed-case",
+        "redirect",
+        "post",
+        "307-post",
+        "script",
+        "https",
+        "trailing-dot",
+        "subframe",
+        "safe-sibling",
+        "safe-query",
+        "safe-path",
+        "offline-before",
+        "enable-startup",
+        "enable-before",
+        "enable-after",
+        "due-startup",
+        "due-before",
+        "auto-refresh",
+        "restart-startup",
+        "restart-before",
+        "restart-after",
+        "cancel-update",
+        "revoked-startup",
+        "revoked-before"
+      ],
+      "attempts": [
+        {
+          "name": "offline",
+          "clean_exit": true,
+          "blocked": 13,
+          "fetches": 0,
+          "net": {
+            "hosts": {
+              "clients2.google.com": 1
+            },
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 0
+          },
+          "google": false,
+          "stale_or_failed": []
+        },
+        {
+          "name": "enable",
+          "clean_exit": true,
+          "blocked": 1,
+          "fetches": 5,
+          "net": {
+            "hosts": {
+              "hole.cert.pl": 1,
+              "malware-filter.gitlab.io": 2,
+              "ublockorigin.github.io": 1,
+              "cdn.jsdelivr.net": 1
+            },
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 5
+          },
+          "google": false,
+          "stale_or_failed": []
+        },
+        {
+          "name": "due",
+          "clean_exit": true,
+          "blocked": 1,
+          "fetches": 5,
+          "net": {
+            "hosts": {
+              "hole.cert.pl": 1,
+              "malware-filter.gitlab.io": 2,
+              "ublockorigin.github.io": 1,
+              "cdn.jsdelivr.net": 1
+            },
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 5
+          },
+          "google": false,
+          "stale_or_failed": []
+        },
+        {
+          "name": "restart",
+          "clean_exit": true,
+          "blocked": 1,
+          "fetches": 1,
+          "net": {
+            "hosts": {
+              "hole.cert.pl": 1
+            },
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 1
+          },
+          "google": false,
+          "stale_or_failed": []
+        },
+        {
+          "name": "revoked",
+          "clean_exit": true,
+          "blocked": 1,
+          "fetches": 0,
+          "net": {
+            "hosts": {},
+            "safeBrowsing": 0,
+            "deniedJobs": 0,
+            "leaked": 0,
+            "privateHeaders": 0,
+            "unexpected": 0,
+            "feeds": 0
+          },
+          "google": false,
+          "stale_or_failed": []
+        }
+      ]
+    }
+  },
+  "benchmarks": {
+    "bench1": {
+      "shells": {
+        "a": {
+          "sha256": "1084965206e70ff2d630fe6ce9e33231405e9d614c00c790ffbdc2951583d1a8",
+          "bytes": 1594368
+        },
+        "b": {
+          "sha256": "9fad0ac5a6d23fb6a981075ae1cc218fb9c330b980ca059d55f5b92db86a3134",
+          "bytes": 4376064
+        }
+      },
+      "runs": {
+        "1a": {
+          "tag": "1a",
+          "window_ms": 469.412,
+          "chain_ms": 826.782,
+          "private_5_mib": 103.38671875,
+          "private_10_mib": 103.6171875,
+          "commit_10_mib": 204.10546875,
+          "live_cpu_10_ms": 4484.375,
+          "processes": 6,
+          "external": {
+            "clients2.google.com": 1
+          }
+        },
+        "1b": {
+          "tag": "1b",
+          "window_ms": 330.535,
+          "chain_ms": 746.559,
+          "private_5_mib": 105.3828125,
+          "private_10_mib": 101.80859375,
+          "commit_10_mib": 198.95703125,
+          "live_cpu_10_ms": 4625.0,
+          "processes": 6,
+          "external": {
+            "clients2.google.com": 1
+          }
+        },
+        "2b": {
+          "tag": "2b",
+          "window_ms": 361.761,
+          "chain_ms": 776.944,
+          "private_5_mib": 102.73828125,
+          "private_10_mib": 99.16796875,
+          "commit_10_mib": 196.8515625,
+          "live_cpu_10_ms": 4515.625,
+          "processes": 6,
+          "external": {
+            "clients2.google.com": 1
+          }
+        },
+        "2a": {
+          "tag": "2a",
+          "window_ms": 339.47,
+          "chain_ms": 850.082,
+          "private_5_mib": 104.21484375,
+          "private_10_mib": 100.55859375,
+          "commit_10_mib": 203.0625,
+          "live_cpu_10_ms": 4156.25,
+          "processes": 6,
+          "external": {
+            "clients2.google.com": 1
+          }
+        }
+      },
+      "psutil": "7.2.2",
+      "metrics": {
+        "window_ms": {
+          "control": 404.44100000000003,
+          "protected": 346.148,
+          "paired": [
+            -138.87699999999995,
+            22.290999999999997
+          ],
+          "delta": -58.29299999999998
+        },
+        "chain_ms": {
+          "control": 838.432,
+          "protected": 761.7515,
+          "paired": [
+            -80.22300000000007,
+            -73.13800000000003
+          ],
+          "delta": -76.68050000000005
+        },
+        "private_5_mib": {
+          "control": 103.80078125,
+          "protected": 104.060546875,
+          "paired": [
+            1.99609375,
+            -1.4765625
+          ],
+          "delta": 0.259765625
+        },
+        "private_10_mib": {
+          "control": 102.087890625,
+          "protected": 100.48828125,
+          "paired": [
+            -1.80859375,
+            -1.390625
+          ],
+          "delta": -1.599609375
+        },
+        "commit_10_mib": {
+          "control": 203.583984375,
+          "protected": 197.904296875,
+          "paired": [
+            -5.1484375,
+            -6.2109375
+          ],
+          "delta": -5.6796875
+        },
+        "live_cpu_10_ms": {
+          "control": 4320.3125,
+          "protected": 4570.3125,
+          "paired": [
+            140.625,
+            359.375
+          ],
+          "delta": 250.0
+        },
+        "processes": {
+          "control": 6.0,
+          "protected": 6.0,
+          "paired": [
+            0,
+            0
+          ],
+          "delta": 0.0
+        }
+      }
+    },
+    "bench2": {
+      "shells": {
+        "a": {
+          "sha256": "1084965206e70ff2d630fe6ce9e33231405e9d614c00c790ffbdc2951583d1a8",
+          "bytes": 1594368
+        },
+        "b": {
+          "sha256": "195e153b0e6c0beaae22b9e399667180efd2d2a8ff48171e89e6ca04a18f08b9",
+          "bytes": 4377088
+        }
+      },
+      "runs": {
+        "1a": {
+          "tag": "1a",
+          "window_ms": 350.487,
+          "chain_ms": 576.107,
+          "private_5_mib": 105.9453125,
+          "private_10_mib": 102.3203125,
+          "commit_10_mib": 201.66015625,
+          "live_cpu_10_ms": 4046.875,
+          "processes": 6,
+          "external": {
+            "clients2.google.com": 1
+          }
+        },
+        "1b": {
+          "tag": "1b",
+          "window_ms": 327.391,
+          "chain_ms": 749.923,
+          "private_5_mib": 103.5078125,
+          "private_10_mib": 100.0078125,
+          "commit_10_mib": 195.8984375,
+          "live_cpu_10_ms": 4140.625,
+          "processes": 6,
+          "external": {
+            "clients2.google.com": 1
+          }
+        },
+        "2b": {
+          "tag": "2b",
+          "window_ms": 399.631,
+          "chain_ms": 775.291,
+          "private_5_mib": 104.1875,
+          "private_10_mib": 102.87890625,
+          "commit_10_mib": 210.16796875,
+          "live_cpu_10_ms": 4296.875,
+          "processes": 6,
+          "external": {
+            "clients2.google.com": 1
+          }
+        },
+        "2a": {
+          "tag": "2a",
+          "window_ms": 409.654,
+          "chain_ms": 691.054,
+          "private_5_mib": 104.91796875,
+          "private_10_mib": 101.39453125,
+          "commit_10_mib": 213.75390625,
+          "live_cpu_10_ms": 4500.0,
+          "processes": 6,
+          "external": {
+            "clients2.google.com": 1
+          }
+        }
+      },
+      "psutil": "7.2.2",
+      "metrics": {
+        "window_ms": {
+          "control": 380.07050000000004,
+          "protected": 363.51099999999997,
+          "paired": [
+            -23.096000000000004,
+            -10.023000000000025
+          ],
+          "delta": -16.559500000000014
+        },
+        "chain_ms": {
+          "control": 633.5805,
+          "protected": 762.607,
+          "paired": [
+            173.81600000000003,
+            84.23700000000008
+          ],
+          "delta": 129.02650000000006
+        },
+        "private_5_mib": {
+          "control": 105.431640625,
+          "protected": 103.84765625,
+          "paired": [
+            -2.4375,
+            -0.73046875
+          ],
+          "delta": -1.583984375
+        },
+        "private_10_mib": {
+          "control": 101.857421875,
+          "protected": 101.443359375,
+          "paired": [
+            -2.3125,
+            1.484375
+          ],
+          "delta": -0.4140625
+        },
+        "commit_10_mib": {
+          "control": 207.70703125,
+          "protected": 203.033203125,
+          "paired": [
+            -5.76171875,
+            -3.5859375
+          ],
+          "delta": -4.673828125
+        },
+        "live_cpu_10_ms": {
+          "control": 4273.4375,
+          "protected": 4218.75,
+          "paired": [
+            93.75,
+            -203.125
+          ],
+          "delta": -54.6875
+        },
+        "processes": {
+          "control": 6.0,
+          "protected": 6.0,
+          "paired": [
+            0,
+            0
+          ],
+          "delta": 0.0
+        }
+      }
+    },
+    "bench3": {
+      "shells": {
+        "a": {
+          "sha256": "1084965206e70ff2d630fe6ce9e33231405e9d614c00c790ffbdc2951583d1a8",
+          "bytes": 1594368
+        },
+        "b": {
+          "sha256": "b9c44fcbaafceb14ac3406fb1a3bff56702463d4f9607529a107eed7b62d69c0",
+          "bytes": 4378624
+        }
+      },
+      "runs": {
+        "1a": {
+          "tag": "1a",
+          "window_ms": 450.351,
+          "chain_ms": 596.426,
+          "private_5_mib": 94.67578125,
+          "private_10_mib": 96.359375,
+          "commit_10_mib": 181.9921875,
+          "live_cpu_10_ms": 4359.375,
+          "processes": 6,
+          "external": {
+            "clients2.google.com": 1
+          }
+        },
+        "1b": {
+          "tag": "1b",
+          "window_ms": 318.514,
+          "chain_ms": 431.072,
+          "private_5_mib": 95.33203125,
+          "private_10_mib": 97.296875,
+          "commit_10_mib": 179.46875,
+          "live_cpu_10_ms": 3703.125,
+          "processes": 6,
+          "external": {
+            "clients2.google.com": 1
+          }
+        },
+        "2b": {
+          "tag": "2b",
+          "window_ms": 287.691,
+          "chain_ms": 465.212,
+          "private_5_mib": 96.03515625,
+          "private_10_mib": 97.90234375,
+          "commit_10_mib": 189.671875,
+          "live_cpu_10_ms": 3593.75,
+          "processes": 6,
+          "external": {
+            "clients2.google.com": 1
+          }
+        },
+        "2a": {
+          "tag": "2a",
+          "window_ms": 311.643,
+          "chain_ms": 617.142,
+          "private_5_mib": 95.94140625,
+          "private_10_mib": 98.35546875,
+          "commit_10_mib": 183.51953125,
+          "live_cpu_10_ms": 4031.25,
+          "processes": 6,
+          "external": {
+            "clients2.google.com": 1
+          }
+        }
+      },
+      "psutil": "7.2.2",
+      "metrics": {
+        "window_ms": {
+          "control": 380.99699999999996,
+          "protected": 303.10249999999996,
+          "paired": [
+            -131.837,
+            -23.951999999999998
+          ],
+          "delta": -77.8945
+        },
+        "chain_ms": {
+          "control": 606.7840000000001,
+          "protected": 448.142,
+          "paired": [
+            -165.35400000000004,
+            -151.93000000000006
+          ],
+          "delta": -158.64200000000005
+        },
+        "private_5_mib": {
+          "control": 95.30859375,
+          "protected": 95.68359375,
+          "paired": [
+            0.65625,
+            0.09375
+          ],
+          "delta": 0.375
+        },
+        "private_10_mib": {
+          "control": 97.357421875,
+          "protected": 97.599609375,
+          "paired": [
+            0.9375,
+            -0.453125
+          ],
+          "delta": 0.2421875
+        },
+        "commit_10_mib": {
+          "control": 182.755859375,
+          "protected": 184.5703125,
+          "paired": [
+            -2.5234375,
+            6.15234375
+          ],
+          "delta": 1.814453125
+        },
+        "live_cpu_10_ms": {
+          "control": 4195.3125,
+          "protected": 3648.4375,
+          "paired": [
+            -656.25,
+            -437.5
+          ],
+          "delta": -546.875
+        },
+        "processes": {
+          "control": 6.0,
+          "protected": 6.0,
+          "paired": [
+            0,
+            0
+          ],
+          "delta": 0.0
+        }
+      }
+    }
+  }
+}

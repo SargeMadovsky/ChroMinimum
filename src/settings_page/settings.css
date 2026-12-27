@@ -48,6 +48,10 @@ section {
 .hint { color: var(--muted); font-size: 12.5px; }
 p.hint { margin: 6px 0 0; }
 
+#protectionSection .row + .row { margin-block-start: 10px; }
+#protectionSection .text { overflow-wrap: anywhere; }
+#protectionSection .status-error { color: light-dark(#b3261e, #f28b82); }
+
 button {
   font: inherit;
   padding: 5px 14px;

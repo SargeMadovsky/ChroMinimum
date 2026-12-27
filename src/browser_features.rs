@@ -33,9 +33,18 @@ const BROWSER: &[&str] = &[
     // CM has its own search provider. Chromium must not warm Google's TLS
     // connection at start. Leave ordinary site requests and DNS intact.
     "PreconnectToSearch",
-    // Disable voluntary diagnostics. Keep certificate, Safe Browsing and
-    // component update mechanisms, including authenticated network time.
+    // Disable voluntary diagnostics. Keep certificate and component updates,
+    // including authenticated network time.
     "MetricsReporting",
+    // The local filter handles navigation. Disable the real-time lookup paths
+    // even during profile initialization, before protection_privacy::install.
+    "SafeBrowsingHashPrefixRealTimeLookups",
+    "HashPrefixRealTimeLookupsOhttpKeyServiceForEsb",
+    // Chromium 160 DownloadTargetDeterminer::ShouldSuppressDangerousFileWarning
+    // must remain false when Google lookups are off. Keep local file warnings
+    // and avoid automatic reactivation of the cloud service.
+    "SafeBrowsingNoProtectionSuppressWarnings",
+    "SafeBrowsingNoProtectionTemporary",
     // Chromium 160 probes adapters on the GPU main thread two minutes after
     // startup. Skip only the metrics probe, keeping WebGPU and chrome://gpu.
     #[cfg(target_os = "windows")]
@@ -219,6 +228,21 @@ mod tests {
         assert_eq!(disabled.split(',').filter(|&f| f == probe).count(), 1);
         assert!(!disabled.split(',').any(|f| f == "WebGPU"));
         assert!(!merge("", true, true).split(',').any(|f| f == probe));
+    }
+    #[test]
+    fn offline_navigation_keeps_local_download_warnings() {
+        let trial = "SafeBrowsingNoProtectionSuppressWarnings<Trial";
+        let switch = format!("Other,{trial},SafeBrowsingNoProtectionTemporary");
+        assert_eq!(merge(&switch, false, false), "Other");
+        let flags = merge(&switch, false, true);
+        for feature in [
+            "SafeBrowsingNoProtectionSuppressWarnings",
+            "SafeBrowsingNoProtectionTemporary",
+            "SafeBrowsingHashPrefixRealTimeLookups",
+            "HashPrefixRealTimeLookupsOhttpKeyServiceForEsb",
+        ] {
+            assert_eq!(flags.split(',').filter(|&name| name == feature).count(), 1);
+        }
     }
     #[test]
     fn disable_once_in_the_right_feature_system() {

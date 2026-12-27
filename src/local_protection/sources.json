@@ -1,0 +1,16 @@
+{
+  "cert": {
+    "url": "https://hole.cert.pl/domains/v2/domains.txt",
+    "modified": "Sun, 27 Dec 2026 17:10:06 GMT",
+    "count": 129474,
+    "source_sha256": "96ff9ca72acdd4394682069be208c121ba9f7a5481196b32e154fef143647c4d",
+    "snapshot_sha256": "b34613f8e03b6e657cee1ec1298065529bebe572d517a4ced394f1a2009d34e3"
+  },
+  "malware": {
+    "url": "https://malware-filter.gitlab.io/urlhaus-filter/urlhaus-filter-domains-online.txt",
+    "modified": "Sun, 27 Dec 2026 12:08:35 GMT",
+    "count": 2588,
+    "source_sha256": "dfc42823f7d5d9563625a22bcbb8bdbe891307560e8966e5d09639abe9dc60e0",
+    "snapshot_sha256": "9b7a357e4b5a3e191f081b8d1afabb26fd877349f7c1265ca603707ffbab5cbc"
+  }
+}

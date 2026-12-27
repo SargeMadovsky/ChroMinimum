@@ -8,6 +8,8 @@ ChroMinimum открывает сайты и PDF в простой оболоч�
 
 [Скачать alpha.15 для Windows, Linux и macOS](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.15) · [Все релизы и контрольные суммы](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Сборка из исходников](#собрать)
 
+В ветке `feature/local-protection` появилась [локальная защита от опасных сайтов](docs/research/local-protection.md). Два списка встроены. Чтобы получать свежие версии и три дополнительных списка, откройте **Настройки → ChroMinimum → Локальная защита от опасных сайтов**. В alpha.15 этой функции нет.
+
 *Архивный скриншот alpha.7. В Windows alpha.15 уже есть вкладки. Снимок показывает старый интерфейс.*
 
 ![Архивный скриншот ChroMinimum alpha.7 на Windows](assets/readme/browser.png)

@@ -15,8 +15,10 @@ mod default_browser;
 mod dll_warmup;
 mod external_protocol;
 mod i18n;
+mod local_protection;
 mod nav_history;
 mod page_indicators;
+mod protection_privacy;
 mod release_check;
 mod search;
 mod security_panel;
@@ -2522,6 +2524,8 @@ fn run(args: args::Args, sandbox_info: *mut u8) -> i32 {
     }
     startup_mark("cef_initialize_done");
     run_message_loop();
+    local_protection::shutdown();
+    protection_privacy::shutdown();
     toolbar_style::clear_images();
     connection_security::clear_images();
     shutdown();
@@ -2694,6 +2698,8 @@ wrap_browser_process_handler! {
         }
         fn on_context_initialized(&self) {
             startup_mark("context_initialized");
+            if !protection_privacy::install() { smoke_event("local_protection_pref_conflict"); }
+            local_protection::initialize();
             if !settings_page::register_handler() { smoke_event("settings_scheme_handler_failed"); }
             open_initial_window(&self.url, self.smoke);
         }
@@ -4066,7 +4072,12 @@ wrap_request_handler! {
             }
             let target = request.as_ref().map(|r| CefString::from(&r.url()).to_string()).unwrap_or_default();
             let settings = self.nav.borrow().settings;
-            // Only the settings window shows chrominimum:// (D046); a typed
+            let main_frame = _frame.as_ref().is_some_and(|f| f.is_main() != 0);
+            if main_frame && let Some(browser) = _browser.as_deref() {
+                local_protection::cancel(browser);
+            }
+            if main_frame && target == local_protection::NOTICE { return 0; }
+            // Only the settings window shows chrominimum://settings/ (D046); a typed
             // address is redirected there by navigate().
             if !settings && settings_page::is_internal(&target) {
                 smoke_event("settings_navigation_blocked");
@@ -4080,6 +4091,18 @@ wrap_request_handler! {
                     post_task(ThreadId::UI, Some(&mut task));
                     smoke_event("settings_web_link_moved");
                 }
+                return 1;
+            }
+            if is_web_url(&target) && (!protection_privacy::ready() || local_protection::deny(&target)) {
+                if main_frame {
+                    if tabs::is_active(&self.nav, _browser.as_deref()) {
+                        let mut state = self.nav.borrow_mut();
+                        state.http_fallback = HttpFallback::Idle;
+                        state.security_pending = false;
+                    }
+                    if let Some(browser) = _browser.as_deref() { local_protection::show(browser); }
+                }
+                smoke_event("local_protection_blocked");
                 return 1;
             }
             if _frame.as_ref().is_some_and(|f| f.is_main() != 0) && tabs::is_active(&self.nav, _browser.as_deref())
@@ -4126,6 +4149,7 @@ fn smoke_close_timeout(nav: &Nav) -> i64 {
             || a == "--test-native-security-panel"
             || a == "--test-address-input"
             || a == "--test-menu"
+            || a == "--test-local-protection"
             // Manual import review needs time, without enabling the menu title probe.
             || a == "--test-extensions-inspect"
             || a == "--test-tabs-prototype"
@@ -4176,6 +4200,7 @@ wrap_life_span_handler! {
         }
         fn on_before_close(&self, _browser: Option<&mut Browser>) {
             smoke_event("browser_closed");
+            if let Some(browser) = _browser.as_deref() { local_protection::cancel(browser); }
             if let Some(closed) = _browser.as_deref().map(|b| b.identifier()) {
                 POPUP_BOUNDS.with_borrow_mut(|pending| pending.retain(|(id, _, _)| *id != closed));
             }
