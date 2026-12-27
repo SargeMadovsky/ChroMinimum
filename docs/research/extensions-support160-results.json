@@ -1,0 +1,570 @@
+{
+  "engine": "8941d8f1f0b2cbc5a941151249ba8ffe01912ff73a4853b4f55812a9d0ebc5d8",
+  "shell": "aa1f12ac31e5dbb05b19156015a8b0457ecb90efd2f8733a7de35cb63e937a45",
+  "control": [
+    {
+      "disabled": false,
+      "fetches": [
+        200,
+        "TypeError"
+      ],
+      "requests": [
+        "/allowed"
+      ],
+      "content": {
+        "mv": 3,
+        "visits": 1,
+        "network": "declarativeNetRequest",
+        "css": "mv3"
+      },
+      "exit": 0,
+      "shutdown": true
+    },
+    {
+      "disabled": true,
+      "fetches": [
+        200,
+        200
+      ],
+      "requests": [
+        "/allowed",
+        "/blocked"
+      ],
+      "content": null,
+      "exit": 0,
+      "shutdown": true
+    },
+    {
+      "disabled": false,
+      "fetches": [
+        200,
+        "TypeError"
+      ],
+      "requests": [
+        "/allowed"
+      ],
+      "content": {
+        "mv": 3,
+        "visits": 2,
+        "network": "declarativeNetRequest",
+        "css": "mv3"
+      },
+      "exit": 0,
+      "shutdown": true
+    }
+  ],
+  "series": [
+    {
+      "id": "off1",
+      "launches": [
+        {
+          "mode": "boot-cost-first",
+          "disabled": true,
+          "installedPackage": false,
+          "windowMs": 258.095,
+          "firstLoadMs": 371.95,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 186920960,
+          "liveCpuSeconds": 2.4219,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "clients2.google.com": 1
+            }
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "mode": "boot-cost-repeat",
+          "disabled": true,
+          "installedPackage": false,
+          "windowMs": 281.574,
+          "firstLoadMs": 352.896,
+          "targetSeconds": 4,
+          "seconds": 4.005,
+          "processes": 6,
+          "privateBytes": 204025856,
+          "liveCpuSeconds": 2.0781,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "mode": "boot-cost-warm",
+          "disabled": true,
+          "installedPackage": false,
+          "windowMs": 218.612,
+          "firstLoadMs": 293.37,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 204099584,
+          "liveCpuSeconds": 1.9062,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        }
+      ]
+    },
+    {
+      "id": "on1",
+      "launches": [
+        {
+          "mode": "boot-cost-first",
+          "disabled": false,
+          "installedPackage": false,
+          "windowMs": 219.87,
+          "firstLoadMs": 336.338,
+          "targetSeconds": 4,
+          "seconds": 4.005,
+          "processes": 6,
+          "privateBytes": 188977152,
+          "liveCpuSeconds": 2.5469,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "clients2.google.com": 1
+            }
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "mode": "boot-cost-repeat",
+          "disabled": false,
+          "installedPackage": false,
+          "windowMs": 219.244,
+          "firstLoadMs": 281.958,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 206278656,
+          "liveCpuSeconds": 2.0781,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "mode": "boot-cost-warm",
+          "disabled": false,
+          "installedPackage": false,
+          "windowMs": 259.875,
+          "firstLoadMs": 340.162,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 202272768,
+          "liveCpuSeconds": 2.4219,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        }
+      ]
+    },
+    {
+      "id": "on2",
+      "launches": [
+        {
+          "mode": "boot-cost-first",
+          "disabled": false,
+          "installedPackage": false,
+          "windowMs": 271.052,
+          "firstLoadMs": 391.385,
+          "targetSeconds": 4,
+          "seconds": 4.005,
+          "processes": 6,
+          "privateBytes": 179163136,
+          "liveCpuSeconds": 2.4844,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "clients2.google.com": 1
+            }
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "mode": "boot-cost-repeat",
+          "disabled": false,
+          "installedPackage": false,
+          "windowMs": 429.627,
+          "firstLoadMs": 544.584,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 202244096,
+          "liveCpuSeconds": 2.3594,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "mode": "boot-cost-warm",
+          "disabled": false,
+          "installedPackage": false,
+          "windowMs": 234.715,
+          "firstLoadMs": 297.204,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 194179072,
+          "liveCpuSeconds": 1.8906,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        }
+      ]
+    },
+    {
+      "id": "off2",
+      "launches": [
+        {
+          "mode": "boot-cost-first",
+          "disabled": true,
+          "installedPackage": false,
+          "windowMs": 220.338,
+          "firstLoadMs": 319.361,
+          "targetSeconds": 4,
+          "seconds": 4.005,
+          "processes": 6,
+          "privateBytes": 181608448,
+          "liveCpuSeconds": 2.2344,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "clients2.google.com": 1
+            }
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "mode": "boot-cost-repeat",
+          "disabled": true,
+          "installedPackage": false,
+          "windowMs": 220.575,
+          "firstLoadMs": 289.643,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 194707456,
+          "liveCpuSeconds": 2.1562,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "mode": "boot-cost-warm",
+          "disabled": true,
+          "installedPackage": false,
+          "windowMs": 217.394,
+          "firstLoadMs": 284.124,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 205877248,
+          "liveCpuSeconds": 1.8906,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        }
+      ]
+    },
+    {
+      "id": "on3",
+      "launches": [
+        {
+          "mode": "boot-cost-first",
+          "disabled": false,
+          "installedPackage": false,
+          "windowMs": 217.239,
+          "firstLoadMs": 308.916,
+          "targetSeconds": 4,
+          "seconds": 4.005,
+          "processes": 6,
+          "privateBytes": 190152704,
+          "liveCpuSeconds": 2.4375,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "clients2.google.com": 1
+            }
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "mode": "boot-cost-repeat",
+          "disabled": false,
+          "installedPackage": false,
+          "windowMs": 203.675,
+          "firstLoadMs": 263.951,
+          "targetSeconds": 4,
+          "seconds": 4.005,
+          "processes": 6,
+          "privateBytes": 208674816,
+          "liveCpuSeconds": 1.8906,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "mode": "boot-cost-warm",
+          "disabled": false,
+          "installedPackage": false,
+          "windowMs": 217.381,
+          "firstLoadMs": 289.213,
+          "targetSeconds": 4,
+          "seconds": 4.005,
+          "processes": 6,
+          "privateBytes": 210612224,
+          "liveCpuSeconds": 1.8125,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        }
+      ]
+    },
+    {
+      "id": "off3",
+      "launches": [
+        {
+          "mode": "boot-cost-first",
+          "disabled": true,
+          "installedPackage": false,
+          "windowMs": 209.357,
+          "firstLoadMs": 302.469,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 180109312,
+          "liveCpuSeconds": 2.1719,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "clients2.google.com": 1
+            }
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "mode": "boot-cost-repeat",
+          "disabled": true,
+          "installedPackage": false,
+          "windowMs": 193.991,
+          "firstLoadMs": 256.716,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 200323072,
+          "liveCpuSeconds": 1.5312,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "mode": "boot-cost-warm",
+          "disabled": true,
+          "installedPackage": false,
+          "windowMs": 215.492,
+          "firstLoadMs": 292.533,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 198557696,
+          "liveCpuSeconds": 1.9375,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        }
+      ]
+    },
+    {
+      "id": "off4",
+      "launches": [
+        {
+          "mode": "boot-cost-first",
+          "disabled": true,
+          "installedPackage": false,
+          "windowMs": 206.138,
+          "firstLoadMs": 307.711,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 181137408,
+          "liveCpuSeconds": 2.125,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "clients2.google.com": 1
+            }
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "mode": "boot-cost-repeat",
+          "disabled": true,
+          "installedPackage": false,
+          "windowMs": 200.199,
+          "firstLoadMs": 268.269,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 199659520,
+          "liveCpuSeconds": 1.875,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "mode": "boot-cost-warm",
+          "disabled": true,
+          "installedPackage": false,
+          "windowMs": 211.703,
+          "firstLoadMs": 274.585,
+          "targetSeconds": 4,
+          "seconds": 4.006,
+          "processes": 6,
+          "privateBytes": 194150400,
+          "liveCpuSeconds": 1.8438,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        }
+      ]
+    },
+    {
+      "id": "on4",
+      "launches": [
+        {
+          "mode": "boot-cost-first",
+          "disabled": false,
+          "installedPackage": false,
+          "windowMs": 221.453,
+          "firstLoadMs": 316.161,
+          "targetSeconds": 4,
+          "seconds": 4.005,
+          "processes": 6,
+          "privateBytes": 184315904,
+          "liveCpuSeconds": 2.3281,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "clients2.google.com": 1
+            }
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "mode": "boot-cost-repeat",
+          "disabled": false,
+          "installedPackage": false,
+          "windowMs": 208.364,
+          "firstLoadMs": 279.478,
+          "targetSeconds": 4,
+          "seconds": 4.005,
+          "processes": 6,
+          "privateBytes": 208330752,
+          "liveCpuSeconds": 1.875,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "mode": "boot-cost-warm",
+          "disabled": false,
+          "installedPackage": false,
+          "windowMs": 203.865,
+          "firstLoadMs": 275.837,
+          "targetSeconds": 4,
+          "seconds": 4.007,
+          "processes": 6,
+          "privateBytes": 208105472,
+          "liveCpuSeconds": 1.9844,
+          "method": "scheduled",
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          },
+          "exit": 0,
+          "shutdown": true
+        }
+      ]
+    }
+  ]
+}

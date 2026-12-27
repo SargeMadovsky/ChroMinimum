@@ -1,0 +1,742 @@
+{
+  "engine": "01eb2faaf3570445ae34eb81eac11ceeb6249dbba5e76a2e63936d706a867696",
+  "shell": "bc042f07f36d263e1802ba64f2f4d6b72e8f47e0c4c4a53fc30ddb4fe433414b",
+  "patch": "ced7c225bc32df0196c80c2d65cb69bce3330b947c7831b373bd44dc6af3a3ad",
+  "reject": [
+    {
+      "label": "bad-signature",
+      "crx": true,
+      "accepted": false,
+      "lines": [
+        "Расширение не установлено",
+        "Закрыть",
+        "Проверьте папку или подпись файла CRX3.",
+        "ОК"
+      ],
+      "buttons": [
+        "Закрыть",
+        "ОК"
+      ]
+    },
+    {
+      "label": "changed-ubo",
+      "crx": false,
+      "accepted": false,
+      "lines": [
+        "Расширение не установлено",
+        "Закрыть",
+        "Проверьте манифест, версию и наличие расширения в профиле. Из MV2 доступен только проверенный uBlock Origin 1.78.2.",
+        "ОК"
+      ],
+      "buttons": [
+        "Закрыть",
+        "ОК"
+      ]
+    }
+  ],
+  "installations": [
+    {
+      "mode": "ubo-toolbar-install-crx",
+      "dialogs": [
+        {
+          "label": "decline",
+          "crx": true,
+          "accepted": true,
+          "lines": [
+            "Установить расширение?",
+            "uBlock Origin  1.78.2 · Подписанный CRX3\nID CRX: fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "• Просмотр и изменение ваших данных на всех сайтах\n• Изменение настроек конфиденциальности\nЗапрошено: alarms, contextMenus, privacy, storage, tabs, unlimitedStorage, webNavigation, webRequest, webRequestBlocking, <all_urls>",
+            "Установить локальную копию и включить режим разработчика в тестовом профиле? Без автообновлений. Доступ к файлам выключен.",
+            "Установить",
+            "Отмена"
+          ],
+          "buttons": [
+            "Установить",
+            "Отмена"
+          ],
+          "choice": "Отмена"
+        },
+        {
+          "label": "approve",
+          "crx": true,
+          "accepted": true,
+          "lines": [
+            "Установить расширение?",
+            "uBlock Origin  1.78.2 · Подписанный CRX3\nID CRX: fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "• Просмотр и изменение ваших данных на всех сайтах\n• Изменение настроек конфиденциальности\nЗапрошено: alarms, contextMenus, privacy, storage, tabs, unlimitedStorage, webNavigation, webRequest, webRequestBlocking, <all_urls>",
+            "Установить локальную копию и включить режим разработчика в тестовом профиле? Без автообновлений. Доступ к файлам выключен.",
+            "Установить",
+            "Отмена"
+          ],
+          "buttons": [
+            "Установить",
+            "Отмена"
+          ],
+          "choice": "Установить"
+        }
+      ],
+      "installed": {
+        "name": "uBlock Origin",
+        "version": "1.78.2",
+        "state": "ENABLED",
+        "location": "UNPACKED",
+        "warnings": [],
+        "userScripts": {
+          "isActive": false,
+          "isEnabled": false
+        }
+      },
+      "access": {
+        "file": false,
+        "private": false
+      },
+      "shutdown": [
+        {
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "exit": 0,
+          "shutdown": true
+        }
+      ],
+      "checks": [
+        {
+          "page": {
+            "phase": "toolbar-local-install-ip",
+            "received": [
+              "allow-data",
+              "allow.js"
+            ],
+            "failures": [
+              {
+                "asset": "deny.js",
+                "error": "net::ERR_BLOCKED_BY_CLIENT",
+                "reason": "other"
+              },
+              {
+                "asset": "deny-data",
+                "error": "net::ERR_BLOCKED_BY_CLIENT",
+                "reason": "other"
+              }
+            ],
+            "executed": [
+              "allow"
+            ],
+            "replies": [
+              "allow",
+              "TypeError"
+            ],
+            "target": {
+              "display": "none",
+              "rects": 0
+            },
+            "control": {
+              "display": "block",
+              "rects": 1
+            },
+            "initial": true,
+            "late": true,
+            "parsed": {
+              "cmLabKeep": 1
+            },
+            "unmatched": {
+              "cmLabDrop": 2
+            },
+            "gated": false,
+            "sibling": true,
+            "completed": 2
+          },
+          "badge": "2",
+          "blocked": 2,
+          "host": "127.0.0.1",
+          "visible": true,
+          "active": true,
+          "network": {
+            "loopback": 7,
+            "externalJobs": {
+              "clients2.google.com": 1,
+              "raw.githubusercontent.com": 15,
+              "pgl.yoyo.org": 1
+            }
+          }
+        },
+        {
+          "page": {
+            "phase": "toolbar-local-restart-peer",
+            "received": [
+              "allow-data",
+              "allow.js"
+            ],
+            "failures": [
+              {
+                "asset": "deny.js",
+                "error": "net::ERR_BLOCKED_BY_CLIENT",
+                "reason": "other"
+              },
+              {
+                "asset": "deny-data",
+                "error": "net::ERR_BLOCKED_BY_CLIENT",
+                "reason": "other"
+              }
+            ],
+            "executed": [
+              "allow"
+            ],
+            "replies": [
+              "allow",
+              "TypeError"
+            ],
+            "target": {
+              "display": "none",
+              "rects": 0
+            },
+            "control": {
+              "display": "block",
+              "rects": 1
+            },
+            "initial": true,
+            "late": true,
+            "parsed": {
+              "cmLabKeep": 1
+            },
+            "unmatched": {
+              "cmLabDrop": 2
+            },
+            "gated": false,
+            "sibling": true,
+            "completed": 2
+          },
+          "badge": "2",
+          "blocked": 2,
+          "host": "127.0.0.2",
+          "visible": true,
+          "active": true,
+          "network": {
+            "loopback": 8,
+            "externalJobs": {}
+          }
+        }
+      ]
+    },
+    {
+      "mode": "ubo-toolbar-install-folder",
+      "dialogs": [
+        {
+          "label": "decline",
+          "crx": false,
+          "accepted": true,
+          "lines": [
+            "Установить расширение?",
+            "uBlock Origin  1.78.2 · Папка без подписи",
+            "• Просмотр и изменение ваших данных на всех сайтах\n• Изменение настроек конфиденциальности\nЗапрошено: alarms, contextMenus, privacy, storage, tabs, unlimitedStorage, webNavigation, webRequest, webRequestBlocking, <all_urls>",
+            "Установить локальную копию и включить режим разработчика в тестовом профиле? Без автообновлений. Доступ к файлам выключен.",
+            "Установить",
+            "Отмена"
+          ],
+          "buttons": [
+            "Установить",
+            "Отмена"
+          ],
+          "choice": "Отмена"
+        },
+        {
+          "label": "approve",
+          "crx": false,
+          "accepted": true,
+          "lines": [
+            "Установить расширение?",
+            "uBlock Origin  1.78.2 · Папка без подписи",
+            "• Просмотр и изменение ваших данных на всех сайтах\n• Изменение настроек конфиденциальности\nЗапрошено: alarms, contextMenus, privacy, storage, tabs, unlimitedStorage, webNavigation, webRequest, webRequestBlocking, <all_urls>",
+            "Установить локальную копию и включить режим разработчика в тестовом профиле? Без автообновлений. Доступ к файлам выключен.",
+            "Установить",
+            "Отмена"
+          ],
+          "buttons": [
+            "Установить",
+            "Отмена"
+          ],
+          "sourceChanged": true,
+          "choice": "Установить"
+        }
+      ],
+      "installed": {
+        "name": "uBlock Origin",
+        "version": "1.78.2",
+        "state": "ENABLED",
+        "location": "UNPACKED",
+        "warnings": [],
+        "userScripts": {
+          "isActive": false,
+          "isEnabled": false
+        }
+      },
+      "access": {
+        "file": false,
+        "private": false
+      },
+      "shutdown": [
+        {
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "exit": 0,
+          "shutdown": true
+        }
+      ],
+      "checks": [
+        {
+          "page": {
+            "phase": "toolbar-local-install-ip",
+            "received": [
+              "allow-data",
+              "allow.js"
+            ],
+            "failures": [
+              {
+                "asset": "deny.js",
+                "error": "net::ERR_BLOCKED_BY_CLIENT",
+                "reason": "other"
+              },
+              {
+                "asset": "deny-data",
+                "error": "net::ERR_BLOCKED_BY_CLIENT",
+                "reason": "other"
+              }
+            ],
+            "executed": [
+              "allow"
+            ],
+            "replies": [
+              "allow",
+              "TypeError"
+            ],
+            "target": {
+              "display": "none",
+              "rects": 0
+            },
+            "control": {
+              "display": "block",
+              "rects": 1
+            },
+            "initial": true,
+            "late": true,
+            "parsed": {
+              "cmLabKeep": 1
+            },
+            "unmatched": {
+              "cmLabDrop": 2
+            },
+            "gated": false,
+            "sibling": true,
+            "completed": 2
+          },
+          "badge": "2",
+          "blocked": 2,
+          "host": "127.0.0.1",
+          "visible": true,
+          "active": true,
+          "network": {
+            "loopback": 7,
+            "externalJobs": {
+              "clients2.google.com": 1,
+              "raw.githubusercontent.com": 15,
+              "pgl.yoyo.org": 1,
+              "curbengh.github.io": 1
+            }
+          }
+        },
+        {
+          "page": {
+            "phase": "toolbar-local-restart-peer",
+            "received": [
+              "allow-data",
+              "allow.js"
+            ],
+            "failures": [
+              {
+                "asset": "deny.js",
+                "error": "net::ERR_BLOCKED_BY_CLIENT",
+                "reason": "other"
+              },
+              {
+                "asset": "deny-data",
+                "error": "net::ERR_BLOCKED_BY_CLIENT",
+                "reason": "other"
+              }
+            ],
+            "executed": [
+              "allow"
+            ],
+            "replies": [
+              "allow",
+              "TypeError"
+            ],
+            "target": {
+              "display": "none",
+              "rects": 0
+            },
+            "control": {
+              "display": "block",
+              "rects": 1
+            },
+            "initial": true,
+            "late": true,
+            "parsed": {
+              "cmLabKeep": 1
+            },
+            "unmatched": {
+              "cmLabDrop": 2
+            },
+            "gated": false,
+            "sibling": true,
+            "completed": 2
+          },
+          "badge": "2",
+          "blocked": 2,
+          "host": "127.0.0.2",
+          "visible": true,
+          "active": true,
+          "network": {
+            "loopback": 8,
+            "externalJobs": {
+              "raw.githubusercontent.com": 15
+            }
+          }
+        }
+      ]
+    },
+    {
+      "mode": "tm-install-crx",
+      "dialogs": [
+        {
+          "label": "decline",
+          "crx": true,
+          "accepted": true,
+          "lines": [
+            "Install extension?",
+            "Tampermonkey  5.5.1 · Signed CRX3\nID CRX: dhdgffkkebhmkfjojejmpbldmpobfkfo",
+            "• Read and change all your data on all websites\n• Display notifications\n• Modify data you copy and paste\nRequested: notifications, unlimitedStorage, tabs, idle, webNavigation, webRequest, webRequestBlocking, storage, contextMenus, chrome://favicon/, clipboardWrite, cookies, alarms, declarativeNetRequestWithHostAccess, scripting, userScripts, offscreen, <all_urls>\nOptional, not granted now: downloads",
+            "Install a local copy and enable developer mode in this test profile? No automatic updates. File access is off.",
+            "Install",
+            "Cancel"
+          ],
+          "buttons": [
+            "Install",
+            "Cancel"
+          ],
+          "choice": "Cancel"
+        },
+        {
+          "label": "approve",
+          "crx": true,
+          "accepted": true,
+          "lines": [
+            "Install extension?",
+            "Tampermonkey  5.5.1 · Signed CRX3\nID CRX: dhdgffkkebhmkfjojejmpbldmpobfkfo",
+            "• Read and change all your data on all websites\n• Display notifications\n• Modify data you copy and paste\nRequested: notifications, unlimitedStorage, tabs, idle, webNavigation, webRequest, webRequestBlocking, storage, contextMenus, chrome://favicon/, clipboardWrite, cookies, alarms, declarativeNetRequestWithHostAccess, scripting, userScripts, offscreen, <all_urls>\nOptional, not granted now: downloads",
+            "Install a local copy and enable developer mode in this test profile? No automatic updates. File access is off.",
+            "Install",
+            "Cancel"
+          ],
+          "buttons": [
+            "Install",
+            "Cancel"
+          ],
+          "choice": "Install"
+        }
+      ],
+      "installed": {
+        "name": "Tampermonkey",
+        "version": "5.5.1",
+        "state": "ENABLED",
+        "location": "UNPACKED",
+        "warnings": [],
+        "userScripts": {
+          "isActive": false,
+          "isEnabled": true
+        }
+      },
+      "access": {
+        "file": false,
+        "private": false
+      },
+      "shutdown": [
+        {
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "exit": 0,
+          "shutdown": true
+        }
+      ],
+      "visits": [
+        {
+          "path": "/check/before",
+          "actual": null
+        },
+        {
+          "path": "/outside",
+          "actual": null
+        },
+        {
+          "path": "/check/first",
+          "actual": "1"
+        },
+        {
+          "path": "/check/restart",
+          "actual": "2"
+        },
+        {
+          "path": "/check/revoked",
+          "actual": null
+        }
+      ],
+      "scriptAccepted": true,
+      "dashboard": "document",
+      "downloads": false,
+      "scripts": [
+        false,
+        true,
+        true
+      ],
+      "warnings": [
+        "'webRequestBlocking' requires manifest version of 2 or lower.",
+        "Permission 'chrome://favicon/' is unknown."
+      ]
+    },
+    {
+      "mode": "tm-install-folder",
+      "dialogs": [
+        {
+          "label": "decline",
+          "crx": false,
+          "accepted": true,
+          "lines": [
+            "Install extension?",
+            "Tampermonkey  5.5.1 · Unsigned folder",
+            "• Read and change all your data on all websites\n• Display notifications\n• Modify data you copy and paste\nRequested: notifications, unlimitedStorage, tabs, idle, webNavigation, webRequest, webRequestBlocking, storage, contextMenus, chrome://favicon/, clipboardWrite, cookies, alarms, declarativeNetRequestWithHostAccess, scripting, userScripts, offscreen, <all_urls>\nOptional, not granted now: downloads",
+            "Install a local copy and enable developer mode in this test profile? No automatic updates. File access is off.",
+            "Install",
+            "Cancel"
+          ],
+          "buttons": [
+            "Install",
+            "Cancel"
+          ],
+          "choice": "Cancel"
+        },
+        {
+          "label": "approve",
+          "crx": false,
+          "accepted": true,
+          "lines": [
+            "Install extension?",
+            "Tampermonkey  5.5.1 · Unsigned folder",
+            "• Read and change all your data on all websites\n• Display notifications\n• Modify data you copy and paste\nRequested: notifications, unlimitedStorage, tabs, idle, webNavigation, webRequest, webRequestBlocking, storage, contextMenus, chrome://favicon/, clipboardWrite, cookies, alarms, declarativeNetRequestWithHostAccess, scripting, userScripts, offscreen, <all_urls>\nOptional, not granted now: downloads",
+            "Install a local copy and enable developer mode in this test profile? No automatic updates. File access is off.",
+            "Install",
+            "Cancel"
+          ],
+          "buttons": [
+            "Install",
+            "Cancel"
+          ],
+          "sourceChanged": true,
+          "choice": "Install"
+        }
+      ],
+      "installed": {
+        "name": "Tampermonkey",
+        "version": "5.5.1",
+        "state": "ENABLED",
+        "location": "UNPACKED",
+        "warnings": [],
+        "userScripts": {
+          "isActive": false,
+          "isEnabled": true
+        }
+      },
+      "access": {
+        "file": false,
+        "private": false
+      },
+      "shutdown": [
+        {
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "exit": 0,
+          "shutdown": true
+        }
+      ],
+      "visits": [
+        {
+          "path": "/check/before",
+          "actual": null
+        },
+        {
+          "path": "/outside",
+          "actual": null
+        },
+        {
+          "path": "/check/first",
+          "actual": "1"
+        },
+        {
+          "path": "/check/restart",
+          "actual": "2"
+        },
+        {
+          "path": "/check/revoked",
+          "actual": null
+        }
+      ],
+      "scriptAccepted": true,
+      "dashboard": "document",
+      "downloads": false,
+      "scripts": [
+        false,
+        true,
+        true
+      ],
+      "warnings": [
+        "'webRequestBlocking' requires manifest version of 2 or lower.",
+        "Permission 'chrome://favicon/' is unknown."
+      ]
+    }
+  ],
+  "combined": {
+    "menus": [
+      [
+        "Расширения",
+        "uBlock Origin",
+        "Tampermonkey",
+        "Установить из CRX…",
+        "Выбрать папку…"
+      ],
+      [
+        "Расширения",
+        "uBlock Origin",
+        "Tampermonkey",
+        "Установить из CRX…",
+        "Выбрать папку…"
+      ]
+    ],
+    "dialogs": [
+      {
+        "label": "decline",
+        "crx": true,
+        "accepted": true,
+        "lines": [
+          "Установить расширение?",
+          "uBlock Origin  1.78.2 · Подписанный CRX3\nID CRX: fkgkibajhfbepljeaefdnfnegdcjomkh",
+          "• Просмотр и изменение ваших данных на всех сайтах\n• Изменение настроек конфиденциальности\nЗапрошено: alarms, contextMenus, privacy, storage, tabs, unlimitedStorage, webNavigation, webRequest, webRequestBlocking, <all_urls>",
+          "Установить локальную копию и включить режим разработчика в тестовом профиле? Без автообновлений. Доступ к файлам выключен.",
+          "Установить",
+          "Отмена"
+        ],
+        "buttons": [
+          "Установить",
+          "Отмена"
+        ],
+        "choice": "Отмена"
+      },
+      {
+        "label": "approve",
+        "crx": true,
+        "accepted": true,
+        "lines": [
+          "Установить расширение?",
+          "uBlock Origin  1.78.2 · Подписанный CRX3\nID CRX: fkgkibajhfbepljeaefdnfnegdcjomkh",
+          "• Просмотр и изменение ваших данных на всех сайтах\n• Изменение настроек конфиденциальности\nЗапрошено: alarms, contextMenus, privacy, storage, tabs, unlimitedStorage, webNavigation, webRequest, webRequestBlocking, <all_urls>",
+          "Установить локальную копию и включить режим разработчика в тестовом профиле? Без автообновлений. Доступ к файлам выключен.",
+          "Установить",
+          "Отмена"
+        ],
+        "buttons": [
+          "Установить",
+          "Отмена"
+        ],
+        "choice": "Установить"
+      },
+      {
+        "label": "duplicate",
+        "crx": true,
+        "accepted": false,
+        "lines": [
+          "Расширение не установлено",
+          "Закрыть",
+          "Проверьте манифест, версию и наличие расширения в профиле. Из MV2 доступен только проверенный uBlock Origin 1.78.2.",
+          "ОК"
+        ],
+        "buttons": [
+          "Закрыть",
+          "ОК"
+        ]
+      },
+      {
+        "label": "second",
+        "crx": false,
+        "accepted": true,
+        "lines": [
+          "Установить расширение?",
+          "Tampermonkey  5.5.1 · Папка без подписи",
+          "• Просмотр и изменение ваших данных на всех сайтах\n• Показ уведомлений\n• Изменение копируемых и вставляемых данных\nЗапрошено: notifications, unlimitedStorage, tabs, idle, webNavigation, webRequest, webRequestBlocking, storage, contextMenus, chrome://favicon/, clipboardWrite, cookies, alarms, declarativeNetRequestWithHostAccess, scripting, userScripts, offscreen, <all_urls>\nОтдельно, без выдачи сейчас: downloads",
+          "Установить локальную копию и включить режим разработчика в тестовом профиле? Без автообновлений. Доступ к файлам выключен.",
+          "Установить",
+          "Отмена"
+        ],
+        "buttons": [
+          "Установить",
+          "Отмена"
+        ],
+        "choice": "Установить"
+      }
+    ],
+    "shutdown": [
+      {
+        "exit": 0,
+        "shutdown": true
+      },
+      {
+        "exit": 0,
+        "shutdown": true
+      }
+    ]
+  },
+  "regression": [
+    {
+      "exit": 0,
+      "shutdown": true,
+      "cases": [
+        "toolbar-menu-before-ip",
+        "toolbar-menu-withheld-ip",
+        "toolbar-menu-withheld-second-peer"
+      ]
+    },
+    {
+      "exit": 0,
+      "shutdown": true,
+      "cases": [
+        "toolbar-menu-restart-ip",
+        "toolbar-menu-one-ip",
+        "toolbar-menu-other-peer",
+        "toolbar-menu-restricted-peer"
+      ]
+    },
+    {
+      "exit": 0,
+      "shutdown": true,
+      "cases": [
+        "toolbar-menu-one-restored-ip",
+        "toolbar-menu-other-restored-peer",
+        "toolbar-menu-all-first-ip",
+        "toolbar-menu-all-second-peer"
+      ]
+    }
+  ]
+}
