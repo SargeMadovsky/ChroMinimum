@@ -12,7 +12,7 @@ const signed = process.argv.slice(6).includes('--signed');
 const signedModes = ['signed-reject','signed-pair','signed-mv3'];
 const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
 const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-position]');
 if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
 for (const flag of process.argv.slice(6)) {
   assert((['--extended','--trace','--access','--wait-cache','--navigation'].includes(flag) && process.argv[5]==='ubo') ||
@@ -21,6 +21,7 @@ for (const flag of process.argv.slice(6)) {
     (flag==='--inspect' && ['ubo-demo','ubo-toolbar-demo'].includes(process.argv[5])) ||
     (flag==='--check-shell' && ['ubo','ubo-demo',...toolbarModes].includes(process.argv[5])) ||
     (flag==='--ru' && ['ubo','ubo-control','ubo-off','ubo-other-profile',...localModes,...toolbarModes].includes(process.argv[5])) ||
+    (flag==='--check-position' && (signed || signedModes.includes(process.argv[5]))) ||
     (flag==='--signed' && /^(?:(?:tm|ubo-toolbar)-install-(?:crx|folder)|tm-install-update)$/.test(process.argv[5])) ||
     (flag==='--lab' && ['matrix','tm'].includes(process.argv[5])) ||
     (flag==='--disable-extensions' && process.argv[5]==='ubo-toolbar-cost') ||

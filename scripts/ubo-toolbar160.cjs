@@ -6,6 +6,11 @@ const {spawn} = require('node:child_process');
 const {createInterface} = require('node:readline');
 const {setTimeout: delay} = require('node:timers/promises');
 
+function inside([left,top,width,height],[x,y,w,h],label) {
+  assert(w>0 && h>0 && x>=left && y>=top && x+w<=left+width && y+h<=top+height,
+    label+' outside bounds '+JSON.stringify({left,top,width,height,x,y,w,h}));
+}
+
 async function withWindow(ctx,out,steps) {
   const child = spawn('pwsh',[
     '-NoProfile','-NonInteractive','-File',path.join(__dirname,'ubo-toolbar-window.ps1'),
@@ -18,7 +23,7 @@ async function withWindow(ctx,out,steps) {
     child.once('exit',resolve);
     child.once('error',error=>{ failure = error; resolve(null); });
   });
-  const ui = ctx.record.toolbar = [];
+  const ui = ctx.record.toolbar ||= [];
   const native = async (action='probe',frame,point) => {
     if (failure || !child.stdin.writable) throw failure || Error('Native test input closed');
     child.stdin.write(JSON.stringify({action,frame,point})+'\n');
@@ -209,6 +214,7 @@ module.exports = async function toolbar({
     assert.equal(shown.children.length,1,'expected one owned popup window');
     const [bx,by,bw,bh] = click.controls[0].bounds;
     const [px,py,pw,ph] = shown.children[0];
+    if (process.argv.slice(6).includes('--check-position')) inside(shown.work,shown.children[0],'uBO popup');
     assert(px<bx+bw && px+pw>bx && py>=by && py<by+3*bh && ph>bh,'popup anchored under the button');
     log(row);
     if (!change) return;
@@ -533,3 +539,4 @@ module.exports = async function toolbar({
 };
 
 module.exports.withWindow = withWindow;
+module.exports.inside = inside;

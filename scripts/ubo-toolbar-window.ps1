@@ -46,6 +46,35 @@ public static class CmTestWindow {
     [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32")] public static extern bool IsIconic(IntPtr h);
     [DllImport("user32")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int height, int flags);
+    [StructLayout(LayoutKind.Sequential)]
+    struct MonitorInfo { public int size; public Rectangle monitor, work; public int flags; }
+    [DllImport("user32")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+    [DllImport("user32")] static extern bool GetMonitorInfoW(IntPtr monitor, ref MonitorInfo info);
+    public static Rectangle WorkArea(IntPtr h) {
+        var info = new MonitorInfo { size = Marshal.SizeOf(typeof(MonitorInfo)) };
+        if (!GetMonitorInfoW(MonitorFromWindow(h,2),ref info)) throw new Exception("No monitor");
+        var r = info.work;
+        return Rectangle.FromLTRB(r.X,r.Y,r.Width,r.Height);
+    }
+    static Rectangle original;
+    public static void Place(IntPtr h, int pid, string layout) {
+        if (!Valid(h,pid)) throw new Exception("Missing test browser");
+        var w = WorkArea(h);
+        if (original.IsEmpty) original = Bounds(h);
+        int width = Math.Min(w.Width,(int)(660*GetDpiForWindow(h)/96));
+        int height = Math.Min(w.Height,(int)(550*GetDpiForWindow(h)/96));
+        var r = new Rectangle(w.Right-width,w.Bottom-height,width,height);
+        switch (layout) {
+            case "bottom-right": break;
+            case "bottom": r.Y = w.Bottom-height/3; break;
+            case "left": r.X = w.Left-width/3; r.Y = w.Top; break;
+            case "right": r.X += width/3; r.Y = w.Top; break;
+            case "restore": r = original; break;
+            default: throw new Exception("Unknown placement");
+        }
+        if (!SetWindowPos(h,IntPtr.Zero,r.X,r.Y,r.Width,r.Height,0x14))
+            throw new Exception("Test placement failed");
+    }
     public static void Narrow(IntPtr h, int pid) {
         var r = Bounds(h);
         if (!Valid(h,pid) || !SetWindowPos(h,IntPtr.Zero,0,0,(int)(660*GetDpiForWindow(h)/96),r.Height,0x16))
@@ -198,6 +227,7 @@ function Invoke-TestAction($request) {
     $children = @()
     foreach ($child in $owned) { $children += ,(Get-TestBounds ([CmTestWindow]::Bounds($child))) }
     $result = @{main=(Get-TestBounds $rect);dpi=[CmTestWindow]::GetDpiForWindow($main)
+        work=(Get-TestBounds ([CmTestWindow]::WorkArea($main)))
         address=$address;controls=$controls;children=$children;extensions=$extensions;mv3=$mv3}
     if ($request.action -eq 'menus') {
         $result.menus = @()
@@ -210,7 +240,9 @@ function Invoke-TestAction($request) {
                     [Windows.Automation.Condition]::TrueCondition)) {
                 $v = $e.Current
                 if (!$v.BoundingRectangle.IsEmpty -and $v.Name) {
-                    $nodes += @{name=$v.Name;type=$v.ControlType.ProgrammaticName;enabled=$v.IsEnabled}
+                    $item = @{name=$v.Name;type=$v.ControlType.ProgrammaticName;enabled=$v.IsEnabled}
+                    if ($item.type -eq 'ControlType.Button') { $item.bounds = Get-TestBounds $v.BoundingRectangle }
+                    $nodes += $item
                 }
             }
             $result.menus += @{title=$root.Current.Name;items=$nodes;bounds=(Get-TestBounds ([CmTestWindow]::Bounds($w)))}
@@ -263,6 +295,7 @@ function Invoke-TestAction($request) {
             [CmTestWindow]::Click($hit.h,$BrowserId,($b.X+$b.Width/2),($b.Y+$b.Height/2),$false)
             $result.choice = $hit.label
         }
+        'place' { [CmTestWindow]::Place($main,$BrowserId,$request.point) }
         'narrow' { [CmTestWindow]::Narrow($main,$BrowserId) }
         'key' { [CmTestWindow]::MenuKey($main,$BrowserId,[int]$request.point) }
         { $_ -in 'extensions','mv3' } {

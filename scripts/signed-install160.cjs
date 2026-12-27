@@ -6,7 +6,8 @@ const assert = require('node:assert/strict');
 const {createHash} = require('node:crypto');
 const {execFileSync} = require('node:child_process');
 const {setTimeout:delay} = require('node:timers/promises');
-const {withWindow} = require('./ubo-toolbar160.cjs');
+const checkPosition = process.argv.slice(6).includes('--check-position');
+const {withWindow,inside} = require('./ubo-toolbar160.cjs');
 const {fixture} = require('./local-install160.cjs');
 
 const ubo = {name:'uBlock Origin',id:'fkgkibajhfbepljeaefdnfnegdcjomkh',version:'1.78.2',mv:2};
@@ -52,7 +53,8 @@ const FOLDER = /^(Choose folder|Выбрать папку)/;
 const UPDATE = /^(Update from CRX|Обновить из CRX)/;
 const RISK = ['Я принимаю риск','I accept the risk'];
 const commands = m=>m.items.filter(i=>i.enabled && i.type==='ControlType.MenuItem');
-async function open(env,native,{file,folder,update,label}) {
+async function open(env,native,options,retries=1) {
+  const {file,folder,update,label} = options;
   const {ctx,waitFor} = env;
   const key = async code=>{await native('key',undefined,code); await delay(120);};
   let menu;
@@ -63,6 +65,7 @@ async function open(env,native,{file,folder,update,label}) {
     await delay(250);
     const top = await native('menus',label+'-menu');
     menu = top.menus.find(m=>commands(m).some(i=>CRX.test(i.name)));
+    if (menu && checkPosition) inside(top.work,menu.bounds,label+' menu');
     if(menu || top.foreground) break;
   }
   assert(menu,'Expected CM extensions menu');
@@ -75,9 +78,18 @@ async function open(env,native,{file,folder,update,label}) {
   if (update) {
     await key(39);
     await delay(300);
-    const sub = (await native('menus',label+'-sub')).menus.find(m=>
+    const state = await native('menus',label+'-sub');
+    const sub = state.menus.find(m=>
       commands(m).some(i=>UPDATE.test(i.name)));
+    // An extension may open its changelog and dismiss the menu. Retry only
+    // before activating a command, when focus and the entire menu were lost.
+    if (!sub && retries && !state.foreground && !state.menus.some(m=>commands(m).length) &&
+        state.menus.some(m=>m.title.includes(update.name))) {
+      (ctx.record.dismissedMenus ||= []).push(label);
+      return open(env,native,options,retries-1);
+    }
     assert(sub,'Expected update command for '+update.name);
+    if (checkPosition) inside(state.work,sub.bounds,label+' submenu');
     // Views includes the pin checkbox and site radio buttons in keyboard order.
     const nth = sub.items.filter(i=>i.enabled &&
       ['ControlType.MenuItem','ControlType.CheckBox','ControlType.RadioButton'].includes(i.type))
@@ -103,12 +115,47 @@ async function dialog({ctx,waitFor},native,label,skipRisk=false) {
     (!skipRisk || !m.items.some(i=>RISK.includes(i.name))));
   await waitFor(async()=>read(await native('menus')),'native dialog '+label,25000);
   await delay(550);
-  const view = read(await native('menus',label));
+  const state = await native('menus',label);
+  const view = read(state);
   assert(view,'Dialog disappeared');
   const lines = [...new Set([view.title,...view.items.map(x=>x.name)].filter(Boolean))];
   const buttons = view.items.filter(i=>i.type==='ControlType.Button' && i.enabled).map(i=>i.name);
   const info = {label,lines,buttons};
   (ctx.record.reviews ||= []).push(info);
+  if (checkPosition) {
+    const verify = ({main,work,dpi,children},dialog,frame)=>{
+      assert(dialog,'Missing dialog '+frame);
+      const {bounds} = dialog;
+      const controls = dialog.items.filter(i=>i.type==='ControlType.Button' && i.enabled);
+      (ctx.record.placements ||= []).push({frame,main,work,dpi,bounds,controls:controls.map(i=>i.bounds)});
+      assert(children.some(rect=>rect.every((v,i)=>v===bounds[i])),'Unexpected owner '+frame);
+      inside(work,bounds,frame);
+      for (const b of controls) inside(bounds,b.bounds,frame+' '+b.name);
+      assert(bounds[1] < main[1]+main[3] && bounds[1]+bounds[3] > main[1],
+        frame+' dialog outside owner vertically');
+      const ideal = main[0]+(main[2]-bounds[2])/2;
+      const x = Math.max(work[0],Math.min(work[0]+work[2]-bounds[2],ideal));
+      assert(Math.abs(bounds[0]-x)<=Math.ceil(2*dpi/96),frame+' expected X '+x+', got '+bounds[0]);
+    };
+    verify(state,view,label);
+    if (label==='one') {
+      for (const layout of ['bottom-right','bottom','left','right','restore']) {
+        await native('place',undefined,layout);
+        await delay(550);
+        const frame = label+'-'+layout;
+        const moved = await native('menus',frame);
+        if (layout==='restore') assert.deepEqual(moved.main,state.main);
+        else assert.notDeepEqual(moved.main,state.main);
+        verify(moved,read(moved),frame);
+        const [x,y,w,h] = moved.work;
+        const [dx,dy,dw,dh] = read(moved).bounds;
+        const tolerance = Math.ceil(2*moved.dpi/96);
+        if (layout==='bottom') assert(Math.abs(dy+dh-y-h)<=tolerance,'Expected bottom clamp');
+        if (layout==='left') assert(Math.abs(dx-x)<=tolerance,'Expected left clamp');
+        if (layout==='right') assert(Math.abs(dx+dw-x-w)<=tolerance,'Expected right clamp');
+      }
+    }
+  }
   return {text:lines.join('\n'),buttons,async click(action){
     info.choice = (await native('confirm-install',undefined,action)).choice;
     await delay(750);
@@ -280,9 +327,11 @@ exports.pair = async function pair(env) {
     await delay(650);
     await native('extensions');
     await delay(350);
-    const menu = (await native('menus',first?'both':'restart')).menus.find(m=>
+    const state = await native('menus',first?'both':'restart');
+    const menu = state.menus.find(m=>
       commands(m).some(i=>CRX.test(i.name)));
     assert(menu,'Expected the CM menu');
+    if (checkPosition) inside(state.work,menu.bounds,'installed menu');
     ctx.record.actions = commands(menu).map(x=>x.name);
     for (const pkg of [ubo,tm]) assert(ctx.record.actions.includes(pkg.name));
     await native('key',undefined,27);
