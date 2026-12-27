@@ -1,0 +1,2749 @@
+{
+  "builds": {
+    "b7": "7f0430bde6e40f84194c8086dda0cd845150c36f06d022d464042c72b65ee43e",
+    "b9": "c204560464350dbbbcc2764a2befd4701cdde602d5a46a9fc93ac7526f340ad3",
+    "shell": "e31e7a9542cd99cc87ac28d67f3ca72787451fefdcb3799b9a4eb704571c9ec0"
+  },
+  "cases": {
+    "control": {
+      "engine": "b7",
+      "mode": "signed-manage",
+      "outcome": "rejected-non-ascii-label",
+      "runs": [
+        {
+          "locale": "ru",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "phase": "install",
+          "pins": [
+            {
+              "frame": "initial",
+              "ubo": 1,
+              "tm": 0
+            }
+          ],
+          "confirmations": [
+            [
+              "manage-ubo",
+              "Я принимаю риск"
+            ],
+            [
+              "manage-ubo-rights",
+              "Установить"
+            ],
+            [
+              "manage-tm",
+              "Установить"
+            ]
+          ],
+          "placements": [
+            {
+              "frame": "manage-ubo",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                312
+              ],
+              "controls": [
+                [
+                  525,
+                  276,
+                  142,
+                  38
+                ],
+                [
+                  675,
+                  276,
+                  79,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "manage-ubo-rights",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                352
+              ],
+              "controls": [
+                [
+                  544,
+                  316,
+                  101,
+                  38
+                ],
+                [
+                  653,
+                  316,
+                  101,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "manage-tm",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                432
+              ],
+              "controls": [
+                [
+                  544,
+                  396,
+                  101,
+                  38
+                ],
+                [
+                  653,
+                  396,
+                  101,
+                  38
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "control2": {
+      "engine": "b7",
+      "mode": "signed-manage",
+      "outcome": "toolbar-name-mismatch",
+      "runs": [
+        {
+          "locale": "ru",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "phase": "install",
+          "commands": [
+            {
+              "name": "uBlock Origin",
+              "key": "pin",
+              "frame": "unpin-ubo"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "pin",
+              "frame": "pin-tm"
+            }
+          ],
+          "pins": [
+            {
+              "frame": "initial",
+              "ubo": 1,
+              "tm": 0
+            },
+            {
+              "frame": "hidden",
+              "ubo": 0,
+              "tm": 0
+            },
+            {
+              "frame": "single",
+              "ubo": 0,
+              "tm": 0
+            }
+          ],
+          "confirmations": [
+            [
+              "manage-ubo",
+              "Я принимаю риск"
+            ],
+            [
+              "manage-ubo-rights",
+              "Установить"
+            ],
+            [
+              "manage-tm",
+              "Установить"
+            ]
+          ],
+          "placements": [
+            {
+              "frame": "manage-ubo",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                312
+              ],
+              "controls": [
+                [
+                  525,
+                  276,
+                  142,
+                  38
+                ],
+                [
+                  675,
+                  276,
+                  79,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "manage-ubo-rights",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                352
+              ],
+              "controls": [
+                [
+                  544,
+                  316,
+                  101,
+                  38
+                ],
+                [
+                  653,
+                  316,
+                  101,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "manage-tm",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                432
+              ],
+              "controls": [
+                [
+                  544,
+                  396,
+                  101,
+                  38
+                ],
+                [
+                  653,
+                  396,
+                  101,
+                  38
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "control3": {
+      "engine": "b7",
+      "mode": "signed-manage",
+      "outcome": "missing-menu-command-on-b7",
+      "runs": [
+        {
+          "locale": "ru",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "phase": "install",
+          "commands": [
+            {
+              "name": "Tampermonkey",
+              "key": "pin",
+              "frame": "unpin-default"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "pin",
+              "frame": "unpin-ubo"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "pin",
+              "frame": "pin-tm"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "pin",
+              "frame": "pin-ubo"
+            }
+          ],
+          "pins": [
+            {
+              "frame": "initial",
+              "ubo": 1,
+              "tm": 1
+            },
+            {
+              "frame": "just-ubo",
+              "ubo": 1,
+              "tm": 0
+            },
+            {
+              "frame": "hidden",
+              "ubo": 0,
+              "tm": 0
+            },
+            {
+              "frame": "single",
+              "ubo": 0,
+              "tm": 1
+            },
+            {
+              "frame": "both-pinned",
+              "ubo": 1,
+              "tm": 1
+            }
+          ],
+          "confirmations": [
+            [
+              "manage-ubo",
+              "Я принимаю риск"
+            ],
+            [
+              "manage-ubo-rights",
+              "Установить"
+            ],
+            [
+              "manage-tm",
+              "Установить"
+            ]
+          ],
+          "placements": [
+            {
+              "frame": "manage-ubo",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                312
+              ],
+              "controls": [
+                [
+                  525,
+                  276,
+                  142,
+                  38
+                ],
+                [
+                  675,
+                  276,
+                  79,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "manage-ubo-rights",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                352
+              ],
+              "controls": [
+                [
+                  544,
+                  316,
+                  101,
+                  38
+                ],
+                [
+                  653,
+                  316,
+                  101,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "manage-tm",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                432
+              ],
+              "controls": [
+                [
+                  544,
+                  396,
+                  101,
+                  38
+                ],
+                [
+                  653,
+                  396,
+                  101,
+                  38
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "ubocontrol": {
+      "engine": "b7",
+      "mode": "ubo-toolbar-install-crx",
+      "outcome": "passed",
+      "runs": [
+        {
+          "locale": "ru",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "confirmations": [
+            [
+              "risk-stop",
+              "Отмена"
+            ],
+            [
+              "decline",
+              "Я принимаю риск"
+            ],
+            [
+              "decline-rights",
+              "Отмена"
+            ],
+            [
+              "install",
+              "Я принимаю риск"
+            ],
+            [
+              "install-rights",
+              "Установить"
+            ]
+          ],
+          "pages": [
+            {
+              "phase": "toolbar-local-install-ip",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true,
+              "completed": 2
+            }
+          ],
+          "popups": [
+            {
+              "name": "local-first",
+              "off": false,
+              "badge": "2"
+            }
+          ],
+          "background": {
+            "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "version": "1.78.0",
+            "mv": 2
+          }
+        },
+        {
+          "locale": "ru",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "confirmations": [
+            [
+              "abort-update",
+              "Я принимаю риск"
+            ],
+            [
+              "abort-update-rights",
+              "Отмена"
+            ],
+            [
+              "update",
+              "Я принимаю риск"
+            ],
+            [
+              "update-rights",
+              "Обновить"
+            ],
+            [
+              "downgrade",
+              "ОК"
+            ]
+          ],
+          "pages": [
+            {
+              "phase": "toolbar-local-update-ip",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true,
+              "completed": 2
+            }
+          ],
+          "popups": [
+            {
+              "name": "updated",
+              "off": false,
+              "badge": "2"
+            }
+          ],
+          "background": {
+            "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "version": "1.78.2",
+            "mv": 2
+          }
+        },
+        {
+          "locale": "ru",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "commands": [
+            {
+              "name": "uBlock Origin",
+              "key": "click",
+              "frame": "filter-click"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "site",
+              "frame": "filter-site"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "all",
+              "frame": "filter-all"
+            }
+          ],
+          "pages": [
+            {
+              "phase": "toolbar-local-restart-peer",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true,
+              "completed": 2
+            },
+            {
+              "phase": "toolbar-blocked-peer",
+              "received": [
+                "allow-data",
+                "allow.js",
+                "deny-data",
+                "deny.js"
+              ],
+              "failures": [],
+              "executed": [
+                "allow",
+                "deny"
+              ],
+              "replies": [
+                "allow",
+                "deny"
+              ],
+              "target": {
+                "display": "block",
+                "rects": 1
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": false,
+              "late": false,
+              "parsed": {
+                "cmLabKeep": 1,
+                "cmLabDrop": 2
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": true,
+              "sibling": true
+            },
+            {
+              "phase": "toolbar-blocked-ip",
+              "received": [
+                "allow-data",
+                "allow.js",
+                "deny-data",
+                "deny.js"
+              ],
+              "failures": [],
+              "executed": [
+                "allow",
+                "deny"
+              ],
+              "replies": [
+                "allow",
+                "deny"
+              ],
+              "target": {
+                "display": "block",
+                "rects": 1
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": false,
+              "late": false,
+              "parsed": {
+                "cmLabKeep": 1,
+                "cmLabDrop": 2
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": true,
+              "sibling": true
+            },
+            {
+              "phase": "toolbar-one-ip",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true
+            },
+            {
+              "phase": "toolbar-other-peer",
+              "received": [
+                "allow-data",
+                "allow.js",
+                "deny-data",
+                "deny.js"
+              ],
+              "failures": [],
+              "executed": [
+                "allow",
+                "deny"
+              ],
+              "replies": [
+                "allow",
+                "deny"
+              ],
+              "target": {
+                "display": "block",
+                "rects": 1
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": false,
+              "late": false,
+              "parsed": {
+                "cmLabKeep": 1,
+                "cmLabDrop": 2
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": true,
+              "sibling": true
+            },
+            {
+              "phase": "toolbar-both-peer",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true
+            },
+            {
+              "phase": "toolbar-both-ip",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true
+            }
+          ],
+          "popups": [
+            {
+              "name": "local-again",
+              "off": false,
+              "badge": "2"
+            }
+          ],
+          "background": {
+            "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "version": "1.78.2",
+            "mv": 2
+          }
+        }
+      ]
+    },
+    "tmcontrol": {
+      "engine": "b7",
+      "mode": "tm-install-crx",
+      "outcome": "passed",
+      "runs": [
+        {
+          "locale": "en-US",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "confirmations": [
+            [
+              "decline",
+              "Cancel"
+            ],
+            [
+              "install",
+              "Install"
+            ],
+            [
+              "same",
+              "OK"
+            ],
+            [
+              "wrong",
+              "OK"
+            ]
+          ],
+          "tm": [
+            {
+              "path": "/check/before",
+              "actual": null
+            },
+            {
+              "path": "/outside",
+              "actual": null
+            },
+            {
+              "path": "/check/first",
+              "actual": "1"
+            }
+          ],
+          "inDashboard": "document"
+        },
+        {
+          "locale": "en-US",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "commands": [
+            {
+              "name": "Tampermonkey",
+              "key": "click",
+              "frame": "script-click"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "site",
+              "frame": "script-site"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "all",
+              "frame": "script-all"
+            }
+          ],
+          "tm": [
+            {
+              "path": "/check/restart",
+              "actual": "2"
+            },
+            {
+              "path": "/check/second",
+              "actual": "3"
+            },
+            {
+              "path": "/check/no-peer",
+              "actual": null
+            },
+            {
+              "path": "/check/no-ip",
+              "actual": null
+            },
+            {
+              "path": "/check/one-site",
+              "actual": "4"
+            },
+            {
+              "path": "/check/still-no-peer",
+              "actual": null
+            },
+            {
+              "path": "/check/both",
+              "actual": "5"
+            },
+            {
+              "path": "/check/revoked",
+              "actual": null
+            }
+          ]
+        }
+      ]
+    },
+    "manage1": {
+      "engine": "b9",
+      "mode": "signed-manage",
+      "outcome": "passed",
+      "runs": [
+        {
+          "locale": "ru",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "phase": "install",
+          "commands": [
+            {
+              "name": "Tampermonkey",
+              "key": "pin",
+              "frame": "unpin-default"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "pin",
+              "frame": "unpin-ubo"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "pin",
+              "frame": "pin-tm"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "pin",
+              "frame": "pin-ubo"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "scripts",
+              "frame": "cancel-scripts",
+              "confirm": "cancel"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "scripts",
+              "frame": "grant-scripts",
+              "confirm": "allow"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "details",
+              "frame": "ubo-details"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "click",
+              "frame": "ubo-click"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "site",
+              "frame": "ubo-site"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "details",
+              "frame": "tm-details"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "click",
+              "frame": "tm-click"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "site",
+              "frame": "tm-site"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "disable",
+              "frame": "disable-tm"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "disable",
+              "frame": "disable-ubo"
+            }
+          ],
+          "states": [
+            {
+              "states": [
+                "ENABLED",
+                "ENABLED"
+              ],
+              "allowed": false
+            },
+            {
+              "states": [
+                "ENABLED",
+                "ENABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "ENABLED",
+                "DISABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "DISABLED",
+                "DISABLED"
+              ],
+              "allowed": true
+            }
+          ],
+          "pins": [
+            {
+              "frame": "initial",
+              "ubo": 1,
+              "tm": 1
+            },
+            {
+              "frame": "just-ubo",
+              "ubo": 1,
+              "tm": 0
+            },
+            {
+              "frame": "hidden",
+              "ubo": 0,
+              "tm": 0
+            },
+            {
+              "frame": "single",
+              "ubo": 0,
+              "tm": 1
+            },
+            {
+              "frame": "both-pinned",
+              "ubo": 1,
+              "tm": 1
+            },
+            {
+              "frame": "one-left",
+              "ubo": 1,
+              "tm": 0
+            },
+            {
+              "frame": "disabled",
+              "ubo": 0,
+              "tm": 0
+            }
+          ],
+          "sites": [
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_ALL_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_CLICK",
+              "hosts": [
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:19101/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_ALL_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_CLICK",
+              "hosts": [
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:19101/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            }
+          ],
+          "details": [
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "details": [
+                "#permissions-list",
+                "extensions-runtime-host-permissions",
+                "#allow-on-file-urls",
+                "#allow-incognito"
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "details": [
+                "#permissions-list",
+                "extensions-runtime-host-permissions",
+                "#allow-user-scripts",
+                "#allow-on-file-urls",
+                "#allow-incognito"
+              ]
+            }
+          ],
+          "confirmations": [
+            [
+              "manage-ubo",
+              "Я принимаю риск"
+            ],
+            [
+              "manage-ubo-rights",
+              "Установить"
+            ],
+            [
+              "manage-tm",
+              "Установить"
+            ],
+            [
+              "cancel-scripts-dialog",
+              "Отмена"
+            ],
+            [
+              "grant-scripts-dialog",
+              "Разрешить"
+            ]
+          ],
+          "placements": [
+            {
+              "frame": "manage-ubo",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                312
+              ],
+              "controls": [
+                [
+                  525,
+                  276,
+                  142,
+                  38
+                ],
+                [
+                  675,
+                  276,
+                  79,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "manage-ubo-rights",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                352
+              ],
+              "controls": [
+                [
+                  544,
+                  316,
+                  101,
+                  38
+                ],
+                [
+                  653,
+                  316,
+                  101,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "manage-tm",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                432
+              ],
+              "controls": [
+                [
+                  544,
+                  396,
+                  101,
+                  38
+                ],
+                [
+                  653,
+                  396,
+                  101,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "cancel-scripts-dialog",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                236
+              ],
+              "controls": [
+                [
+                  550,
+                  200,
+                  98,
+                  38
+                ],
+                [
+                  656,
+                  200,
+                  98,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "grant-scripts-dialog",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                236
+              ],
+              "controls": [
+                [
+                  550,
+                  200,
+                  98,
+                  38
+                ],
+                [
+                  656,
+                  200,
+                  98,
+                  38
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "locale": "ru",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "phase": "restore",
+          "commands": [
+            {
+              "name": "uBlock Origin",
+              "key": "enable",
+              "frame": "decline-mv2",
+              "confirm": "cancel"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "enable",
+              "frame": "enable-ubo",
+              "confirm": "risk"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "enable",
+              "frame": "enable-tm"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "site",
+              "frame": "ubo-add-peer"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "click",
+              "frame": "ubo-drop-first"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "all",
+              "frame": "ubo-all"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "site",
+              "frame": "tm-add-peer"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "click",
+              "frame": "tm-drop-first"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "all",
+              "frame": "tm-all"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "scripts",
+              "frame": "revoke"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "pin",
+              "frame": "unpin-tm"
+            }
+          ],
+          "states": [
+            {
+              "states": [
+                "DISABLED",
+                "DISABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "DISABLED",
+                "DISABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "ENABLED",
+                "DISABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "ENABLED",
+                "ENABLED"
+              ],
+              "allowed": true
+            },
+            {
+              "states": [
+                "ENABLED",
+                "ENABLED"
+              ],
+              "allowed": false
+            }
+          ],
+          "pins": [
+            {
+              "frame": "still-disabled",
+              "ubo": 0,
+              "tm": 0
+            },
+            {
+              "frame": "restored",
+              "ubo": 1,
+              "tm": 1
+            },
+            {
+              "frame": "only-ubo",
+              "ubo": 1,
+              "tm": 0
+            }
+          ],
+          "sites": [
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:19101/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:19101/*"
+                },
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.2:19101/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.2:19101/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+              "hasAllHosts": true,
+              "hostAccess": "ON_ALL_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:19101/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.1:19101/*"
+                },
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.2:19101/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_SPECIFIC_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "http://127.0.0.2:19101/*"
+                },
+                {
+                  "granted": false,
+                  "host": "<all_urls>"
+                }
+              ]
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "hasAllHosts": true,
+              "hostAccess": "ON_ALL_SITES",
+              "hosts": [
+                {
+                  "granted": true,
+                  "host": "<all_urls>"
+                }
+              ]
+            }
+          ],
+          "confirmations": [
+            [
+              "decline-mv2-dialog",
+              "Отмена"
+            ],
+            [
+              "enable-ubo-dialog",
+              "Я принимаю риск"
+            ]
+          ],
+          "placements": [
+            {
+              "frame": "decline-mv2-dialog",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                236
+              ],
+              "controls": [
+                [
+                  525,
+                  200,
+                  142,
+                  38
+                ],
+                [
+                  675,
+                  200,
+                  79,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "enable-ubo-dialog",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                236
+              ],
+              "controls": [
+                [
+                  525,
+                  200,
+                  142,
+                  38
+                ],
+                [
+                  675,
+                  200,
+                  79,
+                  38
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "locale": "ru",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "phase": "remove",
+          "commands": [
+            {
+              "name": "uBlock Origin",
+              "key": "remove",
+              "frame": "keep-ubo",
+              "confirm": "cancel"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "remove",
+              "frame": "remove-ubo",
+              "confirm": "remove"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "disable",
+              "frame": "tm-off"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "remove",
+              "frame": "remove-disabled",
+              "confirm": "remove"
+            }
+          ],
+          "states": [
+            {
+              "states": [
+                "-",
+                "ENABLED"
+              ],
+              "allowed": false
+            },
+            {
+              "states": [
+                "-",
+                "DISABLED"
+              ],
+              "allowed": false
+            },
+            {
+              "states": [
+                "-",
+                "-"
+              ]
+            }
+          ],
+          "pins": [
+            {
+              "frame": "persisted",
+              "ubo": 1,
+              "tm": 0
+            },
+            {
+              "frame": "removed",
+              "ubo": 0,
+              "tm": 0
+            }
+          ],
+          "confirmations": [
+            [
+              "keep-ubo-dialog",
+              "Отмена"
+            ],
+            [
+              "remove-ubo-dialog",
+              "Удалить"
+            ],
+            [
+              "remove-disabled-dialog",
+              "Удалить"
+            ]
+          ],
+          "placements": [
+            {
+              "frame": "keep-ubo-dialog",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                236
+              ],
+              "controls": [
+                [
+                  584,
+                  200,
+                  81,
+                  38
+                ],
+                [
+                  673,
+                  200,
+                  81,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "remove-ubo-dialog",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                236
+              ],
+              "controls": [
+                [
+                  584,
+                  200,
+                  81,
+                  38
+                ],
+                [
+                  673,
+                  200,
+                  81,
+                  38
+                ]
+              ]
+            },
+            {
+              "frame": "remove-disabled-dialog",
+              "main": [
+                0,
+                0,
+                1100,
+                760
+              ],
+              "work": [
+                0,
+                0,
+                2560,
+                1400
+              ],
+              "dpi": 96,
+              "windowsDpi": 96,
+              "bounds": [
+                319,
+                31,
+                462,
+                236
+              ],
+              "controls": [
+                [
+                  584,
+                  200,
+                  81,
+                  38
+                ],
+                [
+                  673,
+                  200,
+                  81,
+                  38
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "locale": "ru",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "phase": "empty",
+          "pins": [
+            {
+              "frame": "empty",
+              "ubo": 0,
+              "tm": 0
+            }
+          ]
+        }
+      ]
+    },
+    "ubo1": {
+      "engine": "b9",
+      "mode": "ubo-toolbar-install-crx",
+      "outcome": "passed",
+      "runs": [
+        {
+          "locale": "ru",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "confirmations": [
+            [
+              "risk-stop",
+              "Отмена"
+            ],
+            [
+              "decline",
+              "Я принимаю риск"
+            ],
+            [
+              "decline-rights",
+              "Отмена"
+            ],
+            [
+              "install",
+              "Я принимаю риск"
+            ],
+            [
+              "install-rights",
+              "Установить"
+            ]
+          ],
+          "pages": [
+            {
+              "phase": "toolbar-local-install-ip",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true,
+              "completed": 2
+            }
+          ],
+          "popups": [
+            {
+              "name": "local-first",
+              "off": false,
+              "badge": "2"
+            }
+          ],
+          "background": {
+            "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "version": "1.78.0",
+            "mv": 2
+          }
+        },
+        {
+          "locale": "ru",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "confirmations": [
+            [
+              "abort-update",
+              "Я принимаю риск"
+            ],
+            [
+              "abort-update-rights",
+              "Отмена"
+            ],
+            [
+              "update",
+              "Я принимаю риск"
+            ],
+            [
+              "update-rights",
+              "Обновить"
+            ],
+            [
+              "downgrade",
+              "ОК"
+            ]
+          ],
+          "pages": [
+            {
+              "phase": "toolbar-local-update-ip",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true,
+              "completed": 2
+            }
+          ],
+          "popups": [
+            {
+              "name": "updated",
+              "off": false,
+              "badge": "2"
+            }
+          ],
+          "background": {
+            "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "version": "1.78.2",
+            "mv": 2
+          }
+        },
+        {
+          "locale": "ru",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "commands": [
+            {
+              "name": "uBlock Origin",
+              "key": "click",
+              "frame": "filter-click"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "site",
+              "frame": "filter-site"
+            },
+            {
+              "name": "uBlock Origin",
+              "key": "all",
+              "frame": "filter-all"
+            }
+          ],
+          "pages": [
+            {
+              "phase": "toolbar-local-restart-peer",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true,
+              "completed": 2
+            },
+            {
+              "phase": "toolbar-blocked-peer",
+              "received": [
+                "allow-data",
+                "allow.js",
+                "deny-data",
+                "deny.js"
+              ],
+              "failures": [],
+              "executed": [
+                "allow",
+                "deny"
+              ],
+              "replies": [
+                "allow",
+                "deny"
+              ],
+              "target": {
+                "display": "block",
+                "rects": 1
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": false,
+              "late": false,
+              "parsed": {
+                "cmLabKeep": 1,
+                "cmLabDrop": 2
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": true,
+              "sibling": true
+            },
+            {
+              "phase": "toolbar-blocked-ip",
+              "received": [
+                "allow-data",
+                "allow.js",
+                "deny-data",
+                "deny.js"
+              ],
+              "failures": [],
+              "executed": [
+                "allow",
+                "deny"
+              ],
+              "replies": [
+                "allow",
+                "deny"
+              ],
+              "target": {
+                "display": "block",
+                "rects": 1
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": false,
+              "late": false,
+              "parsed": {
+                "cmLabKeep": 1,
+                "cmLabDrop": 2
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": true,
+              "sibling": true
+            },
+            {
+              "phase": "toolbar-one-ip",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true
+            },
+            {
+              "phase": "toolbar-other-peer",
+              "received": [
+                "allow-data",
+                "allow.js",
+                "deny-data",
+                "deny.js"
+              ],
+              "failures": [],
+              "executed": [
+                "allow",
+                "deny"
+              ],
+              "replies": [
+                "allow",
+                "deny"
+              ],
+              "target": {
+                "display": "block",
+                "rects": 1
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": false,
+              "late": false,
+              "parsed": {
+                "cmLabKeep": 1,
+                "cmLabDrop": 2
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": true,
+              "sibling": true
+            },
+            {
+              "phase": "toolbar-both-peer",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true
+            },
+            {
+              "phase": "toolbar-both-ip",
+              "received": [
+                "allow-data",
+                "allow.js"
+              ],
+              "failures": [
+                {
+                  "asset": "deny.js",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                },
+                {
+                  "asset": "deny-data",
+                  "error": "net::ERR_BLOCKED_BY_CLIENT",
+                  "reason": "other"
+                }
+              ],
+              "executed": [
+                "allow"
+              ],
+              "replies": [
+                "allow",
+                "TypeError"
+              ],
+              "target": {
+                "display": "none",
+                "rects": 0
+              },
+              "control": {
+                "display": "block",
+                "rects": 1
+              },
+              "initial": true,
+              "late": true,
+              "parsed": {
+                "cmLabKeep": 1
+              },
+              "unmatched": {
+                "cmLabDrop": 2
+              },
+              "gated": false,
+              "sibling": true
+            }
+          ],
+          "popups": [
+            {
+              "name": "local-again",
+              "off": false,
+              "badge": "2"
+            }
+          ],
+          "background": {
+            "id": "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "version": "1.78.2",
+            "mv": 2
+          }
+        }
+      ]
+    },
+    "tm1": {
+      "engine": "b9",
+      "mode": "tm-install-crx",
+      "outcome": "passed",
+      "runs": [
+        {
+          "locale": "en-US",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "commands": [
+            {
+              "name": "Tampermonkey",
+              "key": "scripts",
+              "frame": "allow-scripts",
+              "confirm": "allow"
+            }
+          ],
+          "confirmations": [
+            [
+              "decline",
+              "Cancel"
+            ],
+            [
+              "install",
+              "Install"
+            ],
+            [
+              "same",
+              "OK"
+            ],
+            [
+              "wrong",
+              "OK"
+            ],
+            [
+              "allow-scripts-dialog",
+              "Allow"
+            ]
+          ],
+          "tm": [
+            {
+              "path": "/check/before",
+              "actual": null
+            },
+            {
+              "path": "/outside",
+              "actual": null
+            },
+            {
+              "path": "/check/first",
+              "actual": "1"
+            }
+          ],
+          "inDashboard": "document"
+        },
+        {
+          "locale": "en-US",
+          "version": "Chrome/160.0.8195.19",
+          "exit": 0,
+          "shutdown": true,
+          "commands": [
+            {
+              "name": "Tampermonkey",
+              "key": "click",
+              "frame": "script-click"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "site",
+              "frame": "script-site"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "all",
+              "frame": "script-all"
+            },
+            {
+              "name": "Tampermonkey",
+              "key": "scripts",
+              "frame": "revoke-scripts",
+              "confirm": null
+            }
+          ],
+          "tm": [
+            {
+              "path": "/check/restart",
+              "actual": "2"
+            },
+            {
+              "path": "/check/second",
+              "actual": "3"
+            },
+            {
+              "path": "/check/no-peer",
+              "actual": null
+            },
+            {
+              "path": "/check/no-ip",
+              "actual": null
+            },
+            {
+              "path": "/check/one-site",
+              "actual": "4"
+            },
+            {
+              "path": "/check/still-no-peer",
+              "actual": null
+            },
+            {
+              "path": "/check/both",
+              "actual": "5"
+            },
+            {
+              "path": "/check/revoked",
+              "actual": null
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
