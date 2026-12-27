@@ -24,6 +24,7 @@ wrap_menu_button_delegate! {
 pub fn add_if_available(nav: &Nav, panel: &Panel) {
     if SMOKE_LOG.get().is_none()
         || std::env::var_os("CHROMINIMUM_MV2_LAB_ROOT").is_none()
+        || std::env::args().any(|arg| arg == "--test-disable-extensions")
         || nav.borrow().settings
     {
         return;

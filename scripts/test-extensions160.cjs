@@ -8,9 +8,9 @@ const {setTimeout: delay} = require('node:timers/promises');
 const {observeChild, waitForTestPort, waitForExit} = require('./diagnose-media.cjs');
 
 const [exe, out, packages] = process.argv.slice(2, 5).map(x => path.resolve(x));
-const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty'];
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+toolbarModes.join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab]');
-if (['ubo-toolbar-startup','ubo-toolbar-empty'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
+const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost'];
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+toolbarModes.join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions]');
+if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
 for (const flag of process.argv.slice(6)) {
   assert((['--extended','--trace','--access','--wait-cache','--navigation'].includes(flag) && process.argv[5]==='ubo') ||
     (flag==='--late' && ['ubo-toolbar','ubo-toolbar-control'].includes(process.argv[5])) ||
@@ -19,7 +19,8 @@ for (const flag of process.argv.slice(6)) {
     (flag==='--check-shell' && ['ubo','ubo-demo',...toolbarModes].includes(process.argv[5])) ||
     (flag==='--ru' && ['ubo','ubo-control','ubo-off','ubo-other-profile',...toolbarModes].includes(process.argv[5])) ||
     (flag==='--lab' && ['matrix','tm'].includes(process.argv[5])) ||
-    (flag==='--measure' && ['ubo','ubo-control','ubo-off','ubo-toolbar-startup','ubo-toolbar-empty'].includes(process.argv[5])), 'Unsupported option '+flag);
+    (flag==='--disable-extensions' && process.argv[5]==='ubo-toolbar-cost') ||
+    (flag==='--measure' && ['ubo','ubo-control','ubo-off','ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])), 'Unsupported option '+flag);
 }
 const stock = path.basename(exe).toLowerCase() === 'cefclient.exe';
 const lab = process.argv.slice(6).includes('--lab');
@@ -119,6 +120,11 @@ async function run(origin, step, options = {}) {
     '--remote-debugging-address=127.0.0.1','--disable-default-apps', '--lang=en-US']
     : ['--smoke-test','--test-cdp','--test-menu','--test-tabs'];
   if (!stock) {
+    if (mode==='support-control' || mode==='ubo-toolbar-cost') {
+      env.CHROMINIMUM_MV2_LAB_ROOT = data;
+      record.disabled = options.disabled || process.argv.slice(6).includes('--disable-extensions');
+      if (record.disabled) args.push('--test-disable-extensions');
+    }
     record.locale = locale;
     args.push('--test-cef-locale='+locale);
   }
@@ -240,6 +246,10 @@ async function run(origin, step, options = {}) {
     // CM appends to a single log when the test profile is reused.
     const smoke = stock ? '' : fs.readFileSync(smokeLog).subarray(offset).toString('utf8');
     record.shutdown = stock ? record.exit === 0 : smoke.includes('shutdown_complete');
+    if ('disabled' in record) {
+      const marks = Array.from(smoke.matchAll(/extensions_switch=(enabled|disabled)/g),m=>m[1]);
+      assert.deepEqual(marks,[record.disabled?'disabled':'enabled'],'Chromium switch');
+    }
     if (options.preview) {
       record.loaded = smoke.includes('main_frame_loaded; status=200');
       assert(record.loaded && !fs.existsSync(portFile));
@@ -292,7 +302,7 @@ async function check(ctx, name, expected) {
   const {content} = row;
   assert.equal(content.id,expected);
   assert.equal(content.name,name);
-  assert.equal(content.visits,['first','enabled','restart','revoked'].indexOf(name)+1);
+  assert.equal(content.visits,name==='resumed'?2:['first','enabled','restart','revoked'].indexOf(name)+1);
   assert(content.tab && content.window && content.css === 'mv3' && content.background === 'worker');
   assert.equal(content.network,'declarativeNetRequest');
   return row;
@@ -516,7 +526,20 @@ async function main() {
   });
   const origin = 'http://127.0.0.1:' + server.address().port;
   try {
-    if (mode === 'tm') await tampermonkey(origin);
+    if (mode === 'support-control') {
+      assert(!stock);
+      const {mv3} = require('./extension-fixtures.cjs')(data);
+      let id;
+      await run(origin,async ctx=>{
+        await ctx.webui();
+        const item = await ctx.install(mv3);
+        assert.equal(item?.state,'ENABLED');
+        id = item.id;
+        await check(ctx,'first',id);
+      });
+      await run(origin,ctx=>check(ctx,'off',null),{disabled:true});
+      await run(origin,ctx=>check(ctx,'resumed',id));
+    } else if (mode === 'tm') await tampermonkey(origin);
     else if (mode === 'matrix') await matrix(origin);
     else throw Error('Unknown test');
   } finally {

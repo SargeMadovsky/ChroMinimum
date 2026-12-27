@@ -2416,6 +2416,17 @@ wrap_app! {
                 // bundled-extension providers. Do not globally disable extensions;
                 // do not disable the separate security component updater.
                 command.append_switch(Some(&CefString::from("disable-default-apps")));
+                // Benchmark only. CEF intentionally removes the original command line.
+                if self.smoke && std::env::args().any(|arg| arg == "--test-disable-extensions") {
+                    command.append_switch(Some(&CefString::from("disable-extensions")));
+                }
+                if self.smoke && std::env::var_os("CHROMINIMUM_MV2_LAB_ROOT").is_some() {
+                    smoke_event(if command.has_switch(Some(&CefString::from("disable-extensions"))) != 0 {
+                        "extensions_switch=disabled"
+                    } else {
+                        "extensions_switch=enabled"
+                    });
+                }
             }
             // This variant is explicitly built for the verified system-codec core.
             // Apply in every process, including Chromium relaunch, without test flags.

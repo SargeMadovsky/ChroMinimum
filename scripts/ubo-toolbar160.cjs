@@ -333,6 +333,10 @@ module.exports = async function toolbar({
       window:(ctx,steps)=>withWindow(ctx,out,steps),
     });
   }
+  if (mode==='ubo-toolbar-cost') {
+    for (const phase of ['first','repeat','warm']) await boot('boot-cost-'+phase,true,false);
+    return;
+  }
   if (mode==='ubo-toolbar-empty') {
     // Same lab switch and pages on the two binaries, no installed extensions.
     await boot('boot-empty-first',true,false);

@@ -306,7 +306,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   const diagnostic = process.argv.slice(6).includes('--diagnostic-csp');
   results.variant = diagnostic ? 'diagnostic-modified-traffic-js' : 'original';
   log({variant:results.variant});
-  prepare(diagnostic ? '--stage-ubo-diagnostic' : '--stage-ubo',dir);
+  const empty = mode==='ubo-toolbar-cost';
+  if (!empty) prepare(diagnostic ? '--stage-ubo-diagnostic' : '--stage-ubo',dir);
   results.mode = mode;
   const toolbar = mode.startsWith('ubo-toolbar');
   const rules = toolbar ? baseRules + '\n' + baseRules.replaceAll('127.0.0.1','127.0.0.2') : baseRules;
@@ -359,8 +360,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       return {loopback,externalJobs:Object.fromEntries(counts)};
     },
     beforeLaunch(env,record) {
-      prepare(diagnostic ? '--check-ubo-diagnostic' : '--check-ubo',dir);
-      record.pinnedPackage = !diagnostic;
+      if (!empty) prepare(diagnostic ? '--check-ubo-diagnostic' : '--check-ubo',dir);
+      record.pinnedPackage = !empty && !diagnostic;
       if (diagnostic) record.verifiedDiagnosticCopy = true;
       record.optIn = enabled;
       if (enabled) env.CHROMINIMUM_MV2_LAB_ROOT = root;
