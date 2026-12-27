@@ -3896,6 +3896,8 @@ fn smoke_close_timeout(nav: &Nav) -> i64 {
             || a == "--test-native-security-panel"
             || a == "--test-address-input"
             || a == "--test-menu"
+            // Manual import review needs time, without enabling the menu title probe.
+            || a == "--test-extensions-inspect"
             || a == "--test-tabs-prototype"
     }) {
         600000

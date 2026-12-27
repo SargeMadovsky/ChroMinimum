@@ -306,7 +306,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   const diagnostic = process.argv.slice(6).includes('--diagnostic-csp');
   results.variant = diagnostic ? 'diagnostic-modified-traffic-js' : 'original';
   log({variant:results.variant});
-  const empty = mode==='ubo-toolbar-cost';
+  const localInstall = mode.startsWith('ubo-toolbar-install-');
+  const empty = mode==='ubo-toolbar-cost' || localInstall;
   if (!empty) prepare(diagnostic ? '--stage-ubo-diagnostic' : '--stage-ubo',dir);
   results.mode = mode;
   const toolbar = mode.startsWith('ubo-toolbar');
@@ -360,6 +361,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       return {loopback,externalJobs:Object.fromEntries(counts)};
     },
     beforeLaunch(env,record) {
+      if (localInstall && results.runs.length>1) prepare('--check-ubo',dir);
       if (!empty) prepare(diagnostic ? '--check-ubo-diagnostic' : '--check-ubo',dir);
       record.pinnedPackage = !empty && !diagnostic;
       if (diagnostic) record.verifiedDiagnosticCopy = true;
@@ -764,7 +766,10 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   }
 
   async function installUbo(ctx) {
-    const item = await ctx.install(dir);
+    const item = localInstall
+      ? await require('./local-install160.cjs').install({ctx,mode,packages,data,out,waitFor,log},'ubo')
+      : await ctx.install(dir);
+    if (localInstall) prepare('--check-ubo',dir);
     assert.equal(item?.state,'ENABLED');
     assert.equal(item.name,'uBlock Origin');
     id = item.id;

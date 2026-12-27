@@ -8,8 +8,9 @@ const {setTimeout: delay} = require('node:timers/promises');
 const {observeChild, waitForTestPort, waitForExit} = require('./diagnose-media.cjs');
 
 const [exe, out, packages] = process.argv.slice(2, 5).map(x => path.resolve(x));
-const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost'];
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+toolbarModes.join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions]');
+const localModes = ['tm-install-crx','tm-install-folder','install-reject','install-both'];
+const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions]');
 if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
 for (const flag of process.argv.slice(6)) {
   assert((['--extended','--trace','--access','--wait-cache','--navigation'].includes(flag) && process.argv[5]==='ubo') ||
@@ -17,13 +18,13 @@ for (const flag of process.argv.slice(6)) {
     (flag==='--diagnostic-csp' && process.argv[5]==='ubo' && process.argv.slice(6).includes('--extended')) ||
     (flag==='--inspect' && ['ubo-demo','ubo-toolbar-demo'].includes(process.argv[5])) ||
     (flag==='--check-shell' && ['ubo','ubo-demo',...toolbarModes].includes(process.argv[5])) ||
-    (flag==='--ru' && ['ubo','ubo-control','ubo-off','ubo-other-profile',...toolbarModes].includes(process.argv[5])) ||
+    (flag==='--ru' && ['ubo','ubo-control','ubo-off','ubo-other-profile',...localModes,...toolbarModes].includes(process.argv[5])) ||
     (flag==='--lab' && ['matrix','tm'].includes(process.argv[5])) ||
     (flag==='--disable-extensions' && process.argv[5]==='ubo-toolbar-cost') ||
     (flag==='--measure' && ['ubo','ubo-control','ubo-off','ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])), 'Unsupported option '+flag);
 }
 const stock = path.basename(exe).toLowerCase() === 'cefclient.exe';
-const lab = process.argv.slice(6).includes('--lab');
+const lab = localModes.includes(process.argv[5]) || process.argv.slice(6).includes('--lab');
 const locale = ['ubo-demo','ubo-toolbar-demo'].includes(process.argv[5]) || process.argv.slice(6).includes('--ru') ? 'ru' : 'en-US';
 assert(!stock || !lab, 'The lab flag requires CM');
 assert(stock || path.basename(exe).toLowerCase() === 'chrominimum.exe');
@@ -400,6 +401,8 @@ const userscript = [
 
 async function tampermonkey(origin) {
   let id;
+  const local = mode.startsWith('tm-install-');
+  const userScripts = local ? require('./local-install160.cjs').userScripts : allow;
   async function visit(ctx,path,expected) {
     await ctx.go(origin + path);
     const read = () => ctx.page.evaluate('document.documentElement.dataset.tm || null');
@@ -415,8 +418,10 @@ async function tampermonkey(origin) {
     await visit(ctx,'/check/before',null);
     await webui();
     const copy = path.join(data,'tampermonkey');
-    fs.cpSync(path.join(packages,'tampermonkey'),copy,{recursive:true});
-    const item = await install(copy);
+    if (!local) fs.cpSync(path.join(packages,'tampermonkey'),copy,{recursive:true});
+    const item = local
+      ? await require('./local-install160.cjs').install({ctx,mode,packages,data,out,waitFor,log},'tampermonkey')
+      : await install(copy);
     assert.equal(item?.version,'5.5.1');
     assert.equal(item?.name,'Tampermonkey');
     assert.equal(item.state,'ENABLED');
@@ -427,7 +432,13 @@ async function tampermonkey(origin) {
       'manifest:x.manifestErrors.map(e=>e.message.slice(0,320)),views:x.views.map(v=>v.type)}))');
     record.before = await status();
     log(record.before);
-    await allow(ctx,id,true);
+    if (local) {
+      assert.equal(record.before.user.isActive,false);
+      const worker = await workerFor(ctx,id);
+      record.downloads = await worker.evaluate('chrome.permissions.contains({permissions:["downloads"]})');
+      assert.equal(record.downloads,false,'Optional downloads permission granted during installation');
+    }
+    await userScripts(ctx,id,true,waitFor,out);
     await delay(1500);
     record.after = await status();
     log(record.after);
@@ -496,7 +507,7 @@ async function tampermonkey(origin) {
   await run(origin,async ctx => {
     await visit(ctx,'/check/restart','2');
     await ctx.webui();
-    await allow(ctx,id,false);
+    await userScripts(ctx,id,false,waitFor,out);
     const revoked = (await ctx.items()).find(x=>x.id===id);
     assert.equal(revoked.userScripts.isActive,false);
     await visit(ctx,'/check/revoked',null);
@@ -539,7 +550,13 @@ async function main() {
       });
       await run(origin,ctx=>check(ctx,'off',null),{disabled:true});
       await run(origin,ctx=>check(ctx,'resumed',id));
-    } else if (mode === 'tm') await tampermonkey(origin);
+    } else if (mode === 'install-both') {
+      const local = require('./local-install160.cjs');
+      await run(origin,ctx=>local.combined({ctx,mode,packages,data,out,waitFor,log}));
+      await run(origin,ctx=>local.pair(ctx,out));
+    } else if (mode === 'install-reject') {
+      await run(origin,ctx=>require('./local-install160.cjs').reject({ctx,mode,packages,data,out,waitFor,log}));
+    } else if (mode === 'tm' || mode.startsWith('tm-install-')) await tampermonkey(origin);
     else if (mode === 'matrix') await matrix(origin);
     else throw Error('Unknown test');
   } finally {

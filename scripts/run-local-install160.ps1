@@ -1,0 +1,50 @@
+#Requires -Version 7
+# Isolated CEF 160 lab. The verified runtime is separate from TestInstall.
+[CmdletBinding(DefaultParameterSetName='Inspect')]
+param(
+    [Parameter(Mandatory)][string]$Runtime,
+    [Parameter(Mandatory)][string]$Packages,
+    [Parameter(Mandatory)][string]$Trials,
+    [Parameter(ParameterSetName='Inspect')][switch]$Inspect,
+    [Parameter(ParameterSetName='Check',Mandatory)][switch]$Check,
+    [Parameter(ParameterSetName='VerifyOnly',Mandatory)][switch]$VerifyOnly
+)
+$ErrorActionPreference='Stop'
+$bin=(Get-Item -LiteralPath $Runtime).FullName
+$pkg=(Get-Item -LiteralPath $Packages).FullName
+$lab=(New-Item -ItemType Directory -Path $Trials -Force).FullName
+$pair=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'local-install160.json') | ConvertFrom-Json -AsHashtable
+& (Join-Path $PSScriptRoot 'run-ubo-toolbar160.ps1') -Runtime $bin -Packages $pkg -Trials $lab -VerifyOnly -EngineSha256 $pair.engine -ShellSha256 $pair.shell
+if ($VerifyOnly) {return}
+$exe=Join-Path $bin 'chrominimum.exe'
+if ($Check) {
+    $runner=Join-Path $PSScriptRoot 'test-extensions160.cjs'
+    foreach($case in 'install-reject','ubo-toolbar-install-crx','ubo-toolbar-install-folder','tm-install-crx','tm-install-folder','install-both') {
+        $dest=Join-Path $lab ($case+'-'+[guid]::NewGuid().ToString('N'))
+        $extra=if($case.StartsWith('ubo-')){@('--ru','--check-shell')}else{@()}
+        Write-Output $dest
+        node $runner $exe $dest $pkg $case @extra | Set-Content -LiteralPath ($dest+'.log') -Encoding utf8
+        if($LASTEXITCODE){throw "Test failed: $dest"}
+    }
+    return
+}
+# Never inherit a real profile. Only the child receives these environment variables.
+$profile=Join-Path ([IO.Path]::GetTempPath()) ('cm-local-import-'+[guid]::NewGuid().ToString('N'))
+$dir=(New-Item -ItemType Directory -Path $profile).FullName
+$start=[Diagnostics.ProcessStartInfo]::new($exe)
+$start.UseShellExecute=$false
+$start.WorkingDirectory=$dir
+foreach($key in @($start.Environment.Keys)) {
+    if ($key -match '^(CHROMINIMUM_|GOOGLE_API_KEY|GOOGLE_DEFAULT_CLIENT_)') { [void]$start.Environment.Remove($key) }
+}
+$start.Environment['CHROMINIMUM_DATA_DIR']=$dir
+$start.Environment['CHROMINIMUM_MV2_LAB_ROOT']=$dir
+foreach($arg in '--smoke-test','--test-extensions-inspect','--test-cef-locale=ru','--url=chrome://extensions/') {
+    $start.ArgumentList.Add($arg)
+}
+Write-Output "Тестовый профиль в $dir"
+Write-Output "Проверочные пакеты в $pkg"
+Write-Output 'Откройте меню с пазлом. После подтверждения расширения могут обращаться к сети. Окно работает до десяти минут.'
+$process=[Diagnostics.Process]::Start($start)
+$process.WaitForExit()
+if ($process.ExitCode -ne 0) {throw "Exit code $($process.ExitCode)"}

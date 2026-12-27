@@ -1,4 +1,4 @@
-"""Select a folder only in a Win32 dialog owned by our own test browser."""
+"""Select a folder or CRX only in a Win32 dialog owned by our own test browser."""
 import ctypes as ct
 from ctypes import wintypes as w
 from pathlib import Path
@@ -51,8 +51,9 @@ def handles(dialog=None):
 
 
 def choose(pid, directory):
-    if not (directory / 'manifest.json').is_file():
-        raise ValueError('Missing manifest')
+    crx = directory.is_file() and directory.suffix.lower() == '.crx'
+    if not crx and not (directory / 'manifest.json').is_file():
+        raise ValueError('Missing extension input')
     until = time.monotonic() + 7
     controls = []
     while time.monotonic() < until:

@@ -327,6 +327,23 @@ module.exports = async function toolbar({
     log({presentation:results.presentation});
     return;
   }
+  if (mode.startsWith('ubo-toolbar-install-')) {
+    await launch(true,async ctx=>{
+      const bg = await setup(ctx);
+      await withWindow(ctx,out,async native=>{
+        const tab = await navigate(ctx,bg,'local-install',origin,true);
+        await show(ctx,native,bg,tab,'local-first',false);
+        await closed(native,bg,'escape');
+      });
+    });
+    await launch(true,ctx=>withWindow(ctx,out,async native=>{
+      const bg = await background(ctx);
+      const tab = await navigate(ctx,bg,'local-restart',peer,true);
+      await show(ctx,native,bg,tab,'local-again',false);
+      await closed(native,bg,'escape');
+    }));
+    return;
+  }
   if (mode==='ubo-toolbar-menu') {
     return require('./extensions-menu160.cjs')({
       data,launch,setup,origin,peer,visit,background,popup,closed,waitFor,log,
@@ -500,3 +517,5 @@ module.exports = async function toolbar({
     await hidden(native,'no-opt-in');
   }));
 };
+
+module.exports.withWindow = withWindow;

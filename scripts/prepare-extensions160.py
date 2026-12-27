@@ -92,6 +92,7 @@ if __name__ == '__main__':
     parser.add_argument('folder', type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--stage-ubo', type=Path)
+    mode.add_argument('--stage-tampermonkey', type=Path)
     mode.add_argument('--check-ubo', type=Path)
     mode.add_argument('--stage-ubo-diagnostic', type=Path)
     mode.add_argument('--check-ubo-diagnostic', type=Path)
@@ -100,6 +101,8 @@ if __name__ == '__main__':
     if args.stage_ubo:
         unpack(root, 'ubo', args.stage_ubo.absolute())
         check_ubo(root, args.stage_ubo.absolute())
+    elif args.stage_tampermonkey:
+        unpack(root, 'tampermonkey', args.stage_tampermonkey.absolute())
     elif args.check_ubo:
         check_ubo(root, args.check_ubo.absolute())
     elif args.stage_ubo_diagnostic:

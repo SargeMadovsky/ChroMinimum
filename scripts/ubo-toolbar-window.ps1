@@ -213,7 +213,7 @@ function Invoke-TestAction($request) {
                     $nodes += @{name=$v.Name;type=$v.ControlType.ProgrammaticName;enabled=$v.IsEnabled}
                 }
             }
-            $result.menus += @{items=$nodes;bounds=(Get-TestBounds ([CmTestWindow]::Bounds($w)))}
+            $result.menus += @{title=$root.Current.Name;items=$nodes;bounds=(Get-TestBounds ([CmTestWindow]::Bounds($w)))}
             if ($request.frame -match '^[a-z0-9-]+$') {
                 $file = Join-Path $Output ($request.frame+'-'+$result.menus.Count)
                 [CmTestWindow]::Save($w,$BrowserId,$file,[IntPtr]::Zero)
@@ -237,6 +237,27 @@ function Invoke-TestAction($request) {
     switch ($request.action) {
         'probe' {}
         'menus' {}
+        'confirm-install' {
+            $labels = if ($request.point -eq 'accept') { @('Install','Установить') }
+                      elseif ($request.point -eq 'cancel') { @('Cancel','Отмена') }
+                      else { throw 'Invalid confirmation' }
+            $matchesFound = @()
+            foreach ($dialog in [CmTestWindow]::Others($main,$BrowserId)) {
+                $top = [Windows.Automation.AutomationElement]::FromHandle($dialog)
+                $buttons = $top.FindAll([Windows.Automation.TreeScope]::Descendants,$match)
+                foreach ($b in $buttons) {
+                    $node = $b.Current
+                    if ($node.IsEnabled -and !$node.IsOffscreen -and $node.Name -in $labels) {
+                        $matchesFound += @{h=$dialog;rect=$node.BoundingRectangle;label=$node.Name}
+                    }
+                }
+            }
+            if ($matchesFound.Count -ne 1) { throw 'Expected a unique native consent button' }
+            $hit = $matchesFound[0]
+            $b = $hit.rect
+            [CmTestWindow]::Click($hit.h,$BrowserId,($b.X+$b.Width/2),($b.Y+$b.Height/2),$false)
+            $result.choice = $hit.label
+        }
         'narrow' { [CmTestWindow]::Narrow($main,$BrowserId) }
         'key' { [CmTestWindow]::MenuKey($main,$BrowserId,[int]$request.point) }
         { $_ -in 'extensions','mv3' } {
