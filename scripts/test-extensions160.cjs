@@ -14,7 +14,7 @@ const manage = process.argv.slice(6).includes('--manage') || controlTM;
 const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage'];
 const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
 const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--manage|--manage-control] [--check-position] [--test-ui-scale=125|150|200] [--center-browser]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--manage|--manage-control] [--check-tm-popup] [--check-position] [--test-ui-scale=125|150|200] [--center-browser]');
 if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
 for (const flag of process.argv.slice(6)) {
   assert((['--extended','--trace','--access','--wait-cache','--navigation'].includes(flag) && process.argv[5]==='ubo') ||
@@ -27,6 +27,7 @@ for (const flag of process.argv.slice(6)) {
     (flag==='--center-browser' && process.argv[5]==='ubo-toolbar-install-crx' &&
       signed && process.argv.slice(6).includes('--check-position')) ||
     (flag==='--check-position' && (signed || signedModes.includes(process.argv[5]))) ||
+    (flag==='--check-tm-popup' && signed && manage && process.argv[5]==='tm-install-crx') ||
     (flag==='--manage-control' && signed && process.argv[5]==='tm-install-crx') ||
     (flag==='--manage' && !controlTM && signed && ['tm-install-crx','ubo-toolbar-install-crx'].includes(process.argv[5])) ||
     (flag==='--signed' && /^(?:(?:tm|ubo-toolbar)-install-(?:crx|folder)|tm-install-update)$/.test(process.argv[5])) ||
@@ -507,6 +508,35 @@ async function tampermonkey(origin) {
     await delay(1000);
     await visit(ctx,'/outside',null);
     await visit(ctx,'/check/first','1');
+    if (process.argv.slice(6).includes('--check-tm-popup')) {
+      const {withWindow,inside} = require('./ubo-toolbar160.cjs');
+      await withWindow(ctx,out,async native=>{
+        await page.call('Page.bringToFront');
+        await delay(600);
+        const worker = await workerFor(ctx,id);
+        const active = ()=>worker.evaluate('chrome.tabs.query({active:true}).then(t=>t.filter(x=>x.url?.startsWith("http://127.0.0.1:")).map(x=>x.id))');
+        const before = await active();
+        assert.equal(before.length,1);
+        const click = await native('tm-only');
+        const url = base+'action.html';
+        const popup = await target(t=>t.url.startsWith(url),'Tampermonkey action');
+        await waitFor(()=>popup.evaluate('document.readyState==="complete" && document.body.innerText.trim().length>0'),'TM popup content');
+        await delay(700);
+        const state = await native('probe','tm-open');
+        const [x,y,w,h] = click.tmAnchor;
+        assert.equal(state.children.length,1);
+        const [px,py,pw,ph] = state.children[0];
+        inside(state.work,state.children[0],'TM popup');
+        assert(px<x+w && px+pw>x && py>=y && py<y+3*h && ph>h,'TM panel anchored to button');
+        assert.deepEqual(await active(),before);
+        const script = await popup.evaluate('document.body.innerText.includes("CM Local Test")');
+        record.tmPopup = {anchor:click.tmAnchor,bounds:state.children[0],work:state.work,script,active:before[0]};
+        assert(script,'Popup must show the script for the active site');
+        await native('escape');
+        await waitFor(async()=>(await native()).children.length===0,'TM popup closed');
+        assert.deepEqual(await active(),before);
+      });
+    }
     const dashboardUrl = base+'options.html';
     if (upgradeTM) {
       // Older TM selects the active dashboard tab via a location fragment.

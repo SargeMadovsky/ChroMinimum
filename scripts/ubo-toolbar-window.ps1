@@ -375,6 +375,17 @@ function Invoke-TestAction($request) {
             $b = $buttons[0].bounds
             [CmTestWindow]::Click($main,$BrowserId,($b[0]+$b[2]/2),($b[1]+$b[3]/2),$false)
         }
+        'tm-only' {
+            # Only for the single signed TM test. The action title can change with the page.
+            if ($extensions.Count -ne 1 -or !$address -or $controls.Count) { throw 'Unexpected TM toolbar' }
+            $buttons = @($toolbar | Where-Object {
+                $_.bounds[0] -ge ($address[0]+$address[2]) -and $_.bounds[0] -lt $extensions[0].bounds[0]
+            })
+            if ($buttons.Count -ne 1 -or !$buttons[0].enabled) { throw 'Expected one pinned TM action' }
+            $b = $buttons[0].bounds
+            $result.tmAnchor = $b
+            [CmTestWindow]::Click($main,$BrowserId,($b[0]+$b[2]/2),($b[1]+$b[3]/2),$false)
+        }
         'click' {
             if ($controls.Count -ne 1 -or !$controls[0].enabled) { throw 'Expected one active uBlock Origin toolbar button' }
             $b = $controls[0].bounds

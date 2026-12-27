@@ -9,6 +9,7 @@ param(
     [switch]$Positioned,
     [switch]$Fractional,
     [switch]$Manage,
+    [switch]$Redesign,
     [Parameter(ParameterSetName='Check')][ValidateSet(100,125,150,200)][int]$UiScale=100,
     [Parameter(ParameterSetName='Inspect')][switch]$Inspect,
     [Parameter(ParameterSetName='Check',Mandatory)][switch]$Check,
@@ -18,17 +19,21 @@ $ErrorActionPreference='Stop'
 $bin=(Get-Item -LiteralPath $Runtime).FullName
 $pkg=(Get-Item -LiteralPath $Packages).FullName
 $lab=(New-Item -ItemType Directory -Path $Trials -Force).FullName
+if($Redesign){$Manage=$true}
 if($Manage){$Fractional=$true}
 if($UiScale -ne 100 -and !$Fractional){throw 'A UI scale override requires the fractional DPI test build'}
 if($Fractional){$Positioned=$true}
 if($Positioned){$Signed=$true}
-$pins=if($Manage){'manage-install160.json'}
+$pins=if($Redesign){'redesign-install160.json'}
+    elseif($Manage){'manage-install160.json'}
     elseif($Fractional){'fractional-install160.json'}
     elseif($Positioned){'positioned-install160.json'}
     elseif($Signed){'signed-install160.json'}
     else{'local-install160.json'}
 $pair=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot $pins) | ConvertFrom-Json -AsHashtable
-& (Join-Path $PSScriptRoot 'run-ubo-toolbar160.ps1') -Runtime $bin -Packages $pkg -Trials $lab -VerifyOnly -EngineSha256 $pair.engine -ShellSha256 $pair.shell
+$extraPins=@{}
+if($Redesign){$extraPins['ResourcesSha256']=$pair.resources}
+& (Join-Path $PSScriptRoot 'run-ubo-toolbar160.ps1') @extraPins -Runtime $bin -Packages $pkg -Trials $lab -VerifyOnly -EngineSha256 $pair.engine -ShellSha256 $pair.shell
 if ($VerifyOnly) {return}
 $exe=Join-Path $bin 'chrominimum.exe'
 if ($Check) {
@@ -45,6 +50,7 @@ if ($Check) {
         if($case.StartsWith('ubo-')){$extra+=@('--ru','--check-shell')}
         if($Signed -and $case -in $imports){$extra+='--signed'}
         if($Manage -and $case -in 'tm-install-crx','ubo-toolbar-install-crx'){$extra+='--manage'}
+        if($Redesign -and $case -eq 'tm-install-crx'){$extra+='--check-tm-popup'}
         if($case.StartsWith('signed-')){$extra+='--ru'}
         Write-Output $dest
         node $runner $exe $dest $pkg $case @extra | Set-Content -LiteralPath ($dest+'.log') -Encoding utf8

@@ -7,6 +7,7 @@ param(
     [Parameter(Mandatory)][string]$Trials,
     [ValidatePattern('^[0-9a-f]{64}$')][string]$EngineSha256 = '681f9e1f9004839f400206b50cdb84c2a9563722f0a1a8b31fc5d4ff27848751',
     [ValidatePattern('^[0-9a-f]{64}$')][string]$ShellSha256 = '321dcd3387b7bc0adb095c3d9719ebc8e4ddbc1bad1548e0c19b7d08c8829e51',
+    [ValidatePattern('^[0-9a-f]{64}$')][string]$ResourcesSha256,
     [Parameter(ParameterSetName='Check')][switch]$Check,
     [Parameter(ParameterSetName='CheckMenu')][switch]$CheckMenu,
     [Parameter(ParameterSetName='Inspect')][switch]$Inspect,
@@ -24,6 +25,9 @@ $files = $manifest.local_candidate_pins.files
 if ($files.Count -ne 236) { throw 'Unexpected runtime manifest' }
 $files['libcef.dll'] = $EngineSha256
 $files['chrominimum.dll'] = $ShellSha256
+if ($PSBoundParameters.ContainsKey('ResourcesSha256')) {
+    $files['resources.pak'] = $ResourcesSha256
+}
 $seen = 0
 foreach ($entry in Get-ChildItem -LiteralPath $bin -Recurse -Force) {
     if (($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {

@@ -289,6 +289,21 @@ pwsh -File scripts/run-local-install160.ps1 -Runtime C:\lab\manage -Packages C:\
 
 `-Check` включает `signed-manage` с четырьмя запусками одного временного профиля. В проверках `ubo-toolbar-install-crx` и `tm-install-crx` флаг `--signed --manage` добавляет проверку действий на двух адресах loopback. На контрольном комплекте D082 для Tampermonkey используйте `--signed --manage-control`, чтобы переключать пользовательские скрипты на странице сведений Chromium. В сценарии `signed-manage` вкладка расширений используется для чтения фактического состояния. Команды выполняются через нативное меню. Тесты требуют видимого сеанса Windows. Не перехватывайте фокус во время работы меню.
 
+## Расширения и обновлённая оболочка D084
+
+Ветка `redesign` сохраняет [0035 для страницы настроек](../0035-shell-settings-redesign-ux.patch) в основном рецепте. Одноимённый по номеру эксперимент [0035 для MV2](0035-ubo-mv2-lab.patch) применяется отдельно по цепочке D083. Сборка D084 использует DLL ядра D083 и настройки из нового WebUI. Вне тестового профиля кнопка экспериментального меню не создаётся.
+
+Для повтора укажите пути к исходникам Chromium в `$src`, каталогу сборки с готовым `gen/chrome/settings_resources.pak` в `$out`, проверенному комплекту CEF 160 без расширений в `$base`, экспериментальной libcef.dll D083 в `$engine` и собранной в Release оболочке chrominimum.dll с windows-platform-codecs в `$shell`. Задайте новый путь для подготовленного пакета в `$pak`, новый каталог комплекта в `$runtime`, каталоги пакетов D080 и испытаний в `$packages` и `$trials`. [Хеши](../../../../scripts/redesign-install160.json) относятся к проверенной сборке.
+
+```powershell
+$pins = Get-Content scripts/redesign-install160.json -Raw | ConvertFrom-Json
+python -B scripts/prepare-redesign-resources160.py $src "$base/resources.pak" "$out/gen/chrome/settings_resources.pak" $pak
+python -B scripts/stage-ubo160.py $base $engine $pins.engine $runtime --shell $shell --shell-sha256 $pins.shell --resources $pak --resources-sha256 $pins.resources
+pwsh -File scripts/run-local-install160.ps1 -Redesign -Runtime $runtime -Packages $packages -Trials $trials -Inspect
+```
+
+Для проверок без ручного ввода вместо `-Inspect` доступны `-VerifyOnly` и `-Check`. Режим `-Redesign` добавляет к D083 проверку popup Tampermonkey. В `scripts/test-settings-section.cjs` флаг `--check-redesign-toolbar` проверяет страницу настроек и отсутствие кнопки расширений без эксперимента. Добавьте `--extensions-lab` для проверки с кнопкой. В обоих случаях используется временный профиль.
+
 ## Расход ресурсов
 
 Необязательный аргумент `--measure` после `ubo`, `ubo-off` или `ubo-control` включает [пробу ресурсов](../../../../scripts/sample-ubo160.py). Только для неё нужен psutil из тестовой среды Python. В окончательных прогонах для пятой DLL счётчик запускается по таймеру через три секунды и ждёт отметки четыре секунды с момента создания процесса. Принимаются только замеры в интервале от 3,95 до 4,25 с. Получение отчёта HTTP не управляет измерением. В сводке этот метод обозначен как `scheduled`. В более ранних сериях ориентир был три секунды, но в `four-measure-a` ответ страницы и запуск счётчика заняли больше этого интервала. Эти результаты учитываются отдельно. Учитываются Private Bytes и процессорное время живых процессов дерева CM, число процессов и фактическая отметка времени. Это разовый снимок на локальной странице, без оценки долговременного потребления.

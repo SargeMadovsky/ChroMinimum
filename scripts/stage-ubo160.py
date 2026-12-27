@@ -34,7 +34,8 @@ def check_dll(path: Path, *, engine=True):
 
 
 def stage(original: Path, dll: Path, digest: str, target: Path,
-          shell: Path | None = None, shell_sha256: str | None = None):
+          shell: Path | None = None, shell_sha256: str | None = None,
+          resources: Path | None = None, resources_sha256: str | None = None):
     original = original.resolve(strict=True)
     dll = dll.resolve(strict=True)
     target = target.resolve()
@@ -61,6 +62,13 @@ def stage(original: Path, dll: Path, digest: str, target: Path,
         if check_dll(original / 'chrominimum.dll', engine=False) != shell_flags:
             raise ValueError('Different shell DLL characteristics')
         replacements['chrominimum.dll'] = (shell, shell_sha256)
+    if (resources is None) != (resources_sha256 is None):
+        raise ValueError('Supply --resources and --resources-sha256 together')
+    if resources is not None:
+        resources = resources.resolve(strict=True)
+        if not re.fullmatch('[a-f0-9]{64}', resources_sha256) or SHA256(resources) != resources_sha256:
+            raise ValueError('Experimental resources.pak does not match the build log')
+        replacements['resources.pak'] = (resources, resources_sha256)
     target.mkdir()
     for name in control:
         dest = target / name
@@ -91,6 +99,8 @@ if __name__ == '__main__':
     parser.add_argument('target', type=Path)
     parser.add_argument('--shell', type=Path)
     parser.add_argument('--shell-sha256')
+    parser.add_argument('--resources', type=Path)
+    parser.add_argument('--resources-sha256')
     args = parser.parse_args()
     print(json.dumps(stage(args.original, args.dll, args.sha256, args.target,
-                           args.shell, args.shell_sha256), indent=2))
+                           args.shell, args.shell_sha256, args.resources, args.resources_sha256), indent=2))

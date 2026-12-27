@@ -34,7 +34,10 @@ async function connect(url) {
 const DEEP = `const deep=(sel,root=document)=>{const f=root.querySelector(sel);if(f)return f;for(const e of root.querySelectorAll('*'))if(e.shadowRoot){const r=deep(sel,e.shadowRoot);if(r)return r}return null};`;
 
 async function main() {
-  const [exe, output] = process.argv.slice(2).map(p => path.resolve(p));
+  const [exe, output] = process.argv.slice(2,4).map(p => path.resolve(p));
+  const checkToolbar = process.argv.slice(4).includes('--check-redesign-toolbar');
+  const lab = process.argv.slice(4).includes('--extensions-lab');
+  assert(!lab || checkToolbar,'--extensions-lab requires --check-redesign-toolbar');
   assert(exe && output, 'Usage: <exe> <new-output-dir>');
   fs.mkdirSync(output);
   const results = {};
@@ -48,6 +51,7 @@ async function main() {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ChroMinimum-section-'));
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('CHROMINIMUM_')));
   env.CHROMINIMUM_DATA_DIR = data;
+  if (lab) env.CHROMINIMUM_MV2_LAB_ROOT = data;
   const child = spawn(exe, ['--smoke-test', '--test-cdp', '--test-tabs', '--test-menu', `--url=${base}`], {env, stdio: 'ignore'});
   const state = observeChild(child);
   const portFile = path.join(data, 'profile-smoke', 'DevToolsActivePort');
@@ -95,6 +99,26 @@ async function main() {
     assert(shown.logo > 0, 'the menu item shows the product logo');
     assert.equal(results.section.main, 'hidden', 'the section is a tab of this window');
     assert.equal(results.section.tabEvents, 1);
+
+    if (checkToolbar) {
+      const live = await section.evaluate(`(()=>{${DEEP}
+        const el=deep('settings-chrominimum-page').shadowRoot.querySelector('#liveAnnouncer');
+        return el && [el.getAttribute('role'),el.getAttribute('aria-live')];
+      })()`);
+      assert.deepEqual(live,['status','polite'],'expected redesign settings patch 0035');
+      const {withWindow,inside} = require('./ubo-toolbar160.cjs');
+      const ctx = {pid:child.pid,record:{}};
+      await withWindow(ctx,output,async native=>{
+        const state = await native('probe','settings-toolbar');
+        assert.equal(state.extensions.length,Number(lab));
+        if (lab) {
+          const button = state.extensions[0];
+          inside(state.work,button.bounds,'extensions menu');
+          assert(button.enabled && button.bounds[0]>=state.address[0]+state.address[2]);
+        }
+        record('redesign',{live,lab,address:state.address,extensions:state.extensions.length});
+      });
+    }
 
     // 2. The prewarm switch round-trips through the core when available.
     if (shown.prewarmDisabled === false) {
