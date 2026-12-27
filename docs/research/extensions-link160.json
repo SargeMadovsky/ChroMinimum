@@ -1,0 +1,87 @@
+{
+  "engine": "2661cc606e4faa142d1e7d164b2638b6ba01624f3ff17354e0cdb672e49dce48",
+  "shell": "aef339053f05588796246e637ef85554bde02f63168b2167a1ba86bc24b80981",
+  "resources": "6c7a4502772deab1e7ae3d1266beb05bb49d9fb7fa3f6a3390d2037d4f5fd52b",
+  "patch": "0049-extensions-link.patch",
+  "patch_sha256": "37b0aebf46f3911b295e50ebf757c013e1ccde3e4c0014ce3fec77ab65979298",
+  "version": "CEF 160.1.0 / Chromium 160.0.8195.19",
+  "files": 236,
+  "size_bytes": {
+    "libcef.dll": 309114368,
+    "chrominimum.dll": 4394496
+  },
+  "control_bytes": {
+    "libcef.dll": 309113344,
+    "chrominimum.dll": 4389888
+  },
+  "total_bytes": 450742818,
+  "control": {
+    "menu": [
+      [
+        "Расширения",
+        false
+      ],
+      [
+        "Нет активных расширений",
+        false
+      ],
+      [
+        "Установить из CRX…",
+        true
+      ],
+      [
+        "Выбрать папку и CRX…",
+        true
+      ]
+    ],
+    "link": "chrome://extensions/",
+    "tabs_after_click": 2,
+    "opened": false,
+    "shutdown": true
+  },
+  "ru": {
+    "extensions-menu": [
+      "Управление расширениями",
+      "Установить из CRX…",
+      "Выбрать папку и CRX…"
+    ],
+    "settings_link": "chrome://extensions/",
+    "settings_link_reused": "chrome://extensions/",
+    "native_manager": "chrome://extensions/",
+    "native_manager_reused": "chrome://extensions/",
+    "shutdown": true
+  },
+  "en": {
+    "extensions-menu": [
+      "Manage extensions",
+      "Install from CRX…",
+      "Choose folder and CRX…"
+    ],
+    "settings_link": "chrome://extensions/",
+    "settings_link_reused": "chrome://extensions/",
+    "native_manager": "chrome://extensions/",
+    "native_manager_reused": "chrome://extensions/",
+    "shutdown": true
+  },
+  "address": {
+    "chrome:/extensions": "chrome://extensions/",
+    "chrome://extensions": "chrome://extensions/"
+  },
+  "fixture": {
+    "name": "CM permission check",
+    "commands": [
+      "disable",
+      "details",
+      "enable"
+    ],
+    "manager_reused": true,
+    "exits": [
+      0,
+      0
+    ],
+    "shutdown": [
+      true,
+      true
+    ]
+  }
+}

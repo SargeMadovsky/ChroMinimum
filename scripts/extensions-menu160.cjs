@@ -45,10 +45,16 @@ module.exports = async function testMenu({
           ctx.record.focusLosses = (ctx.record.focusLosses || 0)+1;
           continue;
         }
-        const labels = top.menus.flatMap(m=>m.items.map(i=>i.name)).filter(n=>names.includes(n));
+        // Views skips disabled titles but selects the new Manage extensions command.
+        const commands = top.menus.flatMap(m=>m.items)
+          .filter(i=>i.type==='ControlType.MenuItem' && i.enabled).map(i=>i.name);
+        const labels = commands.filter(n=>names.includes(n));
         log({frame,labels,menus:top.menus});
         assert.deepEqual([...labels].sort(),(mv3Id ? [...names] : [ubo]).sort());
-        for (let i=0;i<=labels.indexOf(extension);i++) await key(40);
+        const index = commands.indexOf(extension);
+        assert(index>=0,extension);
+        await key(36);
+        for (let i=0;i<index;i++) await key(40);
         await key(39);
         await delay(220);
         entries = await native('menus',frame);

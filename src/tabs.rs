@@ -390,19 +390,21 @@ pub fn closed(nav: &Nav, browser: &Browser) -> bool {
     true
 }
 
+/// Patch 0047 checks the active WebContents of this views-hosted window.
+pub fn is_active_in_cef(tab: &Browser) -> bool {
+    const IS_ACTIVE_TAB: i32 = 0x434d5503;
+    tab.host()
+        .is_some_and(|host| host.can_execute_chrome_command(IS_ACTIVE_TAB) != 0)
+}
+
 wrap_task! {
     struct SyncInsertedTab { nav: Nav, id: i32 }
     impl Task {
         fn execute(&self) {
-            // Read-only CEF query (0047). Ignore a background tab or one
-            // that closed or lost selection before this task ran.
-            const IS_ACTIVE_TAB: i32 = 0x434d5503;
+            // Ignore a tab that closed or lost selection before this task ran.
             let tab = self.nav.borrow().tabs.iter().find(|t| t.id == self.id)
                 .and_then(|t| t.browser().cloned());
-            if let Some(tab) = tab
-                && let Some(host) = tab.host()
-                && host.can_execute_chrome_command(IS_ACTIVE_TAB) != 0
-            {
+            if let Some(tab) = tab.filter(is_active_in_cef) {
                 select_tab(&self.nav, &tab, false);
             }
         }
@@ -757,6 +759,15 @@ pub fn open_after(nav: &Nav, after_id: i32, url: &str, background: bool) -> bool
 /// Shows an engine page (downloads) as a tab: this window's existing one,
 /// else a new foreground tab. False when the window has no tabs.
 pub fn show_page(nav: &Nav, url: &str) -> bool {
+    show_matching_page(nav, url, |current| current.starts_with(url))
+}
+
+/// A detail page or a filtered list must not stand in for the requested page.
+pub fn show_exact_page(nav: &Nav, url: &str) -> bool {
+    show_matching_page(nav, url, |current| current == url)
+}
+
+fn show_matching_page(nav: &Nav, url: &str, matches: impl Fn(&str) -> bool) -> bool {
     if !nav.borrow().tabs_enabled {
         return false;
     }
@@ -768,7 +779,7 @@ pub fn show_page(nav: &Nav, url: &str) -> bool {
         .collect();
     let existing = tabs.into_iter().find(|b| {
         b.main_frame()
-            .is_some_and(|f| CefString::from(&f.url()).to_string().starts_with(url))
+            .is_some_and(|f| matches(&CefString::from(&f.url()).to_string()))
     });
     match existing {
         Some(tab) => {

@@ -2858,6 +2858,14 @@ const SETTINGS_WINDOW_SIZE: Size = Size {
 };
 
 const DOWNLOADS_URL: &str = "chrome://downloads/";
+const EXTENSIONS_URL: &str = "chrome://extensions/";
+
+fn show_extensions(nav: &Nav) {
+    if !tabs::show_exact_page(nav, EXTENSIONS_URL) {
+        let mut task = OpenAside::new(EXTENSIONS_URL.to_owned(), None, false);
+        post_task(ThreadId::UI, Some(&mut task));
+    }
+}
 
 fn show_downloads(nav: &Nav) {
     if !tabs::show_page(nav, DOWNLOADS_URL) {
@@ -3936,9 +3944,17 @@ fn opens_another_page(command_id: i32) -> bool {
 wrap_command_handler! {
     struct SinglePageCommands { nav: Nav }
     impl CommandHandler {
-        fn on_chrome_command(&self, _browser: Option<&mut Browser>, id: i32, disposition: WindowOpenDisposition) -> i32 {
+        fn on_chrome_command(&self, browser: Option<&mut Browser>, id: i32, disposition: WindowOpenDisposition) -> i32 {
             if id == ubo_toolbar::NEW_EXTENSION_WINDOW {
-                return ubo_toolbar::create_window(_browser, disposition);
+                return ubo_toolbar::create_window(browser, disposition);
+            }
+            if id == ubo_toolbar::SHOW_EXTENSIONS {
+                if disposition == WindowOpenDisposition::NEW_FOREGROUND_TAB
+                    && browser.as_deref().is_some_and(tabs::is_active_in_cef)
+                {
+                    show_extensions(&self.nav);
+                }
+                return 1;
             }
             if tabs::chrome_command(&self.nav, id) { return 1; }
             (opens_another_page(id) || disposition == WindowOpenDisposition::NEW_FOREGROUND_TAB
@@ -3960,7 +3976,8 @@ wrap_command_handler! {
 
 // Only explicit web-link gestures may replace the current page. Never promote
 // script URLs, local files or unsolicited popups to top-level navigation.
-fn queue_web_link(
+fn queue_link(
+    nav: &Nav,
     browser: Option<&mut Browser>,
     source_frame: Option<&mut Frame>,
     url: Option<&CefString>,
@@ -3971,6 +3988,21 @@ fn queue_web_link(
     }
     let Some(url) = url else { return };
     let text = url.to_string();
+    // Settings opens its built-in Extensions link with target="_blank".
+    // Never promote a site-provided chrome: URL to a privileged navigation.
+    if text == EXTENSIONS_URL {
+        let from_settings = source_frame.is_some_and(|frame| {
+            frame.is_valid() != 0
+                && frame.is_main() != 0
+                && CefString::from(&frame.url())
+                    .to_string()
+                    .starts_with("chrome://settings/")
+        });
+        if from_settings {
+            show_extensions(nav);
+        }
+        return;
+    }
     let scheme = text.split(':').next().unwrap_or_default();
     if !scheme.eq_ignore_ascii_case("http")
         && !scheme.eq_ignore_ascii_case("https")
@@ -4167,7 +4199,7 @@ wrap_request_handler! {
                     queue_aside_window(browser, target_url, target_disposition);
                 }
             } else {
-                queue_web_link(browser, frame, target_url, user_gesture);
+                queue_link(&self.nav, browser, frame, target_url, user_gesture);
             }
             1
         }
@@ -4297,7 +4329,7 @@ wrap_life_span_handler! {
                     queue_aside_window(browser, target_url, target_disposition);
                 }
             } else {
-                queue_web_link(browser, frame, target_url, user_gesture);
+                queue_link(&self.nav, browser, frame, target_url, user_gesture);
             }
             1
         }

@@ -1,0 +1,57 @@
+--- a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
++++ b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+@@ -352,7 +352,9 @@
+     tab_ = contents->GetWeakPtr();
+     origin_ = contents->GetPrimaryMainFrame()->GetLastCommittedOrigin();
+     const bool ru = Russian();
+-    menu_->AddTitle(ru ? u"Расширения" : u"Extensions");
++    menu_->AddItem(kManageExtensions, ru ? u"Управление расширениями"
++                                         : u"Manage extensions");
++    menu_->AddSeparator(ui::NORMAL_SEPARATOR);
+     if (Ready()) {
+       for (const auto& id : model_.GetSource()->action_ids()) {
+         if (const auto* ext = Enabled(id)) {
+@@ -390,9 +392,11 @@
+   }
+
+  private:
+-  // Commands 1 and 2 are below the first per-action group.
++  // Keep menu-wide commands below the first per-action group.
+   static constexpr int kInstallCrx = 1;
+   static constexpr int kInstallFolder = 2;
++  static constexpr int kManageExtensions = 3;
++  static_assert(kManageExtensions < kStride);
+   using Import = scoped_refptr<CmImport>;
+
+   void Choose(bool crx, scoped_refptr<const extensions::Extension> previous = nullptr,
+@@ -975,7 +979,30 @@
+            key >= kClick && key <= kAll && item.access == Choice(key);
+   }
+
++  void ShowExtensions(base::WeakPtr<content::WebContents> tab) {
++    if (!tab || tab.get() != ActiveContents()) {
++      return;
++    }
++    auto host = ChromeBrowserHostImpl::GetBrowserForContents(tab.get());
++    if (!host || !host->CanExecuteChromeCommand(kCmAttachUbo)) {
++      return;
++    }
++    // The shell owns tab selection, the address bar and the destination.
++    constexpr int kCmShowExtensions = 0x434d5505;
++    auto client = host->GetClient();
++    auto handler = client ? client->GetCommandHandler() : nullptr;
++    if (handler) {
++      handler->OnChromeCommand(host, kCmShowExtensions, CEF_WOD_NEW_FOREGROUND_TAB);
++    }
++  }
++
+   void ExecuteCommand(int command, int event_flags) override {
++    if (command == kManageExtensions) {
++      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++          FROM_HERE, base::BindOnce(&CmExtensions::ShowExtensions,
++                                    weak_.GetWeakPtr(), tab_));
++      return;
++    }
+     if (command == kInstallCrx || command == kInstallFolder) {
+       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+           FROM_HERE, base::BindOnce(&CmExtensions::Choose, weak_.GetWeakPtr(),

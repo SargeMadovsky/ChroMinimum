@@ -7,6 +7,7 @@ const {createHash} = require('node:crypto');
 const {execFileSync} = require('node:child_process');
 const {setTimeout:delay} = require('node:timers/promises');
 const checkPosition = process.argv.slice(6).includes('--check-position');
+const checkExtensionsLink = process.argv.slice(6).includes('--check-extensions-link');
 const {withWindow,inside} = require('./ubo-toolbar160.cjs');
 const {fixture} = require('./local-install160.cjs');
 
@@ -404,6 +405,35 @@ exports.mv3 = async function mv3(env) {
     assert(JSON.stringify(after).includes('example.org'));
     await reject(env,native,{file:file('1'),label:'downgrade',update:v2},
       /более новую версию|newer version/,[v2]);
+    if (checkExtensionsLink) {
+      // Match a menu with only disabled extensions. Keep the list and details
+      // tabs alive together to ensure the command picks the right one.
+      const state = expected=>env.waitFor(async()=> (await ctx.items()).some(
+        x=>x.id===v2.id && x.state===expected), 'fixture '+expected);
+      await command(env,native,v2,'disable','fixture-disable');
+      await state('DISABLED');
+      await command(env,native,v2,'details','fixture-details');
+      const url = 'chrome://extensions/?id='+v2.id;
+      const details = await ctx.target(t=>t.type==='page' && t.url===url,url);
+      await env.waitFor(()=>details.evaluate(`!document.hidden && document.querySelector('extensions-manager')
+        ?.shadowRoot.querySelector('extensions-detail-view')?.data?.id === '${v2.id}'`),'fixture details');
+      await native('extensions');
+      await delay(300);
+      const top = await native('menus','fixture-menu');
+      const menu = top.menus.find(m=>commands(m).some(i=>i.name===v2.name));
+      const ru = ctx.record.locale==='ru';
+      assert(menu?.items.some(i=>!i.enabled && i.name===(ru?'Отключены':'Disabled')));
+      assert.equal(commands(menu)[0].name,ru?'Управление расширениями':'Manage extensions');
+      await native('open-manager');
+      await env.waitFor(()=>ctx.page.evaluate("!document.hidden && location.href==='chrome://extensions/'"),
+        'back to the original manager tab');
+      assert(await details.evaluate('document.hidden'));
+      assert.equal((await ctx.list()).filter(t=>t.type==='page' && t.url==='chrome://extensions/').length,1);
+      assert.equal((await native('probe','manager-reused')).location,'chrome://extensions/');
+      ctx.record.managerReused = true;
+      await command(env,native,v2,'enable','fixture-enable');
+      await state('ENABLED');
+    }
   });
   return v2;
 };
@@ -441,7 +471,7 @@ async function command(env,native,item,key,frame,confirm) {
     for (let i=0;i<index;i++) await press(40);
     await press(39);
     await delay(270);
-    if (ctx.regular) {
+    if (ctx.regular || checkExtensionsLink) {
       // Opening an accessible submenu is asynchronous. Never retry an
       // activated command, only re-open a root menu that lost selection.
       const hasSub = m=>m.items.some(i=>i.type==='ControlType.Menu' && i.name===name);
@@ -647,7 +677,14 @@ exports.manage = async function manage(env) {
       await delay(300);
       const state = await native('menus','empty-menu');
       const root = state.menus.find(m=>commands(m).some(i=>CRX.test(i.name)));
-      assert(root && commands(root).length===2 && commands(root).some(i=>FOLDER.test(i.name)));
+      assert(root,'Expected the empty extensions menu');
+      const items = commands(root).map(i=>i.name);
+      // Older builds expose the first row as a disabled title.
+      const manage = ctx.record.locale==='ru'?'Управление расширениями':'Manage extensions';
+      if (items[0]===manage) items.shift();
+      assert.equal(items.length,2);
+      assert.match(items[0],CRX);
+      assert.match(items[1],FOLDER);
       await native('key',undefined,27);
     }
   });

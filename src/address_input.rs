@@ -25,6 +25,7 @@ fn exact(url: String) -> Typed {
 
 enum AddressKind {
     File(&'static str),
+    Extensions,
     Explicit,
     Host,
 }
@@ -36,6 +37,13 @@ fn classify(text: &str, external: impl FnOnce(&str) -> bool) -> Option<AddressKi
     }
     if text.chars().any(char::is_whitespace) {
         return None;
+    }
+    if text
+        .strip_suffix('/')
+        .unwrap_or(text)
+        .eq_ignore_ascii_case("chrome:/extensions")
+    {
+        return Some(AddressKind::Extensions);
     }
     if crate::external_protocol::scheme(text)
         .is_some_and(|s| s.len() > 1 && text[s.len() + 1..].starts_with("//"))
@@ -56,6 +64,7 @@ pub fn resolve_url(text: &str, external: impl FnOnce(&str) -> bool) -> Option<Ty
     }
     Some(match classify(text, external)? {
         AddressKind::File(prefix) => exact(file_url(text, prefix)),
+        AddressKind::Extensions => exact(crate::EXTENSIONS_URL.to_owned()),
         AddressKind::Explicit => exact(text.to_owned()),
         // Routers, NAS and dev servers usually have no HTTPS listener.
         AddressKind::Host if is_local_host(&host_of(text).to_ascii_lowercase()) => {
@@ -359,12 +368,25 @@ mod tests {
     }
 
     #[test]
+    fn extensions_shortcut_is_local_and_exact() {
+        for text in ["chrome:/extensions", " CHROME:/Extensions/ "] {
+            assert_eq!(url(text), ("chrome://extensions/".to_owned(), None));
+            assert!(!shows_search_switcher(text, false));
+        }
+        for text in ["chrome:/extensions.example", "chrome:/extensions/extra"] {
+            assert!(resolve_url(text, |_| false).is_none());
+        }
+    }
+
+    #[test]
     fn explicit_urls_are_kept() {
         for text in [
             "http://192.168.1.1",
             "https://example.com",
             "HTTP://example.com",
             "chrome://downloads/",
+            "chrome://extensions",
+            "chrome://extensions/?id=test",
             "file:///C:/x.pdf",
             "about:blank",
             "ABOUT:version",

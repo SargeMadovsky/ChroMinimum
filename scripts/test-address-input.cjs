@@ -184,6 +184,22 @@ async function main() {
     const expected = pathToFileURL(file).href;
     await b.until(`file ${expected}`, async () => decodeURIComponent(await b.evaluate('location.href')).toLowerCase() === decodeURIComponent(expected).toLowerCase());
     record('typed_path_opens_file', await b.evaluate('location.href'));
+
+    // Start each spelling on the fixture so a previous WebUI cannot mask a failed Enter.
+    for (const address of ['chrome:/extensions', 'chrome://extensions']) {
+      await b.call('Page.navigate', {url: base + '/'});
+      await b.at(base + '/');
+      await b.command('focus');
+      await b.command('type:' + address);
+      assert.equal((await b.command('report')).text, address);
+      await b.command('enter');
+      await b.at('chrome://extensions/');
+      await b.until('extensions manager', () => b.evaluate(
+        "!!document.querySelector('extensions-manager')?.offsetHeight && !!chrome.developerPrivate"));
+      const field = await b.command('report');
+      record(address, field);
+      assert.equal(field.text, 'chrome://extensions/');
+    }
   } finally {
     server.close(); tlsServer?.close();
     if (b) record('fixture_shutdown', await b.finish());

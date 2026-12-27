@@ -4,6 +4,7 @@
 // and shows the core's state. Check both moved controls on direct loads and
 // in-tab navigation, tab reuse, and the settings API's origin and route guards.
 // Usage: <exe> <new-output-dir> [--check-redesign-toolbar [--extensions-lab]] [--test-launcher]
+//        [--check-extensions-link [--ru]] (also checks the native command with --extensions-lab)
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const http = require('node:http');
 const {spawn, spawnSync} = require('node:child_process');
@@ -70,6 +71,8 @@ async function main() {
   const [exe, output] = process.argv.slice(2,4).map(p => path.resolve(p));
   const checkToolbar = process.argv.slice(4).includes('--check-redesign-toolbar');
   const lab = process.argv.slice(4).includes('--extensions-lab');
+  const checkLinks = process.argv.slice(4).includes('--check-extensions-link');
+  const ru = process.argv.slice(4).includes('--ru');
   const testLauncher = process.argv.slice(4).includes('--test-launcher');
   assert(!lab || checkToolbar,'--extensions-lab requires --check-redesign-toolbar');
   assert(exe && output, 'Usage: <exe> <new-output-dir>');
@@ -99,7 +102,8 @@ async function main() {
   }
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}/`;
-  const child = spawn(exe, ['--smoke-test', '--test-cdp', '--test-tabs', '--test-menu', `--url=${base}`], {env, stdio: 'ignore'});
+  const child = spawn(exe, ['--smoke-test', '--test-cdp', '--test-tabs', '--test-menu',
+    ...(checkLinks ? [`--test-cef-locale=${ru ? 'ru' : 'en-US'}`] : []), `--url=${base}`], {env, stdio: 'ignore'});
   const state = observeChild(child);
   const portFile = path.join(data, 'profile-smoke', 'DevToolsActivePort');
   const log = () => fs.existsSync(path.join(data, 'smoke.log')) ? fs.readFileSync(path.join(data, 'smoke.log'), 'utf8').split(/\r?\n/) : [];
@@ -122,6 +126,24 @@ async function main() {
     const main = await open(base);
     await until('fixture ready', async () => await main.evaluate("document.readyState==='complete'"));
     await delay(500);
+    const clickLink = async (page, selector) => {
+      const point = await page.evaluate(`(()=>{${DEEP}
+        const a=deep('${selector}');
+        a.scrollIntoView({block:'center',behavior:'instant'});
+        const b=a.getBoundingClientRect(), x=b.x+b.width/2, y=b.y+b.height/2;
+        return a.contains(a.getRootNode().elementFromPoint(x,y)) && {x,y};
+      })()`);
+      assert(point, 'link must be clickable');
+      for (const type of ['mousePressed','mouseReleased']) {
+        await page.call('Input.dispatchMouseEvent', {type,...point,button:'left',clickCount:1});
+      }
+    };
+    if (checkLinks) {
+      await main.evaluate(`document.body.innerHTML='<a target="_blank" href="chrome://extensions/">Extensions</a>'`);
+      await clickLink(main, 'a');
+      await delay(500);
+      assert.deepEqual((await pages()).map(p => p.url), [base], 'site must not open chrome://extensions');
+    }
     let n = 0;
     const title = (page, text) => page.evaluate(`document.title=${JSON.stringify(`${text}#${++n}`)}`);
     const menuSettings = async page => {
@@ -387,6 +409,62 @@ async function main() {
       if (page === 'security') await checkRefused(page, 'protection/update');
     }
     assert.equal(count('local_protection_fetch'), 0, 'lists fetched without consent');
+
+    if (checkLinks) {
+      const url = 'chrome://extensions/';
+      const checkManager = async (manager, label) => {
+        await until(label, () => manager.evaluate(`location.href === '${url}' && !document.hidden &&
+          !!document.querySelector('extensions-manager')?.offsetHeight && !!chrome.developerPrivate`));
+        assert.equal(await section.evaluate('location.href'), SECTION);
+        assert(await section.evaluate('document.hidden'));
+        const targets = (await pages()).filter(p => p.url === url);
+        assert.equal(targets.length, 1);
+        record(label, targets[0].url);
+      };
+      await clickLink(section, '#extensionsLink');
+      const manager = await open(url);
+      await checkManager(manager, 'settings_link');
+      await title(manager, 'ChroMinimum test tabs activate:1');
+      await until('return to settings', () => section.evaluate('!document.hidden'));
+      await clickLink(section, '#extensionsLink');
+      await checkManager(manager, 'settings_link_reused');
+      if (lab) {
+        await manager.call('Page.close');
+        manager.close();
+        sockets.splice(sockets.indexOf(manager), 1);
+        await until('manager closed', async () => !(await pages()).some(p => p.url === url));
+        const {withWindow} = require('./ubo-toolbar160.cjs');
+        await withWindow({pid:child.pid,record:{}}, output, async native => {
+          const showMenu = async frame => {
+            await native('extensions');
+            await delay(300);
+            const commands = await until('extensions menu', async () => {
+              const {menus} = await native('menus', frame);
+              const items = menus.flatMap(m => m.items).filter(i => i.enabled && i.type === 'ControlType.MenuItem');
+              return items.length && items.map(i => i.name);
+            });
+            assert.deepEqual(commands, ru
+              ? ['Управление расширениями','Установить из CRX…','Выбрать папку и CRX…']
+              : ['Manage extensions','Install from CRX…','Choose folder and CRX…']);
+            record(frame, commands);
+          };
+          await showMenu('extensions-menu');
+          await native('open-manager');
+          const fromMenu = await open(url);
+          await checkManager(fromMenu, 'native_manager');
+          assert.equal((await native('probe', 'manager-open')).location, url);
+          await title(fromMenu, 'ChroMinimum test tabs activate:0');
+          await until('return to fixture', () => main.evaluate('!document.hidden'));
+          await showMenu('extensions-again');
+          await native('key', undefined, 36); // Home
+          await delay(100);
+          await native('key', undefined, 13);
+          await checkManager(fromMenu, 'native_manager_reused');
+          assert(await main.evaluate('document.hidden'));
+          assert.equal((await native('probe', 'manager-reused')).location, url);
+        });
+      }
+    }
   } catch (error) {
     record('error', error.message);
     if (section) await capture('failure').catch(() => {});

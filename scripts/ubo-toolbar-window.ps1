@@ -265,7 +265,8 @@ function Invoke-TestAction($request) {
     $result = @{main=(Get-TestBounds $rect);dpi=$dpi;windowsDpi=$windowsDpi
         work=(Get-TestBounds ([CmTestWindow]::WorkArea($main)))
         address=$address;controls=$controls;children=$children;extensions=$extensions;mv3=$mv3;toolbar=$toolbar}
-    if ($request.action -eq 'menus') {
+    if ($request.action -in 'menus','open-manager') {
+        $manager = @()
         $result.menus = @()
         $windows = @([CmTestWindow]::Others($main,$BrowserId))
         $result.foreground = [CmTestWindow]::GetForegroundWindow() -eq $main
@@ -281,6 +282,11 @@ function Invoke-TestAction($request) {
                     $v.BoundingRectangle.Top -lt $root.Current.BoundingRectangle.Top + 90*$dpi/96
                 if (!$v.BoundingRectangle.IsEmpty -and ($v.Name -or $addressField)) {
                     $item = @{name=$v.Name;type=$v.ControlType.ProgrammaticName;enabled=$v.IsEnabled}
+                    if ($request.action -eq 'open-manager' -and $v.ProcessId -eq $BrowserId -and
+                        $item.type -eq 'ControlType.MenuItem' -and $item.enabled -and !$v.IsOffscreen -and
+                        $item.name -in 'Управление расширениями','Manage extensions') {
+                        $manager += @{h=$w;rect=$v.BoundingRectangle}
+                    }
                     if ($addressField) {
                         $item.address = $e.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
                     }
@@ -313,7 +319,11 @@ function Invoke-TestAction($request) {
         [CmTestWindow]::Save($main,$BrowserId,$base,$popup)
     }
     switch ($request.action) {
-        'probe' {}
+        'probe' {
+            if (!$Regular -and $address -and $request.frame -in 'manager-open','manager-reused') {
+                $result.location = $edit.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
+            }
+        }
         'remember-foreground' {
             if ($Regular -or $Preview) { throw 'Expected isolated tab test' }
             [void][CmTestWindow]::SetForegroundWindow($main)
@@ -327,12 +337,17 @@ function Invoke-TestAction($request) {
                     $script:priorForeground -eq [CmTestWindow]::GetForegroundWindow()
             }
         }
+        'open-manager' {
+            if ($manager.Count -ne 1) { throw 'Expected a unique Manage extensions command' }
+            $b = $manager[0].rect
+            [CmTestWindow]::Click($manager[0].h,$BrowserId,($b.X+$b.Width/2),($b.Y+$b.Height/2),$false)
+        }
         'manage-item' {
             $allowed = @('Pin to toolbar','Закрепить на панели','On click','По нажатию',
                 'On this site','На этом сайте','On all sites','На всех сайтах',
                 'Разрешения и сведения','Permissions and details','Включить','Enable',
                 'Отключить','Disable','Удалить…','Remove…','Пользовательские скрипты','Allow user scripts')
-            if ($request.point.name -notin 'Tampermonkey','uBlock Origin' -or
+            if ($request.point.name -notin 'Tampermonkey','uBlock Origin','CM permission check' -or
                 $request.point.command -notin $allowed) { throw 'Unexpected extension command' }
             $hits = @()
             foreach ($w in [CmTestWindow]::Others($main,$BrowserId)) {

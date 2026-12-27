@@ -8,6 +8,7 @@ const ANCHOR: i32 = 0x434d5501;
 const PINS: std::ops::Range<i32> = 0x434d5510..0x434d5516;
 const ATTACH: i32 = 0x434d5502;
 pub const NEW_EXTENSION_WINDOW: i32 = 0x434d5504;
+pub const SHOW_EXTENSIONS: i32 = 0x434d5505; // kCmShowExtensions in patch 0049.
 
 pub fn create_window(browser: Option<&mut Browser>, disposition: WindowOpenDisposition) -> i32 {
     // The host enables this command only during a validated windows.create
