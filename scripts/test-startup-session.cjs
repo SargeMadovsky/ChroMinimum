@@ -156,8 +156,17 @@ async function testRecovery(exe, data, output, base) {
     const atClose = name === 'settings-at-close';
     const expectedSettings = atClose ? 'version=1\nstartup_mode=unknown\n' : settings;
     try {
-      const page = await p.open(atClose ? base + '/a' : 'about:blank');
-      await p.until('main document ready', () => page.evaluate("document.readyState==='complete'"));
+      const url = atClose ? base + '/a' : 'about:blank';
+      const page = await p.open(url);
+      // The DevTools target can already name /a while the initial blank
+      // document still reports complete. Send the title-based close command
+      // only to the restored fixture, once CEF has seen it load.
+      const ready = `location.href===${JSON.stringify(url)} && document.readyState==='complete'`;
+      await p.until('main document ready', async () => {
+        if (!atClose) return page.evaluate(ready);
+        if (!p.count('main_frame_loaded; status=200')) return false;
+        return page.evaluate(ready + " && document.title==='Page A' && !!document.getElementById('b')");
+      });
       if (atClose) fs.writeFileSync(settingsPath, expectedSettings);
       await p.finish(page);
     } finally {
