@@ -322,6 +322,10 @@ node scripts/regular-extensions160.cjs "$runtime/chrominimum.exe" $trials $packa
 
 Для работы откройте `chrominimum.exe` напрямую. Выберите расширение через меню установки. В комплекте нет предустановленных расширений. Профиль находится в `profile/Default` рядом с программой. Одноразовые профили прежних экспериментов автоматически не переносятся. Обычный запуск не создаёт файл smoke.log и не планирует автоматическое закрытие. Ограничения D083, проверка CRX3 и отдельное согласие с риском MV2 сохраняются.
 
+## Окна расширений D087
+
+Примените [0048](0048-extension-windows-in-shell.patch) поверх D086 к корню дерева Chromium с CEF. Новый заголовок `chrominimum_extension_window.h` используется в `windows_api.cc`, `browser_extension_window_controller.cc` и `chrome_browser_host_impl.cc`. Пересоберите эти модули и libcef.dll, затем оболочку из той же ревизии. В командах D085 используйте [хеши D087](../../../../scripts/extension-windows160.json) и новый каталог. Сохраняются ресурсы D084. Не смешивайте оболочку и ядро из разных комплектов. [Проверка окон и регрессий](../../../../docs/research/extension-windows160.md).
+
 ## Вкладки расширений D086
 
 Примените [0047](0047-extension-tabs-in-shell.patch) поверх D085, пересоберите libcef.dll с изменёнными `open_tab_helper.cc`, `browser_navigator.cc` и `chrome_browser_host_impl.cc`. Нужна оболочка этой ревизии для синхронизации активной вкладки. В командах сборки D085 используйте [хеши D086](../../../../scripts/extension-tabs160.json) вместо D085, каталог `$runtime` должен быть новым. В основе остаётся тот же resources.pak. Новые команды проверки описаны в [отчёте](../../../../docs/research/extension-tabs160.md).

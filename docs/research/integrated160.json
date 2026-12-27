@@ -2,7 +2,7 @@
   "platform": "Windows x64",
   "cef": "160.1.0",
   "runtime_files": 236,
-  "shell_bytes": 4382720,
+  "shell_bytes": 4386304,
   "settings": {
     "ui1": {
       "prewarm": "unavailable (no launcher)",
@@ -1127,6 +1127,739 @@
         "exit": 0,
         "menuCount": 1,
         "seconds": 12.7,
+        "preferences": {
+          "pins": [
+            "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+          ],
+          "userScripts": true,
+          "versions": [
+            "1.78.2",
+            "5.5.1"
+          ],
+          "developerMode": false
+        },
+        "welcome_switched": null,
+        "other_windows": null
+      }
+    ]
+  },
+  "preliminary_shell_bytes": 4382720,
+  "final_build": {
+    "D087": "8de7026",
+    "shell_sha256": "df3cf02a5592928eb2b894f2e2e1c4680250466410eba082b4e692346ffb9351",
+    "ui14": {
+      "menu_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": false,
+          "disabled": false,
+          "label": true
+        }
+      },
+      "menu_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "forward_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "back_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": true,
+          "disabled": false,
+          "label": true
+        },
+        "protection": null
+      },
+      "direct_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": false,
+          "disabled": false,
+          "label": true
+        }
+      },
+      "direct_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "prewarm": "on and off",
+      "smoke_value_absent": true,
+      "shutdown": true,
+      "reused": {
+        "sections": 1
+      },
+      "refused_403": 7
+    },
+    "ui15": {
+      "menu_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": false,
+          "disabled": true,
+          "label": true
+        }
+      },
+      "menu_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "forward_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "back_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": false,
+          "disabled": true,
+          "label": true
+        },
+        "protection": null
+      },
+      "direct_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": false,
+          "disabled": true,
+          "label": true
+        }
+      },
+      "prewarm": "unavailable (no launcher)",
+      "error": "timed out: direct_privacy: {\"path\":\"/privacy\",\"ready\":true,\"controls\":{},\"hidden\":{\"protectionSection\":{\"height\":0,\"visibility\":\"visible\",\"page\":\"settings-privacy-page\",\"document\":\"hidden\",\"focus\":true,\"animations\":[]},\"protectionConsent\":{\"height\":0,\"visibility\":\"visible\",\"page\":\"settings-privacy-page\",\"document\":\"hidden\",\"focus\":true,\"animations\":[]}},\"version\":false,\"security\":false,\"protection\":{\"checked\":false,\"disabled\":false,\"status\":\"offline\",\"updateDisabled\":true}}",
+      "shutdown": true,
+      "reused": {
+        "sections": 1
+      },
+      "refused_403": 6
+    },
+    "ui16": {
+      "menu_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": false,
+          "disabled": true,
+          "label": true
+        }
+      },
+      "menu_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "forward_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": null,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "back_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": false,
+          "disabled": true,
+          "label": true
+        },
+        "protection": null
+      },
+      "direct_performance": {
+        "path": "/performance",
+        "ready": true,
+        "controls": {
+          "prewarmLabel": [
+            "settings-performance-page"
+          ],
+          "prewarm": [
+            "settings-performance-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "prewarm": {
+          "checked": false,
+          "disabled": true,
+          "label": true
+        }
+      },
+      "direct_privacy": {
+        "path": "/privacy",
+        "ready": true,
+        "controls": {
+          "protectionSection": [
+            "settings-privacy-page"
+          ],
+          "protectionConsent": [
+            "settings-privacy-page"
+          ]
+        },
+        "hidden": {},
+        "version": false,
+        "security": false,
+        "protection": {
+          "checked": false,
+          "disabled": false,
+          "status": "offline",
+          "updateDisabled": true
+        }
+      },
+      "prewarm": "unavailable (no launcher)",
+      "shutdown": true,
+      "reused": {
+        "sections": 1
+      },
+      "refused_403": 7
+    },
+    "net2": {
+      "checks": [
+        "direct",
+        "exact-path",
+        "path-with-query",
+        "subdomain",
+        "idn",
+        "mixed-case",
+        "redirect",
+        "post",
+        "307-post",
+        "script",
+        "https",
+        "trailing-dot",
+        "subframe",
+        "safe-sibling",
+        "safe-query",
+        "safe-path",
+        "offline-before",
+        "enable-startup",
+        "enable-before",
+        "enable-after",
+        "due-startup",
+        "due-before",
+        "auto-refresh",
+        "restart-startup",
+        "restart-before",
+        "restart-after",
+        "cancel-update",
+        "revoked-startup",
+        "revoked-before"
+      ],
+      "passed": true,
+      "runs": [
+        {
+          "name": "offline",
+          "exit": 0,
+          "shutdown": true,
+          "fetches": 0,
+          "blocked": 13,
+          "net": {
+            "feeds": 0,
+            "deniedJobs": 0,
+            "privateHeaders": 0,
+            "safeBrowsing": 0,
+            "unexpected": 0,
+            "leaked": 0
+          }
+        },
+        {
+          "name": "enable",
+          "exit": 0,
+          "shutdown": true,
+          "fetches": 5,
+          "blocked": 1,
+          "net": {
+            "feeds": 5,
+            "deniedJobs": 0,
+            "privateHeaders": 0,
+            "safeBrowsing": 0,
+            "unexpected": 0,
+            "leaked": 0
+          }
+        },
+        {
+          "name": "due",
+          "exit": 0,
+          "shutdown": true,
+          "fetches": 5,
+          "blocked": 1,
+          "net": {
+            "feeds": 5,
+            "deniedJobs": 0,
+            "privateHeaders": 0,
+            "safeBrowsing": 0,
+            "unexpected": 0,
+            "leaked": 0
+          }
+        },
+        {
+          "name": "restart",
+          "exit": 0,
+          "shutdown": true,
+          "fetches": 1,
+          "blocked": 1,
+          "net": {
+            "feeds": 1,
+            "deniedJobs": 0,
+            "privateHeaders": 0,
+            "safeBrowsing": 0,
+            "unexpected": 0,
+            "leaked": 0
+          }
+        },
+        {
+          "name": "revoked",
+          "exit": 0,
+          "shutdown": true,
+          "fetches": 0,
+          "blocked": 1,
+          "net": {
+            "feeds": 0,
+            "deniedJobs": 0,
+            "privateHeaders": 0,
+            "safeBrowsing": 0,
+            "unexpected": 0,
+            "leaked": 0
+          }
+        }
+      ]
+    },
+    "ubo2": {
+      "protected": {
+        "requests": 0,
+        "warning": "chrominimum://blocked/",
+        "heading": "Переход заблокирован",
+        "window": {
+          "warning": "chrominimum://blocked/",
+          "heading": "Переход заблокирован",
+          "returned": true
+        }
+      },
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "protectionBlocks": 0,
+          "extension_tab_activation": [
+            false,
+            true
+          ],
+          "window": [],
+          "blocked_host_jobs": 0,
+          "panels": [
+            {
+              "name": "local-first",
+              "badge": "2",
+              "actionTitle": "uBlock Origin (2)"
+            }
+          ]
+        },
+        {
+          "exit": 0,
+          "shutdown": true,
+          "protectionBlocks": 2,
+          "extension_tab_activation": [
+            true
+          ],
+          "window": [
+            {
+              "name": "blocked-window",
+              "shell": true,
+              "resized": [
+                910,
+                620
+              ]
+            }
+          ],
+          "blocked_host_jobs": 0,
+          "panels": [
+            {
+              "name": "updated",
+              "badge": "2",
+              "actionTitle": "uBlock Origin (2)"
+            }
+          ]
+        },
+        {
+          "exit": 0,
+          "shutdown": true,
+          "protectionBlocks": 0,
+          "extension_tab_activation": [],
+          "window": [],
+          "blocked_host_jobs": 0,
+          "panels": [
+            {
+              "name": "local-again",
+              "badge": "2",
+              "actionTitle": "uBlock Origin (2)"
+            }
+          ]
+        }
+      ]
+    },
+    "ubo3": {
+      "protected": {
+        "requests": 0
+      },
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "protectionBlocks": 0,
+          "extension_tab_activation": [],
+          "window": [],
+          "blocked_host_jobs": 0,
+          "panels": []
+        }
+      ]
+    },
+    "ubo4": {
+      "protected": {
+        "requests": 0,
+        "warning": "chrominimum://blocked/",
+        "heading": "Переход заблокирован",
+        "window": {
+          "warning": "chrominimum://blocked/",
+          "heading": "Переход заблокирован",
+          "visibility": "hidden",
+          "returned": true
+        }
+      },
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "protectionBlocks": 0,
+          "extension_tab_activation": [
+            false,
+            true
+          ],
+          "window": [],
+          "blocked_host_jobs": 0,
+          "panels": [
+            {
+              "name": "local-first",
+              "badge": "2",
+              "actionTitle": "uBlock Origin (2)"
+            }
+          ]
+        },
+        {
+          "exit": 0,
+          "shutdown": true,
+          "protectionBlocks": 2,
+          "extension_tab_activation": [
+            true
+          ],
+          "window": [
+            {
+              "name": "blocked-window",
+              "shell": true,
+              "resized": [
+                910,
+                620
+              ]
+            }
+          ],
+          "blocked_host_jobs": 0,
+          "panels": [
+            {
+              "name": "updated",
+              "badge": "2",
+              "actionTitle": "uBlock Origin (2)"
+            }
+          ]
+        },
+        {
+          "exit": 0,
+          "shutdown": true,
+          "protectionBlocks": 0,
+          "extension_tab_activation": [],
+          "window": [],
+          "blocked_host_jobs": 0,
+          "panels": [
+            {
+              "name": "local-again",
+              "badge": "2",
+              "actionTitle": "uBlock Origin (2)"
+            }
+          ]
+        }
+      ]
+    },
+    "regular3": [
+      {
+        "phase": "install",
+        "arguments": 1,
+        "exit": 0,
+        "menuCount": 1,
+        "uboBefore": "uBlock Origin (0)",
+        "uboAfter": "uBlock Origin (off)",
+        "tmState": "Отключено",
+        "seconds": 60.8,
+        "preferences": {
+          "pins": [
+            "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+          ],
+          "userScripts": true,
+          "versions": [
+            "1.78.2",
+            "5.5.1"
+          ],
+          "developerMode": false
+        },
+        "welcome_switched": true,
+        "other_windows": 0
+      },
+      {
+        "phase": "restart",
+        "arguments": 1,
+        "exit": 0,
+        "menuCount": 1,
+        "uboBefore": "uBlock Origin (off)",
+        "uboAfter": "uBlock Origin (off)",
+        "tmState": "Отключено",
+        "seconds": 15.8,
+        "preferences": {
+          "pins": [
+            "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+          ],
+          "userScripts": true,
+          "versions": [
+            "1.78.2",
+            "5.5.1"
+          ],
+          "developerMode": false
+        },
+        "welcome_switched": null,
+        "other_windows": null
+      },
+      {
+        "phase": "plain",
+        "arguments": 0,
+        "exit": 0,
+        "menuCount": 1,
+        "seconds": 12.3,
         "preferences": {
           "pins": [
             "fkgkibajhfbepljeaefdnfnegdcjomkh",

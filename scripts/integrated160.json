@@ -1,6 +1,6 @@
 {
-  "engine": "705842eae01930d58d4d360c5d7d589f198b0b4b7a2305d263baddc9723a77d3",
-  "shell": "22d0ec5004eb2295e0d2ec6f23ea720657978667100a02e54fd8ed5fc7a19db6",
+  "engine": "8a31c7c87ac5c4c3fec0159ed2c5773dfc92c3cfb6fd5793d78fd73468631880",
+  "shell": "df3cf02a5592928eb2b894f2e2e1c4680250466410eba082b4e692346ffb9351",
   "resources": "6c7a4502772deab1e7ae3d1266beb05bb49d9fb7fa3f6a3390d2037d4f5fd52b",
   "settings": "02167cc46c86d134ab788466b4541118e445c18ec433eaa2790f42113351c815",
   "recipe_sha256": "61f0d0013a2f293fa792a3c478b7800e5dd56137451d34ea22c543312d71f5df",
@@ -56,6 +56,10 @@
     {
       "patch": "0047-extension-tabs-in-shell.patch",
       "sha256": "d84ddc50efbc7d23eae127040c64b09f5431de88d8c3464536d1b20e6a55c985"
+    },
+    {
+      "patch": "0048-extension-windows-in-shell.patch",
+      "sha256": "4710715cf0aeedb7800f3a680582ea2a43fdec1d93c851d2a63b1af1cce49a32"
     }
   ]
 }

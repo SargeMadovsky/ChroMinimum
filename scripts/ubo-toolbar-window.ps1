@@ -216,10 +216,21 @@ function Invoke-TestAction($request) {
     $rect = [CmTestWindow]::Bounds($main)
     $windowsDpi = [CmTestWindow]::GetDpiForWindow($main)
     $dpi = if ($cmd -match '--test-ui-scale=(125|150|200)\b') { [int]$Matches[1]*96/100 } else { $windowsDpi }
-    $owner = [Windows.Automation.AutomationElement]::FromHandle($main)
-    $elements = $owner.FindAll([Windows.Automation.TreeScope]::Descendants, $match)
+    # A modal transition can invalidate an automation provider between
+    # FromHandle and FindAll. Reacquire only the same test HWND, before input.
+    for ($attempt=0; ; $attempt++) {
+        try {
+            $owner = [Windows.Automation.AutomationElement]::FromHandle($main)
+            $elements = $owner.FindAll([Windows.Automation.TreeScope]::Descendants, $match)
+            $edits = $owner.FindAll([Windows.Automation.TreeScope]::Descendants, $editMatch)
+            break
+        } catch {
+            if ($attempt -ge 3 -or ![CmTestWindow]::Valid($main,$BrowserId)) { throw }
+            Start-Sleep -Milliseconds 180
+        }
+    }
     $address = $null
-    foreach ($edit in $owner.FindAll([Windows.Automation.TreeScope]::Descendants, $editMatch)) {
+    foreach ($edit in $edits) {
         $b = $edit.Current.BoundingRectangle
         if (!$b.IsEmpty -and $b.Width -gt 150 -and $b.Y -lt $rect.Y + 90 * $dpi / 96) {
             $address = Get-TestBounds $b
@@ -264,8 +275,15 @@ function Invoke-TestAction($request) {
             foreach ($e in $root.FindAll([Windows.Automation.TreeScope]::Descendants,
                     [Windows.Automation.Condition]::TrueCondition)) {
                 $v = $e.Current
-                if (!$v.BoundingRectangle.IsEmpty -and $v.Name) {
+                $addressField = $request.frame -like 'created-*' -and
+                    $v.ControlType.ProgrammaticName -eq 'ControlType.Edit' -and
+                    $v.BoundingRectangle.Width -gt 150 -and
+                    $v.BoundingRectangle.Top -lt $root.Current.BoundingRectangle.Top + 90*$dpi/96
+                if (!$v.BoundingRectangle.IsEmpty -and ($v.Name -or $addressField)) {
                     $item = @{name=$v.Name;type=$v.ControlType.ProgrammaticName;enabled=$v.IsEnabled}
+                    if ($addressField) {
+                        $item.address = $e.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
+                    }
                     if ($item.type -in 'ControlType.Button','ControlType.Menu','ControlType.MenuItem',
                         'ControlType.CheckBox','ControlType.RadioButton') {
                         $item.bounds = Get-TestBounds $v.BoundingRectangle
@@ -296,7 +314,19 @@ function Invoke-TestAction($request) {
     }
     switch ($request.action) {
         'probe' {}
-        'menus' {}
+        'remember-foreground' {
+            if ($Regular -or $Preview) { throw 'Expected isolated tab test' }
+            [void][CmTestWindow]::SetForegroundWindow($main)
+            Start-Sleep -Milliseconds 250
+            $script:priorForeground = [CmTestWindow]::GetForegroundWindow()
+            $result.foreground = $script:priorForeground -eq $main
+        }
+        'menus' {
+            if ($null -ne $script:priorForeground) {
+                $result.sameForeground = $script:priorForeground -ne [IntPtr]::Zero -and
+                    $script:priorForeground -eq [CmTestWindow]::GetForegroundWindow()
+            }
+        }
         'manage-item' {
             $allowed = @('Pin to toolbar','Закрепить на панели','On click','По нажатию',
                 'On this site','На этом сайте','On all sites','На всех сайтах',

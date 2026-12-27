@@ -1,0 +1,910 @@
+{
+  "engine": "160.0.8195.19",
+  "platform": "Windows x64",
+  "dpi": 96,
+  "windows": {
+    "control4": {
+      "version": "Chrome/160.0.8195.19",
+      "extensionWindows": [
+        {
+          "name": "inactive",
+          "original": 362947922,
+          "id": 362947924,
+          "type": "normal",
+          "initialFocus": false,
+          "tabs": [
+            {
+              "id": 362947925,
+              "url": "http://127.0.0.1:19304/?extension-window=inactive",
+              "active": true
+            }
+          ],
+          "titles": [
+            "Local extensions test – Chromium"
+          ],
+          "bounds": [
+            60,
+            60,
+            840,
+            580
+          ],
+          "shell": false,
+          "focused": false,
+          "wasForeground": false,
+          "sameForeground": true,
+          "originalForeground": false,
+          "laterFocus": false,
+          "originalFocused": true,
+          "resized": [
+            910,
+            620
+          ]
+        },
+        {
+          "name": "normal",
+          "original": 362947922,
+          "id": 362947928,
+          "type": "normal",
+          "initialFocus": true,
+          "tabs": [
+            {
+              "id": 362947929,
+              "url": "http://127.0.0.1:19304/?extension-window=normal",
+              "active": true
+            }
+          ],
+          "titles": [
+            "Local extensions test – Chromium"
+          ],
+          "bounds": [
+            60,
+            60,
+            840,
+            580
+          ],
+          "shell": false,
+          "focused": true,
+          "resized": [
+            910,
+            620
+          ]
+        },
+        {
+          "name": "popup",
+          "original": 362947922,
+          "id": 362947932,
+          "type": "popup",
+          "initialFocus": true,
+          "tabs": [
+            {
+              "id": 362947933,
+              "url": "http://127.0.0.1:19304/?extension-window=popup",
+              "active": true
+            }
+          ],
+          "titles": [
+            "Local extensions test"
+          ],
+          "bounds": [
+            60,
+            60,
+            840,
+            580
+          ],
+          "shell": false,
+          "focused": true,
+          "resized": [
+            910,
+            620
+          ]
+        },
+        {
+          "name": "multiple",
+          "original": 362947922,
+          "id": 362947937,
+          "type": "normal",
+          "initialFocus": true,
+          "tabs": [
+            {
+              "id": 362947938,
+              "url": "http://127.0.0.1:19304/?extension-window=multiple",
+              "active": true
+            },
+            {
+              "id": 362947939,
+              "url": "http://127.0.0.1:19304/?extension-window=multiple-2",
+              "active": false
+            }
+          ],
+          "titles": [
+            "Local extensions test – Chromium"
+          ],
+          "bounds": [
+            60,
+            60,
+            840,
+            580
+          ],
+          "shell": false,
+          "focused": true,
+          "resized": [
+            910,
+            620
+          ]
+        },
+        {
+          "name": "empty",
+          "original": 362947922,
+          "id": 362947943,
+          "type": "normal",
+          "initialFocus": true,
+          "tabs": [
+            {
+              "id": 362947944,
+              "url": "chrome://newtab/",
+              "active": true
+            }
+          ],
+          "titles": [
+            "Новая вкладка – Chromium"
+          ],
+          "bounds": [
+            60,
+            60,
+            840,
+            580
+          ],
+          "shell": false,
+          "focused": true,
+          "resized": [
+            910,
+            620
+          ]
+        }
+      ],
+      "exit": 0,
+      "shutdown": true
+    },
+    "win8": {
+      "version": "Chrome/160.0.8195.19",
+      "extensionWindows": [
+        {
+          "name": "inactive",
+          "original": 572501253,
+          "id": 572501255,
+          "type": "normal",
+          "initialFocus": false,
+          "tabs": [
+            {
+              "id": 572501256,
+              "url": "http://127.0.0.1:21862/?extension-window=inactive",
+              "active": true
+            }
+          ],
+          "titles": [
+            "Local extensions test — ChroMinimum v.0.0.1-alpha.15 | CEF v.160.1.0"
+          ],
+          "bounds": [
+            60,
+            60,
+            840,
+            580
+          ],
+          "shell": true,
+          "focused": false,
+          "wasForeground": false,
+          "sameForeground": true,
+          "originalForeground": false,
+          "laterFocus": false,
+          "originalFocused": true,
+          "address": "http://127.0.0.1:21862/?extension-window=inactive",
+          "resized": [
+            910,
+            620
+          ]
+        },
+        {
+          "name": "normal",
+          "original": 572501253,
+          "id": 572501257,
+          "type": "normal",
+          "initialFocus": true,
+          "tabs": [
+            {
+              "id": 572501258,
+              "url": "http://127.0.0.1:21862/?extension-window=normal",
+              "active": true
+            }
+          ],
+          "titles": [
+            "Local extensions test — ChroMinimum v.0.0.1-alpha.15 | CEF v.160.1.0"
+          ],
+          "bounds": [
+            60,
+            60,
+            840,
+            580
+          ],
+          "shell": true,
+          "focused": true,
+          "address": "http://127.0.0.1:21862/?extension-window=normal",
+          "resized": [
+            910,
+            620
+          ]
+        },
+        {
+          "name": "popup",
+          "original": 572501253,
+          "id": 572501259,
+          "type": "popup",
+          "initialFocus": true,
+          "tabs": [
+            {
+              "id": 572501260,
+              "url": "http://127.0.0.1:21862/?extension-window=popup",
+              "active": true
+            }
+          ],
+          "titles": [
+            "Local extensions test — ChroMinimum v.0.0.1-alpha.15 | CEF v.160.1.0"
+          ],
+          "bounds": [
+            60,
+            60,
+            840,
+            580
+          ],
+          "shell": true,
+          "focused": true,
+          "address": "http://127.0.0.1:21862/?extension-window=popup",
+          "resized": [
+            910,
+            620
+          ]
+        },
+        {
+          "name": "multiple",
+          "original": 572501253,
+          "id": 572501261,
+          "type": "normal",
+          "initialFocus": true,
+          "tabs": [
+            {
+              "id": 572501262,
+              "url": "http://127.0.0.1:21862/?extension-window=multiple",
+              "active": true
+            },
+            {
+              "id": 572501263,
+              "url": "http://127.0.0.1:21862/?extension-window=multiple-2",
+              "active": false
+            }
+          ],
+          "titles": [
+            "Local extensions test — ChroMinimum v.0.0.1-alpha.15 | CEF v.160.1.0"
+          ],
+          "bounds": [
+            60,
+            60,
+            840,
+            580
+          ],
+          "shell": true,
+          "focused": true,
+          "address": "http://127.0.0.1:21862/?extension-window=multiple",
+          "resized": [
+            910,
+            620
+          ]
+        },
+        {
+          "name": "empty",
+          "original": 572501253,
+          "id": 572501264,
+          "type": "normal",
+          "initialFocus": true,
+          "tabs": [
+            {
+              "id": 572501265,
+              "url": "about:blank",
+              "active": true
+            }
+          ],
+          "titles": [
+            "about:blank — ChroMinimum v.0.0.1-alpha.15 | CEF v.160.1.0"
+          ],
+          "bounds": [
+            60,
+            60,
+            840,
+            580
+          ],
+          "shell": true,
+          "focused": true,
+          "address": "",
+          "resized": [
+            910,
+            620
+          ]
+        },
+        {
+          "name": "opener",
+          "original": 572501253,
+          "id": 572501266,
+          "type": "normal",
+          "initialFocus": true,
+          "tabs": [
+            {
+              "id": 572501268,
+              "url": "http://127.0.0.1:21862/?extension-window=opener",
+              "active": true
+            }
+          ],
+          "titles": [
+            "Local extensions test — ChroMinimum v.0.0.1-alpha.15 | CEF v.160.1.0"
+          ],
+          "bounds": [
+            60,
+            60,
+            840,
+            580
+          ],
+          "shell": true,
+          "focused": true,
+          "address": "http://127.0.0.1:21862/?extension-window=opener",
+          "resized": [
+            910,
+            620
+          ]
+        },
+        {
+          "name": "extension",
+          "original": 572501253,
+          "id": 572501269,
+          "type": "normal",
+          "initialFocus": true,
+          "tabs": [
+            {
+              "id": 572501270,
+              "url": "chrome-extension://fkgkibajhfbepljeaefdnfnegdcjomkh/dashboard.html#1p-filters.html",
+              "active": true
+            }
+          ],
+          "titles": [
+            "uBlock₀ — Панель управления — ChroMinimum v.0.0.1-alpha.15 | CEF v.160.1.0"
+          ],
+          "bounds": [
+            60,
+            60,
+            840,
+            580
+          ],
+          "shell": true,
+          "focused": true,
+          "address": "chrome-extension://fkgkibajhfbepljeaefdnfnegdcjomkh/dashboard.html#1p-filters.html",
+          "resized": [
+            910,
+            620
+          ]
+        }
+      ],
+      "windowErrors": [
+        "ChroMinimum cannot move a tab to a new window.",
+        "Invalid value for bounds. Bounds must be at least 50% within visible screen space."
+      ],
+      "exit": 0,
+      "shutdown": true
+    }
+  },
+  "tabs": {
+    "tabs1": {
+      "checks": [
+        {
+          "phase": "toolbar-both-ip",
+          "message": "set at load\n\nfalse !== true\n"
+        }
+      ],
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "extensionTabs": [
+            {
+              "active": false,
+              "original": 2116032450,
+              "created": {
+                "id": 2116032451,
+                "win": 2116032449,
+                "active": false
+              },
+              "list": [
+                {
+                  "id": 2116032450,
+                  "win": 2116032449,
+                  "url": "chrome-extension://fkgkibajhfbepljeaefdnfnegdcjomkh/dashboard.html#1p-filters.html",
+                  "active": true
+                },
+                {
+                  "id": 2116032451,
+                  "win": 2116032449,
+                  "url": "http://127.0.0.1:26304/?extension-tab=background",
+                  "active": false
+                }
+              ]
+            },
+            {
+              "active": true,
+              "original": 2116032450,
+              "created": {
+                "id": 2116032452,
+                "win": 2116032449,
+                "active": true
+              },
+              "list": [
+                {
+                  "id": 2116032450,
+                  "win": 2116032449,
+                  "url": "chrome-extension://fkgkibajhfbepljeaefdnfnegdcjomkh/dashboard.html#1p-filters.html",
+                  "active": false
+                },
+                {
+                  "id": 2116032452,
+                  "win": 2116032449,
+                  "url": "http://127.0.0.1:26304/?extension-tab=foreground",
+                  "active": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "exit": 0,
+          "shutdown": true
+        }
+      ],
+      "allSites": [
+        {
+          "phase": "toolbar-both-peer",
+          "received": [
+            "allow-data",
+            "allow.js"
+          ],
+          "failures": [
+            {
+              "asset": "deny.js",
+              "error": "net::ERR_BLOCKED_BY_CLIENT",
+              "reason": "other"
+            },
+            {
+              "asset": "deny-data",
+              "error": "net::ERR_BLOCKED_BY_CLIENT",
+              "reason": "other"
+            }
+          ],
+          "executed": [
+            "allow"
+          ],
+          "replies": [
+            "allow",
+            "TypeError"
+          ],
+          "target": {
+            "display": "none",
+            "rects": 0
+          },
+          "control": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": true,
+          "late": true,
+          "parsed": {
+            "cmLabKeep": 1
+          },
+          "unmatched": {
+            "cmLabDrop": 2
+          },
+          "gated": false,
+          "sibling": true
+        },
+        {
+          "phase": "toolbar-both-ip",
+          "received": [
+            "allow-data",
+            "allow.js"
+          ],
+          "failures": [
+            {
+              "asset": "deny.js",
+              "error": "net::ERR_BLOCKED_BY_CLIENT",
+              "reason": "other"
+            },
+            {
+              "asset": "deny-data",
+              "error": "net::ERR_BLOCKED_BY_CLIENT",
+              "reason": "other"
+            }
+          ],
+          "executed": [
+            "allow"
+          ],
+          "replies": [
+            "allow",
+            "TypeError"
+          ],
+          "target": {
+            "display": "none",
+            "rects": 0
+          },
+          "control": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": false,
+          "late": false,
+          "parsed": {
+            "cmLabKeep": 1,
+            "cmLabDrop": 2
+          },
+          "unmatched": {
+            "cmLabDrop": 2
+          },
+          "gated": true,
+          "sibling": true
+        }
+      ]
+    },
+    "tabs2": {
+      "checks": [],
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "extensionTabs": [
+            {
+              "active": false,
+              "original": 1495908594,
+              "created": {
+                "id": 1495908595,
+                "win": 1495908593,
+                "active": false
+              },
+              "list": [
+                {
+                  "id": 1495908594,
+                  "win": 1495908593,
+                  "url": "chrome-extension://fkgkibajhfbepljeaefdnfnegdcjomkh/dashboard.html#1p-filters.html",
+                  "active": true
+                },
+                {
+                  "id": 1495908595,
+                  "win": 1495908593,
+                  "url": "http://127.0.0.1:18346/?extension-tab=background",
+                  "active": false
+                }
+              ]
+            },
+            {
+              "active": true,
+              "original": 1495908594,
+              "created": {
+                "id": 1495908596,
+                "win": 1495908593,
+                "active": true
+              },
+              "list": [
+                {
+                  "id": 1495908594,
+                  "win": 1495908593,
+                  "url": "chrome-extension://fkgkibajhfbepljeaefdnfnegdcjomkh/dashboard.html#1p-filters.html",
+                  "active": false
+                },
+                {
+                  "id": 1495908596,
+                  "win": 1495908593,
+                  "url": "http://127.0.0.1:18346/?extension-tab=foreground",
+                  "active": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "exit": 0,
+          "shutdown": true
+        }
+      ],
+      "allSites": [
+        {
+          "phase": "toolbar-both-peer",
+          "received": [
+            "allow-data",
+            "allow.js"
+          ],
+          "failures": [
+            {
+              "asset": "deny.js",
+              "error": "net::ERR_BLOCKED_BY_CLIENT",
+              "reason": "other"
+            },
+            {
+              "asset": "deny-data",
+              "error": "net::ERR_BLOCKED_BY_CLIENT",
+              "reason": "other"
+            }
+          ],
+          "executed": [
+            "allow"
+          ],
+          "replies": [
+            "allow",
+            "TypeError"
+          ],
+          "target": {
+            "display": "none",
+            "rects": 0
+          },
+          "control": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": true,
+          "late": true,
+          "parsed": {
+            "cmLabKeep": 1
+          },
+          "unmatched": {
+            "cmLabDrop": 2
+          },
+          "gated": false,
+          "sibling": true
+        },
+        {
+          "phase": "toolbar-both-ip",
+          "received": [
+            "allow-data",
+            "allow.js"
+          ],
+          "failures": [
+            {
+              "asset": "deny.js",
+              "error": "net::ERR_BLOCKED_BY_CLIENT",
+              "reason": "other"
+            },
+            {
+              "asset": "deny-data",
+              "error": "net::ERR_BLOCKED_BY_CLIENT",
+              "reason": "other"
+            }
+          ],
+          "executed": [
+            "allow"
+          ],
+          "replies": [
+            "allow",
+            "TypeError"
+          ],
+          "target": {
+            "display": "none",
+            "rects": 0
+          },
+          "control": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": true,
+          "late": true,
+          "parsed": {
+            "cmLabKeep": 1
+          },
+          "unmatched": {
+            "cmLabDrop": 2
+          },
+          "gated": false,
+          "sibling": true
+        }
+      ]
+    },
+    "tabsControl": {
+      "checks": [],
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "extensionTabs": [
+            {
+              "active": false,
+              "original": 1378524134,
+              "created": {
+                "id": 1378524135,
+                "win": 1378524133,
+                "active": false
+              },
+              "list": [
+                {
+                  "id": 1378524134,
+                  "win": 1378524133,
+                  "url": "chrome-extension://fkgkibajhfbepljeaefdnfnegdcjomkh/dashboard.html#1p-filters.html",
+                  "active": true
+                },
+                {
+                  "id": 1378524135,
+                  "win": 1378524133,
+                  "url": "http://127.0.0.1:24053/?extension-tab=background",
+                  "active": false
+                }
+              ]
+            },
+            {
+              "active": true,
+              "original": 1378524134,
+              "created": {
+                "id": 1378524136,
+                "win": 1378524133,
+                "active": true
+              },
+              "list": [
+                {
+                  "id": 1378524134,
+                  "win": 1378524133,
+                  "url": "chrome-extension://fkgkibajhfbepljeaefdnfnegdcjomkh/dashboard.html#1p-filters.html",
+                  "active": false
+                },
+                {
+                  "id": 1378524136,
+                  "win": 1378524133,
+                  "url": "http://127.0.0.1:24053/?extension-tab=foreground",
+                  "active": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "exit": 0,
+          "shutdown": true
+        },
+        {
+          "exit": 0,
+          "shutdown": true
+        }
+      ],
+      "allSites": [
+        {
+          "phase": "toolbar-both-peer",
+          "received": [
+            "allow-data",
+            "allow.js"
+          ],
+          "failures": [
+            {
+              "asset": "deny.js",
+              "error": "net::ERR_BLOCKED_BY_CLIENT",
+              "reason": "other"
+            },
+            {
+              "asset": "deny-data",
+              "error": "net::ERR_BLOCKED_BY_CLIENT",
+              "reason": "other"
+            }
+          ],
+          "executed": [
+            "allow"
+          ],
+          "replies": [
+            "allow",
+            "TypeError"
+          ],
+          "target": {
+            "display": "none",
+            "rects": 0
+          },
+          "control": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": true,
+          "late": true,
+          "parsed": {
+            "cmLabKeep": 1
+          },
+          "unmatched": {
+            "cmLabDrop": 2
+          },
+          "gated": false,
+          "sibling": true
+        },
+        {
+          "phase": "toolbar-both-ip",
+          "received": [
+            "allow-data",
+            "allow.js"
+          ],
+          "failures": [
+            {
+              "asset": "deny.js",
+              "error": "net::ERR_BLOCKED_BY_CLIENT",
+              "reason": "other"
+            },
+            {
+              "asset": "deny-data",
+              "error": "net::ERR_BLOCKED_BY_CLIENT",
+              "reason": "other"
+            }
+          ],
+          "executed": [
+            "allow"
+          ],
+          "replies": [
+            "allow",
+            "TypeError"
+          ],
+          "target": {
+            "display": "none",
+            "rects": 0
+          },
+          "control": {
+            "display": "block",
+            "rects": 1
+          },
+          "initial": true,
+          "late": true,
+          "parsed": {
+            "cmLabKeep": 1
+          },
+          "unmatched": {
+            "cmLabDrop": 2
+          },
+          "gated": false,
+          "sibling": true
+        }
+      ]
+    }
+  },
+  "regular": [
+    {
+      "phase": "install",
+      "arguments": 1,
+      "menuCount": 1,
+      "locale": "ru",
+      "uboBefore": "uBlock Origin (0)",
+      "uboAfter": "uBlock Origin (off)",
+      "welcome": {
+        "tabs": [
+          "CM regular",
+          "Главная | Tampermonkey"
+        ],
+        "otherWindows": [],
+        "switched": true
+      },
+      "tmState": "Отключено",
+      "exit": 0
+    },
+    {
+      "phase": "restart",
+      "arguments": 1,
+      "menuCount": 1,
+      "locale": "ru",
+      "uboBefore": "uBlock Origin (off)",
+      "uboAfter": "uBlock Origin (off)",
+      "tmState": "Отключено",
+      "exit": 0
+    },
+    {
+      "phase": "plain",
+      "arguments": 0,
+      "menuCount": 1,
+      "locale": "ru",
+      "exit": 0
+    }
+  ]
+}

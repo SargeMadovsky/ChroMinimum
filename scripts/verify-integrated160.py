@@ -1,4 +1,4 @@
-"""Verify the D089 Windows build, including the D086 engine and WebUI."""
+"""Verify the D089 Windows build, including the D087 engine and WebUI."""
 import argparse
 import json
 from pathlib import Path
@@ -21,8 +21,8 @@ def integrated_recipe():
     # 0035 for settings is in the base recipe. The separate extension
     # series also begins at 0035. Later experiments are not part of D089.
     patches = pins['extension_patches_in_order']
-    if len(patches) != 13:
-        raise SystemExit('D089 requires extension patches 0035 through 0047')
+    if len(patches) != 14:
+        raise SystemExit('D089 requires extension patches 0035 through 0048')
     for i, entry in enumerate(patches, 35):
         name = entry['patch']
         if not re.fullmatch(rf'{i:04d}-[a-z0-9-]+\.patch', name):
@@ -32,9 +32,9 @@ def integrated_recipe():
             raise SystemExit(f'Missing or modified extension patch: {name}')
     report['extension_patches'] = len(patches)
 
-    previous = json.loads((HERE / 'extension-tabs160.json').read_bytes())
+    previous = json.loads((HERE / 'extension-windows160.json').read_bytes())
     if any(pins[k] != previous[k] for k in ('engine', 'resources', 'settings')):
-        raise SystemExit('D089 requires the engine and settings from D086')
+        raise SystemExit('D089 requires the engine and settings from D087')
     if not re.fullmatch('[0-9a-f]{64}', pins['shell']) or pins['shell'] in (previous['shell'], '0' * 64):
         raise SystemExit('Expected a pinned D089 shell')
     files = recipe['local_candidate_pins']['files']

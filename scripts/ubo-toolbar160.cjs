@@ -321,7 +321,146 @@ module.exports = async function toolbar({
     await closed(native,bg,'escape');
   }
 
-  // Exercise chrome.tabs.create from the real signed MV2 background page.
+  async function checkWarning(ctx,result,kind,native) {
+    const notice = await ctx.target(t=>t.type==='page' && t.url==='chrominimum://blocked/',
+      'local warning for the extension-created '+kind);
+    try {
+      await waitFor(()=>notice.evaluate('document.readyState==="complete" && !!document.querySelector("h1")'),
+        'local warning rendered');
+      result.warning = await notice.evaluate('location.href');
+      result.heading = await notice.evaluate('document.querySelector("h1").textContent.trim()');
+      assert.equal(result.heading,ctx.record.locale==='ru'?'Переход заблокирован':'Navigation blocked');
+      assert.equal(results.localProtection.requests,0,'Blocked host reached the fixture');
+      result.visibility = await notice.evaluate('document.visibilityState');
+      assert(await notice.evaluate(`(() => {
+        const heading=document.querySelector('h1');
+        const rect=heading.getBoundingClientRect();
+        return heading.checkVisibility({opacityProperty:true,visibilityProperty:true}) &&
+          rect.width>0 && rect.height>0 && rect.top>=0 && rect.bottom<=innerHeight;
+      })()`), 'Expected visible warning text inside the viewport');
+      if (native) {
+        // Keep the first native sample, then record a second without CDP
+        // requesting a frame. Capture the page itself only afterwards.
+        await delay(900);
+        await native('menus','blocked-window-later');
+        await capture(notice,'blocked-window-page');
+        await native('menus','blocked-window-painted');
+      }
+      log(result);
+    } finally { notice.close(); }
+  }
+
+  // Exercise chrome.windows.create from the signed MV2 background page.
+  async function extensionWindows(ctx,bg,native,control,protection) {
+    const original=await tabs(bg);
+    assert.equal(original.length,1);
+    const [first]=original;
+    const call=(method,...args)=>bg.evaluate('new Promise(resolve=>chrome.windows.'+
+      method+'('+args.map(x=>JSON.stringify(x)).join(',')+
+      ',w=>resolve(chrome.runtime.lastError?{error:chrome.runtime.lastError.message}:w||true)))');
+    // Resolve the original HWND before the first new window can take focus.
+    await native('probe','before-create');
+    const cases=protection ? ['blocked-window'] : ['inactive','normal','popup','multiple','empty'];
+    if(!control && !protection) {
+      cases.push('opener','extension');
+      for(const options of [{tabId:first.id},{left:-100000,top:-100000,width:800,height:600}]) {
+        const result=await call('create',options);
+        assert(result.error,JSON.stringify(result));
+        (ctx.record.windowErrors ||= []).push(result.error);
+        assert.deepEqual((await tabs(bg)).map(t=>t.id),[first.id]);
+      }
+    }
+    for(const name of cases) {
+      const type=name==='popup'?'popup':'normal';
+      const target=protection?protection.url:name==='extension'?first.url:origin+'/?extension-window='+name;
+      if(name==='extension') assert(target.startsWith('chrome-extension://'));
+      const urls=name==='multiple'?[target,target+'-2']:name==='empty'?[]:[target];
+      const options={type,width:840,height:580,left:60,top:60};
+      let before;
+      if(name==='inactive') {
+        options.focused=false;
+        await waitFor(async()=>!(await native('menus')).menus.some(m=>m.bounds[2]>300 &&
+          m.bounds[3]>200),'previous window closed');
+        await ctx.page.call('Page.bringToFront');
+        await call('update',first.win,{focused:true});
+        before=await native('remember-foreground');
+        await waitFor(async()=>(await call('get',first.win,{})).focused,'original window focused');
+      }
+      if(name==='opener') options.setSelfAsOpener=true;
+      if(urls.length) options.url=urls.length===1?urls[0]:urls;
+      const w=await call('create',options);
+      assert(Number.isInteger(w.id) && w.id>0 && w.id!==first.win,JSON.stringify(w));
+      const record={name,original:first.win,id:w.id,type:w.type,initialFocus:w.focused};
+      (ctx.record.extensionWindows ||= []).push(record);
+      try {
+        const current=await waitFor(async()=>{
+          const info=await call('get',w.id,{populate:true});
+          return info.tabs?.length && info.tabs.every(t=>t.status==='complete' &&
+            (protection ? t.url==='chrominimum://blocked/' :
+             !urls.length || (name==='extension'?t.url===target:t.title==='Local extensions test'))) && info;
+        },'extension window loaded');
+        record.tabs=current.tabs.map(t=>({id:t.id,url:t.url,active:t.active}));
+        await delay(350);
+        const state=await native('menus','created-'+name);
+        if(protection) await checkWarning(ctx,protection.window={},'window',native);
+        const other=state.menus.filter(m=>m.bounds[2]>300 && m.bounds[3]>200);
+        record.titles=other.map(m=>m.title);
+        assert.equal(other.length,1,JSON.stringify(record));
+        record.bounds=other[0].bounds;
+        const names=other[0].items.map(i=>i.name);
+        record.shell=names.some(n=>/^(Расширения|Extensions)$/.test(n)) &&
+          names.some(n=>/^uBlock Origin\b/.test(n)) && !/Chromium/.test(other[0].title);
+        assert.equal(w.type,type);
+        record.focused=current.focused;
+        if(name==='inactive') {
+          record.wasForeground=before.foreground;
+          record.sameForeground=state.sameForeground;
+          record.originalForeground=state.foreground;
+          record.laterFocus=(await call('get',w.id,{})).focused;
+          record.originalFocused=(await call('get',first.win,{})).focused;
+          assert.equal(w.focused,false,JSON.stringify(record));
+          assert.equal(current.focused,false,JSON.stringify(record));
+          assert.equal(record.laterFocus,false);
+          assert(state.sameForeground && state.foreground===before.foreground &&
+            record.originalFocused,JSON.stringify(record));
+        }
+        assert.equal(current.width,options.width);
+        assert.equal(current.height,options.height);
+        if(!control) {
+          assert.match(other[0].title,/ChroMinimum/);
+          const address=other[0].items.find(i=>i.address!==undefined);
+          assert(address,'Missing address field');
+          record.address=address.address;
+          if(protection) assert.equal(record.address,protection.window.warning);
+          else if(urls.length && name!=='extension') assert(record.address.includes('?extension-window='+name));
+          if(!urls.length) assert.equal(current.tabs[0].url,'about:blank');
+        }
+        assert.equal(current.type,type);
+        assert.equal(current.tabs.length,urls.length||1);
+        assert(current.tabs.every(t=>t.windowId===w.id));
+        if(urls.length) assert.deepEqual(record.tabs.map(t=>t.url),protection?[protection.window.warning]:urls);
+        assert(current.tabs[0].active);
+        assert.equal(record.shell,!control,JSON.stringify(record));
+        const resize=await call('update',w.id,{width:910,height:620});
+        assert.equal(resize.id,w.id,JSON.stringify(resize));
+        record.resized=[resize.width,resize.height];
+        assert.deepEqual(record.resized,[910,620]);
+      } finally {
+        assert.equal(await call('remove',w.id),true);
+        await waitFor(async()=>{
+          const after=await tabs(bg);
+          return after.length===1 && after[0].active && after[0].id===first.id &&
+            after[0].win===first.win && after[0].url===first.url;
+        },'original tab after window removal');
+        if(protection?.window) {
+          await waitFor(async()=>!(await native('menus')).menus.some(m=>m.bounds[2]>300 &&
+            m.bounds[3]>200),'blocked window closed');
+          protection.window.returned=true;
+        }
+      }
+    }
+  }
+
   // Neither an inactive request nor a foreground one may spawn a new browser.
   async function extensionTabs(ctx,bg,native,protection) {
     const original = await tabs(bg);
@@ -338,17 +477,7 @@ module.exports = async function toolbar({
       assert.equal(created.win,first.win,JSON.stringify(created));
       assert.equal(created.active,active);
       if (protection) {
-        const notice = await ctx.target(t=>t.type==='page' && t.url==='chrominimum://blocked/',
-          'local warning for the extension-created tab');
-        try {
-          await waitFor(()=>notice.evaluate('document.readyState==="complete" && !!document.querySelector("h1")'),
-            'local warning rendered');
-          protection.warning = await notice.evaluate('location.href');
-          protection.heading = await notice.evaluate('document.querySelector("h1").textContent.trim()');
-          assert.equal(protection.heading,ctx.record.locale==='ru'?'Переход заблокирован':'Navigation blocked');
-          assert.equal(protection.requests,0,'Blocked host reached the fixture');
-          log(protection);
-        } finally { notice.close(); }
+        await checkWarning(ctx,protection,'tab');
       } else {
         await waitFor(()=>bg.evaluate('new Promise(resolve=>chrome.tabs.get('+created.id+
           ',t=>resolve(t?.status==="complete" && t.title==="Local extensions test")))'),
@@ -386,6 +515,14 @@ module.exports = async function toolbar({
     log({presentation:results.presentation});
     return;
   }
+  if (process.argv.slice(6).some(f=>['--check-extension-windows','--window-control'].includes(f))) {
+    await launch(true,async ctx=>{
+      const bg=await setup(ctx);
+      await withWindow(ctx,out,native=>extensionWindows(ctx,bg,native,
+        process.argv.slice(6).includes('--window-control')));
+    });
+    return;
+  }
   if (mode.startsWith('ubo-toolbar-install-')) {
     await launch(true,async ctx=>{
       const bg = await setup(ctx);
@@ -404,7 +541,10 @@ module.exports = async function toolbar({
         const bg = await background(ctx);
         await settings(ctx,bg,false);
         await withWindow(ctx,out,async native=>{
-          if (results.localProtection) await extensionTabs(ctx,bg,native,results.localProtection);
+          if (results.localProtection) {
+            await extensionTabs(ctx,bg,native,results.localProtection);
+            await extensionWindows(ctx,bg,native,false,results.localProtection);
+          }
           const tab = await navigate(ctx,bg,'local-update',origin,true);
           await show(ctx,native,bg,tab,'updated',false);
           await closed(native,bg,'escape');

@@ -147,6 +147,14 @@ function serve(hits,reports,modifiers,builtinRequests,beforeResponse) {
       res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'});
       res.end(text);
     };
+    const windowCase=searchParams.get('extension-window');
+    if(pathname==='/' && windowCase && /^[a-z0-9-]+$/.test(windowCase)) {
+      return send('text/html',`<!doctype html><meta charset="utf-8"><title>Local extensions test</title>
+        <style>body{margin:10%;background:#f4f6fa;color:#162d47;font:18px "Segoe UI",sans-serif}
+        code{color:#165d9d}h1{font-weight:600}</style>
+        <code>chrome.windows.create</code><h1>${windowCase}</h1>
+        <p>Локальная страница для проверки окон расширений.</p>`);
+    }
     if (pathname === '/') return send('text/html','<!doctype html><title>Local extensions test</title>');
     if (phase && /^[a-z-]+$/.test(phase)) {
       if (pathname==='/redirect' && phase.includes('-redirect-')) {
@@ -343,7 +351,9 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     checkAfterAll('local-protection',()=>{
       assert.equal(probe.requests,0,'Blocked host reached the fixture');
       assert.equal(probe.warning,'chrominimum://blocked/');
-      assert.deepEqual(results.runs.map(r=>r.protectionBlocks),[0,1,0],'Expected one local block after uBO update');
+      assert.equal(probe.window.warning,'chrominimum://blocked/');
+      assert.equal(probe.window.returned,true);
+      assert.deepEqual(results.runs.map(r=>r.protectionBlocks),[0,2,0],'Expected a local block in both tab and window after uBO update');
       for (const run of results.runs) {
         assert(!run.network.externalJobs['blocked.localhost'],'Blocked host reached the request layer');
       }
