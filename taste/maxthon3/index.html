@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Two-Tier Utility Chrome (1024×687)</title>
+<style>
+  :root { --canvas: #e5e5e2; --canvas-ink: #575753; }
+  :root {
+    --taste-strip: #3a3a3a;
+    --taste-tab-rest: #b6b5b1;
+    --taste-ground: #eeeeeb;
+    --taste-ground-low: #e8e8e4;
+    --taste-paper: #fefefe;
+    --taste-ink: #262626;
+    --taste-ink-soft: #5e5e5a;
+    --taste-ink-on-dark: #e6e6e4;
+    --taste-line: #b9b9b6;
+    --taste-line-dark: #4f4f4d;
+    --taste-accent: #249de3;
+    --taste-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+    --taste-radius: 3px;
+    --taste-ease: cubic-bezier(.2, .8, .2, 1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · TWO-TIER UTILITY CHROME
+Source:   local screenshot capture · 1024×687 px · captured 2026-12-13 (source.png is the reference: excluded from Git, opt in with ?reference)
+Feels:    compact, warm-stone utility chrome anchored under a charcoal tab strip with zero dead space
+Rules:    - Two-zone polarity: charcoal strip #3a3a3a above warm porcelain toolbar gradient #f5f5f4 to #eaeae6
+          - Connected active tab #fefefe merges seamlessly into toolbar top #f1f1ef with 0 bottom border
+          - Etched 1px hairlines #cbc9c6/#b9b9b6 around crisp #fefefe 22px omnibox; 3px control radii
+          - Compact System UI 12px at 400/600; 11px tabular-nums in 20px status strip with 0px padding bloat
+          - Calm hover-only tint +10% lightness in 120ms cubic-bezier(.2,.8,.2,1); accent #249de3 only on active state
+Swaps:    "Segoe UI" native system UI sans substituted directly on Windows (fallback system-ui on non-Windows)
+Avoid:    pure sterile #000/#ffffff chrome borders, oversized >40px toolbars, neon gradients, drop shadows on flat strips
+-->
+
+<template id="source" data-name="Source · 1024×687 desktop capture" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 12px/16px var(--taste-sans); }
+    .frame { padding: 14px; }
+    img { display: block; width: 100%; height: auto; border: 1px solid var(--taste-line); border-radius: 2px; }
+    .cap { margin-top: 8px; color: var(--taste-ink-soft); font-size: 11px; }
+  </style>
+  <div class="frame">
+    <img src="source.png" width="1024" height="687" alt="Desktop browser reference capture showing dark tab strip, light toolbar, and slim status bar">
+    <div class="cap">Captured desktop window (1024×687 px) · reference only, excluded from commits</div>
+  </div>
+</template>
+
+<template id="palette" data-name="Palette · charcoal strip, warm stone chrome and pure paper" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 12px/17px var(--taste-sans); }
+    .wrap { padding: 24px; }
+    .strip { display: flex; height: 96px; border-radius: 4px; overflow: hidden; border: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px 14px; margin-top: 16px; }
+    .keys i { display: block; width: 14px; height: 14px; border-radius: 3px; margin-bottom: 6px; border: 1px solid rgb(0 0 0 / .16); }
+    .role { color: var(--taste-ink-soft); font-size: 11px; }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:36;background:#eeeeeb"></div>
+      <div style="flex:24;background:#fefefe"></div>
+      <div style="flex:18;background:#3a3a3a"></div>
+      <div style="flex:10;background:#b6b5b1"></div>
+      <div style="flex:8;background:#404040"></div>
+      <div style="flex:4;background:#249de3"></div>
+    </div>
+    <div class="keys">
+      <div><i style="background:#eeeeeb"></i>#eeeeeb<div class="role">toolbar warm stone · 36%</div></div>
+      <div><i style="background:#fefefe"></i>#fefefe<div class="role">active tab &amp; omnibox · 24%</div></div>
+      <div><i style="background:#3a3a3a"></i>#3a3a3a<div class="role">title strip charcoal · 18%</div></div>
+      <div><i style="background:#b6b5b1"></i>#b6b5b1<div class="role">resting tab gradient · 10%</div></div>
+      <div><i style="background:#404040"></i>#404040<div class="role">primary icon &amp; ink · 8%</div></div>
+      <div><i style="background:#249de3"></i>#249de3<div class="role">brand &amp; status cue · 4%</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · one system UI sans, crisp 11–13px density" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .card { padding: 24px; display: grid; grid-template-columns: auto 1fr; gap: 6px 24px; align-items: end; }
+    .aa { font-size: 88px; line-height: .85; letter-spacing: -0.03em; font-weight: 600; color: var(--taste-ink); }
+    .set { font-size: 13px; line-height: 20px; color: var(--taste-ink-soft); word-break: break-all; }
+    .weights { grid-column: 1 / -1; margin-top: 18px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--taste-line); font-size: 14px; }
+    .weights span { font-size: 11px; font-weight: 400; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; }
+    .name { grid-column: 1 / -1; margin-top: 12px; font-size: 11px; color: var(--taste-ink-soft); }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 · АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЭЮЯ</div>
+    <div class="weights">
+      <div style="font-weight:600">Active Workspace Tab <span>600 · active title &amp; dialog header</span></div>
+      <div style="font-weight:400">https://portal.example/release/notes <span>400 · omnibox, tabs &amp; status telemetry</span></div>
+    </div>
+    <div class="name">Segoe UI (fallback system-ui) · tabular-nums enforced for live RAM, CPU, and zoom badges</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · compact 11–16px chrome hierarchy" data-w="680">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 220px; align-items: baseline; gap: 20px; padding: 12px 24px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 22px; }
+    .row:last-child { padding-bottom: 22px; }
+    .label { font-size: 11px; line-height: 16px; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; }
+  </style>
+  <div class="row"><span style="font: 600 16px/20px var(--taste-sans)">Utility Core Browser</span><span class="label">dialog title · 600 · 16/20</span></div>
+  <div class="row"><span style="font: 400 13px/18px var(--taste-sans)">https://docs.example/runtime/overview</span><span class="label">omnibox URL · 400 · 13/18</span></div>
+  <div class="row"><span style="font: 400 12px/16px var(--taste-sans)">API Reference &amp; Benchmarks</span><span class="label">tab label · 400 · 12/16</span></div>
+  <div class="row"><span style="font: 400 11px/14px var(--taste-sans); color: var(--taste-ink-soft); font-variant-numeric: tabular-nums">Ready · 3% CPU · 118 MB · 100%</span><span class="label">status metric · 400 · 11/14</span></div>
+</template>
+
+<template id="signature" data-name="Signature · light active tab rising from charcoal strip" data-w="860">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .shell { border: 1px solid var(--taste-line-dark); overflow: hidden; }
+    .strip { display: flex; align-items: flex-end; gap: 2px; height: 34px; padding: 6px 8px 0; background: var(--taste-strip); }
+    .tab { display: inline-flex; align-items: center; gap: 6px; height: 25px; padding: 0 10px; font-size: 12px; border: 0; border-radius: 3px 3px 0 0; cursor: pointer;
+           background: linear-gradient(#bfbeba, #a9a7a4); color: #2b2b29; box-shadow: inset 0 -1px 0 #7e7d7c;
+           transition: background-color 120ms var(--taste-ease); }
+    .tab:hover { background: linear-gradient(#cecdc9, #bab8b4); }
+    .tab.is-active { height: 27px; background: linear-gradient(#fefefe, #f4f4f3 78%, #f1f1ef); color: var(--taste-ink); font-weight: 600; box-shadow: none; }
+    .tab:focus-visible, .add:focus-visible, .navbtn:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: -2px; }
+    .add { width: 24px; height: 23px; margin: 0 0 2px 2px; border-radius: 3px; border: 1px solid #595956; background: #4c4c4a; color: var(--taste-ink-on-dark); cursor: pointer; font-size: 14px; line-height: 1; }
+    .add:hover { background: #5c5c59; }
+    .toolbar { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 8px; border-bottom: 1px solid #c6c6c2;
+               background: linear-gradient(#f5f5f4, #eeeeeb 45%, #eaeae6); }
+    .navbtn { width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 3px; background: transparent; color: #404040; cursor: pointer; }
+    .navbtn:hover { background: rgb(0 0 0 / .06); border-color: #c8c8c4; }
+    .omnibox { flex: 1; display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px; background: var(--taste-paper);
+               border: 1px solid #b8b6b2; border-radius: 2px; font-size: 12px; color: var(--taste-ink); }
+    .status { display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 8px;
+              background: linear-gradient(#f0f0ee, #e6e6e1); border-top: 1px solid #b9b9b9; font-size: 11px; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; }
+    .dot { width: 8px; height: 8px; border-radius: 2px; background: var(--taste-accent); }
+    @media (prefers-reduced-motion: reduce) { .tab { transition: none; } }
+  </style>
+  <div class="shell">
+    <div class="strip">
+      <button class="tab" type="button"><span class="dot" style="background:#5c6370"></span>Build Notes</button>
+      <button class="tab is-active" type="button"><span class="dot"></span>Media Stream · Local</button>
+      <button class="tab" type="button"><span class="dot" style="background:#7a7d84"></span>Blank Workspace</button>
+      <button class="add" type="button" aria-label="New tab">+</button>
+    </div>
+    <div class="toolbar">
+      <button class="navbtn" type="button" aria-label="Back">←</button>
+      <button class="navbtn" type="button" aria-label="Forward">→</button>
+      <button class="navbtn" type="button" aria-label="Reload">↻</button>
+      <div class="omnibox">
+        <span style="color:#1b7f46">★</span>
+        <span>https://stream.example/watch?v=9420</span>
+      </div>
+      <button class="navbtn" type="button" aria-label="Tools">≡</button>
+    </div>
+    <div class="status">
+      <span>Done</span>
+      <span>CPU 3% · RAM 118 MB · 100%</span>
+    </div>
+  </div>
+</template>
+
+<template id="tab-strip" data-name="Component · two-state tab pills on charcoal" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-strip); color: var(--taste-ink-on-dark); font-family: var(--taste-sans); }
+    .bar { display: flex; align-items: flex-end; gap: 3px; padding: 14px 16px 0; border-bottom: 4px solid var(--taste-ground); }
+    .tab { display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px; border-radius: 3px 3px 0 0; font-size: 12px; border: 0; cursor: pointer; }
+    .rest { background: linear-gradient(#bfbeba, #a7a6a2); color: #2b2b29; }
+    .hover { background: linear-gradient(#d3d2ce, #bcbcba); color: #1d1d1b; }
+    .active { height: 28px; background: linear-gradient(#fefefe, #eeeeeb); color: #1a1a1a; font-weight: 600; }
+    .tab:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: -2px; }
+    .x { font-size: 11px; opacity: .65; }
+  </style>
+  <div class="bar">
+    <button class="tab rest" type="button">Resting Tab <span class="x">×</span></button>
+    <button class="tab hover" type="button">Hovered Tab <span class="x">×</span></button>
+    <button class="tab active" type="button">Active Tab <span class="x">×</span></button>
+  </div>
+</template>
+
+<template id="address-bar" data-name="Component · etched omnibox with inline actions" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 18px 20px; display: grid; gap: 12px; }
+    .box { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; background: var(--taste-paper);
+           border: 1px solid #b5b3ae; border-radius: 2px; font-size: 12px; }
+    .box.is-focus { border-color: var(--taste-accent); box-shadow: inset 0 0 0 1px var(--taste-accent); }
+    .chip { margin-left: auto; font-size: 11px; padding: 1px 6px; border-radius: 2px; background: #eeeeeb; color: #404040; border: 1px solid #cbc9c6; font-variant-numeric: tabular-nums; }
+    .go { border: 0; background: transparent; color: var(--taste-ink-soft); cursor: pointer; font: inherit; padding: 2px 4px; border-radius: 2px; }
+    .go:hover { background: rgb(0 0 0 / .06); color: var(--taste-ink); }
+    .go:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 1px; }
+  </style>
+  <div class="wrap">
+    <div class="box">
+      <span style="color:#1b7f46">●</span>
+      <span>https://docs.example/architecture</span>
+      <span class="chip">110%</span>
+      <button class="go" type="button" aria-label="Navigate">▾</button>
+    </div>
+    <div class="box is-focus">
+      <span style="color:var(--taste-accent)">●</span>
+      <span>search or enter site address</span>
+      <button class="go" type="button" aria-label="Clear">×</button>
+    </div>
+  </div>
+</template>
+
+<template id="application" data-name="Application · ChroMinimum dark &amp; light synthesis" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground-low); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .grid { display: grid; gap: 14px; padding: 18px; }
+    .win { border: 1px solid var(--taste-line); border-radius: 4px; overflow: hidden; }
+    .strip { display: flex; align-items: flex-end; gap: 4px; height: 36px; padding: 4px 8px 0; }
+    .strip.dark { background: #141518; }
+    .strip.light { background: #e2e4e8; }
+    .tab { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; font-size: 12px; border: 0; border-radius: 3px 3px 0 0; cursor: pointer; }
+    .dark .tab.rest { background: #26282e; color: #b6bac3; }
+    .dark .tab.active { background: #202124; color: #f1f3f5; border-top: 2px solid var(--taste-accent); }
+    .light .tab.rest { background: #c9ccd2; color: #3d4149; }
+    .light .tab.active { background: #f3f3f0; color: #181a1f; border-top: 2px solid var(--taste-accent); }
+    .tab:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: -2px; }
+    .tb { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 8px; }
+    .tb.dark { background: #202124; border-bottom: 1px solid #32353c; color: #f1f3f5; }
+    .tb.light { background: #f3f3f0; border-bottom: 1px solid #c9cbc6; color: #181a1f; }
+    .field { flex: 1; height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; border-radius: 3px; font-size: 13px; }
+    .dark .field { background: #16181c; border: 1px solid var(--taste-accent); color: #f1f3f5; }
+    .light .field { background: #ffffff; border: 1px solid #b9b9b4; color: #181a1f; }
+    .sb { display: flex; justify-content: space-between; height: 20px; align-items: center; padding: 0 10px; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .sb.dark { background: #181a1e; border-top: 1px solid #2b2e35; color: #9ca3af; }
+    .sb.light { background: #ecece8; border-top: 1px solid #c2c2bd; color: #5c6370; }
+  </style>
+  <div class="grid">
+    <div class="win">
+      <div class="strip dark">
+        <button class="tab rest" type="button">Release Check</button>
+        <button class="tab active" type="button">Active Workspace</button>
+      </div>
+      <div class="tb dark">
+        <span>←</span><span>→</span><span>↻</span>
+        <div class="field"><span>https://example.org/docs</span><span style="font-size:11px;opacity:.75">100%</span></div>
+        <span>≡</span>
+      </div>
+      <div class="sb dark"><span>Ready</span><span>48 MB · 100%</span></div>
+    </div>
+    <div class="win">
+      <div class="strip light">
+        <button class="tab rest" type="button">Release Check</button>
+        <button class="tab active" type="button">Active Workspace</button>
+      </div>
+      <div class="tb light">
+        <span>←</span><span>→</span><span>↻</span>
+        <div class="field"><span>https://example.org/docs</span><span style="font-size:11px;opacity:.75">100%</span></div>
+        <span>≡</span>
+      </div>
+      <div class="sb light"><span>Ready</span><span>48 MB · 100%</span></div>
+    </div>
+  </div>
+</template>
+
+<script>
+  // The private reference image is optional. Do not request it in a public checkout.
+  if (!new URLSearchParams(location.search).has('reference')) {
+    document.getElementById('source').remove();
+  }
+  taste.setup('signature', (root) => {
+    const tabs = [...root.querySelectorAll('.tab')];
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        tabs.forEach((t) => t.classList.remove('is-active'));
+        tab.classList.add('is-active');
+      });
+    });
+  });
+</script>
+</body>
+</html>
