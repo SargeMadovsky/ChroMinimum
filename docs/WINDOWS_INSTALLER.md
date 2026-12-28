@@ -1,5 +1,13 @@
 # Windows-инсталлятор
 
+## Windows x64 alpha.18
+
+[Предварительный выпуск](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.18) объединяет установку MV3 из интернет-магазина Chrome и обновлённое оформление. Закройте браузер и запустите полный установщик поверх предыдущей версии. Подписи издателя нет. Автообновления расширений из магазина не включены.
+
+Для повторения используйте [исходники тега](https://github.com/SargeMadovsky/ChroMinimum/tree/v0.0.1-alpha.18). После 35 основных патчей примените 16 патчей расширений из [манифеста](../scripts/integrated160.json). Патч 0044 в этот комплект не входит. Для настроек используйте `scripts/prepare-redesign-resources160.py` с параметром `--alpha18`. [Сборка и проверка Windows](research/release18.md).
+
+Для повтора alpha.17 используйте [её тег](https://github.com/SargeMadovsky/ChroMinimum/tree/v0.0.1-alpha.17).
+
 ## Windows x64 alpha.17
 
 [Предварительный выпуск](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.17) обновляет меню и переход к списку расширений в Windows. Закройте ChroMinimum и установите полную версию поверх предыдущей. Установщик не подписан. Автоматическое обновление ядра не запускается.

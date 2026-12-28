@@ -248,6 +248,13 @@ function Invoke-TestAction($request) {
         $scale = $dpi / 96
         if ($box.Y -gt $rect.Y + 74*$scale -or $box.Y -lt $rect.Y + 34*$scale -or
             $box.Height -gt 41*$scale -or $box.Width -gt 100*$scale) { continue }
+        # The two rounded address caps are drawn with unnamed LabelButtons.
+        # Exclude only 8 x 32 DIP caps touching the corresponding edit edge.
+        if ($address -and !$node.Name -and [Math]::Abs($box.Width - 8*$scale) -le 1 -and
+            [Math]::Abs($box.Height - 32*$scale) -le 1 -and
+            [Math]::Abs($box.Y + $box.Height/2 - $address[1] - $address[3]/2) -le 2 -and
+            ([Math]::Abs($box.Right - $address[0]) -le 1 -or
+             [Math]::Abs($box.Left - $address[0] - $address[2]) -le 1)) { continue }
         $info = @{type=$node.ControlType.ProgrammaticName;enabled=$node.IsEnabled
             bounds=(Get-TestBounds $box);name=$node.Name}
         # uBO updates the accessible title when the count changes.

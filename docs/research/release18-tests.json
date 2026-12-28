@@ -1,0 +1,208 @@
+{
+  "install_bytes": {
+    "en-US": 407650706,
+    "ru": 408844337
+  },
+  "test_installer": "cd271cadfe184acce25a04cc7b9bc40cd1d2e27c1e8ea86067ffeb6ec7c57017",
+  "ui": [
+    {
+      "check": "tabs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "no-browser-ai",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "settings-section",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "tab-management",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "new-tab-position",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "startup-session",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "search-engine",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "about-updates",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "ui-language",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "shell-reset",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "default-browser",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "popups",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "menu",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "indicators",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "address-input",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "native-security-panel",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "fullscreen",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "cookie-persistence",
+      "exitCode": 0,
+      "status": "PASS"
+    }
+  ],
+  "store": {
+    "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+    "name": "Tab Session Manager",
+    "version": "7.4.0",
+    "state": "ENABLED",
+    "location": "FROM_STORE"
+  },
+  "store_controls": [
+    {
+      "frame": "panel-initial",
+      "state": "ENABLED",
+      "pinned": true,
+      "visible": true,
+      "action": "toggle"
+    },
+    {
+      "frame": "panel-disabled",
+      "state": "DISABLED",
+      "pinned": true,
+      "visible": false,
+      "action": "toggle"
+    },
+    {
+      "frame": "panel-enabled",
+      "state": "ENABLED",
+      "pinned": true,
+      "visible": true,
+      "action": "pin"
+    },
+    {
+      "frame": "panel-pin-changed",
+      "state": "ENABLED",
+      "pinned": false,
+      "visible": false,
+      "action": "toggle"
+    },
+    {
+      "frame": "panel-disabled-again",
+      "state": "DISABLED",
+      "pinned": false,
+      "visible": false,
+      "action": "toggle"
+    },
+    {
+      "frame": "panel-enabled-again",
+      "state": "ENABLED",
+      "pinned": false,
+      "visible": false,
+      "action": "pin"
+    },
+    {
+      "frame": "panel-restored",
+      "state": "ENABLED",
+      "pinned": true,
+      "visible": true
+    }
+  ],
+  "local_controls": [
+    {
+      "frame": "panel-initial",
+      "state": "ENABLED",
+      "pinned": true,
+      "visible": true,
+      "action": "toggle"
+    },
+    {
+      "frame": "panel-disabled",
+      "state": "DISABLED",
+      "pinned": true,
+      "visible": false,
+      "action": "toggle"
+    },
+    {
+      "frame": "panel-enabled",
+      "state": "ENABLED",
+      "pinned": true,
+      "visible": true,
+      "action": "pin"
+    },
+    {
+      "frame": "panel-pin-changed",
+      "state": "ENABLED",
+      "pinned": false,
+      "visible": false,
+      "action": "toggle"
+    },
+    {
+      "frame": "panel-disabled-again",
+      "state": "DISABLED",
+      "pinned": false,
+      "visible": false,
+      "action": "toggle"
+    },
+    {
+      "frame": "panel-enabled-again",
+      "state": "ENABLED",
+      "pinned": false,
+      "visible": false,
+      "action": "pin"
+    },
+    {
+      "frame": "panel-restored",
+      "state": "ENABLED",
+      "pinned": true,
+      "visible": true
+    }
+  ],
+  "mixed_rows": 3,
+  "scale": 1.5
+}
