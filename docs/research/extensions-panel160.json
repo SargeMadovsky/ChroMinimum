@@ -1,0 +1,497 @@
+{
+  "version": "CEF 160.1.0 / Chromium 160.0.8195.19",
+  "patch": "0050-extensions-panel.patch",
+  "patch_sha256": "50dc42086612d53d0c187c76e29782e3fc7f113758e50d1538c04b210875cac0",
+  "engine": "d6708f19e03418012d8c91f191a00e7bb5d3be91b1229ab9a10abb07f7f39832",
+  "shell": "aef339053f05588796246e637ef85554bde02f63168b2167a1ba86bc24b80981",
+  "resources": "6c7a4502772deab1e7ae3d1266beb05bb49d9fb7fa3f6a3390d2037d4f5fd52b",
+  "source": "6c7d99017562c6aa43a08028ef985e12d15a772dfb01a087472e79c983d09d67",
+  "files": 236,
+  "changed_files": [
+    "libcef.dll"
+  ],
+  "engine_bytes": 309119488,
+  "control_engine_bytes": 309114368,
+  "total_bytes": 450747938,
+  "control_total_bytes": 450742818,
+  "control": "D092",
+  "control_row_buttons": 0,
+  "tests": [
+    {
+      "locale": "ru",
+      "scale": 1,
+      "exits": [
+        0,
+        0
+      ],
+      "shutdown": [
+        true,
+        true
+      ],
+      "manager_reused": true,
+      "pin_after_restart": true,
+      "mixed_rows": 3,
+      "steps": [
+        {
+          "frame": "panel-initial",
+          "state": "ENABLED",
+          "pinned": true,
+          "visible": true,
+          "action": "toggle"
+        },
+        {
+          "frame": "panel-disabled",
+          "state": "DISABLED",
+          "pinned": true,
+          "visible": false,
+          "action": "toggle"
+        },
+        {
+          "frame": "panel-enabled",
+          "state": "ENABLED",
+          "pinned": true,
+          "visible": true,
+          "action": "pin"
+        },
+        {
+          "frame": "panel-pin-changed",
+          "state": "ENABLED",
+          "pinned": false,
+          "visible": false,
+          "action": "toggle"
+        },
+        {
+          "frame": "panel-disabled-again",
+          "state": "DISABLED",
+          "pinned": false,
+          "visible": false,
+          "action": "toggle"
+        },
+        {
+          "frame": "panel-enabled-again",
+          "state": "ENABLED",
+          "pinned": false,
+          "visible": false,
+          "action": "pin"
+        },
+        {
+          "frame": "panel-restored",
+          "state": "ENABLED",
+          "pinned": true,
+          "visible": true
+        }
+      ],
+      "row_controls": [
+        {
+          "frame": "panel-initial",
+          "menu_size": [
+            368,
+            234
+          ],
+          "buttons": [
+            {
+              "name": "Отключить — CM permission check",
+              "enabled": true,
+              "toggle": "On",
+              "size": [
+                26,
+                38
+              ]
+            },
+            {
+              "name": "Открепить от панели — CM permission check",
+              "enabled": true,
+              "toggle": "On",
+              "size": [
+                32,
+                38
+              ]
+            }
+          ]
+        },
+        {
+          "frame": "panel-disabled",
+          "menu_size": [
+            368,
+            262
+          ],
+          "buttons": [
+            {
+              "name": "Включить — CM permission check",
+              "enabled": true,
+              "toggle": "Off",
+              "size": [
+                26,
+                38
+              ]
+            },
+            {
+              "name": "Закреплено — CM permission check",
+              "enabled": false,
+              "toggle": "On",
+              "size": [
+                32,
+                38
+              ]
+            }
+          ]
+        },
+        {
+          "frame": "panel-pin-changed",
+          "menu_size": [
+            368,
+            234
+          ],
+          "buttons": [
+            {
+              "name": "Отключить — CM permission check",
+              "enabled": true,
+              "toggle": "On",
+              "size": [
+                26,
+                38
+              ]
+            },
+            {
+              "name": "Закрепить на панели — CM permission check",
+              "enabled": true,
+              "toggle": "Off",
+              "size": [
+                32,
+                38
+              ]
+            }
+          ]
+        },
+        {
+          "frame": "panel-disabled-again",
+          "menu_size": [
+            368,
+            262
+          ],
+          "buttons": [
+            {
+              "name": "Включить — CM permission check",
+              "enabled": true,
+              "toggle": "Off",
+              "size": [
+                26,
+                38
+              ]
+            },
+            {
+              "name": "Не закреплено — CM permission check",
+              "enabled": false,
+              "toggle": "Off",
+              "size": [
+                32,
+                38
+              ]
+            }
+          ]
+        },
+        {
+          "frame": "panel-mixed",
+          "menu_size": [
+            398,
+            338
+          ],
+          "buttons": [
+            {
+              "name": "Отключить — CM permission check",
+              "enabled": true,
+              "toggle": "On",
+              "size": [
+                26,
+                38
+              ]
+            },
+            {
+              "name": "Закрепить на панели — CM permission check",
+              "enabled": true,
+              "toggle": "Off",
+              "size": [
+                32,
+                38
+              ]
+            },
+            {
+              "name": "Отключить — Page notes and highlights for long articles",
+              "enabled": true,
+              "toggle": "On",
+              "size": [
+                26,
+                38
+              ]
+            },
+            {
+              "name": "Открепить от панели — Page notes and highlights for long articles",
+              "enabled": true,
+              "toggle": "On",
+              "size": [
+                32,
+                38
+              ]
+            },
+            {
+              "name": "Включить — Reader",
+              "enabled": true,
+              "toggle": "Off",
+              "size": [
+                26,
+                38
+              ]
+            },
+            {
+              "name": "Закреплено — Reader",
+              "enabled": false,
+              "toggle": "On",
+              "size": [
+                32,
+                38
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "locale": "en-US",
+      "scale": 1.5,
+      "exits": [
+        0,
+        0
+      ],
+      "shutdown": [
+        true,
+        true
+      ],
+      "manager_reused": true,
+      "pin_after_restart": true,
+      "mixed_rows": 3,
+      "steps": [
+        {
+          "frame": "panel-initial",
+          "state": "ENABLED",
+          "pinned": true,
+          "visible": true,
+          "action": "toggle"
+        },
+        {
+          "frame": "panel-disabled",
+          "state": "DISABLED",
+          "pinned": true,
+          "visible": false,
+          "action": "toggle"
+        },
+        {
+          "frame": "panel-enabled",
+          "state": "ENABLED",
+          "pinned": true,
+          "visible": true,
+          "action": "pin"
+        },
+        {
+          "frame": "panel-pin-changed",
+          "state": "ENABLED",
+          "pinned": false,
+          "visible": false,
+          "action": "toggle"
+        },
+        {
+          "frame": "panel-disabled-again",
+          "state": "DISABLED",
+          "pinned": false,
+          "visible": false,
+          "action": "toggle"
+        },
+        {
+          "frame": "panel-enabled-again",
+          "state": "ENABLED",
+          "pinned": false,
+          "visible": false,
+          "action": "pin"
+        },
+        {
+          "frame": "panel-restored",
+          "state": "ENABLED",
+          "pinned": true,
+          "visible": true
+        }
+      ],
+      "row_controls": [
+        {
+          "frame": "panel-initial",
+          "menu_size": [
+            552,
+            351
+          ],
+          "buttons": [
+            {
+              "name": "Disable — CM permission check",
+              "enabled": true,
+              "toggle": "On",
+              "size": [
+                39,
+                57
+              ]
+            },
+            {
+              "name": "Unpin from toolbar — CM permission check",
+              "enabled": true,
+              "toggle": "On",
+              "size": [
+                48,
+                57
+              ]
+            }
+          ]
+        },
+        {
+          "frame": "panel-disabled",
+          "menu_size": [
+            552,
+            393
+          ],
+          "buttons": [
+            {
+              "name": "Enable — CM permission check",
+              "enabled": true,
+              "toggle": "Off",
+              "size": [
+                39,
+                57
+              ]
+            },
+            {
+              "name": "Pinned — CM permission check",
+              "enabled": false,
+              "toggle": "On",
+              "size": [
+                48,
+                57
+              ]
+            }
+          ]
+        },
+        {
+          "frame": "panel-pin-changed",
+          "menu_size": [
+            552,
+            351
+          ],
+          "buttons": [
+            {
+              "name": "Disable — CM permission check",
+              "enabled": true,
+              "toggle": "On",
+              "size": [
+                39,
+                57
+              ]
+            },
+            {
+              "name": "Pin to toolbar — CM permission check",
+              "enabled": true,
+              "toggle": "Off",
+              "size": [
+                48,
+                57
+              ]
+            }
+          ]
+        },
+        {
+          "frame": "panel-disabled-again",
+          "menu_size": [
+            552,
+            393
+          ],
+          "buttons": [
+            {
+              "name": "Enable — CM permission check",
+              "enabled": true,
+              "toggle": "Off",
+              "size": [
+                39,
+                57
+              ]
+            },
+            {
+              "name": "Unpinned — CM permission check",
+              "enabled": false,
+              "toggle": "Off",
+              "size": [
+                48,
+                57
+              ]
+            }
+          ]
+        },
+        {
+          "frame": "panel-mixed",
+          "menu_size": [
+            597,
+            507
+          ],
+          "buttons": [
+            {
+              "name": "Disable — CM permission check",
+              "enabled": true,
+              "toggle": "On",
+              "size": [
+                39,
+                57
+              ]
+            },
+            {
+              "name": "Pin to toolbar — CM permission check",
+              "enabled": true,
+              "toggle": "Off",
+              "size": [
+                48,
+                57
+              ]
+            },
+            {
+              "name": "Disable — Page notes and highlights for long articles",
+              "enabled": true,
+              "toggle": "On",
+              "size": [
+                39,
+                57
+              ]
+            },
+            {
+              "name": "Unpin from toolbar — Page notes and highlights for long articles",
+              "enabled": true,
+              "toggle": "On",
+              "size": [
+                48,
+                57
+              ]
+            },
+            {
+              "name": "Enable — Reader",
+              "enabled": true,
+              "toggle": "Off",
+              "size": [
+                39,
+                57
+              ]
+            },
+            {
+              "name": "Pinned — Reader",
+              "enabled": false,
+              "toggle": "On",
+              "size": [
+                48,
+                57
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

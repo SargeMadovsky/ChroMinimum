@@ -7,7 +7,8 @@ const {createHash} = require('node:crypto');
 const {execFileSync} = require('node:child_process');
 const {setTimeout:delay} = require('node:timers/promises');
 const checkPosition = process.argv.slice(6).includes('--check-position');
-const checkExtensionsLink = process.argv.slice(6).includes('--check-extensions-link');
+const checkExtensionsPanel = process.argv.slice(6).includes('--check-extensions-panel');
+const checkExtensionsLink = checkExtensionsPanel || process.argv.slice(6).includes('--check-extensions-link');
 const {withWindow,inside} = require('./ubo-toolbar160.cjs');
 const {fixture} = require('./local-install160.cjs');
 
@@ -382,10 +383,77 @@ exports.pair = async function pair(env) {
   });
 };
 
+function panelRow(ctx,menu,item,enabled,pinned,frame) {
+  const locale = Number(ctx.record.locale==='ru');
+  const suffix = ' — '+item.name;
+  const row = commands(menu).find(i=>i.name===item.name);
+  assert(row,frame+' extension row');
+  const buttons = menu.items.filter(i=>['ControlType.Button','ControlType.CheckBox'].includes(i.type) &&
+    i.name.endsWith(suffix));
+  assert.equal(buttons.length,2,frame+' row buttons');
+  const control = (key,on,available)=>{
+    const name = labels[key][locale]+suffix;
+    const button = buttons.find(i=>i.name===name);
+    assert(button,frame+' missing '+name);
+    inside(row.bounds,button.bounds,name);
+    assert.equal(button.offscreen,false,name);
+    assert.equal(button.enabled,available,name);
+    assert.equal(button.toggle,on?'On':'Off',name);
+    return button;
+  };
+  const toggle = control(enabled?'disable':'enable',enabled,true);
+  const pin = control(enabled ? (pinned?'unpin':'pin') : (pinned?'pinned':'unpinned'),pinned,enabled);
+  const [left,right] = buttons.map(b=>b.bounds).sort((a,b)=>a[0]-b[0]);
+  assert(left[0]+left[2]<=right[0],frame+' overlapping controls');
+  return {toggle,pin};
+}
+
+// Only the two native row controls change state here. Chromium reports the pin
+// for enabled extensions only, so check the saved choice again after enabling.
+async function exercisePanel({ctx,waitFor},native,item) {
+  const info = ()=>ctx.api('getExtensionInfo("'+item.id+'").then(x=>({state:x.state,pin:x.pinnedToToolbar}))');
+  const initial = (await info()).pin;
+  assert.equal(typeof initial,'boolean','Initial MV3 pin');
+  const root = m=>commands(m).some(i=>CRX.test(i.name));
+  const step = async (enabled,pinned,frame,action)=>{
+    const state = enabled?'ENABLED':'DISABLED';
+    await waitFor(async()=>{
+      const current = await info();
+      return current.state===state && (!enabled || current.pin===pinned);
+    },frame+' Chromium state');
+    // MenuButtonController ignores clicks for 100 ms after closing its menu.
+    await delay(200);
+    await native('extensions');
+    await delay(300);
+    const top = await native('menus',frame);
+    const menu = top.menus.find(root);
+    assert(menu,frame+' extensions menu');
+    if (checkPosition) inside(top.work,menu.bounds,frame);
+    const {toggle,pin} = panelRow(ctx,menu,item,enabled,pinned,frame);
+    assert.equal(top.extensions.length,1);
+    const start = top.address[0]+top.address[2];
+    const end = top.extensions[0].bounds[0];
+    const actions = top.toolbar.filter(i=>i.bounds[0]>=start && i.bounds[0]<end);
+    assert.deepEqual(actions.map(i=>i.name),enabled && pinned?[item.name]:[],frame+' toolbar');
+    (ctx.record.panel ||= []).push({frame,state,pinned,visible:actions.length===1,action});
+    if (action) await native('panel-click',undefined,(action==='pin'?pin:toggle).name);
+    else await native('key',undefined,27);
+    await waitFor(async()=>!(await native('menus')).menus.some(root),frame+' menu closed');
+  };
+  await step(true,initial,'panel-initial','toggle');
+  await step(false,initial,'panel-disabled','toggle');
+  await step(true,initial,'panel-enabled','pin');
+  await step(true,!initial,'panel-pin-changed','toggle');
+  await step(false,!initial,'panel-disabled-again','toggle');
+  await step(true,!initial,'panel-enabled-again','pin');
+  await step(true,initial,'panel-restored');
+  return initial;
+}
+
 exports.mv3 = async function mv3(env) {
   const {ctx,data,out} = env;
   const sample = JSON.parse(execFileSync('python',['-B',path.join(__dirname,'signed-fixture160.py'),
-    data],{windowsHide:true,encoding:'utf8'}));
+    data,...(checkExtensionsPanel?['--panel']:[])],{windowsHide:true,encoding:'utf8'}));
   const v1 = {...sample,version:'1.0'};
   const v2 = {...sample,version:'2.0'};
   await ctx.webui();
@@ -405,6 +473,7 @@ exports.mv3 = async function mv3(env) {
     assert(JSON.stringify(after).includes('example.org'));
     await reject(env,native,{file:file('1'),label:'downgrade',update:v2},
       /более новую версию|newer version/,[v2]);
+    if (checkExtensionsPanel) v2.initialPin = await exercisePanel(env,native,v2);
     if (checkExtensionsLink) {
       // Match a menu with only disabled extensions. Keep the list and details
       // tabs alive together to ensure the command picks the right one.
@@ -438,14 +507,54 @@ exports.mv3 = async function mv3(env) {
   return v2;
 };
 
-exports.restarted = async function restarted(ctx,expected) {
+exports.restarted = async function restarted(env,expected) {
+  const {ctx,data,out,waitFor} = env;
   await ctx.webui();
   await inspect(ctx,[expected]);
+  if (checkExtensionsPanel) {
+    const pin = await ctx.api('getExtensionInfo("'+expected.id+'").then(x=>x.pinnedToToolbar)');
+    assert.equal(pin,expected.initialPin,'MV3 pin after restart');
+    ctx.record.restartedPin = pin;
+    // Install two more inert packages to check keyboard navigation past
+    // several rows, space for a long name and both pin states side by side.
+    await withWindow(ctx,out,async native=>{
+      const installed = [expected];
+      for (const extra of expected.panel) {
+        const file = path.join(data,'probe-'+extra.label+'.crx');
+        await submit(env,native,{file,label:extra.label},extra,installed,'accept');
+        installed.push(extra);
+      }
+      const [reader,notes] = expected.panel;
+      const pinned = item=>ctx.api('getExtensionInfo("'+item.id+'").then(x=>x.pinnedToToolbar)');
+      const readerPin = await pinned(reader);
+      const notesPin = await pinned(notes);
+      assert.equal(typeof readerPin,'boolean');
+      assert.equal(typeof notesPin,'boolean');
+      if (pin===notesPin) await command(env,native,expected,'pin','fixture-pin');
+      await command(env,native,reader,'disable','reader-disable');
+      await waitFor(async()=>(await ctx.items()).some(i=>i.id===reader.id && i.state==='DISABLED'),
+        'reader disabled');
+      await native('extensions');
+      await delay(300);
+      const top = await native('menus','panel-mixed');
+      const menu = top.menus.find(m=>commands(m).some(i=>CRX.test(i.name)));
+      assert(menu,'Mixed menu');
+      if (checkPosition) inside(top.work,menu.bounds,'Mixed menu');
+      panelRow(ctx,menu,expected,true,!notesPin,'panel-mixed');
+      panelRow(ctx,menu,reader,false,readerPin,'panel-mixed');
+      panelRow(ctx,menu,notes,true,notesPin,'panel-mixed');
+      assert.equal(await pinned(expected),!notesPin);
+      assert.equal(await pinned(notes),notesPin);
+      ctx.record.mixedRows = installed.length;
+      await native('key',undefined,27);
+    });
+  }
 };
 
 // Exercise browser UI only. The privileged WebUI API is a read-only oracle here.
 const labels = {
   pin:['Pin to toolbar','Закрепить на панели'], scripts:['Allow user scripts','Пользовательские скрипты'],
+  unpin:['Unpin from toolbar','Открепить от панели'], pinned:['Pinned','Закреплено'], unpinned:['Unpinned','Не закреплено'],
   click:['On click','По нажатию'], site:['On this site','На этом сайте'], all:['On all sites','На всех сайтах'],
   details:['Permissions and details','Разрешения и сведения'],
   enable:['Enable','Включить'], disable:['Disable','Отключить'], remove:['Remove…','Удалить…'],

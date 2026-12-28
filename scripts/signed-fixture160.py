@@ -18,11 +18,11 @@ def field(number, value):
     return varint(number * 8 + 2) + varint(len(value)) + value
 
 
-def sample(folder, key, version, name):
+def sample(folder, key, version, name, title="CM permission check"):
     public = key.public_key().public_bytes(serialization.Encoding.DER,
                                            serialization.PublicFormat.SubjectPublicKeyInfo)
     identifier = hashlib.sha256(public).digest()[:16]
-    manifest = {"manifest_version": 3, "name": "CM permission check", "version": version,
+    manifest = {"manifest_version": 3, "name": title, "version": version,
                 "permissions": ["storage"], "action": {}}
     if version == "2.0":
         manifest["permissions"].append("bookmarks")
@@ -48,4 +48,11 @@ if __name__ == "__main__":
     updated_id = sample(root, first, "2.0", "2")
     other_id = sample(root, other, "2.0", "other")
     assert updated_id == extension_id != other_id
-    print(json.dumps(dict(name="CM permission check", id=extension_id, mv=3)))
+    result = dict(name="CM permission check", id=extension_id, mv=3)
+    if "--panel" in sys.argv[2:]:
+        result["panel"] = []
+        for label, title in (("reader", "Reader"), ("notes", "Page notes and highlights for long articles")):
+            key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+            identifier = sample(root, key, "1.0", label, title)
+            result["panel"].append(dict(name=title, id=identifier, mv=3, version="1.0", label=label))
+    print(json.dumps(result))

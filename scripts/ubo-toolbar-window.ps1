@@ -265,14 +265,17 @@ function Invoke-TestAction($request) {
     $result = @{main=(Get-TestBounds $rect);dpi=$dpi;windowsDpi=$windowsDpi
         work=(Get-TestBounds ([CmTestWindow]::WorkArea($main)))
         address=$address;controls=$controls;children=$children;extensions=$extensions;mv3=$mv3;toolbar=$toolbar}
-    if ($request.action -in 'menus','open-manager') {
+    if ($request.action -in 'menus','open-manager','panel-click') {
         $manager = @()
+        $panelHits = @()
         $result.menus = @()
         $windows = @([CmTestWindow]::Others($main,$BrowserId))
         $result.foreground = [CmTestWindow]::GetForegroundWindow() -eq $main
         foreach ($w in $windows) {
             $root = [Windows.Automation.AutomationElement]::FromHandle($w)
             $nodes = @()
+            $panelRows = @()
+            $panelButtons = @()
             foreach ($e in $root.FindAll([Windows.Automation.TreeScope]::Descendants,
                     [Windows.Automation.Condition]::TrueCondition)) {
                 $v = $e.Current
@@ -287,6 +290,24 @@ function Invoke-TestAction($request) {
                         $item.name -in 'Управление расширениями','Manage extensions') {
                         $manager += @{h=$w;rect=$v.BoundingRectangle}
                     }
+                    if ($v.ProcessId -eq $BrowserId -and $item.type -in 'ControlType.Button','ControlType.CheckBox' -and
+                        $item.name -match ' — (CM permission check|Reader|Page notes and highlights for long articles)$') {
+                        $pattern = $null
+                        if ($e.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$pattern)) {
+                            $item.toggle = $pattern.Current.ToggleState.ToString()
+                        }
+                        $item.offscreen = $v.IsOffscreen
+                        if ($request.action -eq 'panel-click' -and $item.name.EndsWith(' — CM permission check') -and
+                            $item.name -ceq $request.point -and
+                            $item.enabled -and !$item.offscreen) {
+                            $panelButtons += $v.BoundingRectangle
+                        }
+                    }
+                    if ($request.action -eq 'panel-click' -and $v.ProcessId -eq $BrowserId -and
+                        $item.type -eq 'ControlType.MenuItem' -and $item.name -ceq 'CM permission check' -and
+                        $item.enabled -and !$v.IsOffscreen) {
+                        $panelRows += $v.BoundingRectangle
+                    }
                     if ($addressField) {
                         $item.address = $e.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
                     }
@@ -295,6 +316,11 @@ function Invoke-TestAction($request) {
                         $item.bounds = Get-TestBounds $v.BoundingRectangle
                     }
                     $nodes += $item
+                }
+            }
+            foreach ($row in $panelRows) {
+                foreach ($button in $panelButtons) {
+                    if ($row.Contains($button)) { $panelHits += @{h=$w;rect=$button} }
                 }
             }
             $result.menus += @{title=$root.Current.Name;items=$nodes;bounds=(Get-TestBounds ([CmTestWindow]::Bounds($w)))}
@@ -342,12 +368,19 @@ function Invoke-TestAction($request) {
             $b = $manager[0].rect
             [CmTestWindow]::Click($manager[0].h,$BrowserId,($b.X+$b.Width/2),($b.Y+$b.Height/2),$false)
         }
+        'panel-click' {
+            if ($Regular -or $Preview -or $panelHits.Count -ne 1) { throw 'Expected one active button in the MV3 row' }
+            $b = $panelHits[0].rect
+            [CmTestWindow]::Click($panelHits[0].h,$BrowserId,($b.X+$b.Width/2),($b.Y+$b.Height/2),$false)
+        }
         'manage-item' {
             $allowed = @('Pin to toolbar','Закрепить на панели','On click','По нажатию',
                 'On this site','На этом сайте','On all sites','На всех сайтах',
                 'Разрешения и сведения','Permissions and details','Включить','Enable',
                 'Отключить','Disable','Удалить…','Remove…','Пользовательские скрипты','Allow user scripts')
-            if ($request.point.name -notin 'Tampermonkey','uBlock Origin','CM permission check' -or
+            $reader = !$Regular -and !$Preview -and $request.point.name -ceq 'Reader' -and
+                $request.point.command -in 'Отключить','Disable'
+            if ((!$reader -and $request.point.name -notin 'Tampermonkey','uBlock Origin','CM permission check') -or
                 $request.point.command -notin $allowed) { throw 'Unexpected extension command' }
             $hits = @()
             foreach ($w in [CmTestWindow]::Others($main,$BrowserId)) {

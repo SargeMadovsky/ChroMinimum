@@ -1,0 +1,187 @@
+--- a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
++++ b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+@@ -16,6 +16,7 @@
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/task/sequenced_task_runner.h"
++#include "chrome/app/vector_icons/vector_icons.h"
+ #include "chrome/browser/browser_process.h"
+ #include "chrome/browser/ui/navigator/chrominimum_extension_tab.h"
+ #include "base/auto_reset.h"
+@@ -94,6 +95,8 @@
+ #include "ui/base/mojom/menu_source_type.mojom.h"
+ #include "ui/color/color_provider_manager.h"
+ #include "ui/gfx/image/image_skia.h"
++#include "ui/gfx/image/image_skia_operations.h"
++#include "ui/gfx/text_elider.h"
+ #include "ui/menus/simple_menu_model.h"
+ #include "ui/native_theme/native_theme.h"
+ #include "ui/shell_dialogs/select_file_dialog.h"
+@@ -101,9 +104,16 @@
+ #include "ui/shell_dialogs/selected_file_info.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/border.h"
++#include "ui/views/controls/button/image_button.h"
++#include "ui/views/controls/button/image_button_factory.h"
+ #include "ui/views/controls/button/menu_button.h"
+ #include "ui/views/controls/button/menu_button_controller.h"
++#include "ui/views/controls/button/toggle_button.h"
++#include "ui/views/controls/menu/menu_config.h"
++#include "ui/views/controls/menu/menu_item_view.h"
++#include "ui/views/controls/menu/menu_model_adapter.h"
+ #include "ui/views/controls/menu/menu_runner.h"
++#include "ui/views/controls/menu/submenu_view.h"
+ #include "ui/views/view_utils.h"
+ #include "url/url_constants.h"
+
+@@ -346,6 +356,7 @@
+       return;
+     }
+     runner_.reset();
++    adapter_.reset();
+     menu_.reset();
+     items_.clear();
+     menu_ = std::make_unique<ui::SimpleMenuModel>(this);
+@@ -361,6 +372,9 @@
+           AddItem(*ext, contents, ru);
+         }
+       }
++      // ToolbarActionsModel omits disabled actions but preserves their pins.
++      const auto saved_pins = extensions::ExtensionPrefs::Get(
++          browser_->GetProfile())->GetPinnedExtensions();
+       bool first = true;
+       for (const auto& ext : registry_.GetSource()->disabled_extensions()) {
+         if (!Local(*ext)) {
+@@ -372,7 +386,9 @@
+         }
+         FinishItem(*ext, static_cast<int>(items_.size() + 1) * kStride,
+                    std::make_unique<ui::SimpleMenuModel>(this), ru,
+-                   true, false, std::nullopt);
++                   true, model_.GetSource()->IsActionForcePinned(ext->id()) ||
++                             std::ranges::contains(saved_pins, ext->id()),
++                   std::nullopt);
+       }
+     }
+     if (items_.empty()) {
+@@ -385,7 +401,21 @@
+     for (size_t i = install; i < menu_->GetItemCount(); ++i) {
+       menu_->SetEnabledAt(i, Ready() && !busy_ && !selecting_);
+     }
+-    runner_ = std::make_unique<views::MenuRunner>(menu_.get(), 0);
++    const auto icon = [](const gfx::VectorIcon& symbol) {
++      return ui::ImageModel::FromVectorIcon(symbol, ui::kColorIcon, 18);
++    };
++    menu_->SetIconForCommandId(kManageExtensions, icon(vector_icons::kSettingsIcon));
++    menu_->SetIconForCommandId(kInstallCrx, icon(kAddIcon));
++    menu_->SetIconForCommandId(kInstallFolder, icon(vector_icons::kFolderOpenIcon));
++    adapter_ = std::make_unique<views::MenuModelAdapter>(menu_.get());
++    auto root = adapter_->CreateMenu();
++    root->GetSubmenu()->set_minimum_preferred_width(320);
++    for (auto* row : root->GetSubmenu()->GetMenuItems()) {
++      if (row->HasSubmenu()) {
++        AddControls(row, contents, ru);
++      }
++    }
++    runner_ = std::make_unique<views::MenuRunner>(std::move(root), 0);
+     runner_->RunMenuAt(button_->GetWidget(), button_->button_controller(),
+                        button_->GetBoundsInScreen(), views::MenuAnchorPosition::kTopRight,
+                        ui::mojom::MenuSourceType::kNone);
+@@ -398,6 +428,90 @@
+   static constexpr int kManageExtensions = 3;
+   static_assert(kManageExtensions < kStride);
+   using Import = scoped_refptr<CmImport>;
++
++  void PressControl(int command) {
++    if (!runner_ || !runner_->IsRunning()) {
++      return;
++    }
++    // Close this snapshot before changing the registry or requesting consent.
++    auto weak = weak_.GetWeakPtr();
++    runner_->Cancel();
++    if (weak) {
++      weak->ExecuteCommand(command, 0);
++    }
++  }
++
++  void AddControls(views::MenuItemView* row, content::WebContents* contents,
++                   bool ru) {
++    const int id = row->GetCommand();
++    const auto& item = items_[id / kStride - 1];
++    row->set_vertical_margin(10);
++    row->SetHighlightWhenSelectedWithChildViews(true);
++    auto* action = item.disabled ? nullptr : Action(*item.extension);
++    if (action) {
++      extensions::ExtensionActionIconFactory icons(item.extension.get(), action,
++                                                  nullptr);
++      const int tab = sessions::SessionTabHelper::IdForTab(contents).id();
++      row->SetIcon(ui::ImageModel::FromImageSkia(
++          gfx::ImageSkiaOperations::CreateResizedImage(
++              icons.GetIcon(tab).AsImageSkia(),
++              skia::ImageOperations::RESIZE_BEST, gfx::Size(18, 18))));
++    } else {
++      row->SetIcon(ui::ImageModel::FromVectorIcon(
++          item.disabled ? vector_icons::kChromeExtensionOffIcon
++                        : vector_icons::kChromeExtensionIcon,
++          ui::kColorIcon, 18));
++    }
++
++    // Keep one arrow-key stop per extension. The same commands remain in the
++    // keyboard submenu, including their policy and capacity restrictions.
++    const auto configure = [row](views::Button* button, bool enabled,
++                                 const std::u16string& label) {
++      button->SetFocusBehavior(views::View::FocusBehavior::ACCESSIBLE_ONLY);
++      button->SetEnabled(enabled);
++      button->SetTooltipText(label);
++      button->GetViewAccessibility().SetName(label + u" — " + row->title());
++    };
++    auto* toggle = row->AddChildView(std::make_unique<views::ToggleButton>(
++        base::BindRepeating(&CmExtensions::PressControl, weak_.GetWeakPtr(),
++                            id + kToggle)));
++    toggle->SetIsOn(!item.disabled);
++    const auto* change = row->GetMenuItemByID(id + kToggle);
++    configure(toggle, change && change->GetEnabled(),
++              change ? change->title() : (ru ? u"Включено" : u"Enabled"));
++
++    auto* pin = row->AddChildView(views::CreateVectorToggleImageButton(
++        base::BindRepeating(&CmExtensions::PressControl, weak_.GetWeakPtr(),
++                            id + kPin)));
++    pin->SetPreferredSize(gfx::Size(32, 32));
++    views::SetImageFromVectorIconWithColor(
++        pin, kKeepIcon, 18, {ui::kColorIcon, ui::kColorIconDisabled});
++    views::SetToggledImageFromVectorIconWithColor(
++        pin, kKeepOffIcon, 18, {ui::kColorSysPrimary, ui::kColorIconDisabled});
++    pin->SetToggled(item.pinned);
++    const auto* pin_command = row->GetMenuItemByID(id + kPin);
++    const bool can_pin = pin_command && pin_command->GetEnabled();
++    const auto* state = item.pinned ? (ru ? u"Закреплено" : u"Pinned")
++                                    : (ru ? u"Не закреплено" : u"Unpinned");
++    const auto* label = item.pinned
++        ? (ru ? u"Открепить от панели" : u"Unpin from toolbar")
++        : (ru ? u"Закрепить на панели" : u"Pin to toolbar");
++    configure(pin, can_pin, can_pin ? label : state);
++
++    // On Windows the submenu arrow shares the trailing edge with child views.
++    const auto& config = views::MenuConfig::instance();
++    if (!config.reserve_dedicated_arrow_column) {
++      auto* gap = row->AddChildView(std::make_unique<views::View>());
++      gap->SetPreferredSize(gfx::Size(config.arrow_size, 1));
++      gap->SetCanProcessEventsWithinSubtree(false);
++    }
++    const auto name = row->title();
++    const auto title = gfx::ElideText(name, config.font_list, 180, gfx::ELIDE_TAIL);
++    if (name != title) {
++      row->SetTitle(title);
++      row->GetViewAccessibility().SetName(name);
++    }
++  }
+
+   void Choose(bool crx, scoped_refptr<const extensions::Extension> previous = nullptr,
+               base::FilePath folder = {}) {
+@@ -1268,6 +1382,7 @@
+   url::Origin origin_;
+   std::vector<Item> items_;
+   std::unique_ptr<ui::SimpleMenuModel> menu_;
++  std::unique_ptr<views::MenuModelAdapter> adapter_;
+   std::unique_ptr<views::MenuRunner> runner_;
+   bool busy_ = false;
+   bool selecting_ = false;
