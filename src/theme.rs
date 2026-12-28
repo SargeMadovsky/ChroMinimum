@@ -2,18 +2,46 @@
 //! anti-aliased button surface composition.
 use cef::*;
 
-/// Compact ~77 px top chrome on a strict 4 px grid.
-pub const STRIP_DRAG_GAP: i32 = 4;
-pub const TAB_HEIGHT: i32 = 32;
+/// Compact 77 px top chrome on the unified 4 px / 8 px spacing scale
+/// (see DESIGN.md: Apple HIG primary + Fluent 2 / Carbon / Atlassian tokens).
+pub const SPACE_01: i32 = 2; // Micro inset & active tab accent bar only.
+pub const SPACE_02: i32 = 4; // Tight intra-component gap, toolbar vertical padding, tab gap.
+pub const SPACE_03: i32 = 8; // Related control gap, toolbar horizontal padding, grid gutter.
+#[cfg_attr(not(test), allow(dead_code))]
+pub const SPACE_04: i32 = 12; // Compact vertical rhythm.
+pub const SPACE_05: i32 = 16; // Section/card padding, divider height.
+pub const SPACE_06: i32 = 24; // Dialog padding, Medium+ page margin.
+pub const SPACE_07: i32 = 32; // Primary control height.
+pub const SPACE_08: i32 = 40; // Toolbar height, address slot width, zoom min width.
+
+/// Concentric radii (Apple HIG: inner = outer - SPACE_01 inset).
+pub const RADIUS_CONTROL: f32 = 6.0;
+pub const RADIUS_SURFACE: f32 = 8.0;
+
+/// Native typography scale (Fluent 2 Segoe UI + Apple HIG Semibold titles).
+pub const FONT_TITLE: &str = "Segoe UI, Semi-Bold 16px";
+pub const FONT_BODY: &str = "Segoe UI, 14px";
+pub const FONT_SUBBODY: &str = "Segoe UI, 13px";
+pub const FONT_CAPTION: &str = "Segoe UI, 12px";
+pub const FONT_CAPTION_STRONG: &str = "Segoe UI, Semi-Bold 12px";
+pub const FONT_MICRO: &str = "Segoe UI, Bold 9px";
+
+pub const STRIP_DRAG_GAP: i32 = SPACE_02;
+pub const TAB_HEIGHT: i32 = SPACE_07;
 pub const INACTIVE_TAB_HEIGHT: i32 = 28;
 pub const STRIP_HEIGHT: i32 = STRIP_DRAG_GAP + TAB_HEIGHT;
-pub const TOOLBAR_HEIGHT: i32 = 40;
+pub const TOOLBAR_HEIGHT: i32 = SPACE_08;
+/// Exact derivation: ADDRESS_HEIGHT (32) - 1 (top border) - 1 (bevel) - 1 (bottom border).
 pub const FIELD_HEIGHT: i32 = 29;
-pub const ADDRESS_HEIGHT: i32 = 32;
-pub const ADDRESS_CAP_WIDTH: usize = 8;
+pub const ADDRESS_HEIGHT: i32 = SPACE_07;
+pub const ADDRESS_CAP_WIDTH: usize = SPACE_03 as usize;
+pub const ADDRESS_SLOT_WIDTH: i32 = SPACE_08;
 pub const TAB_CAP_WIDTH: usize = 6;
-pub const TOOLBAR_BUTTON: i32 = 32;
+pub const TOOLBAR_BUTTON: i32 = SPACE_07;
+/// Windows DWM standard titlebar caption button width.
 pub const CAPTION_WIDTH: i32 = 46;
+pub const ABOUT_WINDOW_WIDTH: i32 = 448;
+pub const ABOUT_WINDOW_HEIGHT: i32 = 304;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Palette {
@@ -663,5 +691,37 @@ mod tests {
             assert_eq!(rgb(&tab, tw, 0, th / 2), 0xff20_1f1d);
             assert_eq!(rgb(&tab, tw, 0, th - 1), 0xff36_3330);
         }
+    }
+
+    #[test]
+    fn spacing_and_radius_tokens_follow_unified_4px_scale() {
+        assert_eq!(super::SPACE_01, 2);
+        for token in [
+            super::SPACE_02,
+            super::SPACE_03,
+            super::SPACE_04,
+            super::SPACE_05,
+            super::SPACE_06,
+            super::SPACE_07,
+            super::SPACE_08,
+            super::STRIP_DRAG_GAP,
+            super::TAB_HEIGHT,
+            super::INACTIVE_TAB_HEIGHT,
+            super::STRIP_HEIGHT,
+            super::TOOLBAR_HEIGHT,
+            super::ADDRESS_HEIGHT,
+            super::ADDRESS_SLOT_WIDTH,
+            super::TOOLBAR_BUTTON,
+            super::ABOUT_WINDOW_WIDTH,
+            super::ABOUT_WINDOW_HEIGHT,
+        ] {
+            assert_eq!(token % 4, 0, "token {token} must sit on the 4 px grid");
+        }
+        assert_eq!(super::FIELD_HEIGHT, super::ADDRESS_HEIGHT - 3);
+        assert_eq!(
+            super::RADIUS_SURFACE - super::SPACE_01 as f32,
+            super::RADIUS_CONTROL,
+            "control radius must stay concentric with surface radius inside SPACE_01 inset"
+        );
     }
 }

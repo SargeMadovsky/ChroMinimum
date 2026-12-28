@@ -1,12 +1,28 @@
 diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
 --- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
 +++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.css
-@@ -15,6 +15,39 @@
- #newTabPositionStatus:empty,
- #shellResetStatus:empty {
-   display: none;
-+}
+@@ -6,6 +6,17 @@
+  * #import=chrome://resources/cr_elements/cr_shared_style_lit.css.js
+  * #include=cr-shared-style-lit settings-shared-lit
+  * #css_wrapper_metadata_end */
 +
++:host {
++  --cm-space-02: 4px;
++  --cm-space-03: 8px;
++  --cm-space-04: 12px;
++  --cm-space-05: 16px;
++  --cm-space-06: 24px;
++  --cm-space-07: 32px;
++  --cm-radius-control: 6px;
++  --cm-radius-surface: 8px;
++}
+ 
+ #status:empty,
+ #startupStatus:empty,
+@@ -17,6 +28,39 @@
+   display: none;
+ }
+ 
 +.status-error {
 +  color: #c5221f;
 +}
@@ -38,10 +54,37 @@ diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page
 +    --cr-button-text-color: #f28b82;
 +    --cr-hover-background-color: rgba(242, 139, 130, 0.12);
 +  }
++}
++
+ .search-prompt-banner {
+   background-color: var(--cr-hover-background-color);
+   color: var(--cr-primary-text-color);
+@@ -25,71 +69,104 @@
+ .search-engine-row {
+   align-items: center;
+   display: flex;
+-  gap: 8px;
++  gap: var(--cm-space-03);
  }
  
- .search-prompt-banner {
-@@ -42,25 +75,26 @@
+ .search-engine-row cr-radio-button {
+   flex: 1;
+-  min-width: 0;
++  min-inline-size: 0;
+ }
+ 
+ .search-add-block {
+-  padding: 0 var(--cr-section-padding) 12px var(--cr-section-indent-padding);
++  container-type: inline-size;
++  padding: 0 var(--cr-section-padding) var(--cm-space-04)
++      var(--cr-section-indent-padding);
+ }
+ 
+ .search-alias-hint {
+-  padding-top: 8px;
++  max-inline-size: 65ch;
++  padding-block-start: var(--cm-space-03);
++  text-wrap: pretty;
  }
  
  .search-add-row {
@@ -49,14 +92,17 @@ diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page
 +  align-items: flex-start;
    display: flex;
    flex-wrap: wrap;
-   gap: 8px;
-   padding-top: 8px;
- }
- 
-+.search-add-row cr-button {
-+  margin-top: 22px;
+-  gap: 8px;
+-  padding-top: 8px;
++  gap: var(--cm-space-03);
++  padding-block-start: var(--cm-space-03);
 +}
 +
++.search-add-row cr-button {
++  margin-block-start: var(--cm-space-06);
++  min-block-size: var(--cm-space-07);
+ }
+ 
  #searchNameInput {
 -  --cr-input-error-display: none;
    flex: 1 1 140px;
@@ -72,25 +118,69 @@ diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page
    flex: 2 1 260px;
  }
  
-@@ -83,13 +117,16 @@
+ .startup-urls-block {
+-  padding: 0 var(--cr-section-padding) 12px var(--cr-section-indent-padding);
++  container-type: inline-size;
++  padding: 0 var(--cr-section-padding) var(--cm-space-04)
++      var(--cr-section-indent-padding);
+ }
+ 
+ .startup-url-row {
+   align-items: center;
+   display: flex;
+-  gap: 8px;
+-  min-height: var(--cr-section-min-height);
++  gap: var(--cm-space-03);
++  min-block-size: var(--cr-section-min-height);
+ }
+ 
+ .startup-url-text {
+   flex: 1;
++  min-inline-size: 0;
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
  }
  
  .startup-url-add {
 -  align-items: center;
 +  align-items: flex-start;
    display: flex;
-   gap: 8px;
-   padding-top: 8px;
- }
- 
-+.startup-url-add cr-button {
-+  margin-top: 22px;
+-  gap: 8px;
+-  padding-top: 8px;
++  flex-wrap: wrap;
++  gap: var(--cm-space-03);
++  padding-block-start: var(--cm-space-03);
 +}
 +
++.startup-url-add cr-button {
++  margin-block-start: var(--cm-space-06);
++  min-block-size: var(--cm-space-07);
+ }
+ 
  #startupUrlInput {
 -  --cr-input-error-display: none;
    flex: 1;
++  min-inline-size: 0;
  }
++
++@container (inline-size < 34rem) {
++  .search-add-row cr-input,
++  .startup-url-add cr-input {
++    flex: 1 1 100%;
++  }
++
++  .search-add-row cr-button,
++  .startup-url-add cr-button {
++    margin-block-start: 0;
++  }
++}
++
++@media (pointer: coarse) {
++  cr-button {
++    min-block-size: 44px;
++  }
++}
 diff --git a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
 --- a/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts
 +++ b/chrome/browser/resources/settings/chrominimum_page/chrominimum_page.html.ts

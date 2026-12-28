@@ -1299,7 +1299,7 @@ fn build_drag_ghost(
         let mut delegate = TabButton::new(nav.clone(), id, false);
         let button =
             label_button_create(Some(&mut delegate), Some(&CefString::from(text.as_str())))?;
-        button.set_font_list(Some(&CefString::from("Segoe UI, 12px")));
+        button.set_font_list(Some(&CefString::from(theme::FONT_CAPTION)));
         button.set_horizontal_alignment(HorizontalAlignment::CENTER);
         button.set_insets(Some(&Insets::default()));
         button.set_focusable(0);
@@ -1335,13 +1335,13 @@ fn build_drag_ghost(
                 label_for_width(&title, label_w, has_favicon).as_str(),
             )),
         )?;
-        button.set_font_list(Some(&CefString::from("Segoe UI, 12px")));
+        button.set_font_list(Some(&CefString::from(theme::FONT_CAPTION)));
         button.set_horizontal_alignment(HorizontalAlignment::LEFT);
         button.set_insets(Some(&Insets {
             top: 0,
-            left: 4,
+            left: theme::SPACE_02,
             bottom: 0,
-            right: 4,
+            right: theme::SPACE_02,
         }));
         button.set_focusable(0);
         button.set_ink_drop_enabled(0);
@@ -2222,7 +2222,7 @@ fn apply_tab_cap(
                 let bitmap = theme::compose_tab_cap_bitmap(
                     w,
                     h,
-                    6.0 * factor as f32,
+                    theme::RADIUS_CONTROL * factor as f32,
                     right_side,
                     pal.bg_strip,
                     look.background,
@@ -2345,9 +2345,9 @@ pub fn strip(nav: &Nav) -> Option<Panel> {
         between_child_spacing: 0,
         inside_border_insets: Insets {
             top: DRAG_GAP,
-            left: 8,
+            left: theme::SPACE_03,
             bottom: 0,
-            right: 8,
+            right: theme::SPACE_03,
         },
         cross_axis_alignment: AxisAlignment::END,
         ..Default::default()
@@ -2728,7 +2728,7 @@ pub fn rebuild(nav: &Nav) {
         });
         button.set_tooltip_text(Some(&full));
         button.set_accessible_name(Some(&full));
-        button.set_font_list(Some(&CefString::from("Segoe UI, 12px")));
+        button.set_font_list(Some(&CefString::from(theme::FONT_CAPTION)));
         button.set_horizontal_alignment(HorizontalAlignment::CENTER);
         button.set_insets(Some(&Insets::default()));
         button.set_focusable(0);
@@ -2821,15 +2821,16 @@ pub fn rebuild(nav: &Nav) {
         sep.set_to_box_layout(Some(&BoxLayoutSettings {
             horizontal: 1,
             inside_border_insets: Insets {
-                top: 8,
+                top: theme::SPACE_03,
                 left: 3,
-                bottom: 8,
+                bottom: theme::SPACE_03,
                 right: 4,
             },
             cross_axis_alignment: AxisAlignment::CENTER,
             ..Default::default()
         }));
-        let mut line_delegate = FixedBox::new(1, crate::UiRef::new(std::cell::Cell::new(16)));
+        let mut line_delegate =
+            FixedBox::new(1, crate::UiRef::new(std::cell::Cell::new(theme::SPACE_05)));
         if let Some(line) = panel_create(Some(&mut line_delegate)) {
             let mut line_view = View::from(&line);
             sep.add_child_view(Some(&mut line_view));
@@ -2908,13 +2909,13 @@ pub fn rebuild(nav: &Nav) {
         });
         button.set_tooltip_text(Some(&full));
         button.set_accessible_name(Some(&full));
-        button.set_font_list(Some(&CefString::from("Segoe UI, 12px")));
+        button.set_font_list(Some(&CefString::from(theme::FONT_CAPTION)));
         button.set_horizontal_alignment(HorizontalAlignment::LEFT);
         button.set_insets(Some(&Insets {
             top: 0,
-            left: 4,
+            left: theme::SPACE_02,
             bottom: 0,
-            right: 4,
+            right: theme::SPACE_02,
         }));
         button.set_focusable(0);
         button.set_ink_drop_enabled(0);

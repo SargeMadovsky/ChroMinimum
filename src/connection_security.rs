@@ -157,7 +157,7 @@ pub fn paint(button: &LabelButton, state: State) {
     };
     button.set_visible(masks.is_some() as i32);
     if let Some((one, two)) = masks {
-        const WIDTH: usize = 38;
+        const WIDTH: usize = crate::theme::ADDRESS_SLOT_WIDTH as usize;
         const HEIGHT: usize = crate::theme::FIELD_HEIGHT as usize;
         let normal_fg = state_color(state, &pal, false);
         let active_fg = state_color(state, &pal, true);
@@ -191,8 +191,8 @@ pub fn paint(button: &LabelButton, state: State) {
                 let bitmap = crate::theme::compose_button_bitmap(
                     w,
                     h,
-                    2.0 * factor as f32,
-                    5.0 * factor as f32,
+                    crate::theme::SPACE_01 as f32 * factor as f32,
+                    crate::theme::RADIUS_CONTROL * factor as f32,
                     bg,
                     pill_border,
                     mask,

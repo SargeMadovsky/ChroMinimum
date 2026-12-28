@@ -629,10 +629,10 @@ wrap_panel_delegate! {
     impl PanelDelegate {}
 }
 const ADDRESS_INSETS: Insets = Insets {
-    top: 4,
-    left: 8,
-    bottom: 4,
-    right: 6,
+    top: theme::SPACE_02,
+    left: theme::SPACE_03,
+    bottom: theme::SPACE_02,
+    right: theme::SPACE_03,
 };
 
 type AddressCapKey = (bool, bool, theme::Palette);
@@ -669,7 +669,7 @@ fn apply_address_cap(button: &LabelButton, pal: &theme::Palette, focused: bool, 
                 let bitmap = theme::compose_address_cap_bitmap(
                     w,
                     h,
-                    8.0 * factor as f32,
+                    theme::RADIUS_SURFACE * factor as f32,
                     right_side,
                     pal.bg_toolbar,
                     border,
@@ -787,7 +787,7 @@ wrap_panel_delegate! {
             match self.part {
                 AddressPart::Outer => Size { width: 100, height: theme::ADDRESS_HEIGHT },
                 AddressPart::Border | AddressPart::BevelInset => Size { width: 1, height: 1 },
-                AddressPart::SlotSep => Size { width: 1, height: 16 },
+                AddressPart::SlotSep => Size { width: 1, height: theme::SPACE_05 },
                 _ => Size::default(),
             }
         }
@@ -795,7 +795,7 @@ wrap_panel_delegate! {
             match self.part {
                 AddressPart::Outer => Size { width: 80, height: theme::ADDRESS_HEIGHT },
                 AddressPart::Border | AddressPart::BevelInset => Size { width: 1, height: 1 },
-                AddressPart::SlotSep => Size { width: 1, height: 16 },
+                AddressPart::SlotSep => Size { width: 1, height: theme::SPACE_05 },
                 _ => Size::default(),
             }
         }
@@ -1073,12 +1073,12 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     let panel = panel_create(Some(&mut delegate))?;
     let layout = panel.set_to_box_layout(Some(&BoxLayoutSettings {
         horizontal: 1,
-        between_child_spacing: 4,
+        between_child_spacing: theme::SPACE_02,
         inside_border_insets: Insets {
-            top: 4,
-            left: 8,
-            bottom: 4,
-            right: 8,
+            top: theme::SPACE_02,
+            left: theme::SPACE_03,
+            bottom: theme::SPACE_02,
+            right: theme::SPACE_03,
         },
         cross_axis_alignment: AxisAlignment::CENTER,
         ..Default::default()
@@ -1128,11 +1128,11 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     security_indicator.set_ink_drop_enabled(0);
     security_indicator.set_insets(Some(&Insets::default()));
     security_indicator.set_minimum_size(Some(&Size {
-        width: 38,
+        width: theme::ADDRESS_SLOT_WIDTH,
         height: theme::FIELD_HEIGHT,
     }));
     security_indicator.set_maximum_size(Some(&Size {
-        width: 38,
+        width: theme::ADDRESS_SLOT_WIDTH,
         height: theme::FIELD_HEIGHT,
     }));
     connection_security::paint(&security_indicator, connection_security::State::Unknown);
@@ -1147,14 +1147,14 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
         btn.set_focusable(0);
         btn.set_ink_drop_enabled(0);
         btn.set_insets(Some(&Insets::default()));
-        btn.set_font_list(Some(&CefString::from("Segoe UI, Semi-Bold 12px")));
+        btn.set_font_list(Some(&CefString::from(theme::FONT_CAPTION_STRONG)));
         btn.set_horizontal_alignment(HorizontalAlignment::CENTER);
         btn.set_minimum_size(Some(&Size {
-            width: 38,
+            width: theme::ADDRESS_SLOT_WIDTH,
             height: theme::FIELD_HEIGHT,
         }));
         btn.set_maximum_size(Some(&Size {
-            width: 38,
+            width: theme::ADDRESS_SLOT_WIDTH,
             height: theme::FIELD_HEIGHT,
         }));
     }
@@ -1169,7 +1169,7 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
         "Выберите поиск или введите адрес",
         "Choose search or enter address",
     ))));
-    field.set_font_list(Some(&CefString::from("Segoe UI, 14px")));
+    field.set_font_list(Some(&CefString::from(theme::FONT_BODY)));
     // The lock sits inside the address field's frame (Maxthon-style, without
     // an engine patch): the field loses its own border, and nested panels draw
     // a 1px outer frame, 1px recessed top chamfer, and the field background
@@ -1252,7 +1252,7 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
         height: theme::TOOLBAR_BUTTON,
     }));
     toolbar_style::configure(&download_button, toolbar_style::Icon::Download);
-    download_button.set_font_list(Some(&CefString::from("Segoe UI, Bold 9px")));
+    download_button.set_font_list(Some(&CefString::from(theme::FONT_MICRO)));
     download_button.set_horizontal_alignment(HorizontalAlignment::CENTER);
     // Shown from the first download of the session on; Ctrl+J and the menu
     // open the list before that.
@@ -2114,7 +2114,7 @@ wrap_panel_delegate! {
     struct AboutPanel {}
     impl ViewDelegate {
         fn preferred_size(&self, _view: Option<&mut View>) -> Size {
-            Size { width: 440, height: 292 }
+            Size { width: theme::ABOUT_WINDOW_WIDTH, height: theme::ABOUT_WINDOW_HEIGHT }
         }
         fn on_theme_changed(&self, view: Option<&mut View>) {
             if let Some(view) = view {
@@ -2147,10 +2147,10 @@ wrap_window_delegate! {
     }
     impl ViewDelegate {
         fn preferred_size(&self, _view: Option<&mut View>) -> Size {
-            Size { width: 440, height: 292 }
+            Size { width: theme::ABOUT_WINDOW_WIDTH, height: theme::ABOUT_WINDOW_HEIGHT }
         }
         fn minimum_size(&self, _view: Option<&mut View>) -> Size {
-            Size { width: 440, height: 292 }
+            Size { width: theme::ABOUT_WINDOW_WIDTH, height: theme::ABOUT_WINDOW_HEIGHT }
         }
     }
     impl PanelDelegate {}
@@ -2171,19 +2171,19 @@ wrap_window_delegate! {
             let Some(panel) = panel_create(Some(&mut panel_delegate)) else { return };
             let Some(_layout) = panel.set_to_box_layout(Some(&BoxLayoutSettings {
                 horizontal: 0,
-                between_child_spacing: 8,
+                between_child_spacing: theme::SPACE_03,
                 inside_border_insets: Insets {
-                    top: 20,
-                    left: 24,
-                    bottom: 20,
-                    right: 24,
+                    top: theme::SPACE_06,
+                    left: theme::SPACE_06,
+                    bottom: theme::SPACE_06,
+                    right: theme::SPACE_06,
                 },
                 cross_axis_alignment: AxisAlignment::STRETCH,
                 ..Default::default()
             })) else { return };
             let rows = [
-                (format!("ChroMinimum v.{}", env!("CARGO_PKG_VERSION")), None, "Segoe UI, Bold 16px", true, false),
-                (format!("CEF v.{}", cef_version()), None, "Segoe UI, 12px", false, false),
+                (format!("ChroMinimum v.{}", env!("CARGO_PKG_VERSION")), None, theme::FONT_TITLE, true, false),
+                (format!("CEF v.{}", cef_version()), None, theme::FONT_CAPTION, false, false),
                 (
                     i18n::t(
                         "Минималистичная оболочка на Rust и CEF Views",
@@ -2191,20 +2191,20 @@ wrap_window_delegate! {
                     )
                     .to_owned(),
                     None,
-                    "Segoe UI, 12px",
+                    theme::FONT_CAPTION,
                     false,
                     false,
                 ),
                 (
                     i18n::t("Проверка обновлений…", "Checking for updates…").to_owned(),
                     None,
-                    "Segoe UI, 12px",
+                    theme::FONT_CAPTION,
                     false,
                     true,
                 ),
                 (String::new(), None, "", false, false),
-                ("https://chrominimum.download".to_owned(), Some("https://chrominimum.download"), "Segoe UI, 13px", false, false),
-                ("GitHub: SargeMadovsky/ChroMinimum".to_owned(), Some("https://github.com/SargeMadovsky/ChroMinimum"), "Segoe UI, 13px", false, false),
+                ("https://chrominimum.download".to_owned(), Some("https://chrominimum.download"), theme::FONT_SUBBODY, false, false),
+                ("GitHub: SargeMadovsky/ChroMinimum".to_owned(), Some("https://github.com/SargeMadovsky/ChroMinimum"), theme::FONT_SUBBODY, false, false),
             ];
             struct AboutUpdateSlot {
                 button: LabelButton,
@@ -2289,7 +2289,7 @@ wrap_window_delegate! {
                 "О программе — ChroMinimum",
                 "About — ChroMinimum",
             ))));
-            window.center_window(Some(&Size { width: 440, height: 292 }));
+            window.center_window(Some(&Size { width: theme::ABOUT_WINDOW_WIDTH, height: theme::ABOUT_WINDOW_HEIGHT }));
             window.show();
             window.layout();
             // Center the actual outer frame, including native decorations.

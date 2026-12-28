@@ -71,17 +71,17 @@ pub fn add_to_toolbar(nav: &Nav, panel: &Panel) -> Option<()> {
     let zoom = label_button_create(Some(&mut delegate), Some(&CefString::from("100%")))?;
     let zoom_name = CefString::from(crate::i18n::t("Масштаб 100%", "Zoom 100%"));
     zoom.set_accessible_name(Some(&zoom_name));
-    zoom.set_font_list(Some(&CefString::from("Segoe UI, 12px")));
+    zoom.set_font_list(Some(&CefString::from(theme::FONT_CAPTION)));
     zoom.set_focusable(0);
     zoom.set_ink_drop_enabled(1);
     zoom.set_insets(Some(&Insets {
         top: 0,
-        left: 6,
+        left: theme::SPACE_03,
         bottom: 0,
-        right: 6,
+        right: theme::SPACE_03,
     }));
     zoom.set_minimum_size(Some(&Size {
-        width: 36,
+        width: theme::ADDRESS_SLOT_WIDTH,
         height: theme::FIELD_HEIGHT,
     }));
     zoom.set_maximum_size(Some(&Size {

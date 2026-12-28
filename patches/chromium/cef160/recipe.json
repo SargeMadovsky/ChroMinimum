@@ -145,7 +145,7 @@
     },
     {
       "patch": "patches/chromium/cef160/0035-shell-settings-redesign-ux.patch",
-      "sha256": "ee4065c9d5775d2ad387e28530aec46b6adcbc46b4050bfde401bf472836ec00"
+      "sha256": "0827042bd777e9e507945ac71d21bfa518751e09a02a5d3730f2804d504e63e4"
     }
   ],
   "webui_branding": {
