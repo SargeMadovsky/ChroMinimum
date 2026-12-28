@@ -8,6 +8,7 @@ const {setTimeout: delay} = require('node:timers/promises');
 const {observeChild, waitForTestPort, waitForExit} = require('./diagnose-media.cjs');
 
 const [exe, out, packages] = process.argv.slice(2, 5).map(x => path.resolve(x));
+const stock = path.basename(exe).toLowerCase() === 'cefclient.exe';
 const signed = process.argv.slice(6).includes('--signed');
 const checkLocalProtection = process.argv.slice(6).includes('--check-local-protection');
 const controlTM = process.argv.slice(6).includes('--manage-control');
@@ -15,11 +16,13 @@ const manage = process.argv.slice(6).includes('--manage') || controlTM;
 const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage','webstore-install'];
 const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
 const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--manage|--manage-control] [--check-tm-popup] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-trust] [--check-recovery] [--manage|--manage-control] [--check-tm-popup] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
 assert(process.argv.slice(6).filter(f=>['--check-extension-tabs','--check-extension-windows','--window-control'].includes(f)).length<=1);
 if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
 for (const flag of process.argv.slice(6)) {
-  assert((flag==='--check-covered-warning' && checkLocalProtection) ||
+  assert((['--check-trust','--check-recovery'].includes(flag) && signed && !stock &&
+      process.argv[5]==='ubo-toolbar-install-crx') ||
+    (flag==='--check-covered-warning' && checkLocalProtection) ||
     (['--check-extensions-link','--check-extensions-panel'].includes(flag) && process.argv[5]==='signed-mv3') ||
     (['--extended','--trace','--access','--wait-cache','--navigation'].includes(flag) && process.argv[5]==='ubo') ||
     (flag==='--late' && ['ubo-toolbar','ubo-toolbar-control'].includes(process.argv[5])) ||
@@ -43,7 +46,6 @@ for (const flag of process.argv.slice(6)) {
 }
 const scales = process.argv.slice(6).filter(s=>s.startsWith('--test-ui-scale='));
 assert(scales.length<=1,'Specify only one UI scale');
-const stock = path.basename(exe).toLowerCase() === 'cefclient.exe';
 const lab = localModes.includes(process.argv[5]) || process.argv.slice(6).includes('--lab');
 const locale = ['ubo-demo','ubo-toolbar-demo'].includes(process.argv[5]) || process.argv.slice(6).includes('--ru') ? 'ru' : 'en-US';
 assert(!stock || !lab, 'The lab flag requires CM');
@@ -234,6 +236,13 @@ async function run(origin, step, options = {}) {
       return entry.item;
     }
     await step({record,page,go,webui,api,items,install,list,target,origin,pid:child.pid});
+    if (options.interrupt) {
+      // Only the child just created above, with its own mkdtemp profile.
+      assert(!stock && signed && mode==='ubo-toolbar-install-crx' &&
+        process.argv.slice(6).includes('--check-recovery') && !state.finished);
+      assert(child.kill('SIGKILL'));
+      record.interrupted = true;
+    }
   } catch (error) {
     record.failure = error.message;
     if (error instanceof RejectedDebugPort && !state.finished) {
@@ -259,7 +268,7 @@ async function run(origin, step, options = {}) {
     }
     throw error;
   } finally {
-    if (list && !state.finished) {
+    if (list && !state.finished && !record.interrupted) {
       for (const t of await list().catch(()=>[])) {
         if (t.type !== 'page') continue;
         try {
@@ -270,7 +279,12 @@ async function run(origin, step, options = {}) {
       }
     }
     for (const socket of sockets) socket.close();
-    record.exit = await waitForExit(state,inspect ? 625000 : 45000);
+    try {
+      record.exit = await waitForExit(state,inspect ? 625000 : 45000);
+    } catch (error) {
+      if (record.failure) throw Error(record.failure+'; cleanup: '+error.message);
+      throw error;
+    }
     // CM appends to a single log when the test profile is reused.
     const smoke = stock ? '' : fs.readFileSync(smokeLog).subarray(offset).toString('utf8');
     record.shutdown = stock ? record.exit === 0 : smoke.includes('shutdown_complete');
@@ -296,9 +310,15 @@ async function run(origin, step, options = {}) {
       assert(record.windowMs > 0 && record.firstLoadMs > 0 && !fs.existsSync(portFile));
     }
     log({exit:record.exit, shutdown:record.shutdown});
-    assert(record.shutdown && record.exit === 0);
+    if (record.interrupted) {
+      record.signal = state.signal;
+      assert(!record.shutdown && state.signal === 'SIGKILL','Expected an interrupted test process');
+    } else {
+      assert(record.shutdown && record.exit === 0);
+    }
     if (options.afterExit) options.afterExit(record);
-    if (options.network && !options.preview) {
+    // A killed process cannot flush a complete JSON log.
+    if (options.network && !options.preview && !record.interrupted) {
       const file = path.join(data,'netlog.json');
       record.network = options.network(JSON.parse(fs.readFileSync(file,'utf8')));
       fs.copyFileSync(file,path.join(data,'netlog-'+results.runs.length+'.json'),fs.constants.COPYFILE_EXCL);

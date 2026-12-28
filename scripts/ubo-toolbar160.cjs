@@ -77,7 +77,7 @@ function popupState() {
 }
 
 module.exports = async function toolbar({
-  mode,launch,boot,origin,installUbo,settings,background,visit,assertPage,readPage,data,packages,signed,
+  mode,launch,boot,origin,installUbo,settings,background,visit,trustTransitions,assertPage,readPage,data,packages,signed,
   waitFor,base,log,out,paintIfHidden,capture,checkAfterAll,reports,results,
 }) {
   const demo = mode==='ubo-toolbar-demo';
@@ -579,6 +579,10 @@ module.exports = async function toolbar({
         await access('all');
         await visit(ctx,'toolbar-both-peer',true,peer);
         await visit(ctx,'toolbar-both-ip',true,origin);
+      }
+      if (process.argv.slice(6).includes('--check-trust')) {
+        await visit(ctx,'trust-initial',true,origin);
+        await trustTransitions(ctx,bg);
       }
     }));
     return;

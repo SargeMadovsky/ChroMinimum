@@ -373,8 +373,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   }
   let id;
   const base = () => 'chrome-extension://' + id + '/';
-  const launch = (enabled,step,startup,preview) => run(origin,step,{
-    startup,preview,
+  const launch = (enabled,step,startup,preview,interrupt=false) => run(origin,step,{
+    startup,preview,interrupt,
     network({constants,events}) {
       const counts = new Map();
       let loopback = 0;
@@ -886,12 +886,71 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       await ctx.page.call('Page.bringToFront');
     }
   }
+  async function trustTransitions(ctx,bg) {
+    await toggleSite(ctx,bg,true);
+    await visit(ctx,'site-allowed',false);
+    await builtins(ctx,'site-allowed',false);
+    // The toolbar path skips the built-in filter probes. Always start the
+    // ordinary crossing on the protected peer, just like the held response.
+    const peerHome = origin.replace('127.0.0.1','127.0.0.2')+'/';
+    await ctx.go(peerHome);
+    await modifiers(ctx,'site-allowed',false);
+    await modifiers(ctx,'site-allowed-repeat',false);
+    await modifiers(ctx,'origin-trusted',false,true);
+    await inspectTrust(ctx,bg);
+    await toggleSite(ctx,bg,false);
+    await visit(ctx,'site-restored',true);
+    await modifiers(ctx,'site-restored',true);
+    // Check the opposite direction without editing the rule set. Trust
+    // the peer, then cross to a protected page with a CSP rule.
+    await ctx.go(peerHome);
+    await toggleSite(ctx,bg,true,'127.0.0.2');
+    await ctx.go(peerHome+'?trusted');
+    await modifiers(ctx,'from-trusted',true);
+    await modifiers(ctx,'from-trusted-repeat',true);
+    await inspectTrust(ctx,bg,true);
+    await ctx.go(peerHome);
+    await toggleSite(ctx,bg,false,'127.0.0.2');
+    await visit(ctx,'both-restored',true);
+  }
+  async function recovery() {
+    const installed = path.join(data,'profile-smoke','Default','Extensions',id,'1.78.2_0');
+    const snapshot = () => JSON.parse(prepare('--snapshot-installed-ubo',installed));
+    const first = results.installedSnapshot = snapshot();
+    const signedInstall = require('./signed-install160.cjs');
+    await launch(true,async ctx=>{
+      await signedInstall.checkUbo(ctx);
+      await changeHostAccess(ctx,'ON_ALL_SITES','ON_CLICK');
+      await visit(ctx,'before-shutdown',false);
+    });
+    // A clean restart establishes a persisted denial before the interruption.
+    await launch(true,async ctx=>{
+      await visit(ctx,'before-interruption',false);
+      await signedInstall.checkUbo(ctx);
+      assert.deepEqual(snapshot(),first);
+    },null,null,true);
+    assert.deepEqual(snapshot(),first);
+    await launch(true,async ctx=>{
+      await visit(ctx,'after-interruption',false);
+      await signedInstall.checkUbo(ctx);
+      await changeHostAccess(ctx,'ON_CLICK','ON_ALL_SITES');
+      const bg = await background(ctx);
+      await settings(ctx,bg,false);
+      await visit(ctx,'restored-after-interruption',true);
+      await modifiers(ctx,'restored-policy',true);
+    });
+    results.recoveredSnapshot = snapshot();
+    assert.deepEqual(results.recoveredSnapshot,first);
+    log({recovered:results.recoveredSnapshot});
+  }
   async function runCases() {
     if (toolbar) {
-      return require('./ubo-toolbar160.cjs')({
-        mode,launch,boot,origin,installUbo,settings,background,visit,assertPage,readPage,data,packages,signed,
+      await require('./ubo-toolbar160.cjs')({
+        mode,launch,boot,origin,installUbo,settings,background,visit,trustTransitions,assertPage,readPage,data,packages,signed,
         waitFor,base,log,out,paintIfHidden,capture,checkAfterAll,reports,results,
       });
+      if (process.argv.slice(6).includes('--check-recovery')) await recovery();
+      return;
     }
     if (mode==='ubo-demo') {
       await launch(true,async ctx=>{
@@ -1000,28 +1059,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
           await visit(ctx,'head-other-'+token,false,other);
           await visit(ctx,'head-target-'+token,true);
         }
-        await toggleSite(ctx,bg,true);
-        await visit(ctx,'site-allowed',false);
-        await builtins(ctx,'site-allowed',false);
-        await modifiers(ctx,'site-allowed',false);
-        await modifiers(ctx,'site-allowed-repeat',false);
-        await modifiers(ctx,'origin-trusted',false,true);
-        await inspectTrust(ctx,bg);
-        await toggleSite(ctx,bg,false);
-        await visit(ctx,'site-restored',true);
-        await modifiers(ctx,'site-restored',true);
-        // Check the opposite direction without editing the rule set. Trust
-        // the peer, then cross to a protected page with a CSP rule.
-        const peerHome = origin.replace('127.0.0.1','127.0.0.2')+'/';
-        await ctx.go(peerHome);
-        await toggleSite(ctx,bg,true,'127.0.0.2');
-        await ctx.go(peerHome+'?trusted');
-        await modifiers(ctx,'from-trusted',true);
-        await modifiers(ctx,'from-trusted-repeat',true);
-        await inspectTrust(ctx,bg,true);
-        await ctx.go(peerHome);
-        await toggleSite(ctx,bg,false,'127.0.0.2');
-        await visit(ctx,'both-restored',true);
+        await trustTransitions(ctx,bg);
       }
       assert.equal((await inspect(ctx)).state,'ENABLED');
     });

@@ -4,6 +4,7 @@ Only these exact bytes are accepted. This is not a general CRX installer.
 import argparse
 import hashlib
 import io
+import json
 import os
 import stat
 import struct
@@ -54,13 +55,15 @@ def diagnostic_traffic(data):
     return changed
 
 
-def check_ubo(folder, target, *, diagnostic=False):
+def check_ubo(folder, target, *, diagnostic=False, installed=False):
     # Reject redirection, changed payloads and extra files, including before
     # restarting a profile whose developer-mode extension is already installed.
     if target.resolve(strict=True) != target:
         raise ValueError('Redirected uBO directory')
     with open_pinned(folder, 'ubo') as archive:
         expected = {i.filename for i in archive.infolist() if not i.is_dir()}
+        hashes = {}
+        transformed = []
         for parent, dirs, files in os.walk(target, onerror=raise_error):
             for name in dirs + files:
                 file = Path(parent) / name
@@ -76,11 +79,25 @@ def check_ubo(folder, target, *, diagnostic=False):
                 payload = archive.read(rel)
                 if diagnostic and rel == 'js/traffic.js':
                     payload = diagnostic_traffic(payload)
-                if file.read_bytes() != payload:
-                    raise ValueError('Unexpected or modified uBO file')
+                content = file.read_bytes()
+                if content != payload:
+                    # Chromium rewrites its manifest, message catalogs and
+                    # certain icons. Include their installed bytes in every
+                    # snapshot, never allow this for an unpacked input.
+                    if not installed or not (
+                        rel == 'manifest.json' or rel.endswith('.png') or
+                        rel.startswith('_locales/') and rel.endswith('/messages.json')
+                    ):
+                        raise ValueError(f'Unexpected or modified uBO file: {rel}')
+                    transformed.append(rel)
+                if installed:
+                    hashes[rel] = hashlib.sha256(content).hexdigest()
                 expected.remove(rel)
         if expected:
             raise ValueError('Incomplete uBO directory')
+        if installed:
+            digest = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+            return dict(files=len(hashes), transformed=len(transformed), sha256=digest)
 
 
 def raise_error(error):
@@ -94,6 +111,7 @@ if __name__ == '__main__':
     mode.add_argument('--stage-ubo', type=Path)
     mode.add_argument('--stage-tampermonkey', type=Path)
     mode.add_argument('--check-ubo', type=Path)
+    mode.add_argument('--snapshot-installed-ubo', type=Path)
     mode.add_argument('--stage-ubo-diagnostic', type=Path)
     mode.add_argument('--check-ubo-diagnostic', type=Path)
     args = parser.parse_args()
@@ -105,6 +123,8 @@ if __name__ == '__main__':
         unpack(root, 'tampermonkey', args.stage_tampermonkey.absolute())
     elif args.check_ubo:
         check_ubo(root, args.check_ubo.absolute())
+    elif args.snapshot_installed_ubo:
+        print(json.dumps(check_ubo(root, args.snapshot_installed_ubo.absolute(), installed=True)))
     elif args.stage_ubo_diagnostic:
         target = args.stage_ubo_diagnostic.absolute()
         unpack(root, 'ubo', target)

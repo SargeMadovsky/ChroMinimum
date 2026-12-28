@@ -71,15 +71,28 @@ def choose(pid, directory):
             ok = [h for h, kind, cid, _ in controls if kind == 'Button' and cid == 1]
             if len(edit) != 1 or len(ok) != 1:
                 continue
+            # Explorer can still populate the current folder after the edit
+            # control appears. Wait for the selected path to survive that
+            # initialization. Never click twice or confirm a different name.
+            if not enabled(dialog) or not enabled(edit[0]):
+                continue
             value = str(directory)
-            send(edit[0], 0x000C, 0, value)  # WM_SETTEXT
             actual = ct.create_unicode_buffer(len(value) + 2)
+            send(edit[0], 0x000C, 0, value)  # WM_SETTEXT
+            time.sleep(0.45)
             send(edit[0], 0x000D, len(actual), actual)
-            if actual.value != value or not enabled(ok[0]) or process(owner) != pid:
-                raise RuntimeError("Invalid folder selection")
-            if not post(ok[0], 0x00F5, 0, 0):  # BM_CLICK
+            if (not visible(dialog) or parent(dialog) != owner or process(owner) != pid or
+                    not enabled(dialog) or not enabled(ok[0]) or actual.value != value):
+                continue
+            # BM_CLICK can be ignored when a file dialog isn't active.
+            # Dispatch the single IDOK notification to this exact picker.
+            if not post(dialog, 0x0111, 1, ok[0]):  # WM_COMMAND, BN_CLICKED
                 raise ct.WinError(ct.get_last_error())
-            return
+            for _ in range(70):
+                time.sleep(0.1)
+                if not visible(dialog) or process(parent(dialog)) != pid:
+                    return
+            raise RuntimeError("File picker did not close after selection")
     raise RuntimeError("Folder picker not found: " + repr(
         [(kind, cid, group) for _, kind, cid, group in controls if kind in ('Edit', 'Button')]))
 

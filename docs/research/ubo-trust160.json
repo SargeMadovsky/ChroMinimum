@@ -1,0 +1,592 @@
+{
+  "a17": {
+    "versions": [
+      "1.78.0",
+      "1.78.2",
+      "1.78.2"
+    ],
+    "failures": [
+      "site-allowed-modifiers",
+      "site-allowed-held-modifiers",
+      "from-trusted-modifiers",
+      "from-trusted-held-modifiers"
+    ],
+    "shutdown": [
+      true,
+      true,
+      true
+    ],
+    "policies": [
+      {
+        "phase": "site-allowed",
+        "csp": true,
+        "image": "error",
+        "directive": "img-src",
+        "serverHits": 0
+      },
+      {
+        "phase": "site-allowed-repeat",
+        "csp": false,
+        "image": "loaded",
+        "directive": null,
+        "serverHits": 1
+      },
+      {
+        "phase": "origin-trusted",
+        "csp": true,
+        "image": "error",
+        "directive": "img-src",
+        "serverHits": 0
+      },
+      {
+        "phase": "site-allowed-held",
+        "csp": true,
+        "image": "error",
+        "directive": "img-src",
+        "serverHits": 0
+      },
+      {
+        "phase": "site-allowed-held-repeat",
+        "csp": false,
+        "image": "loaded",
+        "directive": null,
+        "serverHits": 1
+      },
+      {
+        "phase": "site-restored",
+        "csp": true,
+        "image": "error",
+        "directive": "img-src",
+        "serverHits": 0
+      },
+      {
+        "phase": "from-trusted",
+        "csp": false,
+        "image": "loaded",
+        "directive": null,
+        "serverHits": 1
+      },
+      {
+        "phase": "from-trusted-repeat",
+        "csp": true,
+        "image": "error",
+        "directive": "img-src",
+        "serverHits": 0
+      },
+      {
+        "phase": "from-trusted-held",
+        "csp": false,
+        "image": "loaded",
+        "directive": null,
+        "serverHits": 1
+      },
+      {
+        "phase": "from-trusted-held-repeat",
+        "csp": true,
+        "image": "error",
+        "directive": "img-src",
+        "serverHits": 0
+      }
+    ],
+    "toTrusted": {
+      "before": {
+        "host": "127.0.0.2",
+        "trusted": false,
+        "destinationTrusted": true
+      },
+      "beforeHeaders": {
+        "host": "127.0.0.2",
+        "trusted": false,
+        "destinationTrusted": true
+      },
+      "after": {
+        "host": "127.0.0.1",
+        "trusted": true,
+        "destinationTrusted": true
+      }
+    },
+    "fromTrusted": {
+      "before": {
+        "host": "127.0.0.2",
+        "trusted": true,
+        "destinationTrusted": false
+      },
+      "beforeHeaders": {
+        "host": "127.0.0.2",
+        "trusted": true,
+        "destinationTrusted": false
+      },
+      "after": {
+        "host": "127.0.0.1",
+        "trusted": false,
+        "destinationTrusted": false
+      }
+    }
+  },
+  "a18d": {
+    "versions": [
+      "1.78.0",
+      "1.78.2",
+      "1.78.2"
+    ],
+    "failures": [
+      "site-allowed-modifiers",
+      "site-allowed-held-modifiers",
+      "from-trusted-modifiers",
+      "from-trusted-held-modifiers"
+    ],
+    "shutdown": [
+      true,
+      true,
+      true
+    ],
+    "policies": [
+      {
+        "phase": "site-allowed",
+        "csp": true,
+        "image": "error",
+        "directive": "img-src",
+        "serverHits": 0
+      },
+      {
+        "phase": "site-allowed-repeat",
+        "csp": false,
+        "image": "loaded",
+        "directive": null,
+        "serverHits": 1
+      },
+      {
+        "phase": "origin-trusted",
+        "csp": true,
+        "image": "error",
+        "directive": "img-src",
+        "serverHits": 0
+      },
+      {
+        "phase": "site-allowed-held",
+        "csp": true,
+        "image": "error",
+        "directive": "img-src",
+        "serverHits": 0
+      },
+      {
+        "phase": "site-allowed-held-repeat",
+        "csp": false,
+        "image": "loaded",
+        "directive": null,
+        "serverHits": 1
+      },
+      {
+        "phase": "site-restored",
+        "csp": true,
+        "image": "error",
+        "directive": "img-src",
+        "serverHits": 0
+      },
+      {
+        "phase": "from-trusted",
+        "csp": false,
+        "image": "loaded",
+        "directive": null,
+        "serverHits": 1
+      },
+      {
+        "phase": "from-trusted-repeat",
+        "csp": true,
+        "image": "error",
+        "directive": "img-src",
+        "serverHits": 0
+      },
+      {
+        "phase": "from-trusted-held",
+        "csp": false,
+        "image": "loaded",
+        "directive": null,
+        "serverHits": 1
+      },
+      {
+        "phase": "from-trusted-held-repeat",
+        "csp": true,
+        "image": "error",
+        "directive": "img-src",
+        "serverHits": 0
+      }
+    ],
+    "toTrusted": {
+      "before": {
+        "host": "127.0.0.2",
+        "trusted": false,
+        "destinationTrusted": true
+      },
+      "beforeHeaders": {
+        "host": "127.0.0.2",
+        "trusted": false,
+        "destinationTrusted": true
+      },
+      "after": {
+        "host": "127.0.0.1",
+        "trusted": true,
+        "destinationTrusted": true
+      }
+    },
+    "fromTrusted": {
+      "before": {
+        "host": "127.0.0.2",
+        "trusted": true,
+        "destinationTrusted": false
+      },
+      "beforeHeaders": {
+        "host": "127.0.0.2",
+        "trusted": true,
+        "destinationTrusted": false
+      },
+      "after": {
+        "host": "127.0.0.1",
+        "trusted": false,
+        "destinationTrusted": false
+      }
+    }
+  },
+  "recover2": {
+    "before": {
+      "files": 669,
+      "transformed": 76,
+      "sha256": "f56a141acbbe6ccda01a2979282ddb077505022ae4b0cd2f33b4dda8916a46ed"
+    },
+    "after": {
+      "files": 669,
+      "transformed": 76,
+      "sha256": "f56a141acbbe6ccda01a2979282ddb077505022ae4b0cd2f33b4dda8916a46ed"
+    },
+    "runs": [
+      {
+        "shutdown": true,
+        "signal": null,
+        "access": null,
+        "requests": {
+          "toolbar-local-install-ip": [
+            "allow-data",
+            "allow.js"
+          ]
+        },
+        "rules": 16
+      },
+      {
+        "shutdown": true,
+        "signal": null,
+        "access": null,
+        "requests": {
+          "toolbar-local-update-ip": [
+            "allow-data",
+            "allow.js"
+          ]
+        },
+        "rules": 16
+      },
+      {
+        "shutdown": true,
+        "signal": null,
+        "access": null,
+        "requests": {
+          "toolbar-local-restart-peer": [
+            "allow-data",
+            "allow.js"
+          ]
+        },
+        "rules": 16
+      },
+      {
+        "shutdown": true,
+        "signal": null,
+        "access": {
+          "before": "ON_ALL_SITES",
+          "after": "ON_CLICK"
+        },
+        "requests": {
+          "before-shutdown": [
+            "allow-data",
+            "allow.js",
+            "deny-data",
+            "deny.js"
+          ]
+        },
+        "rules": null
+      },
+      {
+        "shutdown": false,
+        "signal": "SIGKILL",
+        "access": null,
+        "requests": {
+          "before-interruption": [
+            "allow-data",
+            "allow.js",
+            "deny-data",
+            "deny.js"
+          ]
+        },
+        "rules": null
+      },
+      {
+        "shutdown": true,
+        "signal": null,
+        "access": {
+          "before": "ON_CLICK",
+          "after": "ON_ALL_SITES"
+        },
+        "requests": {
+          "after-interruption": [
+            "allow-data",
+            "allow.js",
+            "deny-data",
+            "deny.js"
+          ],
+          "restored-after-interruption": [
+            "allow-data",
+            "allow.js"
+          ]
+        },
+        "rules": 16
+      }
+    ]
+  },
+  "reject": [
+    "corrupt",
+    "modified"
+  ],
+  "manage5": [
+    {
+      "phase": "install",
+      "shutdown": true,
+      "pins": [
+        {
+          "frame": "initial",
+          "ubo": 1,
+          "tm": 1
+        },
+        {
+          "frame": "just-ubo",
+          "ubo": 1,
+          "tm": 0
+        },
+        {
+          "frame": "hidden",
+          "ubo": 0,
+          "tm": 0
+        },
+        {
+          "frame": "single",
+          "ubo": 0,
+          "tm": 1
+        },
+        {
+          "frame": "both-pinned",
+          "ubo": 1,
+          "tm": 1
+        },
+        {
+          "frame": "one-left",
+          "ubo": 1,
+          "tm": 0
+        },
+        {
+          "frame": "disabled",
+          "ubo": 0,
+          "tm": 0
+        }
+      ],
+      "states": [
+        {
+          "states": [
+            "ENABLED",
+            "ENABLED"
+          ],
+          "allowed": false
+        },
+        {
+          "states": [
+            "ENABLED",
+            "ENABLED"
+          ],
+          "allowed": true
+        },
+        {
+          "states": [
+            "ENABLED",
+            "DISABLED"
+          ],
+          "allowed": true
+        },
+        {
+          "states": [
+            "DISABLED",
+            "DISABLED"
+          ],
+          "allowed": true
+        }
+      ],
+      "siteAccess": [
+        "ON_ALL_SITES",
+        "ON_CLICK",
+        "ON_SPECIFIC_SITES",
+        "ON_ALL_SITES",
+        "ON_CLICK",
+        "ON_SPECIFIC_SITES"
+      ]
+    },
+    {
+      "phase": "restore",
+      "shutdown": true,
+      "pins": [
+        {
+          "frame": "still-disabled",
+          "ubo": 0,
+          "tm": 0
+        },
+        {
+          "frame": "restored",
+          "ubo": 1,
+          "tm": 1
+        },
+        {
+          "frame": "only-ubo",
+          "ubo": 1,
+          "tm": 0
+        }
+      ],
+      "states": [
+        {
+          "states": [
+            "DISABLED",
+            "DISABLED"
+          ],
+          "allowed": true
+        },
+        {
+          "states": [
+            "DISABLED",
+            "DISABLED"
+          ],
+          "allowed": true
+        },
+        {
+          "states": [
+            "ENABLED",
+            "DISABLED"
+          ],
+          "allowed": true
+        },
+        {
+          "states": [
+            "ENABLED",
+            "ENABLED"
+          ],
+          "allowed": true
+        },
+        {
+          "states": [
+            "ENABLED",
+            "ENABLED"
+          ],
+          "allowed": false
+        }
+      ],
+      "siteAccess": [
+        "ON_SPECIFIC_SITES",
+        "ON_SPECIFIC_SITES",
+        "ON_SPECIFIC_SITES",
+        "ON_ALL_SITES",
+        "ON_SPECIFIC_SITES",
+        "ON_SPECIFIC_SITES",
+        "ON_SPECIFIC_SITES",
+        "ON_ALL_SITES"
+      ]
+    },
+    {
+      "phase": "remove",
+      "shutdown": true,
+      "pins": [
+        {
+          "frame": "persisted",
+          "ubo": 1,
+          "tm": 0
+        },
+        {
+          "frame": "removed",
+          "ubo": 0,
+          "tm": 0
+        }
+      ],
+      "states": [
+        {
+          "states": [
+            "-",
+            "ENABLED"
+          ],
+          "allowed": false
+        },
+        {
+          "states": [
+            "-",
+            "DISABLED"
+          ],
+          "allowed": false
+        },
+        {
+          "states": [
+            "-",
+            "-"
+          ]
+        }
+      ],
+      "siteAccess": []
+    },
+    {
+      "phase": "empty",
+      "shutdown": true,
+      "pins": [
+        {
+          "frame": "empty",
+          "ubo": 0,
+          "tm": 0
+        }
+      ],
+      "states": [],
+      "siteAccess": []
+    }
+  ],
+  "final18": {
+    "failures": [
+      "site-allowed-modifiers",
+      "site-allowed-held-modifiers",
+      "from-trusted-modifiers",
+      "from-trusted-held-modifiers"
+    ],
+    "shutdown": [
+      true,
+      true,
+      true,
+      true,
+      false,
+      true
+    ],
+    "before": {
+      "files": 669,
+      "transformed": 76,
+      "sha256": "f56a141acbbe6ccda01a2979282ddb077505022ae4b0cd2f33b4dda8916a46ed"
+    },
+    "after": {
+      "files": 669,
+      "transformed": 76,
+      "sha256": "f56a141acbbe6ccda01a2979282ddb077505022ae4b0cd2f33b4dda8916a46ed"
+    },
+    "access": {
+      "before": "ON_CLICK",
+      "after": "ON_ALL_SITES"
+    }
+  },
+  "source2": {
+    "cases": 16,
+    "originalFailures": 4,
+    "patchedFailures": 0
+  }
+}

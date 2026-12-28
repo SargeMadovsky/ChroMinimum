@@ -24,7 +24,10 @@ function original(env) {
   const bytes = fs.readFileSync(file);
   assert.equal(createHash('sha256').update(bytes).digest('hex'),
     '5f2c1669a1307f2f9dbac6ff1473dab1f014ddf44cb0a460084a3dd006878d14');
-  return file;
+  const local = path.join(copies(env.data,'ubo'),path.basename(file));
+  if (!fs.existsSync(local)) fs.writeFileSync(local,bytes,{flag:'wx'});
+  assert(fs.readFileSync(local).equals(bytes));
+  return local;
 }
 async function inspect(ctx,expected) {
   const developer = await ctx.api('getProfileConfiguration().then(p=>p.inDeveloperMode)');
@@ -582,21 +585,19 @@ async function command(env,native,item,key,frame,confirm) {
     for (let i=0;i<index;i++) await press(40);
     await press(39);
     await delay(270);
-    if (ctx.regular || checkExtensionsLink) {
-      // Opening an accessible submenu is asynchronous. Never retry an
-      // activated command, only re-open a root menu that lost selection.
-      const hasSub = m=>m.items.some(i=>i.type==='ControlType.Menu' && i.name===name);
-      for(let poll=0;poll<10;poll++) {
-        const menus = (await native('menus')).menus;
-        if (menus.some(hasSub) || !menus.some(m=>commands(m).length)) break;
-        if (poll===9 && attempt<2 && menus.length===1 &&
-            commands(menus[0]).some(i=>CRX.test(i.name))) {
-          await press(27);
-        }
-        await delay(120);
+    // Opening an accessible submenu is asynchronous. Never retry an
+    // activated command, only re-open a root menu that lost selection.
+    const hasSub = m=>m.items.some(i=>i.type==='ControlType.Menu' && i.name===name);
+    for(let poll=0;poll<10;poll++) {
+      const menus = (await native('menus')).menus;
+      if (menus.some(hasSub) || !menus.some(m=>commands(m).length)) break;
+      if (poll===9 && attempt<2 && menus.length===1 &&
+          commands(menus[0]).some(i=>CRX.test(i.name))) {
+        await press(27);
       }
-      if(attempt<2 && !(await native('menus')).menus.length) continue;
+      await delay(120);
     }
+    if(attempt<2 && !(await native('menus')).menus.length) continue;
     const state = await native('menus',frame);
     if (!state.foreground && !state.menus.some(m=>commands(m).length)) continue;
     selected = state.menus.find(m=>m.items.some(i=>i.type==='ControlType.Menu' && i.name===name));
@@ -648,14 +649,26 @@ exports.manage = async function manage(env) {
   await withWindow(ctx,out,async native=>{
     const act = (...args)=>command(env,native,...args);
     const buttons = async (u,t,frame)=>{
-      const state = await native('probe',frame);
-      assert.equal(state.extensions.length,1);
       // TM can replace its accessible name. Count buttons between address and
       // menu, identify uBO separately and verify both against Chromium.
-      const right = state.address[0]+state.address[2];
-      const end = state.extensions[0].bounds[0];
-      const visible = state.toolbar.filter(i=>i.bounds[0]>=right && i.bounds[0]<end);
-      const pins = {ubo:state.controls.length,tm:visible.length-state.controls.length};
+      const readPins = state=>{
+        assert.equal(state.extensions.length,1);
+        const right = state.address[0]+state.address[2];
+        const end = state.extensions[0].bounds[0];
+        const visible = state.toolbar.filter(i=>i.bounds[0]>=right && i.bounds[0]+i.bounds[2]<=end);
+        const count = visible.filter(i=>/^uBlock Origin\b/.test(i.name)).length;
+        return {ubo:count,tm:visible.length-count};
+      };
+      // The registry can update one layout before both buttons reach
+      // the toolbar. Wait for geometry, then verify a separate capture.
+      await waitFor(async()=>{
+        const state = await native();
+        const pins = readPins(state);
+        return pins.ubo===+u && pins.tm===+t && state.controls.length===+u;
+      },frame+' toolbar layout');
+      const state = await native('probe',frame);
+      const pins = readPins(state);
+      assert.equal(state.controls.length,+u,frame);
       (ctx.record.pins ||= []).push({frame,...pins});
       assert.deepEqual(pins,{ubo:+u,tm:+t},frame);
       for (const item of await ctx.items()) {
@@ -690,7 +703,11 @@ exports.manage = async function manage(env) {
       await submit(env,native,{file:fixture(env,'ubo',true),label:'manage-ubo'},ubo,[],'accept');
       await submit(env,native,{file:fixture(env,'tampermonkey',true),label:'manage-tm'},tm,[ubo],'accept');
       await delay(1800);
-      await ctx.page.call('Page.bringToFront');
+      // A welcome tab may now own the shell. CDP alone can bring the
+      // manager's WebContents to front without activating its CM tab.
+      await native('select-manager-tab');
+      await waitFor(async()=>/^chrome:\/\/extensions\/?$/.test((await native('manager-location')).location)
+        && await ctx.page.evaluate('document.visibilityState==="visible"'),'active CM manager tab');
       await buttons(true,true,'initial');
       await act(tm,'pin','unpin-default');
       await buttons(true,false,'just-ubo');

@@ -490,8 +490,10 @@ function Invoke-TestAction($request) {
             $b = $buttons[0].bounds
             [CmTestWindow]::Click($main,$BrowserId,($b[0]+$b[2]/2),($b[1]+$b[3]/2),$false)
         }
-        { $_ -in 'extension-tabs','select-test-tab' } {
-            if (!$Regular -or !$address) { throw 'Expected a regular test window' }
+        { $_ -in 'extension-tabs','select-test-tab','select-manager-tab','manager-location' } {
+            $managerProbe = $request.action -in 'select-manager-tab','manager-location'
+            if (!$address -or ($managerProbe -and ($Regular -or $Preview)) -or
+                (!$managerProbe -and !$Regular)) { throw 'Wrong test window for tab inspection' }
             $result.otherWindows = @()
             foreach ($w in [CmTestWindow]::Others($main,$BrowserId)) {
                 $r = [CmTestWindow]::Bounds($w)
@@ -509,11 +511,15 @@ function Invoke-TestAction($request) {
                     $b.Width -lt 60*$dpi/96 -or $node.ProcessId -ne $BrowserId) { continue }
                 $result.tabs += @{name=$node.Name;bounds=(Get-TestBounds $b)}
             }
-            if ($request.action -eq 'select-test-tab') {
-                $pattern = switch ($request.point) {
-                    'fixture' { '^CM regular$' }
-                    'welcome' { 'Tampermonkey' }
-                    default { throw 'Unexpected test tab' }
+            if ($request.action -in 'select-test-tab','select-manager-tab') {
+                $pattern = if ($managerProbe) {
+                    '^(Extensions|Расширения)$'
+                } else {
+                    switch ($request.point) {
+                        'fixture' { '^CM regular$' }
+                        'welcome' { 'Tampermonkey' }
+                        default { throw 'Unexpected test tab' }
+                    }
                 }
                 $hits = @($result.tabs | Where-Object { $_.name -match $pattern })
                 if ($hits.Count -ne 1) { throw 'Expected one matching CM tab' }

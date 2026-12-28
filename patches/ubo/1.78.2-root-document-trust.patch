@@ -1,0 +1,9 @@
+--- a/src/js/traffic.js
++++ b/src/js/traffic.js
+@@ -492,5 +492,5 @@
+         pageStore = µb.bindTabToPageStore(fctxt.tabId, 'beforeRequest');
+     }
+-    if ( pageStore.isTrusted(fctxt) ) { return; }
++    if ( isRootDoc ? µb.isTrustedSite(fctxt.url) : pageStore.isTrusted(fctxt) ) { return; }
+ 
+     // To enforce strict-blocking with ipaddress option
