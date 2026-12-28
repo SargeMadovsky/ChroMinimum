@@ -1,6 +1,6 @@
 {
-  "engine": "8a31c7c87ac5c4c3fec0159ed2c5773dfc92c3cfb6fd5793d78fd73468631880",
-  "shell": "8cc7a6c01c0a0a3a87c544158ccc7fe3df676812db123f61643cdada3c7d1222",
+  "engine": "d6708f19e03418012d8c91f191a00e7bb5d3be91b1229ab9a10abb07f7f39832",
+  "shell": "0cd05e8acee196d7c9f16399112d5dcc805345d81759dc581d6092ea19447b06",
   "resources": "6c7a4502772deab1e7ae3d1266beb05bb49d9fb7fa3f6a3390d2037d4f5fd52b",
   "settings": "02167cc46c86d134ab788466b4541118e445c18ec433eaa2790f42113351c815",
   "recipe_sha256": "61f0d0013a2f293fa792a3c478b7800e5dd56137451d34ea22c543312d71f5df",
@@ -42,10 +42,6 @@
       "sha256": "7c7aa6f5c1578ba84503bbaa57b020356879e9cfaf22aa28ba182d23209777b4"
     },
     {
-      "patch": "0044-headless-window-pixels.patch",
-      "sha256": "09c4045d4d4c30b390cd7bfe5ab223b8a7f1f285fb75d58b6a20e8368304033c"
-    },
-    {
       "patch": "0045-extension-management.patch",
       "sha256": "31846a674e70cbeade454c7bb7e72793fa882571c7dfed9a8d32daa318e7fd2f"
     },
@@ -60,6 +56,14 @@
     {
       "patch": "0048-extension-windows-in-shell.patch",
       "sha256": "4710715cf0aeedb7800f3a680582ea2a43fdec1d93c851d2a63b1af1cce49a32"
+    },
+    {
+      "patch": "0049-extensions-link.patch",
+      "sha256": "37b0aebf46f3911b295e50ebf757c013e1ccde3e4c0014ce3fec77ab65979298"
+    },
+    {
+      "patch": "0050-extensions-panel.patch",
+      "sha256": "50dc42086612d53d0c187c76e29782e3fc7f113758e50d1538c04b210875cac0"
     }
   ]
 }

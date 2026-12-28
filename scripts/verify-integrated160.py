@@ -1,4 +1,4 @@
-"""Verify the D089 Windows build, including the D087 engine and WebUI."""
+"""Verify the integrated Windows build with the D093 engine and D087 WebUI."""
 import argparse
 import json
 from pathlib import Path
@@ -14,16 +14,17 @@ def integrated_recipe():
     pins = json.loads((HERE / 'integrated160.json').read_bytes())
     base = VERIFY['RECIPE_PATH']
     if VERIFY['sha256_lf'](base) != pins['recipe_sha256']:
-        raise SystemExit('Unexpected base recipe for D089')
+        raise SystemExit('Unexpected base recipe for the integrated build')
     recipe = json.loads(base.read_bytes())
     report = VERIFY['check_manifest'](recipe)
 
     # 0035 for settings is in the base recipe. The separate extension
-    # series also begins at 0035. Later experiments are not part of D089.
+    # series also begins at 0035. 0044 is a virtual display test only.
     patches = pins['extension_patches_in_order']
-    if len(patches) != 14:
-        raise SystemExit('D089 requires extension patches 0035 through 0048')
-    for i, entry in enumerate(patches, 35):
+    numbers = [*range(35, 44), *range(45, 51)]
+    if len(patches) != len(numbers):
+        raise SystemExit('Expected extension patches 0035–0043 and 0045–0050')
+    for i, entry in zip(numbers, patches):
         name = entry['patch']
         if not re.fullmatch(rf'{i:04d}-[a-z0-9-]+\.patch', name):
             raise SystemExit(f'Unexpected extension patch: {name}')
@@ -33,10 +34,14 @@ def integrated_recipe():
     report['extension_patches'] = len(patches)
 
     previous = json.loads((HERE / 'extension-windows160.json').read_bytes())
-    if any(pins[k] != previous[k] for k in ('engine', 'resources', 'settings')):
-        raise SystemExit('D089 requires the engine and settings from D087')
-    if not re.fullmatch('[0-9a-f]{64}', pins['shell']) or pins['shell'] in (previous['shell'], '0' * 64):
-        raise SystemExit('Expected a pinned D089 shell')
+    panel = json.loads((HERE.parent / 'docs/research/extensions-panel160.json').read_bytes())
+    if pins['engine'] != panel['engine'] or patches[-1]['sha256'] != panel['patch_sha256']:
+        raise SystemExit('Expected the verified D093 extensions panel engine')
+    if any(pins[k] != previous[k] for k in ('resources', 'settings')):
+        raise SystemExit('Expected the D087 settings and resources')
+    if not re.fullmatch('[0-9a-f]{64}', pins['shell']) or pins['shell'] in (
+            previous['shell'], panel['shell'], '0' * 64):
+        raise SystemExit('Expected a pinned release shell')
     files = recipe['local_candidate_pins']['files']
     files.update({'libcef.dll': pins['engine'], 'resources.pak': pins['resources'],
                   'chrominimum.dll': pins['shell']})
