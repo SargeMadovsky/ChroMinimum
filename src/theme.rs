@@ -9,6 +9,9 @@ pub const INACTIVE_TAB_HEIGHT: i32 = 28;
 pub const STRIP_HEIGHT: i32 = STRIP_DRAG_GAP + TAB_HEIGHT;
 pub const TOOLBAR_HEIGHT: i32 = 40;
 pub const FIELD_HEIGHT: i32 = 29;
+pub const ADDRESS_HEIGHT: i32 = 32;
+pub const ADDRESS_CAP_WIDTH: usize = 8;
+pub const TAB_CAP_WIDTH: usize = 6;
 pub const TOOLBAR_BUTTON: i32 = 32;
 pub const CAPTION_WIDTH: i32 = 46;
 
@@ -378,9 +381,140 @@ pub fn compose_button_bitmap(
     pixels
 }
 
+fn blend_opaque(dst: u32, src: u32, src_cov: f32) -> (u8, u8, u8, u8) {
+    let t = src_cov.clamp(0.0, 1.0);
+    let inv = 1.0 - t;
+    let [_, dr, dg, db] = dst.to_be_bytes();
+    let [_, sr, sg, sb] = src.to_be_bytes();
+    (
+        (f32::from(dr) * inv + f32::from(sr) * t)
+            .round()
+            .clamp(0.0, 255.0) as u8,
+        (f32::from(dg) * inv + f32::from(sg) * t)
+            .round()
+            .clamp(0.0, 255.0) as u8,
+        (f32::from(db) * inv + f32::from(sb) * t)
+            .round()
+            .clamp(0.0, 255.0) as u8,
+        255,
+    )
+}
+
+/// Renders an anti-aliased rounded left or right end-cap for the address bar
+/// (`RGBA_8888`, opaque over `outer_bg`) that meets the central 1 DIP border,
+/// 1 DIP recessed top bevel, and `fill_color` row seamlessly at the inner edge.
+#[allow(clippy::too_many_arguments)]
+pub fn compose_address_cap_bitmap(
+    width: usize,
+    height: usize,
+    radius: f32,
+    right_side: bool,
+    outer_bg: u32,
+    border_color: u32,
+    bevel_color: u32,
+    fill_color: u32,
+    scale: usize,
+) -> Vec<u8> {
+    let mut pixels = vec![0u8; width * height * 4];
+    let s = scale.max(1) as f32;
+    let r = radius.min(width as f32 - s).min(height as f32 * 0.5);
+    let cy = height as f32 * 0.5;
+    let hy = (cy - r).max(0.0);
+    for y in 0..height {
+        let py = y as f32 + 0.5;
+        let dy = (py - cy).abs() - hy;
+        for x in 0..width {
+            let lx = if right_side {
+                width as f32 - (x as f32 + 0.5)
+            } else {
+                x as f32 + 0.5
+            };
+            let dx = r - lx;
+            let outside = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt();
+            let inside = dx.max(dy).min(0.0);
+            let dist = outside + inside - r;
+            let cov = (0.5 - dist).clamp(0.0, 1.0);
+            let border_t = (dist + s + 0.5).clamp(0.0, 1.0);
+            let interior = if py < 2.0 * s {
+                bevel_color
+            } else {
+                fill_color
+            };
+            let (ir, ig, ib, _) = blend_opaque(interior, border_color, border_t);
+            let inside_argb = u32::from_be_bytes([0xff, ir, ig, ib]);
+            let (pr, pg, pb, pa) = blend_opaque(outer_bg, inside_argb, cov);
+            let idx = (y * width + x) * 4;
+            pixels[idx] = pr;
+            pixels[idx + 1] = pg;
+            pixels[idx + 2] = pb;
+            pixels[idx + 3] = pa;
+        }
+    }
+    pixels
+}
+
+/// Renders an anti-aliased top-rounded left or right cap for a tab
+/// (`RGBA_8888`, opaque over `outer_bg`) with flat bottom edge, curved top
+/// accent/bevel stroke, and optional 1 DIP bottom border matching the tab center.
+#[allow(clippy::too_many_arguments)]
+pub fn compose_tab_cap_bitmap(
+    width: usize,
+    height: usize,
+    radius: f32,
+    right_side: bool,
+    outer_bg: u32,
+    fill_color: u32,
+    top_color: u32,
+    top_height: usize,
+    bottom_color: Option<u32>,
+    scale: usize,
+) -> Vec<u8> {
+    let mut pixels = vec![0u8; width * height * 4];
+    let r = radius
+        .min(width as f32 - scale.max(1) as f32)
+        .min(height as f32);
+    let top_px = (top_height * scale.max(1)) as f32;
+    let bottom_start = height.saturating_sub(scale.max(1));
+    for y in 0..height {
+        let py = y as f32 + 0.5;
+        let dy = r - py;
+        for x in 0..width {
+            let lx = if right_side {
+                width as f32 - (x as f32 + 0.5)
+            } else {
+                x as f32 + 0.5
+            };
+            let dx = r - lx;
+            let outside = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt();
+            let inside = dx.max(dy).min(0.0);
+            let dist = outside + inside - r;
+            let cov = (0.5 - dist).clamp(0.0, 1.0);
+            let inside_argb = if py < top_px || (py < r && dist >= -top_px) {
+                top_color
+            } else if y >= bottom_start
+                && let Some(bc) = bottom_color
+            {
+                bc
+            } else {
+                fill_color
+            };
+            let (pr, pg, pb, pa) = blend_opaque(outer_bg, inside_argb, cov);
+            let idx = (y * width + x) * 4;
+            pixels[idx] = pr;
+            pixels[idx + 1] = pg;
+            pixels[idx + 2] = pb;
+            pixels[idx + 3] = pa;
+        }
+    }
+    pixels
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{chroma, compose_button_bitmap, contrast_ratio, luma, palette, tune_accent};
+    use super::{
+        chroma, compose_address_cap_bitmap, compose_button_bitmap, compose_tab_cap_bitmap,
+        contrast_ratio, luma, palette, tune_accent,
+    };
 
     #[test]
     fn dark_and_light_palettes_have_distinct_surfaces_and_contrast() {
@@ -482,5 +616,52 @@ mod tests {
     fn blank_canvas_follows_theme_polarity() {
         assert_eq!(super::blank_canvas_color(true), 0xff27_2725);
         assert_eq!(super::blank_canvas_color(false), 0xffff_ffff);
+    }
+
+    #[test]
+    fn compose_cap_bitmaps_match_seam_and_outer_background() {
+        let rgb = |buf: &[u8], w: usize, x: usize, y: usize| -> u32 {
+            let i = (y * w + x) * 4;
+            u32::from_be_bytes([0xff, buf[i], buf[i + 1], buf[i + 2]])
+        };
+        for scale in [1usize, 2] {
+            let w = super::ADDRESS_CAP_WIDTH * scale;
+            let h = super::ADDRESS_HEIGHT as usize * scale;
+            let cap = compose_address_cap_bitmap(
+                w,
+                h,
+                8.0 * scale as f32,
+                false,
+                0xff27_2725,
+                0xff57_524c,
+                0xff11_100f,
+                0xff1a_1917,
+                scale,
+            );
+            assert_eq!(rgb(&cap, w, 0, 0), 0xff27_2725);
+            assert_eq!(rgb(&cap, w, w - 1, 0), 0xff57_524c);
+            assert_eq!(rgb(&cap, w, w - 1, scale), 0xff11_100f);
+            assert_eq!(rgb(&cap, w, w - 1, h / 2), 0xff1a_1917);
+            assert_eq!(rgb(&cap, w, w - 1, h - 1), 0xff57_524c);
+
+            let tw = super::TAB_CAP_WIDTH * scale;
+            let th = super::INACTIVE_TAB_HEIGHT as usize * scale;
+            let tab = compose_tab_cap_bitmap(
+                tw,
+                th,
+                6.0 * scale as f32,
+                true,
+                0xff16_1514,
+                0xff20_1f1d,
+                0xff44_403b,
+                1,
+                Some(0xff36_3330),
+                scale,
+            );
+            assert_eq!(rgb(&tab, tw, tw - 1, 0), 0xff16_1514);
+            assert_eq!(rgb(&tab, tw, 0, 0), 0xff44_403b);
+            assert_eq!(rgb(&tab, tw, 0, th / 2), 0xff20_1f1d);
+            assert_eq!(rgb(&tab, tw, 0, th - 1), 0xff36_3330);
+        }
     }
 }

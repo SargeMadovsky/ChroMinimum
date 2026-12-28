@@ -74,8 +74,18 @@ pub fn add_to_toolbar(nav: &Nav, panel: &Panel) -> Option<()> {
     zoom.set_font_list(Some(&CefString::from("Segoe UI, 12px")));
     zoom.set_focusable(0);
     zoom.set_ink_drop_enabled(1);
+    zoom.set_insets(Some(&Insets {
+        top: 0,
+        left: 6,
+        bottom: 0,
+        right: 6,
+    }));
     zoom.set_minimum_size(Some(&Size {
         width: 36,
+        height: theme::FIELD_HEIGHT,
+    }));
+    zoom.set_maximum_size(Some(&Size {
+        width: 96,
         height: theme::FIELD_HEIGHT,
     }));
     zoom.set_visible(0);
@@ -91,7 +101,12 @@ pub fn add_to_toolbar(nav: &Nav, panel: &Panel) -> Option<()> {
     ));
     mute.set_tooltip_text(Some(&text));
     mute.set_accessible_name(Some(&text));
+    mute.set_insets(Some(&Insets::default()));
     mute.set_minimum_size(Some(&Size {
+        width: 32,
+        height: theme::FIELD_HEIGHT,
+    }));
+    mute.set_maximum_size(Some(&Size {
         width: 32,
         height: theme::FIELD_HEIGHT,
     }));

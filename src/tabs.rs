@@ -19,6 +19,10 @@ fn blank_title() -> &'static str {
     crate::i18n::t("Новая вкладка", "New tab")
 }
 
+fn is_blank_title(title: &str) -> bool {
+    title.is_empty() || title.eq_ignore_ascii_case("about:blank")
+}
+
 static NEXT_DEFERRED_ID: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
 
 fn next_deferred_id() -> i32 {
@@ -91,8 +95,12 @@ pub struct TabSlot {
 struct TabParts {
     title: LabelButton,
     row: Option<View>,
+    center: View,
     top: View,
+    top_height: crate::UiRef<std::cell::Cell<i32>>,
     bottom: View,
+    left_cap: LabelButton,
+    right_cap: LabelButton,
     label_width: i32,
 }
 
@@ -530,7 +538,7 @@ pub fn set_title(nav: &Nav, browser: &Browser, title: &str) {
                 .map(|r| (r.title.clone(), r.label_width, has_favicon))
         };
         if let Some((button, label_w, has_favicon)) = title_slot {
-            let full = CefString::from(if title.is_empty() {
+            let full = CefString::from(if is_blank_title(title) {
                 blank_title()
             } else {
                 title
@@ -1240,27 +1248,48 @@ fn build_drag_ghost(
             is_active,
         )
     };
-    let bg = if is_active {
-        pal.bg_toolbar
-    } else {
-        pal.bg_hover
+    let look = TabAppearance {
+        background: if is_active {
+            pal.bg_toolbar
+        } else {
+            pal.bg_hover
+        },
+        top_height: if is_active { 2 } else { 1 },
+        top_color: if is_active {
+            pal.accent
+        } else {
+            pal.bevel_highlight
+        },
+        row_height: (height - if is_active { 2 } else { 1 } - i32::from(!is_active)).max(1),
+        bottom_border: (!is_active).then_some(pal.border_subtle),
     };
+    let cap_w = theme::TAB_CAP_WIDTH as i32;
+    let center_w = (width - 2 * cap_w).max(1);
+    let bg = look.background;
     let tab_panel = panel_create(None)?;
     tab_panel.set_to_box_layout(Some(&BoxLayoutSettings {
+        horizontal: 1,
+        between_child_spacing: 0,
+        cross_axis_alignment: AxisAlignment::STRETCH,
+        ..Default::default()
+    }));
+    let mut left_delegate = TabButton::new(nav.clone(), id, false);
+    let left_cap = label_button_create(Some(&mut left_delegate), Some(&CefString::from("")))?;
+    let mut left_cap_view = View::from(&left_cap);
+    tab_panel.add_child_view(Some(&mut left_cap_view));
+    apply_tab_cap(&left_cap, pal, &look, height, false);
+    let center_panel = panel_create(None)?;
+    center_panel.set_to_box_layout(Some(&BoxLayoutSettings {
         horizontal: 0,
         between_child_spacing: 0,
         cross_axis_alignment: AxisAlignment::STRETCH,
         ..Default::default()
     }));
-    let top_h = if is_active { 2 } else { 1 };
-    let bottom_h = i32::from(!is_active);
-    let row_h = (height - top_h - bottom_h).max(1);
-    let top_color = if is_active {
-        pal.accent
-    } else {
-        pal.bevel_highlight
-    };
-    tab_edge(&tab_panel, width, top_h, top_color);
+    let top_h = look.top_height;
+    let bottom_h = i32::from(look.bottom_border.is_some());
+    let row_h = look.row_height;
+    let top_color = look.top_color;
+    let _ = tab_edge(&center_panel, center_w, top_h, top_color);
     if pinned {
         let text = if favicon.is_some() {
             String::new()
@@ -1276,13 +1305,13 @@ fn build_drag_ghost(
         button.set_focusable(0);
         button.set_ink_drop_enabled(0);
         let size = Size {
-            width,
+            width: center_w,
             height: row_h,
         };
         button.set_minimum_size(Some(&size));
         button.set_maximum_size(Some(&size));
         let mut view = View::from(&button);
-        tab_panel.add_child_view(Some(&mut view));
+        center_panel.add_child_view(Some(&mut view));
         view.set_background_color(bg);
         button.set_text_color(ButtonState::NORMAL, pal.fg_primary);
         if let Some(mut icon) = favicon {
@@ -1297,6 +1326,7 @@ fn build_drag_ghost(
             ..Default::default()
         }));
         let label_w = (width - CLOSE_W).max(MIN_LABEL);
+        let label_w_inner = (label_w - 2 * cap_w).max(1);
         let has_favicon = favicon.is_some();
         let mut delegate = TabButton::new(nav.clone(), id, false);
         let button = label_button_create(
@@ -1309,14 +1339,14 @@ fn build_drag_ghost(
         button.set_horizontal_alignment(HorizontalAlignment::LEFT);
         button.set_insets(Some(&Insets {
             top: 0,
-            left: 8,
+            left: 4,
             bottom: 0,
             right: 4,
         }));
         button.set_focusable(0);
         button.set_ink_drop_enabled(0);
         let size = Size {
-            width: label_w,
+            width: label_w_inner,
             height: row_h,
         };
         button.set_minimum_size(Some(&size));
@@ -1346,12 +1376,20 @@ fn build_drag_ghost(
             view.set_background_color(bg);
         }
         let mut row_view = View::from(&row);
-        tab_panel.add_child_view(Some(&mut row_view));
+        center_panel.add_child_view(Some(&mut row_view));
         row_view.set_background_color(bg);
     }
     if bottom_h > 0 {
-        tab_edge(&tab_panel, width, bottom_h, pal.border_subtle);
+        let _ = tab_edge(&center_panel, center_w, bottom_h, pal.border_subtle);
     }
+    let mut center_view = View::from(&center_panel);
+    tab_panel.add_child_view(Some(&mut center_view));
+    center_view.set_background_color(bg);
+    let mut right_delegate = TabButton::new(nav.clone(), id, false);
+    let right_cap = label_button_create(Some(&mut right_delegate), Some(&CefString::from("")))?;
+    let mut right_cap_view = View::from(&right_cap);
+    tab_panel.add_child_view(Some(&mut right_cap_view));
+    apply_tab_cap(&right_cap, pal, &look, height, true);
     let tab_view = View::from(&tab_panel);
     tab_view.set_size(Some(&Size { width, height }));
     tab_view.set_background_color(bg);
@@ -2126,13 +2164,124 @@ impl TabAppearance {
     }
 }
 
-fn tab_edge(parent: &Panel, width: i32, height: i32, color: u32) -> Option<View> {
-    let edge = panel_create(None)?;
+wrap_panel_delegate! {
+    struct FixedBox { width: i32, height: crate::UiRef<std::cell::Cell<i32>> }
+    impl ViewDelegate {
+        fn preferred_size(&self, _view: Option<&mut View>) -> Size {
+            Size { width: self.width, height: self.height.get() }
+        }
+        fn minimum_size(&self, _view: Option<&mut View>) -> Size {
+            Size { width: self.width, height: self.height.get() }
+        }
+    }
+    impl PanelDelegate {}
+}
+
+type TabCapKey = (usize, bool, u32, u32, u32, usize, Option<u32>);
+thread_local! {
+    static TAB_CAP_IMAGES: std::cell::RefCell<Vec<(TabCapKey, Image)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+pub fn clear_images() {
+    TAB_CAP_IMAGES.with_borrow_mut(Vec::clear);
+}
+
+fn apply_tab_cap(
+    button: &LabelButton,
+    pal: &theme::Palette,
+    look: &TabAppearance,
+    height: i32,
+    right_side: bool,
+) {
+    let h_usize = height.max(1) as usize;
+    let top_h = look.top_height.max(1) as usize;
+    let key = (
+        h_usize,
+        right_side,
+        pal.bg_strip,
+        look.background,
+        look.top_color,
+        top_h,
+        look.bottom_border,
+    );
+    let image = TAB_CAP_IMAGES.with_borrow(|cache| {
+        cache
+            .iter()
+            .find(|(k, _)| k == &key)
+            .map(|(_, img)| img.clone())
+    });
+    let mut image = match image {
+        Some(img) => img,
+        None => {
+            let Some(img) = image_create() else {
+                return;
+            };
+            for (scale_f, factor) in [(1.0f32, 1usize), (2.0, 2)] {
+                let w = theme::TAB_CAP_WIDTH * factor;
+                let h = h_usize * factor;
+                let bitmap = theme::compose_tab_cap_bitmap(
+                    w,
+                    h,
+                    6.0 * factor as f32,
+                    right_side,
+                    pal.bg_strip,
+                    look.background,
+                    look.top_color,
+                    top_h,
+                    look.bottom_border,
+                    factor,
+                );
+                img.add_bitmap(
+                    scale_f,
+                    w as i32,
+                    h as i32,
+                    ColorType::RGBA_8888,
+                    AlphaType::POSTMULTIPLIED,
+                    Some(&bitmap),
+                );
+            }
+            TAB_CAP_IMAGES.with_borrow_mut(|cache| {
+                if cache.len() >= 64 {
+                    cache.clear();
+                }
+                cache.push((key, img.clone()));
+            });
+            img
+        }
+    };
+    let size = Size {
+        width: theme::TAB_CAP_WIDTH as i32,
+        height,
+    };
+    button.set_minimum_size(Some(&size));
+    button.set_maximum_size(Some(&size));
+    button.set_insets(Some(&Insets::default()));
+    button.set_focusable(0);
+    button.set_ink_drop_enabled(0);
+    for state in [
+        ButtonState::NORMAL,
+        ButtonState::HOVERED,
+        ButtonState::PRESSED,
+        ButtonState::DISABLED,
+    ] {
+        button.set_image(state, Some(&mut image));
+    }
+    View::from(button).set_background_color(pal.bg_strip);
+}
+
+fn tab_edge(
+    parent: &Panel,
+    width: i32,
+    height: i32,
+    color: u32,
+) -> Option<(View, crate::UiRef<std::cell::Cell<i32>>)> {
+    let h_cell = crate::UiRef::new(std::cell::Cell::new(height));
+    let mut delegate = FixedBox::new(width, h_cell.clone());
+    let edge = panel_create(Some(&mut delegate))?;
     let mut v = View::from(&edge);
-    v.set_size(Some(&Size { width, height }));
     parent.add_child_view(Some(&mut v));
     v.set_background_color(color);
-    Some(v)
+    Some((v, h_cell))
 }
 
 fn caption_icon(id: i32, window: Option<&Window>) -> Icon {
@@ -2294,7 +2443,7 @@ fn update_drag(nav: &Nav) {
 }
 
 fn label_limited(title: &str, max_chars: usize) -> String {
-    let title = if title.is_empty() {
+    let title = if is_blank_title(title) {
         blank_title()
     } else {
         title
@@ -2308,7 +2457,7 @@ fn label_limited(title: &str, max_chars: usize) -> String {
 }
 
 fn label_for_width(title: &str, label_width: i32, has_favicon: bool) -> String {
-    let avail_px = label_width - 12 - if has_favicon { 20 } else { 0 };
+    let avail_px = label_width - 16 - if has_favicon { 20 } else { 0 };
     let max_chars = (avail_px / 7).clamp(5, 34) as usize;
     label_limited(title, max_chars)
 }
@@ -2348,31 +2497,18 @@ fn switch_visible(nav: &Nav, old: i32, new: i32) -> Option<()> {
     };
     let window = View::from(&panel).window()?;
     let pal = theme::palette_for_window(Some(&window));
-    // The native theme can replace child backgrounds on attachment.
-    // Keep the effective active/inactive styles, including the shared CEF theme.
-    let styles = items.each_ref().map(|(cell, tab, _)| {
-        (
-            cell.background_color(),
-            tab.top.background_color(),
-            View::from(&tab.title).background_color(),
-        )
-    });
-    let border = items[1].1.bottom.background_color();
+    let cap_w = theme::TAB_CAP_WIDTH as i32;
     for (index, (cell, tab, close)) in items.into_iter().enumerate() {
-        let (bg, top, fill) = styles[1 - index];
-        let (old_bg, old_top, old_fill) = styles[index];
         let active = index == 1;
         let look = TabAppearance::for_tab(active, false, &pal);
+        let cap_h = if active { TAB_HEIGHT } else { INACTIVE_HEIGHT };
+        tab.top_height.set(look.top_height);
         tab.top.set_size(Some(&Size {
-            width: tab.label_width + if close.is_some() { CLOSE_W } else { 0 },
+            width: tab.label_width - 2 * cap_w + if close.is_some() { CLOSE_W } else { 0 },
             height: look.top_height,
         }));
-        if top != old_top {
-            tab.top.set_background_color(top);
-        }
-        if !active && tab.bottom.background_color() != border {
-            tab.bottom.set_background_color(border);
-        }
+        tab.top.set_background_color(look.top_color);
+        tab.bottom.set_background_color(pal.border_subtle);
         tab.bottom.set_visible(look.bottom_border.is_some().into());
         let paint = |v: &LabelButton, width| {
             let size = Size {
@@ -2381,11 +2517,9 @@ fn switch_visible(nav: &Nav, old: i32, new: i32) -> Option<()> {
             };
             v.set_minimum_size(Some(&size));
             v.set_maximum_size(Some(&size));
-            if old_fill != fill {
-                View::from(v).set_background_color(fill);
-            }
+            View::from(v).set_background_color(look.background);
         };
-        paint(&tab.title, tab.label_width);
+        paint(&tab.title, (tab.label_width - 2 * cap_w).max(1));
         if let Some(close) = &close {
             paint(close, CLOSE_W);
         }
@@ -2397,14 +2531,13 @@ fn switch_visible(nav: &Nav, old: i32, new: i32) -> Option<()> {
                 pal.fg_secondary
             },
         );
-        if old_fill != fill
-            && let Some(row) = tab.row
-        {
-            row.set_background_color(fill);
+        if let Some(row) = tab.row {
+            row.set_background_color(look.background);
         }
-        if old_bg != bg {
-            cell.set_background_color(bg);
-        }
+        tab.center.set_background_color(look.background);
+        cell.set_background_color(pal.bg_strip);
+        apply_tab_cap(&tab.left_cap, &pal, &look, cap_h, false);
+        apply_tab_cap(&tab.right_cap, &pal, &look, cap_h, true);
     }
     nav.borrow_mut().tab_reveal = false;
     panel.layout();
@@ -2528,31 +2661,55 @@ pub fn rebuild(nav: &Nav) {
     let mut slots = Vec::with_capacity(fit_res.pinned_shown + fit_res.normal_shown);
 
     let add_gap = || {
-        if let Some(gap) = panel_create(None) {
+        let mut delegate = FixedBox::new(
+            GAP_W,
+            crate::UiRef::new(std::cell::Cell::new(INACTIVE_HEIGHT)),
+        );
+        if let Some(gap) = panel_create(Some(&mut delegate)) {
             let mut gap = View::from(&gap);
-            gap.set_size(Some(&Size {
-                width: GAP_W,
-                height: INACTIVE_HEIGHT,
-            }));
             panel.add_child_view(Some(&mut gap));
             gap.set_background_color(pal.bg_strip);
         }
     };
 
+    let cap_w = theme::TAB_CAP_WIDTH as i32;
     for (id, title, favicon, model_index, url) in &tabs[..fit_res.pinned_shown] {
         let is_active = Some(*id) == active;
         let is_dragging = Some(*id) == dragging_tab_id;
         let look = TabAppearance::for_tab(is_active, is_dragging, &pal);
+        let cap_h = if is_active {
+            TAB_HEIGHT
+        } else {
+            INACTIVE_HEIGHT
+        };
+        let center_w = (PINNED_W - 2 * cap_w).max(1);
         let Some(tab_panel) = panel_create(None) else {
             continue;
         };
         tab_panel.set_to_box_layout(Some(&BoxLayoutSettings {
+            horizontal: 1,
+            between_child_spacing: 0,
+            cross_axis_alignment: AxisAlignment::STRETCH,
+            ..Default::default()
+        }));
+        let mut left_delegate = TabButton::new(nav.clone(), *id, false);
+        let Some(left_cap) =
+            label_button_create(Some(&mut left_delegate), Some(&CefString::from("")))
+        else {
+            continue;
+        };
+        let mut left_cap_view = View::from(&left_cap);
+        tab_panel.add_child_view(Some(&mut left_cap_view));
+        let Some(center_panel) = panel_create(None) else {
+            continue;
+        };
+        center_panel.set_to_box_layout(Some(&BoxLayoutSettings {
             horizontal: 0,
             between_child_spacing: 0,
             cross_axis_alignment: AxisAlignment::STRETCH,
             ..Default::default()
         }));
-        let top = tab_edge(&tab_panel, PINNED_W, look.top_height, look.top_color);
+        let top = tab_edge(&center_panel, center_w, look.top_height, look.top_color);
         let text = if favicon.is_some() {
             String::new()
         } else {
@@ -2564,7 +2721,7 @@ pub fn rebuild(nav: &Nav) {
         else {
             continue;
         };
-        let full = CefString::from(if title.is_empty() {
+        let full = CefString::from(if is_blank_title(title) {
             blank_title()
         } else {
             title.as_str()
@@ -2577,14 +2734,13 @@ pub fn rebuild(nav: &Nav) {
         button.set_focusable(0);
         button.set_ink_drop_enabled(0);
         let size = Size {
-            width: PINNED_W,
+            width: center_w,
             height: look.row_height,
         };
         button.set_minimum_size(Some(&size));
         button.set_maximum_size(Some(&size));
         let mut view = View::from(&button);
-        tab_panel.add_child_view(Some(&mut view));
-        view.set_background_color(look.background);
+        center_panel.add_child_view(Some(&mut view));
         button.set_text_color(
             ButtonState::NORMAL,
             if is_dragging {
@@ -2606,26 +2762,54 @@ pub fn rebuild(nav: &Nav) {
                 button.set_image(state, Some(&mut icon));
             }
         }
-        let bottom = tab_edge(&tab_panel, PINNED_W, 1, pal.border_subtle);
-        if let Some(edge) = &bottom {
+        let bottom = tab_edge(&center_panel, center_w, 1, pal.border_subtle);
+        if let Some((edge, _)) = &bottom {
             edge.set_visible(look.bottom_border.is_some().into());
         }
+        let mut center_view = View::from(&center_panel);
+        tab_panel.add_child_view(Some(&mut center_view));
+        let mut right_delegate = TabButton::new(nav.clone(), *id, false);
+        let Some(right_cap) =
+            label_button_create(Some(&mut right_delegate), Some(&CefString::from("")))
+        else {
+            continue;
+        };
+        let mut right_cap_view = View::from(&right_cap);
+        tab_panel.add_child_view(Some(&mut right_cap_view));
         let mut tab_view = View::from(&tab_panel);
+        // Attach before painting so CEF's attach-time OnThemeChanged cannot
+        // overwrite our active/inactive tab colours back to theme defaults.
         panel.add_child_view(Some(&mut tab_view));
-        tab_view.set_background_color(look.background);
+        tab_view.set_background_color(pal.bg_strip);
+        center_view.set_background_color(look.background);
+        view.set_background_color(look.background);
+        if let Some((top_v, _)) = &top {
+            top_v.set_background_color(look.top_color);
+        }
+        if let Some((bot_v, _)) = &bottom {
+            bot_v.set_background_color(pal.border_subtle);
+        }
+        apply_tab_cap(&left_cap, &pal, &look, cap_h, false);
+        apply_tab_cap(&right_cap, &pal, &look, cap_h, true);
         slots.push(TabSlot {
             id: *id,
             pinned: true,
             tab_view,
             close_view: None,
             model_index: *model_index,
-            parts: top.zip(bottom).map(|(top, bottom)| TabParts {
-                title: button,
-                row: None,
-                top,
-                bottom,
-                label_width: PINNED_W,
-            }),
+            parts: top
+                .zip(bottom)
+                .map(|((top, top_height), (bottom, _))| TabParts {
+                    title: button,
+                    row: None,
+                    center: center_view,
+                    top,
+                    top_height,
+                    bottom,
+                    left_cap,
+                    right_cap,
+                    label_width: PINNED_W,
+                }),
         });
         add_gap();
     }
@@ -2645,12 +2829,9 @@ pub fn rebuild(nav: &Nav) {
             cross_axis_alignment: AxisAlignment::CENTER,
             ..Default::default()
         }));
-        if let Some(line) = panel_create(None) {
+        let mut line_delegate = FixedBox::new(1, crate::UiRef::new(std::cell::Cell::new(16)));
+        if let Some(line) = panel_create(Some(&mut line_delegate)) {
             let mut line_view = View::from(&line);
-            line_view.set_size(Some(&Size {
-                width: 1,
-                height: 16,
-            }));
             sep.add_child_view(Some(&mut line_view));
             line_view.set_background_color(pal.border_subtle);
         }
@@ -2667,17 +2848,40 @@ pub fn rebuild(nav: &Nav) {
         let is_active = Some(*id) == active;
         let is_dragging = Some(*id) == dragging_tab_id;
         let look = TabAppearance::for_tab(is_active, is_dragging, &pal);
-        let tab_width = fit_res.label_width + CLOSE_W;
+        let cap_h = if is_active {
+            TAB_HEIGHT
+        } else {
+            INACTIVE_HEIGHT
+        };
+        let label_w_inner = (fit_res.label_width - 2 * cap_w).max(1);
+        let center_w = label_w_inner + CLOSE_W;
         let Some(tab_panel) = panel_create(None) else {
             continue;
         };
         tab_panel.set_to_box_layout(Some(&BoxLayoutSettings {
+            horizontal: 1,
+            between_child_spacing: 0,
+            cross_axis_alignment: AxisAlignment::STRETCH,
+            ..Default::default()
+        }));
+        let mut left_delegate = TabButton::new(nav.clone(), *id, false);
+        let Some(left_cap) =
+            label_button_create(Some(&mut left_delegate), Some(&CefString::from("")))
+        else {
+            continue;
+        };
+        let mut left_cap_view = View::from(&left_cap);
+        tab_panel.add_child_view(Some(&mut left_cap_view));
+        let Some(center_panel) = panel_create(None) else {
+            continue;
+        };
+        center_panel.set_to_box_layout(Some(&BoxLayoutSettings {
             horizontal: 0,
             between_child_spacing: 0,
             cross_axis_alignment: AxisAlignment::STRETCH,
             ..Default::default()
         }));
-        let top = tab_edge(&tab_panel, tab_width, look.top_height, look.top_color);
+        let top = tab_edge(&center_panel, center_w, look.top_height, look.top_color);
         let Some(row) = panel_create(None) else {
             continue;
         };
@@ -2697,7 +2901,7 @@ pub fn rebuild(nav: &Nav) {
         ) else {
             continue;
         };
-        let full = CefString::from(if title.is_empty() {
+        let full = CefString::from(if is_blank_title(title) {
             blank_title()
         } else {
             title.as_str()
@@ -2708,22 +2912,20 @@ pub fn rebuild(nav: &Nav) {
         button.set_horizontal_alignment(HorizontalAlignment::LEFT);
         button.set_insets(Some(&Insets {
             top: 0,
-            left: 8,
+            left: 4,
             bottom: 0,
             right: 4,
         }));
         button.set_focusable(0);
         button.set_ink_drop_enabled(0);
         let size = Size {
-            width: fit_res.label_width,
+            width: label_w_inner,
             height: look.row_height,
         };
         button.set_minimum_size(Some(&size));
         button.set_maximum_size(Some(&size));
         let mut view = View::from(&button);
-        // Adding applies the theme, which resets the background: set it after.
         row.add_child_view(Some(&mut view));
-        view.set_background_color(look.background);
         button.set_text_color(
             ButtonState::NORMAL,
             if is_dragging {
@@ -2761,35 +2963,65 @@ pub fn rebuild(nav: &Nav) {
             close.set_maximum_size(Some(&size));
             close.set_focusable(0);
             close.set_ink_drop_enabled(0);
-            let mut view = View::from(&close);
-            row.add_child_view(Some(&mut view));
-            view.set_background_color(look.background);
+            let mut cv = View::from(&close);
+            row.add_child_view(Some(&mut cv));
             toolbar_style::apply_with_palette(&close, Icon::CloseTab, false, &pal);
-            close_view = Some(view);
+            close_view = Some(cv);
         }
         let mut row_view = View::from(&row);
-        tab_panel.add_child_view(Some(&mut row_view));
-        row_view.set_background_color(look.background);
-        let bottom = tab_edge(&tab_panel, tab_width, 1, pal.border_subtle);
-        if let Some(edge) = &bottom {
+        center_panel.add_child_view(Some(&mut row_view));
+        let bottom = tab_edge(&center_panel, center_w, 1, pal.border_subtle);
+        if let Some((edge, _)) = &bottom {
             edge.set_visible(look.bottom_border.is_some().into());
         }
+        let mut center_view = View::from(&center_panel);
+        tab_panel.add_child_view(Some(&mut center_view));
+        let mut right_delegate = TabButton::new(nav.clone(), *id, false);
+        let Some(right_cap) =
+            label_button_create(Some(&mut right_delegate), Some(&CefString::from("")))
+        else {
+            continue;
+        };
+        let mut right_cap_view = View::from(&right_cap);
+        tab_panel.add_child_view(Some(&mut right_cap_view));
         let mut tab_view = View::from(&tab_panel);
+        // Attach before painting so CEF's attach-time OnThemeChanged cannot
+        // overwrite our active/inactive tab colours back to theme defaults.
         panel.add_child_view(Some(&mut tab_view));
-        tab_view.set_background_color(look.background);
+        tab_view.set_background_color(pal.bg_strip);
+        center_view.set_background_color(look.background);
+        row_view.set_background_color(look.background);
+        view.set_background_color(look.background);
+        if let Some(cv) = &close_view {
+            cv.set_background_color(look.background);
+        }
+        if let Some((top_v, _)) = &top {
+            top_v.set_background_color(look.top_color);
+        }
+        if let Some((bot_v, _)) = &bottom {
+            bot_v.set_background_color(pal.border_subtle);
+        }
+        apply_tab_cap(&left_cap, &pal, &look, cap_h, false);
+        apply_tab_cap(&right_cap, &pal, &look, cap_h, true);
         slots.push(TabSlot {
             id: *id,
             pinned: false,
             tab_view,
             close_view,
             model_index: *model_index,
-            parts: top.zip(bottom).map(|(top, bottom)| TabParts {
-                title: button,
-                row: Some(row_view),
-                top,
-                bottom,
-                label_width: fit_res.label_width,
-            }),
+            parts: top
+                .zip(bottom)
+                .map(|((top, top_height), (bottom, _))| TabParts {
+                    title: button,
+                    row: Some(row_view),
+                    center: center_view,
+                    top,
+                    top_height,
+                    bottom,
+                    left_cap,
+                    right_cap,
+                    label_width: fit_res.label_width,
+                }),
         });
         add_gap();
     }

@@ -198,6 +198,11 @@ struct Navigation {
     browser: Option<Browser>,
     address: Option<Textfield>,
     address_frame: Option<Panel>,
+    address_top: Option<View>,
+    address_bottom: Option<View>,
+    address_left_cap: Option<LabelButton>,
+    address_right_cap: Option<LabelButton>,
+    address_slot_sep: Option<View>,
     search_switcher: Option<MenuButton>,
     search_override_id: Option<String>,
     security_indicator: Option<LabelButton>,
@@ -625,46 +630,172 @@ wrap_panel_delegate! {
 }
 const ADDRESS_INSETS: Insets = Insets {
     top: 4,
-    left: 6,
+    left: 8,
     bottom: 4,
     right: 6,
 };
 
+type AddressCapKey = (bool, bool, theme::Palette);
+thread_local! {
+    static ADDRESS_CAP_IMAGES: RefCell<Vec<(AddressCapKey, Image)>> = const { RefCell::new(Vec::new()) };
+}
+
+pub(crate) fn clear_address_cap_images() {
+    ADDRESS_CAP_IMAGES.with_borrow_mut(Vec::clear);
+}
+
+fn apply_address_cap(button: &LabelButton, pal: &theme::Palette, focused: bool, right_side: bool) {
+    let key = (focused, right_side, *pal);
+    let image = ADDRESS_CAP_IMAGES.with_borrow(|cache| {
+        cache
+            .iter()
+            .find(|(k, _)| k == &key)
+            .map(|(_, img)| img.clone())
+    });
+    let mut image = match image {
+        Some(img) => img,
+        None => {
+            let Some(img) = image_create() else {
+                return;
+            };
+            let border = if focused {
+                pal.accent
+            } else {
+                pal.border_field
+            };
+            for (scale_f, factor) in [(1.0f32, 1usize), (2.0, 2)] {
+                let w = theme::ADDRESS_CAP_WIDTH * factor;
+                let h = theme::ADDRESS_HEIGHT as usize * factor;
+                let bitmap = theme::compose_address_cap_bitmap(
+                    w,
+                    h,
+                    8.0 * factor as f32,
+                    right_side,
+                    pal.bg_toolbar,
+                    border,
+                    pal.bevel_inset,
+                    pal.bg_field,
+                    factor,
+                );
+                img.add_bitmap(
+                    scale_f,
+                    w as i32,
+                    h as i32,
+                    ColorType::RGBA_8888,
+                    AlphaType::POSTMULTIPLIED,
+                    Some(&bitmap),
+                );
+            }
+            ADDRESS_CAP_IMAGES.with_borrow_mut(|cache| {
+                if cache.len() >= 16 {
+                    cache.clear();
+                }
+                cache.push((key, img.clone()));
+            });
+            img
+        }
+    };
+    let size = Size {
+        width: theme::ADDRESS_CAP_WIDTH as i32,
+        height: theme::ADDRESS_HEIGHT,
+    };
+    button.set_minimum_size(Some(&size));
+    button.set_maximum_size(Some(&size));
+    button.set_insets(Some(&Insets::default()));
+    button.set_focusable(0);
+    button.set_ink_drop_enabled(0);
+    for state in [
+        ButtonState::NORMAL,
+        ButtonState::HOVERED,
+        ButtonState::PRESSED,
+        ButtonState::DISABLED,
+    ] {
+        button.set_image(state, Some(&mut image));
+    }
+    View::from(button).set_background_color(pal.bg_toolbar);
+}
+
+wrap_button_delegate! {
+    struct AddressCap { nav: Nav }
+    impl ViewDelegate {}
+    impl ButtonDelegate {
+        fn on_button_pressed(&self, _button: Option<&mut Button>) {
+            let field = self.nav.borrow().address.clone();
+            if let Some(field) = field {
+                field.request_focus();
+            }
+        }
+    }
+}
+
 fn recolor_address_frame(nav: &Nav, focused: bool) {
-    let Some(frame) = nav.borrow().address_frame.clone() else {
+    let (frame, top, bottom, left_cap, right_cap, slot_sep) = {
+        let state = nav.borrow();
+        (
+            state.address_frame.clone(),
+            state.address_top.clone(),
+            state.address_bottom.clone(),
+            state.address_left_cap.clone(),
+            state.address_right_cap.clone(),
+            state.address_slot_sep.clone(),
+        )
+    };
+    let Some(frame) = frame else {
         return;
     };
     let view = View::from(&frame);
     let pal = theme::palette_for_view(&view);
-    view.set_background_color(if focused {
+    let border = if focused {
         pal.accent
     } else {
         pal.border_field
-    });
+    };
+    view.set_background_color(pal.bg_toolbar);
+    if let Some(top) = top {
+        top.set_background_color(border);
+    }
+    if let Some(bottom) = bottom {
+        bottom.set_background_color(border);
+    }
+    if let Some(sep) = slot_sep {
+        sep.set_background_color(pal.border_subtle);
+    }
+    if let Some(cap) = left_cap {
+        apply_address_cap(&cap, &pal, focused, false);
+    }
+    if let Some(cap) = right_cap {
+        apply_address_cap(&cap, &pal, focused, true);
+    }
 }
 
 #[derive(Clone, Copy)]
 enum AddressPart {
     Outer,
     Inner,
+    Border,
     BevelInset,
+    SlotSep,
     Row,
 }
 
 wrap_panel_delegate! {
-    // The address field's frame (Outer: 1px border colour), Inner container
-    // (BevelInset: 1px recessed top chamfer + Row: field background).
+    // Rounded 32 px address bar: Outer (bg_toolbar) holds [left_cap][Inner][right_cap].
+    // Inner holds [1px Border][1px BevelInset][Row (29px bg_field)][1px Border].
     struct AddressFrame { nav: Nav, part: AddressPart }
     impl ViewDelegate {
         fn preferred_size(&self, _view: Option<&mut View>) -> Size {
             match self.part {
-                AddressPart::BevelInset => Size { width: 1, height: 1 },
+                AddressPart::Outer => Size { width: 100, height: theme::ADDRESS_HEIGHT },
+                AddressPart::Border | AddressPart::BevelInset => Size { width: 1, height: 1 },
+                AddressPart::SlotSep => Size { width: 1, height: 16 },
                 _ => Size::default(),
             }
         }
         fn minimum_size(&self, _view: Option<&mut View>) -> Size {
             match self.part {
-                AddressPart::BevelInset => Size { width: 1, height: 1 },
+                AddressPart::Outer => Size { width: 80, height: theme::ADDRESS_HEIGHT },
+                AddressPart::Border | AddressPart::BevelInset => Size { width: 1, height: 1 },
+                AddressPart::SlotSep => Size { width: 1, height: 16 },
                 _ => Size::default(),
             }
         }
@@ -673,20 +804,25 @@ wrap_panel_delegate! {
         }
         fn on_theme_changed(&self, view: Option<&mut View>) {
             let Some(view) = view else { return };
+            let pal = theme::palette_for_view(view);
             match self.part {
                 AddressPart::Outer => {
                     let focused = self.nav.borrow().address.as_ref().is_some_and(|f| f.has_focus() != 0);
-                    if focused {
-                        recolor_address_frame(&self.nav, true);
-                    } else {
-                        view.set_background_color(theme::palette_for_view(view).border_field);
-                    }
+                    view.set_background_color(pal.bg_toolbar);
+                    recolor_address_frame(&self.nav, focused);
+                }
+                AddressPart::Border => {
+                    let focused = self.nav.borrow().address.as_ref().is_some_and(|f| f.has_focus() != 0);
+                    view.set_background_color(if focused { pal.accent } else { pal.border_field });
                 }
                 AddressPart::Inner | AddressPart::Row => {
-                    view.set_background_color(theme::palette_for_view(view).bg_field);
+                    view.set_background_color(pal.bg_field);
                 }
                 AddressPart::BevelInset => {
-                    view.set_background_color(theme::palette_for_view(view).bevel_inset);
+                    view.set_background_color(pal.bevel_inset);
+                }
+                AddressPart::SlotSep => {
+                    view.set_background_color(pal.border_subtle);
                 }
             }
         }
@@ -938,8 +1074,12 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     let layout = panel.set_to_box_layout(Some(&BoxLayoutSettings {
         horizontal: 1,
         between_child_spacing: 4,
-        inside_border_horizontal_spacing: 8,
-        inside_border_vertical_spacing: 4,
+        inside_border_insets: Insets {
+            top: 4,
+            left: 8,
+            bottom: 4,
+            right: 8,
+        },
         cross_axis_alignment: AxisAlignment::CENTER,
         ..Default::default()
     }))?;
@@ -986,7 +1126,12 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     security_indicator.set_id(security_panel::ANCHOR_VIEW_ID);
     security_indicator.set_focusable(0);
     security_indicator.set_ink_drop_enabled(0);
+    security_indicator.set_insets(Some(&Insets::default()));
     security_indicator.set_minimum_size(Some(&Size {
+        width: 38,
+        height: theme::FIELD_HEIGHT,
+    }));
+    security_indicator.set_maximum_size(Some(&Size {
         width: 38,
         height: theme::FIELD_HEIGHT,
     }));
@@ -1000,10 +1145,15 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     {
         let btn = LabelButton::from(&search_switcher);
         btn.set_focusable(0);
-        btn.set_ink_drop_enabled(1);
+        btn.set_ink_drop_enabled(0);
+        btn.set_insets(Some(&Insets::default()));
         btn.set_font_list(Some(&CefString::from("Segoe UI, Semi-Bold 12px")));
         btn.set_horizontal_alignment(HorizontalAlignment::CENTER);
         btn.set_minimum_size(Some(&Size {
+            width: 38,
+            height: theme::FIELD_HEIGHT,
+        }));
+        btn.set_maximum_size(Some(&Size {
             width: 38,
             height: theme::FIELD_HEIGHT,
         }));
@@ -1027,13 +1177,16 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     field.set_insets(Some(&ADDRESS_INSETS));
     let mut frame_delegate = AddressFrame::new(nav.clone(), AddressPart::Outer);
     let frame = panel_create(Some(&mut frame_delegate))?;
-    frame.set_to_fill_layout();
-    frame.set_insets(Some(&Insets {
-        top: 1,
-        left: 1,
-        bottom: 1,
-        right: 1,
-    }));
+    let frame_layout_outer = frame.set_to_box_layout(Some(&BoxLayoutSettings {
+        horizontal: 1,
+        between_child_spacing: 0,
+        cross_axis_alignment: AxisAlignment::STRETCH,
+        ..Default::default()
+    }))?;
+    let mut left_cap_delegate = AddressCap::new(nav.clone());
+    let left_cap = label_button_create(Some(&mut left_cap_delegate), Some(&CefString::from("")))?;
+    let mut left_cap_view = View::from(&left_cap);
+    frame.add_child_view(Some(&mut left_cap_view));
     let mut inner_delegate = AddressFrame::new(nav.clone(), AddressPart::Inner);
     let inner = panel_create(Some(&mut inner_delegate))?;
     let inner_layout = inner.set_to_box_layout(Some(&BoxLayoutSettings {
@@ -1042,23 +1195,28 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
         cross_axis_alignment: AxisAlignment::STRETCH,
         ..Default::default()
     }))?;
+    let mut top_delegate = AddressFrame::new(nav.clone(), AddressPart::Border);
+    let top_border = panel_create(Some(&mut top_delegate))?;
+    let mut top_border_view = View::from(&top_border);
+    inner.add_child_view(Some(&mut top_border_view));
     let mut bevel_delegate = AddressFrame::new(nav.clone(), AddressPart::BevelInset);
     let bevel = panel_create(Some(&mut bevel_delegate))?;
     let mut bevel_view = View::from(&bevel);
-    bevel_view.set_size(Some(&Size {
-        width: 1,
-        height: 1,
-    }));
     inner.add_child_view(Some(&mut bevel_view));
     let mut row_delegate = AddressFrame::new(nav.clone(), AddressPart::Row);
     let row = panel_create(Some(&mut row_delegate))?;
     let row_layout = row.set_to_box_layout(Some(&BoxLayoutSettings {
         horizontal: 1,
+        between_child_spacing: 0,
         cross_axis_alignment: AxisAlignment::CENTER,
         ..Default::default()
     }))?;
     row.add_child_view(Some(&mut switcher_view));
     row.add_child_view(Some(&mut security_view));
+    let mut sep_delegate = AddressFrame::new(nav.clone(), AddressPart::SlotSep);
+    let slot_sep = panel_create(Some(&mut sep_delegate))?;
+    let mut slot_sep_view = View::from(&slot_sep);
+    row.add_child_view(Some(&mut slot_sep_view));
     let mut view = View::from(&field);
     row.add_child_view(Some(&mut view));
     row_layout.set_flex_for_view(Some(&mut view), 1);
@@ -1066,8 +1224,17 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     let mut row_view = View::from(&row);
     inner.add_child_view(Some(&mut row_view));
     inner_layout.set_flex_for_view(Some(&mut row_view), 1);
+    let mut bottom_delegate = AddressFrame::new(nav.clone(), AddressPart::Border);
+    let bottom_border = panel_create(Some(&mut bottom_delegate))?;
+    let mut bottom_border_view = View::from(&bottom_border);
+    inner.add_child_view(Some(&mut bottom_border_view));
     let mut inner_view = View::from(&inner);
     frame.add_child_view(Some(&mut inner_view));
+    frame_layout_outer.set_flex_for_view(Some(&mut inner_view), 1);
+    let mut right_cap_delegate = AddressCap::new(nav.clone());
+    let right_cap = label_button_create(Some(&mut right_cap_delegate), Some(&CefString::from("")))?;
+    let mut right_cap_view = View::from(&right_cap);
+    frame.add_child_view(Some(&mut right_cap_view));
     let mut frame_view = View::from(&frame);
     panel.add_child_view(Some(&mut frame_view));
     layout.set_flex_for_view(Some(&mut frame_view), 1);
@@ -1111,11 +1278,17 @@ fn toolbar(nav: &Nav) -> Option<Panel> {
     state.reload = Some(buttons.remove(0));
     state.address = Some(field);
     state.address_frame = Some(frame);
+    state.address_top = Some(top_border_view);
+    state.address_bottom = Some(bottom_border_view);
+    state.address_left_cap = Some(left_cap);
+    state.address_right_cap = Some(right_cap);
+    state.address_slot_sep = Some(slot_sep_view);
     state.search_switcher = Some(search_switcher);
     state.security_indicator = Some(security_indicator);
     state.downloads = Some(download_button);
     state.menu = Some(menu_button);
     drop(state);
+    recolor_address_frame(nav, false);
     refresh_search_switcher(nav);
     Some(panel)
 }
@@ -1300,11 +1473,12 @@ fn clear_active_search_override(nav: &Nav) {
 }
 
 pub(crate) fn update_search_switcher_visibility(nav: &Nav) {
-    let (switcher, security_indicator, address, security_state) = {
+    let (switcher, security_indicator, slot_sep, address, security_state) = {
         let state = nav.borrow();
         (
             state.search_switcher.clone(),
             state.security_indicator.clone(),
+            state.address_slot_sep.clone(),
             state.address.clone(),
             state.security,
         )
@@ -1317,6 +1491,7 @@ pub(crate) fn update_search_switcher_visibility(nav: &Nav) {
     let should_show_switcher = address_input::shows_search_switcher(&field_text, has_override);
     let should_show_security =
         !should_show_switcher && connection_security::has_icon(security_state);
+    let should_show_sep = should_show_switcher || should_show_security;
     let mut needs_layout = false;
     let mut row_parent: Option<Panel> = None;
     if let Some(switcher) = switcher {
@@ -1335,6 +1510,15 @@ pub(crate) fn update_search_switcher_visibility(nav: &Nav) {
             if row_parent.is_none() {
                 row_parent = view.parent_view().and_then(|p| p.as_panel());
             }
+        }
+    }
+    if let Some(slot_sep) = slot_sep
+        && (slot_sep.is_visible() != 0) != should_show_sep
+    {
+        slot_sep.set_visible(should_show_sep.into());
+        needs_layout = true;
+        if row_parent.is_none() {
+            row_parent = slot_sep.parent_view().and_then(|p| p.as_panel());
         }
     }
     if needs_layout && let Some(parent) = row_parent {
@@ -1988,8 +2172,12 @@ wrap_window_delegate! {
             let Some(_layout) = panel.set_to_box_layout(Some(&BoxLayoutSettings {
                 horizontal: 0,
                 between_child_spacing: 8,
-                inside_border_horizontal_spacing: 24,
-                inside_border_vertical_spacing: 24,
+                inside_border_insets: Insets {
+                    top: 20,
+                    left: 24,
+                    bottom: 20,
+                    right: 24,
+                },
                 cross_axis_alignment: AxisAlignment::STRETCH,
                 ..Default::default()
             })) else { return };
@@ -2530,6 +2718,8 @@ fn run(args: args::Args, sandbox_info: *mut u8) -> i32 {
     protection_privacy::shutdown();
     toolbar_style::clear_images();
     connection_security::clear_images();
+    clear_address_cap_images();
+    tabs::clear_images();
     shutdown();
     smoke_event("shutdown_complete");
     0
@@ -3273,7 +3463,9 @@ wrap_window_delegate! {
             self.page.borrow_mut().take();
             if tabs_prototype::enabled() && let Some(window) = window.as_deref() { tabs_prototype::release(window); }
             let mut nav = self.nav.borrow_mut();
-            nav.security_indicator = None; nav.search_switcher = None; nav.address = None; nav.address_frame = None; nav.back = None; nav.forward = None; nav.reload = None; nav.menu = None;
+            nav.security_indicator = None; nav.search_switcher = None; nav.address = None; nav.address_frame = None;
+            nav.address_top = None; nav.address_bottom = None; nav.address_left_cap = None; nav.address_right_cap = None; nav.address_slot_sep = None;
+            nav.back = None; nav.forward = None; nav.reload = None; nav.menu = None;
             nav.downloads = None;
             nav.tab_strip = None;
             nav.tab_slots.clear();
