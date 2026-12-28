@@ -1,9 +1,9 @@
 {
-  "engine": "d6708f19e03418012d8c91f191a00e7bb5d3be91b1229ab9a10abb07f7f39832",
-  "shell": "0cd05e8acee196d7c9f16399112d5dcc805345d81759dc581d6092ea19447b06",
-  "resources": "6c7a4502772deab1e7ae3d1266beb05bb49d9fb7fa3f6a3390d2037d4f5fd52b",
-  "settings": "02167cc46c86d134ab788466b4541118e445c18ec433eaa2790f42113351c815",
-  "recipe_sha256": "61f0d0013a2f293fa792a3c478b7800e5dd56137451d34ea22c543312d71f5df",
+  "engine": "2a5fefb7acb013ba9b97c9b7c1706fa85fa922b72958e7d0423ded97ca809854",
+  "shell": "ae91424796f720e4dae2781dbddc3fb3006e5c2f65b6aa0e7716d2580d8d0403",
+  "resources": "ccd11f3c17d902216359e3c9c7e346b134efe94906f689a17d8f18ce7038f20c",
+  "settings": "8fe419d3526db92015a5dbdc67e17f2c570d4ca39f1f66d31694d670f82deb8d",
+  "recipe_sha256": "23117b51c60f5822cce0b069961f24fc376ea6842c0214277d2fc8919b907a33",
   "extension_patches_in_order": [
     {
       "patch": "0035-ubo-mv2-lab.patch",
@@ -64,6 +64,10 @@
     {
       "patch": "0050-extensions-panel.patch",
       "sha256": "50dc42086612d53d0c187c76e29782e3fc7f113758e50d1538c04b210875cac0"
+    },
+    {
+      "patch": "0051-web-store-install.patch",
+      "sha256": "c87b862310b1cbe6c07fa35f93a430598360cfc77d9e887b1510e1ab34bcb9f2"
     }
   ]
 }

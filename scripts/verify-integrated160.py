@@ -1,4 +1,4 @@
-"""Verify the integrated Windows build with the D093 engine and D087 WebUI."""
+"""Verify the integrated Windows build with the D094 engine and alpha.18 WebUI."""
 import argparse
 import json
 from pathlib import Path
@@ -21,9 +21,9 @@ def integrated_recipe():
     # 0035 for settings is in the base recipe. The separate extension
     # series also begins at 0035. 0044 is a virtual display test only.
     patches = pins['extension_patches_in_order']
-    numbers = [*range(35, 44), *range(45, 51)]
+    numbers = [*range(35, 44), *range(45, 52)]
     if len(patches) != len(numbers):
-        raise SystemExit('Expected extension patches 0035–0043 and 0045–0050')
+        raise SystemExit('Expected extension patches 0035–0043 and 0045–0051')
     for i, entry in zip(numbers, patches):
         name = entry['patch']
         if not re.fullmatch(rf'{i:04d}-[a-z0-9-]+\.patch', name):
@@ -34,13 +34,17 @@ def integrated_recipe():
     report['extension_patches'] = len(patches)
 
     previous = json.loads((HERE / 'extension-windows160.json').read_bytes())
-    panel = json.loads((HERE.parent / 'docs/research/extensions-panel160.json').read_bytes())
-    if pins['engine'] != panel['engine'] or patches[-1]['sha256'] != panel['patch_sha256']:
-        raise SystemExit('Expected the verified D093 extensions panel engine')
-    if any(pins[k] != previous[k] for k in ('resources', 'settings')):
-        raise SystemExit('Expected the D087 settings and resources')
+    research = HERE.parent / 'docs/research'
+    store = json.loads((research / 'webstore160.json').read_bytes())
+    release = json.loads((research / 'release18.json').read_bytes())
+    if pins['engine'] != store['engine'] or patches[-1]['sha256'] != store['patch_sha256']:
+        raise SystemExit('Expected the verified D094 Web Store engine')
+    settings = base.parent / '0035-shell-settings-redesign-ux.patch'
+    if (VERIFY['sha256_lf'](settings) != release['patch_sha256'] or
+            any(pins[k] != release[k] for k in ('resources', 'settings', 'engine', 'shell'))):
+        raise SystemExit('Expected the verified alpha.18 shell and settings')
     if not re.fullmatch('[0-9a-f]{64}', pins['shell']) or pins['shell'] in (
-            previous['shell'], panel['shell'], '0' * 64):
+            previous['shell'], store['shell'], '0' * 64):
         raise SystemExit('Expected a pinned release shell')
     files = recipe['local_candidate_pins']['files']
     files.update({'libcef.dll': pins['engine'], 'resources.pak': pins['resources'],
