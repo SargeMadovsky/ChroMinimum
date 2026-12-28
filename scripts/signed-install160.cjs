@@ -450,6 +450,8 @@ async function exercisePanel({ctx,waitFor},native,item) {
   return initial;
 }
 
+exports.exercisePanel = exercisePanel;
+
 exports.mv3 = async function mv3(env) {
   const {ctx,data,out} = env;
   const sample = JSON.parse(execFileSync('python',['-B',path.join(__dirname,'signed-fixture160.py'),

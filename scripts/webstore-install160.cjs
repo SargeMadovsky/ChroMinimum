@@ -1,0 +1,100 @@
+// Explicit online test only. Use the real listing and Chromium's native prompt
+// in the disposable profile created by test-extensions160.cjs.
+const assert = require('node:assert/strict');
+const {setTimeout:delay} = require('node:timers/promises');
+const {withWindow} = require('./ubo-toolbar160.cjs');
+const {exercisePanel,nativeUI} = require('./signed-install160.cjs');
+
+const id = 'iaiomicjabeggjcfkbimgmglanimpnae';
+const name = 'Tab Session Manager';
+const url = 'https://chromewebstore.google.com/detail/tab-session-manager/'+id+'?hl=ru&utm_source=ext_sidebar';
+
+async function request({ctx,waitFor},native,accept) {
+  const {page} = ctx;
+  const point = await waitFor(()=>page.evaluate(`(()=>{
+    if (location.href!==${JSON.stringify(url)} || !document.title.includes('Tab Session Manager')) return;
+    const b = [...document.querySelectorAll('button')].find(b=>b.innerText==='Установить');
+    if (!b || b.disabled) return;
+    const r = b.getBoundingClientRect(), x = r.x+r.width/2, y = r.y+r.height*0.72;
+    if (b.contains(document.elementFromPoint(x,y))) return {x,y};
+  })()`),'visible Web Store install button',30000);
+  for (const type of ['mousePressed','mouseReleased']) {
+    await page.call('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});
+  }
+  const dialog = state=>state.menus.find(m=>m.items.some(i=>i.type==='ControlType.Window' &&
+      ['Установить "Tab Session Manager"?','Add "Tab Session Manager"?'].includes(i.name)));
+  await waitFor(async()=>dialog(await native('menus')),'native store prompt',20000);
+  await delay(1200);
+  const prompt = dialog(await native('menus',accept?'store-consent':'store-cancel'));
+  assert(prompt?.items.some(i=>i.type==='ControlType.Button' && i.enabled &&
+    ['Установить расширение','Add extension'].includes(i.name)));
+  assert.equal(await page.evaluate('location.href'),url);
+  const {choice} = await native('confirm-install',undefined,accept?'webstore':'cancel');
+  (ctx.record.choices ||= []).push(choice);
+  await waitFor(async()=>!dialog(await native('menus')),'prompt dismissed');
+}
+
+async function inspect(ctx,version) {
+  await ctx.webui();
+  assert.equal(await ctx.api('getProfileConfiguration().then(p=>p.inDeveloperMode)'),false);
+  const items = await ctx.items();
+  assert.equal(items.length,1);
+  const [item] = items;
+  const {state,location} = item;
+  assert.deepEqual({id:item.id,name:item.name,version:item.version,state,location},
+    {id,name,version,state:'ENABLED',location:'FROM_STORE'});
+  return ctx.record.store = {id,name,version,state,location};
+}
+
+exports.install = async function install(env) {
+  const {ctx,out,waitFor} = env;
+  await ctx.go(url);
+  const list = ()=>ctx.page.evaluate('chrome.management.getAll().then(a=>a.map(({id,name,version,enabled})=>({id,name,version,enabled})))');
+  await withWindow(ctx,out,async native=>{
+    assert.deepEqual(await list(),[]);
+    await request(env,native,false);
+    await delay(1200);
+    assert.deepEqual(ctx.record.afterCancel=await list(),[]);
+    await request(env,native,true);
+    let installed, result;
+    try {
+      installed = await waitFor(async()=>(await list()).find(x=>x.id===id && x.enabled),
+        'enabled Tab Session Manager',45000);
+    } finally {
+      await delay(1500);
+      result = await native('menus','store-result');
+      ctx.record.afterConsent = await list();
+      ctx.record.buttons = await ctx.page.evaluate(
+        "[...document.querySelectorAll('button')].map(b=>b.innerText).filter(Boolean).slice(0,10)");
+    }
+    assert.equal(installed.name,name);
+    assert(installed.version);
+    ctx.record.installed = installed;
+    // A Chromium success bubble can create a second browser window in CEF.
+    // Inspect the process before bringing the listing back to the foreground.
+    ctx.record.extraWindows = result.menus.map(m=>m.title);
+    assert.deepEqual(ctx.record.extraWindows,[],'Unexpected post-install window');
+    await ctx.page.call('Page.bringToFront');
+    await waitFor(()=>ctx.page.evaluate(`!document.hidden && [...document.querySelectorAll('button')]
+      .some(b=>b.innerText.startsWith('Удалить') && b.getClientRects().length)`),
+      'Web Store finished installing',15000);
+    await delay(500);
+    const final = await native('menus','store-finished');
+    assert.equal(final.menus.length,0);
+  });
+  return inspect(ctx,ctx.record.installed.version);
+};
+
+exports.restarted = async function restarted(env,installed) {
+  const {ctx,out} = env;
+  const item = await inspect(ctx,installed.version);
+  await withWindow(ctx,out,async native=>{
+    await exercisePanel(env,native,item);
+    await nativeUI.command(env,native,item,'remove','store-remove','remove');
+    const menu = ctx.record.toolbar.find(x=>x.frame==='store-remove').menus
+      .find(m=>m.items.some(i=>i.type==='ControlType.Menu' && i.name===name));
+    assert(!menu.items.some(i=>/^(Update from CRX|Обновить из CRX)/.test(i.name)));
+    await env.waitFor(async()=>!(await ctx.items()).length,'uninstalled from test profile');
+    ctx.record.removed = true;
+  });
+};

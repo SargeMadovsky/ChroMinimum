@@ -291,20 +291,20 @@ function Invoke-TestAction($request) {
                         $manager += @{h=$w;rect=$v.BoundingRectangle}
                     }
                     if ($v.ProcessId -eq $BrowserId -and $item.type -in 'ControlType.Button','ControlType.CheckBox' -and
-                        $item.name -match ' — (CM permission check|Reader|Page notes and highlights for long articles)$') {
+                        $item.name -match ' — (CM permission check|Tab Session Manager|Reader|Page notes and highlights for long articles)$') {
                         $pattern = $null
                         if ($e.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$pattern)) {
                             $item.toggle = $pattern.Current.ToggleState.ToString()
                         }
                         $item.offscreen = $v.IsOffscreen
-                        if ($request.action -eq 'panel-click' -and $item.name.EndsWith(' — CM permission check') -and
+                        if ($request.action -eq 'panel-click' -and $item.name -cmatch ' — (CM permission check|Tab Session Manager)$' -and
                             $item.name -ceq $request.point -and
                             $item.enabled -and !$item.offscreen) {
                             $panelButtons += $v.BoundingRectangle
                         }
                     }
                     if ($request.action -eq 'panel-click' -and $v.ProcessId -eq $BrowserId -and
-                        $item.type -eq 'ControlType.MenuItem' -and $item.name -ceq 'CM permission check' -and
+                        $item.type -eq 'ControlType.MenuItem' -and $item.name -cin 'CM permission check','Tab Session Manager' -and
                         $item.enabled -and !$v.IsOffscreen) {
                         $panelRows += $v.BoundingRectangle
                     }
@@ -380,7 +380,9 @@ function Invoke-TestAction($request) {
                 'Отключить','Disable','Удалить…','Remove…','Пользовательские скрипты','Allow user scripts')
             $reader = !$Regular -and !$Preview -and $request.point.name -ceq 'Reader' -and
                 $request.point.command -in 'Отключить','Disable'
-            if ((!$reader -and $request.point.name -notin 'Tampermonkey','uBlock Origin','CM permission check') -or
+            $store = !$Regular -and !$Preview -and $request.point.name -ceq 'Tab Session Manager' -and
+                $request.point.command -in 'Удалить…','Remove…'
+            if ((!$reader -and !$store -and $request.point.name -notin 'Tampermonkey','uBlock Origin','CM permission check') -or
                 $request.point.command -notin $allowed) { throw 'Unexpected extension command' }
             $hits = @()
             foreach ($w in [CmTestWindow]::Others($main,$BrowserId)) {
@@ -435,6 +437,9 @@ function Invoke-TestAction($request) {
         }
         'confirm-install' {
             $labels = if ($request.point -eq 'accept') { @('Install','Установить') }
+                      elseif ($request.point -eq 'webstore' -and !$Regular -and !$Preview) {
+                          @('Add extension','Установить расширение')
+                      }
                       elseif ($request.point -eq 'risk') { @('I accept the risk','Я принимаю риск') }
                       elseif ($request.point -eq 'update') { @('Update','Обновить') }
                       elseif ($request.point -eq 'allow') { @('Allow','Разрешить') }
@@ -446,6 +451,15 @@ function Invoke-TestAction($request) {
             # Match the owner, not a fixed pixel width (924 px at 200%).
             foreach ($dialog in $owned) {
                 $top = [Windows.Automation.AutomationElement]::FromHandle($dialog)
+                if ($request.point -eq 'webstore') {
+                    $titles = @($top.FindAll([Windows.Automation.TreeScope]::Descendants,
+                        [Windows.Automation.Condition]::TrueCondition) | Where-Object {
+                            $_.Current.ProcessId -eq $BrowserId -and
+                            $_.Current.ControlType -eq [Windows.Automation.ControlType]::Window -and
+                            $_.Current.Name -in 'Установить "Tab Session Manager"?','Add "Tab Session Manager"?'
+                        })
+                    if ($titles.Count -ne 1) { continue }
+                }
                 $buttons = $top.FindAll([Windows.Automation.TreeScope]::Descendants,$match)
                 foreach ($b in $buttons) {
                     $node = $b.Current

@@ -1,0 +1,275 @@
+{
+  "patch_sha256": "c87b862310b1cbe6c07fa35f93a430598360cfc77d9e887b1510e1ab34bcb9f2",
+  "engine": "2a5fefb7acb013ba9b97c9b7c1706fa85fa922b72958e7d0423ded97ca809854",
+  "prior_engine": "d6708f19e03418012d8c91f191a00e7bb5d3be91b1229ab9a10abb07f7f39832",
+  "engine_bytes": 309120000,
+  "shell": "0cd05e8acee196d7c9f16399112d5dcc805345d81759dc581d6092ea19447b06",
+  "resources": "6c7a4502772deab1e7ae3d1266beb05bb49d9fb7fa3f6a3390d2037d4f5fd52b",
+  "files": 236,
+  "bytes": 450748450,
+  "sources": {
+    "extensions/browser/crx_installer.cc": "e58aa317435d3458c1a1c1ea542564e33cbc4ad0529a1ddb4cc2e96f95810548",
+    "chrome/browser/extensions/updater/extension_updater.cc": "65b9948e6d2b1eac4f7b8b4f09e34c978f8b06c317327960a71b6722f812988b",
+    "cef/libcef/browser/chrome/chrome_browser_host_impl.cc": "f42cfc1ef4d8bfe4fe0dc28606e67a5e3029d8974c0e41ac464552b628b935e7"
+  },
+  "build_seconds": {
+    "extension_updater": 8.86,
+    "chrome_browser_host_impl": 119.66,
+    "crx_installer": 34.54,
+    "link": 1457.5
+  },
+  "alpha17": {
+    "version": "Chrome/160.0.8195.19",
+    "locale": "ru",
+    "choices": [
+      "Отмена",
+      "Установить расширение"
+    ],
+    "afterCancel": [],
+    "afterConsent": [],
+    "buttons": [
+      "Рекомендации",
+      "Расширения",
+      "Темы",
+      "Установить Chrome",
+      "Поделиться",
+      "keyboard_arrow_left",
+      "keyboard_arrow_right"
+    ],
+    "exit": 0,
+    "shutdown": true,
+    "failure": "Timeout: enabled Tab Session Manager"
+  },
+  "store": [
+    {
+      "version": "Chrome/160.0.8195.19",
+      "locale": "ru",
+      "choices": [
+        "Отмена",
+        "Установить расширение"
+      ],
+      "afterCancel": [],
+      "afterConsent": [
+        {
+          "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+          "name": "Tab Session Manager",
+          "version": "7.4.0",
+          "enabled": true
+        }
+      ],
+      "buttons": [
+        "Рекомендации",
+        "Расширения",
+        "Темы",
+        "Установить Chrome",
+        "Удалить из Chrome",
+        "Поделиться",
+        "keyboard_arrow_left",
+        "keyboard_arrow_right"
+      ],
+      "extraWindows": [],
+      "store": {
+        "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+        "name": "Tab Session Manager",
+        "version": "7.4.0",
+        "state": "ENABLED",
+        "location": "FROM_STORE"
+      },
+      "exit": 0,
+      "shutdown": true
+    },
+    {
+      "version": "Chrome/160.0.8195.19",
+      "locale": "ru",
+      "store": {
+        "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+        "name": "Tab Session Manager",
+        "version": "7.4.0",
+        "state": "ENABLED",
+        "location": "FROM_STORE"
+      },
+      "panel": [
+        {
+          "frame": "panel-initial",
+          "state": "ENABLED",
+          "pinned": true,
+          "visible": true,
+          "action": "toggle"
+        },
+        {
+          "frame": "panel-disabled",
+          "state": "DISABLED",
+          "pinned": true,
+          "visible": false,
+          "action": "toggle"
+        },
+        {
+          "frame": "panel-enabled",
+          "state": "ENABLED",
+          "pinned": true,
+          "visible": true,
+          "action": "pin"
+        },
+        {
+          "frame": "panel-pin-changed",
+          "state": "ENABLED",
+          "pinned": false,
+          "visible": false,
+          "action": "toggle"
+        },
+        {
+          "frame": "panel-disabled-again",
+          "state": "DISABLED",
+          "pinned": false,
+          "visible": false,
+          "action": "toggle"
+        },
+        {
+          "frame": "panel-enabled-again",
+          "state": "ENABLED",
+          "pinned": false,
+          "visible": false,
+          "action": "pin"
+        },
+        {
+          "frame": "panel-restored",
+          "state": "ENABLED",
+          "pinned": true,
+          "visible": true
+        }
+      ],
+      "commands": [
+        {
+          "name": "Tab Session Manager",
+          "key": "remove",
+          "frame": "store-remove",
+          "confirm": "remove"
+        }
+      ],
+      "removed": true,
+      "exit": 0,
+      "shutdown": true
+    }
+  ],
+  "local": [
+    {
+      "version": "Chrome/160.0.8195.19",
+      "locale": "ru",
+      "panel": [
+        {
+          "frame": "panel-initial",
+          "state": "ENABLED",
+          "pinned": true,
+          "visible": true,
+          "action": "toggle"
+        },
+        {
+          "frame": "panel-disabled",
+          "state": "DISABLED",
+          "pinned": true,
+          "visible": false,
+          "action": "toggle"
+        },
+        {
+          "frame": "panel-enabled",
+          "state": "ENABLED",
+          "pinned": true,
+          "visible": true,
+          "action": "pin"
+        },
+        {
+          "frame": "panel-pin-changed",
+          "state": "ENABLED",
+          "pinned": false,
+          "visible": false,
+          "action": "toggle"
+        },
+        {
+          "frame": "panel-disabled-again",
+          "state": "DISABLED",
+          "pinned": false,
+          "visible": false,
+          "action": "toggle"
+        },
+        {
+          "frame": "panel-enabled-again",
+          "state": "ENABLED",
+          "pinned": false,
+          "visible": false,
+          "action": "pin"
+        },
+        {
+          "frame": "panel-restored",
+          "state": "ENABLED",
+          "pinned": true,
+          "visible": true
+        }
+      ],
+      "commands": [
+        {
+          "name": "CM permission check",
+          "key": "disable",
+          "frame": "fixture-disable"
+        },
+        {
+          "name": "CM permission check",
+          "key": "details",
+          "frame": "fixture-details"
+        },
+        {
+          "name": "CM permission check",
+          "key": "enable",
+          "frame": "fixture-enable"
+        }
+      ],
+      "managerReused": true,
+      "exit": 0,
+      "shutdown": true
+    },
+    {
+      "version": "Chrome/160.0.8195.19",
+      "locale": "ru",
+      "commands": [
+        {
+          "name": "CM permission check",
+          "key": "pin",
+          "frame": "fixture-pin"
+        },
+        {
+          "name": "Reader",
+          "key": "disable",
+          "frame": "reader-disable"
+        }
+      ],
+      "restartedPin": true,
+      "exit": 0,
+      "shutdown": true
+    }
+  ],
+  "w1": {
+    "engine": "a267b7a0520f32a90b421e83cbfb743a579d4532355233a7dec8d1dc04a177c3",
+    "extraWindows": [
+      "Расширение \"Tab Session Manager\" добавлено в Chromium",
+      "Новая вкладка – Chromium"
+    ],
+    "store": {
+      "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+      "name": "Tab Session Manager",
+      "version": "7.4.0",
+      "state": "ENABLED",
+      "location": "FROM_STORE"
+    }
+  },
+  "reject": {
+    "version": "Chrome/160.0.8195.19",
+    "locale": "ru",
+    "exit": 0,
+    "shutdown": true,
+    "screens": [
+      "corrupt-menu",
+      "corrupt",
+      "modified-menu",
+      "modified"
+    ]
+  }
+}

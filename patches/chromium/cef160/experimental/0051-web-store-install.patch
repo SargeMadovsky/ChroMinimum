@@ -1,0 +1,108 @@
+--- a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
++++ b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+@@ -377,7 +377,7 @@
+           browser_->GetProfile())->GetPinnedExtensions();
+       bool first = true;
+       for (const auto& ext : registry_.GetSource()->disabled_extensions()) {
+-        if (!Local(*ext)) {
++        if (!Manageable(*ext)) {
+           continue;
+         }
+         if (first) {
+@@ -879,18 +879,19 @@
+            command == kSite ? Access::kOnSite : Access::kOnAllSites;
+   }
+
+-  bool Local(const extensions::Extension& ext) const {
++  bool Manageable(const extensions::Extension& ext) const {
+     return Ready() && !browser_->GetProfile()->IsOffTheRecord() &&
+            extensions::cm_ubo_lab::IsProfile(browser_->GetProfile()->GetPath()) &&
+            ext.location() == extensions::mojom::ManifestLocation::kInternal &&
+-           ext.is_extension() && !ext.from_webstore() &&
+-           (ext.manifest_version() == 3 || extensions::cm_ubo_lab::IsPackage(ext));
++           ext.is_extension() &&
++           (ext.manifest_version() == 3 ||
++            (!ext.from_webstore() && extensions::cm_ubo_lab::IsPackage(ext)));
+   }
+
+   static constexpr auto kUserOff = extensions::disable_reason::DISABLE_USER_ACTION;
+
+   bool Allowed(const extensions::Extension& ext, int key, bool disabled) const {
+-    if (!Local(ext) || !button_->GetWidget() || selecting_ || busy_) {
++    if (!Manageable(ext) || !button_->GetWidget() || selecting_ || busy_) {
+       return false;
+     }
+     const auto* registry = registry_.GetSource();
+@@ -935,7 +936,7 @@
+                   std::unique_ptr<ui::SimpleMenuModel> sub, bool ru,
+                   bool disabled, bool pinned, std::optional<Access> access) {
+     bool scripts = false;
+-    if (Local(ext)) {
++    if (Manageable(ext)) {
+       if (!disabled) {
+         sub->AddSeparator(ui::NORMAL_SEPARATOR);
+       }
+--- a/extensions/browser/crx_installer.cc
++++ b/extensions/browser/crx_installer.cc
+@@ -809,14 +809,28 @@
+     }
+   }
+
+-  // In the CM lab, do not replace local packages through an unattended
+-  // update or admit MV2 through a different CRX installation flow.
++  // Local CRX imports have a CM prompt. WebstoreInstaller instead carries
++  // Chromium's one-use approval from the store permission dialog. Its ID
++  // and manifest have already been checked against the verified CRX.
+   if (cm_ubo_lab::IsProfile(browser_context_->GetPath()) &&
+       install_source_ == mojom::ManifestLocation::kInternal &&
+       (!client_ || client_.get() != cm_ubo_lab::active_prompt)) {
+-    ReportFailureFromUIThread(CrxInstallError(
+-        CrxInstallErrorType::OTHER, CrxInstallErrorDetail::USER_ABORTED));
+-    return;
++    const bool approved_store_install =
++        was_triggered_by_user_download() && is_gallery_install() &&
++        off_store_install_allow_reason_ == OffStoreInstallDisallowed &&
++        !base::CommandLine::ForCurrentProcess()->HasSwitch(
++            switches::kAppsGalleryURL) &&
++        approved_ && expected_manifest_ && expected_id_ == extension()->id() &&
++        extension()->is_extension() && extension()->manifest_version() == 3 &&
++        !is_update_ && !ExtensionRegistry::Get(browser_context_)
++                            ->GetInstalledExtension(extension()->id());
++    if (!approved_store_install) {
++      ReportFailureFromUIThread(CrxInstallError(
++          CrxInstallErrorType::DECLINED,
++          CrxInstallErrorDetail::INSTALL_NOT_ENABLED,
++          l10n_util::GetStringUTF16(IDS_EXTENSION_INSTALL_NOT_ENABLED)));
++      return;
++    }
+   }
+
+   // Check whether this install is initiated from the settings page to
+@@ -1155,6 +1169,12 @@
+   if (!update_from_settings_page_) {
+     // If there is a client, tell the client about installation.
+     if (client_) {
++      // The desktop success bubble creates a second tabbed browser in CEF.
++      // The store page and CM toolbar already reflect the installation.
++      if (is_gallery_install() && approved_ &&
++          cm_ubo_lab::IsProfile(browser_context_->GetPath())) {
++        client_->SetSkipPostInstallUI(true);
++      }
+       client_->OnInstallSuccess(extension_, install_icon_.get());
+     }
+
+--- a/chrome/browser/extensions/updater/extension_updater.cc
++++ b/chrome/browser/extensions/updater/extension_updater.cc
+@@ -395,9 +395,10 @@
+     }
+     const Extension* extension = registry_->GetInstalledExtension(id);
+     if (extension) {
+-      // Local signed CRX updates in this isolated profile are user initiated.
++      // CM does not accept unattended replacements of internal extensions.
++      // Do not schedule update checks for new Web Store installs either.
+       if (extension->location() == mojom::ManifestLocation::kInternal &&
+-          cm_ubo_lab::IsProfile(profile_->GetPath()) && !extension->from_webstore()) {
++          cm_ubo_lab::IsProfile(profile_->GetPath())) {
+         return true;
+       }
+       // Remove extensions converted from user scripts with empty update

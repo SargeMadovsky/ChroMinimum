@@ -12,7 +12,7 @@ const signed = process.argv.slice(6).includes('--signed');
 const checkLocalProtection = process.argv.slice(6).includes('--check-local-protection');
 const controlTM = process.argv.slice(6).includes('--manage-control');
 const manage = process.argv.slice(6).includes('--manage') || controlTM;
-const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage'];
+const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage','webstore-install'];
 const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
 const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
 assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--manage|--manage-control] [--check-tm-popup] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
@@ -654,6 +654,12 @@ async function main() {
     } else if (signedModes.includes(mode)) {
       const test = require('./signed-install160.cjs');
       const env = ctx=>({ctx,mode,packages,data,out,waitFor,log});
+      if (mode==='webstore-install') {
+        const store = require('./webstore-install160.cjs');
+        let installed;
+        await run(origin,async ctx=>{ installed=await store.install(env(ctx)); });
+        await run(origin,ctx=>store.restarted(env(ctx),installed));
+      }
       if (mode==='signed-reject') await run(origin,ctx=>test.negative(env(ctx)));
       if (mode==='signed-manage') {
         for (const phase of ['install','restore','remove','empty']) {
