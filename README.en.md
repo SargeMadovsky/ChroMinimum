@@ -4,15 +4,23 @@
 
 [Русский](README.md) · English · [Project website](https://chrominimum.download/en/) · [Author — Sarge Madovsky](https://madovsky.com/)
 
-ChroMinimum opens websites and PDFs in a simple shell. **Windows alpha.16** includes tabs, search, lazy session restore, extension installation and local protection against unsafe sites. Most of the shell is written in Rust. All three alpha.16 builds use **CEF 160.1.0 beta / Chromium 160.0.8195.19**. The Windows build includes project patches.
+ChroMinimum opens websites and PDFs in a simple shell. **Windows alpha.17** includes tabs, search, lazy session restore, extension installation and local protection against unsafe sites. Most of the shell is written in Rust. All three alpha.17 builds use **CEF 160.1.0 beta / Chromium 160.0.8195.19**. The Windows build includes project patches.
 
-[Download alpha.16 for Windows, Linux and macOS](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.16) · [All releases and checksums](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Build from source](#build)
+[Download alpha.17 for Windows, Linux and macOS](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.17) · [All releases and checksums](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Build from source](#build)
 
 ![ChroMinimum interface with full uBlock Origin](docs/research/extensions-redesign160-ubo.png)
 
 *Full uBlock Origin on a local ChroMinimum test page. Windows acceptance-test screenshot; the extension is installed separately. The screenshot UI is in Russian.*
 
-## New in Windows alpha.16
+## New in Windows alpha.17
+
+- **Extensions menu.** Use the puzzle button to turn extensions on or off and pin their toolbar icons. Turning an extension off preserves its pin setting.
+- **Manage extensions.** The menu command and the link in Settings open the same list tab. Both `chrome:/extensions` and `chrome://extensions` work in the address bar.
+- **Covered windows.** Fixed a first-frame delay when another window covers the browser. [Memory and visibility trade-offs](docs/research/occlusion160.md).
+
+![The Windows extensions menu with three test packages, shown in Russian](docs/research/extensions-panel160.png)
+
+## Also on Windows
 
 - **Full uBlock Origin and Tampermonkey.** Install from a CRX3 file or folder using the extensions menu. Toolbar buttons, site access, disabling and removal are available. Signed-package updates are manual, preserve the extension ID and require permission confirmation. Tampermonkey user scripts need a separate permission.
 - **Local protection against unsafe sites.** Bundled CERT Polska and URLhaus lists work from the first launch. Addresses are checked on the device; this component does not send visited URLs or their hashes. List updates are off until you opt in. Enabling them downloads five lists, then refreshes them every 12 hours while the browser runs. Lists can be outdated or incorrect; file scanning and cloud download reputation are not provided.
@@ -22,7 +30,7 @@ ChroMinimum opens websites and PDFs in a simple shell. **Windows alpha.16** incl
 
 *List updates require separate consent. Extensions manage their own filter downloads; this switch does not control extension network requests.*
 
-[Alpha.16 contents and acceptance](docs/research/release16.md) · [Tested extension workflows](docs/research/integrated160.md) · [Privacy](docs/PRIVACY.md)
+[Alpha.17 contents and acceptance](docs/research/release17.md) · [Tested extension workflows](docs/research/integrated160.md) · [Privacy](docs/PRIVACY.md)
 
 ## Why another browser?
 
@@ -32,7 +40,7 @@ This is a free hobby project by [Sarge Madovsky](https://madovsky.com/). The she
 
 Chromium is still a substantial engine. **An overall memory or speed advantage has not been demonstrated**, and suitability for old computers remains untested. Security protections are not disabled to improve benchmark numbers.
 
-## Windows alpha.16 features
+## Windows alpha.17 features
 
 - Tabs with pinning, reordering, muting and lazy session restore. The 64-tab restore cap has been removed; available resources still impose limits.
 - Per-tab address drafts, custom search templates and a choice of search engine on the first query. Typing does not request online suggestions.
@@ -46,9 +54,9 @@ Chromium is still a substantial engine. **An overall memory or speed advantage h
 
 | Platform | Published build |
 |---|---|
-| Windows x64 | [alpha.16 installer, licences and SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.16) |
-| Linux x64 | [alpha.16 for Linux (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-linux-x64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-linux-x64.tar.gz.sha256) |
-| macOS Apple Silicon (ARM64) | [alpha.16 for macOS (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-macos-arm64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-macos-arm64.tar.gz.sha256) |
+| Windows x64 | [alpha.17 installer, licences and SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.17) |
+| Linux x64 | [alpha.17 for Linux (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.17/ChroMinimum-0.0.1-alpha.17-linux-x64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.17/ChroMinimum-0.0.1-alpha.17-linux-x64.tar.gz.sha256) |
+| macOS Apple Silicon (ARM64) | [alpha.17 for macOS (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.17/ChroMinimum-0.0.1-alpha.17-macos-arm64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.17/ChroMinimum-0.0.1-alpha.17-macos-arm64.tar.gz.sha256) |
 
 Windows installs per user, stores its profile separately in LocalAppData, offers language selection and registers HTML/PDF file support. The installer is **not Authenticode-signed**. [Packaging and limitations](docs/WINDOWS_INSTALLER.md).
 
@@ -69,11 +77,11 @@ The **24 October 2026** comparison used early alpha.8 on Chromium 154, before ta
 
 </details>
 
-**These are not current alpha.16 figures.** The 312 ms result measured the test core directly, without the installed launcher. Engine versions differed, the OS cache was warm, and private bytes do not represent total physical RAM. Real websites and old hardware were not included. [Results and method](docs/RESOURCE_RESULTS_20261024.md). The [additional-page cost study](docs/TABS_PERFORMANCE.md) preceded tab implementation. [Startup research](docs/STARTUP.md) also includes experiments that have not all shipped. Most technical documents are in Russian.
+**These are not current alpha.17 figures.** The 312 ms result measured the test core directly, without the installed launcher. Engine versions differed, the OS cache was warm, and private bytes do not represent total physical RAM. Real websites and old hardware were not included. [Results and method](docs/RESOURCE_RESULTS_20261024.md). The [additional-page cost study](docs/TABS_PERFORMANCE.md) preceded tab implementation. [Startup research](docs/STARTUP.md) also includes experiments that have not all shipped. Most technical documents are in Russian.
 
 ## Build
 
-Requires Rust **1.99.1**, CMake and Ninja. The Windows script and its CI job build a prototype with prebuilt CEF 154. Reproducing Windows alpha.16 requires the [tagged CEF 160 recipe and patches](https://github.com/SargeMadovsky/ChroMinimum/blob/v0.0.1-alpha.16/patches/chromium/cef160/README.md), matching resources and `windows-platform-codecs`. See [build differences](docs/DEVELOPMENT.md) and [changes since alpha.15](docs/CEF160_AFTER_ALPHA15.md).
+Requires Rust **1.99.1**, CMake and Ninja. The Windows script and its CI job build a prototype with prebuilt CEF 154. Reproducing Windows alpha.17 requires the [tagged CEF 160 recipe and patches](https://github.com/SargeMadovsky/ChroMinimum/blob/v0.0.1-alpha.17/patches/chromium/cef160/README.md), matching resources and `windows-platform-codecs`. See [build differences](docs/DEVELOPMENT.md) and [changes since alpha.15](docs/CEF160_AFTER_ALPHA15.md).
 
 Windows: install MSVC and Windows SDK using the [setup guide](docs/SETUP_WINDOWS.md), then:
 

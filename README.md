@@ -4,15 +4,23 @@
 
 Русский · [English](README.en.md) · [Сайт проекта](https://chrominimum.download/) · [Автор — Сардж Мадовски](https://madovsky.ru/)
 
-ChroMinimum открывает сайты и PDF в простой оболочке. В **Windows alpha.16** есть вкладки, поиск, ленивое восстановление сессии, установка расширений и локальная защита от опасных сайтов. Оболочка написана преимущественно на Rust. Все три сборки alpha.16 используют **CEF 160.1.0 beta / Chromium 160.0.8195.19**. В Windows применены патчи проекта.
+ChroMinimum открывает сайты и PDF в простой оболочке. В **Windows alpha.17** есть вкладки, поиск, ленивое восстановление сессии, установка расширений и локальная защита от опасных сайтов. Оболочка написана преимущественно на Rust. Все три сборки alpha.17 используют **CEF 160.1.0 beta / Chromium 160.0.8195.19**. В Windows применены патчи проекта.
 
-[Скачать alpha.16 для Windows, Linux и macOS](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.16) · [Все релизы и контрольные суммы](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Сборка из исходников](#собрать)
+[Скачать alpha.17 для Windows, Linux и macOS](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.17) · [Все релизы и контрольные суммы](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Сборка из исходников](#собрать)
 
 ![Новый интерфейс ChroMinimum с полным uBlock Origin](docs/research/extensions-redesign160-ubo.png)
 
 *Полный uBlock Origin на локальной тестовой странице ChroMinimum. Снимок проверочного стенда Windows; расширение устанавливается отдельно.*
 
-## Что нового в Windows alpha.16
+## Что нового в Windows alpha.17
+
+- **Меню расширений.** Нажмите на пазл, чтобы включить или выключить расширение и закрепить его значок на панели. При выключении выбор закрепления сохраняется.
+- **Управление расширениями.** Команда в меню и ссылка в настройках открывают одну вкладку списка. Адресная строка принимает и `chrome:/extensions`, и `chrome://extensions`.
+- **Перекрытые окна.** Исправлена задержка первого кадра под другим окном. [Что изменилось для памяти и видимости страницы](docs/research/occlusion160.md).
+
+![Меню расширений с тремя тестовыми пакетами на Windows](docs/research/extensions-panel160.png)
+
+## Ещё в Windows
 
 - **Полный uBlock Origin и Tampermonkey.** Установка через меню расширений из CRX3 или папки, кнопки на панели, управление доступом к сайтам, отключение и удаление. Обновление подписанного пакета выполняется вручную с сохранением ID и подтверждением разрешений. Для скриптов Tampermonkey требуется отдельное разрешение.
 - **Локальная защита от опасных сайтов.** Два встроенных списка CERT Polska и URLhaus работают с первого запуска. Проверка адреса выполняется на устройстве; этот компонент не отправляет посещённые URL или их хеши. Обновления выключены до согласия пользователя. После включения загружаются пять списков, далее — раз в 12 часов работы браузера. Списки могут устаревать и ошибаться; сканирование файлов и облачная репутация загрузок не предоставляются.
@@ -22,7 +30,7 @@ ChroMinimum открывает сайты и PDF в простой оболоч�
 
 *Обновления списков требуют отдельного согласия. Расширения самостоятельно управляют загрузкой своих фильтров; этот переключатель не управляет их сетью.*
 
-[Состав и приёмка alpha.16](docs/research/release16.md) · [Проверенные сценарии расширений](docs/research/integrated160.md) · [Приватность](docs/PRIVACY.md)
+[Состав и приёмка alpha.17](docs/research/release17.md) · [Проверенные сценарии расширений](docs/research/integrated160.md) · [Приватность](docs/PRIVACY.md)
 
 ## Зачем ещё один браузер
 
@@ -32,7 +40,7 @@ ChroMinimum открывает сайты и PDF в простой оболоч�
 
 Chromium остаётся полноценным тяжёлым движком. **Общее преимущество по памяти и скорости не доказано**, а пригодность для старых компьютеров ещё предстоит проверить. Защита не отключается ради красивых цифр.
 
-## Возможности Windows alpha.16
+## Возможности Windows alpha.17
 
 - Вкладки: закрепление, перемещение, отключение звука и восстановление сессии с ленивой загрузкой. Лимит восстановления в 64 вкладки снят; доступные ресурсы по-прежнему ограничены.
 - Адресная строка с черновиком для каждой вкладки, пользовательскими поисковыми шаблонами и выбором поисковика при первом запросе. Сетевых подсказок при вводе нет.
@@ -46,9 +54,9 @@ Chromium остаётся полноценным тяжёлым движком. 
 
 | Платформа | Опубликованная сборка |
 |---|---|
-| Windows x64 | [alpha.16: установщик, лицензии и SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.16) |
-| Linux x64 | [alpha.16 для Linux (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-linux-x64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-linux-x64.tar.gz.sha256) |
-| macOS Apple Silicon (ARM64) | [alpha.16 для macOS (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-macos-arm64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-macos-arm64.tar.gz.sha256) |
+| Windows x64 | [alpha.17 — установщик, лицензии и SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.17) |
+| Linux x64 | [alpha.17 для Linux (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.17/ChroMinimum-0.0.1-alpha.17-linux-x64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.17/ChroMinimum-0.0.1-alpha.17-linux-x64.tar.gz.sha256) |
+| macOS Apple Silicon (ARM64) | [alpha.17 для macOS (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.17/ChroMinimum-0.0.1-alpha.17-macos-arm64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.17/ChroMinimum-0.0.1-alpha.17-macos-arm64.tar.gz.sha256) |
 
 Windows: установка для текущего пользователя, отдельный профиль в LocalAppData, выбор языка и регистрация HTML/PDF. Установщик **без подписи Authenticode**. [Состав и ограничения](docs/WINDOWS_INSTALLER.md).
 
@@ -69,11 +77,11 @@ Windows: установка для текущего пользователя, о
 
 </details>
 
-**Это не показатели текущей alpha.16.** 312 мс измерены при прямом запуске тестового ядра без установленного launcher. Разные версии движка, прогретый кэш ОС, private bytes вместо полного физического расхода RAM; реальные сайты и старое железо в серию не входили. [Результаты и методика](docs/RESOURCE_RESULTS_20261024.md). [Исследование стоимости дополнительных страниц](docs/TABS_PERFORMANCE.md) выполнено отдельно до внедрения вкладок. [Замеры запуска](docs/STARTUP.md) также содержат эксперименты, не все из которых приняты в выпуск.
+**Это не показатели текущей alpha.17.** 312 мс измерены при прямом запуске тестового ядра без установленного launcher. Разные версии движка, прогретый кэш ОС, private bytes вместо полного физического расхода RAM; реальные сайты и старое железо в серию не входили. [Результаты и методика](docs/RESOURCE_RESULTS_20261024.md). [Исследование стоимости дополнительных страниц](docs/TABS_PERFORMANCE.md) выполнено отдельно до внедрения вкладок. [Замеры запуска](docs/STARTUP.md) также содержат эксперименты, не все из которых приняты в выпуск.
 
 ## Собрать
 
-Требуются Rust **1.99.1**, CMake и Ninja. Скрипт Windows и соответствующее задание CI собирают прототип на готовом CEF 154. Для воспроизведения Windows alpha.16 нужны [рецепт и патчи CEF 160 из тега](https://github.com/SargeMadovsky/ChroMinimum/blob/v0.0.1-alpha.16/patches/chromium/cef160/README.md), соответствующие ресурсы и `windows-platform-codecs`. [Различия сборок](docs/DEVELOPMENT.md) и [изменения после alpha.15](docs/CEF160_AFTER_ALPHA15.md).
+Требуются Rust **1.99.1**, CMake и Ninja. Скрипт Windows и соответствующее задание CI собирают прототип на готовом CEF 154. Для воспроизведения Windows alpha.17 нужны [рецепт и патчи CEF 160 из тега](https://github.com/SargeMadovsky/ChroMinimum/blob/v0.0.1-alpha.17/patches/chromium/cef160/README.md), соответствующие ресурсы и `windows-platform-codecs`. [Различия сборок](docs/DEVELOPMENT.md) и [изменения после alpha.15](docs/CEF160_AFTER_ALPHA15.md).
 
 Windows: установите MSVC и Windows SDK по [инструкции](docs/SETUP_WINDOWS.md), затем:
 

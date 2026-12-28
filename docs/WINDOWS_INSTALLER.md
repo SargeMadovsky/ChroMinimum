@@ -1,5 +1,13 @@
 # Windows-инсталлятор
 
+## Windows x64 alpha.17
+
+[Предварительный выпуск](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.17) обновляет меню и переход к списку расширений в Windows. Закройте ChroMinimum и установите полную версию поверх предыдущей. Установщик не подписан. Автоматическое обновление ядра не запускается.
+
+Для сборки используйте [основной рецепт CEF 160](../patches/chromium/cef160/recipe.json), затем 15 [патчей расширений](../scripts/integrated160.json) в указанном порядке. В их числе патчи 0049 и 0050. Патч виртуального дисплея 0044 в этот комплект не входит. Оболочку 0.0.1-alpha.17 собирайте с `windows-platform-codecs`. Проверьте все 236 файлов через `python -B scripts/verify-integrated160.py --runtime <dir>`. Для упаковки нужны Inno Setup, загрузчик, утилита bundle и отчёты о лицензиях, как для alpha.16. [Сборка и проверки выпуска](research/release17.md).
+
+Для воспроизведения alpha.16 используйте [файлы того тега](https://github.com/SargeMadovsky/ChroMinimum/tree/v0.0.1-alpha.16).
+
 ## Windows x64 alpha.16
 
 Для установщика используйте [комплект Windows D089](research/integrated160.md#повтор-на-windows) с оболочкой 0.0.1-alpha.16 и поддержкой системных кодеков. К 35 патчам [основного рецепта](../patches/chromium/cef160/recipe.json) добавляются 14 патчей расширений в [порядке из манифеста](../scripts/integrated160.json). Патч 0035 для настроек и патч 0035 для расширений нужны оба. Перед упаковкой выполните `python -B scripts/verify-integrated160.py --runtime <dir>` в корне проекта. Проверка охватывает все 236 файлов чистого комплекта, включая `resources.pak`.
