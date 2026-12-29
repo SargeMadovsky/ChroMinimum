@@ -585,13 +585,15 @@ module.exports = async function toolbar({
         await visit(ctx,'trust-initial',true,origin);
         await trustTransitions(ctx,bg);
       }
-      if (results.updateRecovery) {
+      if (results.updateRecovery || process.argv.slice(6).some(f=>
+          ['--write-fault=update','--write-fault=update-close','--write-fault=install'].includes(f))) {
         const {ubo} = require('./signed-install160.cjs').nativeUI;
         const {installed,waitForCleanup} = require('./extension-integrity160.cjs');
         const {folder} = installed(data,ubo);
-        results.updateRecovery.active = path.basename(folder);
-        results.updateRecovery.cleaned = await waitForCleanup(folder);
-        log(results.updateRecovery);
+        const recovery = results.updateRecovery || (results.writeRecovery = {});
+        recovery.active = path.basename(folder);
+        recovery.cleaned = await waitForCleanup(folder);
+        log(recovery);
       }
     }));
     return;

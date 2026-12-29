@@ -22,7 +22,8 @@ const control = process.argv.includes('--control');
 const shellTabs = process.argv.includes('--shell-tabs');
 const shellWindows = process.argv.includes('--shell-windows');
 const oldTabs = process.argv.includes('--old-tabs');
-const integrity = process.argv.includes('--check-integrity');
+const writes = process.argv.includes('--check-writes');
+const integrity = writes || process.argv.includes('--check-integrity');
 const integrated = process.argv.includes('--integrated');
 assert(migration.length<=1 && (!migrate || (integrity && integrated)),
   'Migration requires --integrated --check-integrity and one alpha.18 executable');
@@ -302,7 +303,7 @@ async function main() {
   // lab variables or duplicating files from a previously used installation.
   assert.equal(path.basename(source),'chrominimum.exe');
   const runtime = path.dirname(source);
-  const pins = require(integrity?'./extension-integrity160.json':
+  const pins = require(writes?'./extension-writes160.json':integrity?'./extension-integrity160.json':
     integrated?'./integrated160.json':control?'./redesign-install160.json':
     shellWindows?'./extension-windows160.json':
     shellTabs?'./extension-tabs160.json':'./regular-install160.json');

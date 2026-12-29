@@ -1,0 +1,1026 @@
+--- a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
++++ b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+@@ -570,6 +570,28 @@
+         base::BindOnce(&CmExtensions::Prepared, weak_.GetWeakPtr(), job));
+   }
+
++  void SaveSelection(const Id& id, int restrictions) {
++    auto* profile = browser_->GetProfile();
++    if (profile->IsOffTheRecord() ||
++        !extensions::cm_ubo_lab::IsProfile(profile->GetPath())) {
++      return;
++    }
++    using Prefs = extensions::ExtensionPrefs;
++    Prefs::Get(profile)->CommitUserChange(
++        id, restrictions,
++        base::BindOnce([](base::WeakPtr<CmExtensions> self,
++                          Prefs::SaveResult result) {
++          if (result == Prefs::SaveResult::kSaved || !self || !self->Ready() ||
++              !self->button_->GetWidget()) {
++            return;
++          }
++          chrome::ShowWarningMessageBoxAsync(
++              self->button_->GetWidget()->GetNativeWindow(),
++              Russian() ? u"Ошибка записи настроек" : u"Settings write failed",
++              Prefs::SaveWarning(result, Russian()));
++        }, weak_.GetWeakPtr()));
++  }
++
+   void Error(const std::u16string& reason) {
+     busy_ = false;
+     if (Ready() && button_->GetWidget()) {
+@@ -1085,23 +1107,40 @@
+     if (key == kRemove) {
+       std::u16string reason;
+       auto weak = weak_.GetWeakPtr();
+-      if (!registrar->UninstallExtension(ext->id(),
+-              extensions::UNINSTALL_REASON_USER_INITIATED, &reason) && weak &&
+-          button_->GetWidget()) {
+-        chrome::ShowWarningMessageBoxAsync(button_->GetWidget()->GetNativeWindow(),
+-            ru ? u"Расширение не удалено" : u"Extension not removed", reason);
++      const auto changed_id = ext->id();
++      const bool removed = registrar->UninstallExtension(
++          changed_id, extensions::UNINSTALL_REASON_USER_INITIATED, &reason);
++      if (weak && weak->Ready() && weak->button_->GetWidget()) {
++        if (removed) {
++          weak->SaveSelection(changed_id, extensions::ExtensionPrefs::kKeepDisabled);
++        } else {
++          chrome::ShowWarningMessageBoxAsync(
++              weak->button_->GetWidget()->GetNativeWindow(),
++              ru ? u"Расширение не удалено" : u"Extension not removed", reason);
++        }
+       }
+     } else if (key == kScripts) {
++      const auto changed_id = ext->id();
+       auto weak = weak_.GetWeakPtr();
+       extensions::ExtensionSystem::Get(profile)->user_script_manager()
+           ->SetUserScriptPrefEnabled(ext->id(), !scripts);
+       if (weak && weak->Ready()) {
+-        weak->browser_->GetProfile()->GetPrefs()->CommitPendingWrite();
+-      }
+-    } else if (disabled) {
+-      registrar->EnableExtension(ext->id());
++        weak->SaveSelection(changed_id, scripts ? extensions::ExtensionPrefs::kDenyScripts
++                                               : extensions::ExtensionPrefs::kNoRestriction);
++      }
+     } else {
+-      registrar->DisableExtension(ext->id(), {kUserOff});
++      const auto changed_id = ext->id();
++      auto weak = weak_.GetWeakPtr();
++      if (disabled) {
++        registrar->EnableExtension(changed_id);
++      } else {
++        registrar->DisableExtension(changed_id, {kUserOff});
++      }
++      if (weak && weak->Ready()) {
++        weak->SaveSelection(changed_id,
++                            disabled ? extensions::ExtensionPrefs::kNoRestriction
++                                     : extensions::ExtensionPrefs::kKeepDisabled);
++      }
+     }
+   }
+
+@@ -1233,11 +1272,13 @@
+         SiteAccess(*ext, contents) == item.access && item.access != Choice(key) &&
+         Permissions::Get(contents->GetBrowserContext())->CanUserSelectSiteAccess(
+             *ext, contents->GetLastCommittedURL(), Choice(key))) {
++      const auto changed_id = ext->id();
+       auto weak = weak_.GetWeakPtr();
+       extensions::SitePermissionsHelper(contents->GetBrowserContext())
+           .UpdateSiteAccess(*ext, contents, Choice(key), origin_);
+-      if (weak && weak->Ready() && !weak->browser_->GetProfile()->IsOffTheRecord()) {
+-        weak->browser_->GetProfile()->GetPrefs()->CommitPendingWrite();
++      if (weak && weak->Ready()) {
++        weak->SaveSelection(changed_id, key == kAll ? extensions::ExtensionPrefs::kNoRestriction
++                                                   : extensions::ExtensionPrefs::kWithholdHosts);
+       }
+     }
+   }
+@@ -1387,12 +1428,24 @@
+   }
+
+   void Refresh(const Id* changed = nullptr) {
++    bool visibility_changed = false;
+     for (size_t i = 0; i < kCmPinCount; ++i) {
+       const auto& pin = pins_[i];
+       if (!changed || *changed == pin.id) {
+         if (auto* anchor = Anchor(i)) {
++          const bool visible = anchor->GetVisible();
+           Draw(pin, anchor);
++          visibility_changed |= visible != anchor->GetVisible();
+         }
++      }
++    }
++    // The address field expands into hidden slots. Lay out the toolbar
++    // before another menu can open over a stale field. Badge and title
++    // refreshes do not need an extra layout.
++    if (visibility_changed && button_ && button_->parent()) {
++      button_->parent()->InvalidateLayout();
++      if (auto* widget = button_->GetWidget()) {
++        widget->LayoutRootViewIfNecessary();
+       }
+     }
+   }
+--- a/chrome/browser/extensions/api/developer_private/developer_private_functions.cc
++++ b/chrome/browser/extensions/api/developer_private/developer_private_functions.cc
+@@ -13,6 +13,7 @@
+ #include <utility>
+ #include <vector>
+
++#include "base/barrier_callback.h"
+ #include "base/barrier_closure.h"
+ #include "base/debug/crash_logging.h"
+ #include "base/files/file_util.h"
+@@ -48,6 +49,10 @@
+ #include "chrome/browser/ui/safety_hub/menu_notification_service_factory.h"
+ #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
+ #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
++#if BUILDFLAG(IS_WIN)
++#include "chrome/browser/browser_process.h"
++#include "chrome/browser/ui/simple_message_box.h"
++#endif
+ #include "chrome/common/pref_names.h"
+ #include "chrome/common/url_constants.h"
+ #include "chrome/grit/generated_resources.h"
+@@ -156,6 +161,51 @@
+ namespace developer = api::developer_private;
+
+ namespace {
++
++using WriteResult = ExtensionPrefs::SaveResult;
++constexpr char kExtensionWriteFailed[] =
++    "Unable to save extension settings. Check profile write access.";
++
++void ShowExtensionWriteFailure(content::WebContents* sender,
++                               WriteResult result) {
++#if BUILDFLAG(IS_WIN)
++  if (sender && !sender->IsBeingDestroyed()) {
++    const bool ru = g_browser_process->GetApplicationLocale().starts_with("ru");
++    chrome::ShowWarningMessageBoxAsync(
++        sender->GetTopLevelNativeWindow(),
++        ru ? u"Ошибка записи настроек" : u"Settings write failed",
++        ExtensionPrefs::SaveWarning(result, ru));
++  }
++#endif
++}
++
++// PermissionsUpdater applies the in-memory change synchronously, but can
++// finish propagation before or after the disk reply. Use one posted save
++// with the normal permissions path and wait for both outcomes.
++base::OnceClosure CheckedSiteChange(
++    content::BrowserContext* context,
++    const Extension& extension,
++    int restrictions,
++    base::OnceCallback<void(WriteResult)> reply) {
++  if (context->IsOffTheRecord() ||
++      !cm_ubo_lab::IsProfile(context->GetPath()) ||
++      extension.location() != mojom::ManifestLocation::kInternal) {
++    return base::BindOnce(std::move(reply), WriteResult::kSaved);
++  }
++  auto barrier = base::BarrierCallback<WriteResult>(
++      2, base::BindOnce(
++             [](base::OnceCallback<void(WriteResult)> reply,
++                std::vector<WriteResult> results) {
++               std::move(reply).Run(results.front() == WriteResult::kSaved
++                                        ? results.back()
++                                        : results.front());
++             },
++             std::move(reply)));
++  ExtensionPrefs::Get(context)->CommitUserChange(
++      extension.id(), restrictions, barrier);
++  return base::BindOnce(barrier, WriteResult::kSaved);
++}
++
+ #if !BUILDFLAG(IS_ANDROID)
+ constexpr char kUnpackedAppsFolder[] = "apps_target";
+ #endif  // !BUILDFLAG(IS_ANDROID)
+@@ -776,10 +826,32 @@
+        update.incognito_access) &&
+       !browser_context()->IsOffTheRecord() &&
+       cm_ubo_lab::IsProfile(browser_context()->GetPath())) {
+-    ExtensionPrefs::Get(browser_context())->pref_service()->CommitPendingWrite(
++    int restrictions = ExtensionPrefs::kNoRestriction;
++    if (update.host_access == developer::HostAccess::kOnClick ||
++        update.host_access == developer::HostAccess::kOnSpecificSites) {
++      restrictions |= ExtensionPrefs::kWithholdHosts;
++    }
++    if (update.user_scripts_access && !*update.user_scripts_access) {
++      restrictions |= ExtensionPrefs::kDenyScripts;
++    }
++    if (update.file_access && !*update.file_access) {
++      restrictions |= ExtensionPrefs::kDenyFiles;
++    }
++    if (update.incognito_access && !*update.incognito_access) {
++      restrictions |= ExtensionPrefs::kDenyIncognito;
++    }
++    ExtensionPrefs::Get(browser_context())->CommitUserChange(
++        update.extension_id, restrictions,
+         base::BindOnce(
+             [](scoped_refptr<DeveloperPrivateUpdateExtensionConfigurationFunction>
+-                   function) { function->Respond(function->NoArguments()); },
++                   function, ExtensionPrefs::SaveResult result) {
++              if (result == ExtensionPrefs::SaveResult::kSaved) {
++                function->Respond(function->NoArguments());
++                return;
++              }
++              ShowExtensionWriteFailure(function->GetSenderWebContents(), result);
++              function->Respond(function->Error(kExtensionWriteFailed));
++            },
+             base::WrapRefCounted(this)));
+     return RespondLater();
+   }
+@@ -1306,9 +1378,20 @@
+           PermissionSet(APIPermissionSet(), ManifestPermissionSet(),
+                         std::move(new_host_permissions_clone),
+                         std::move(new_host_permissions)),
+-          base::BindOnce(&DeveloperPrivateAddHostPermissionFunction::
+-                             OnRuntimePermissionsGranted,
+-                         this));
++          CheckedSiteChange(
++              browser_context(), *extension, ExtensionPrefs::kNoRestriction,
++              base::BindOnce(
++                  [](scoped_refptr<DeveloperPrivateAddHostPermissionFunction> function,
++                     WriteResult result) {
++                    if (result == WriteResult::kSaved) {
++                      function->OnRuntimePermissionsGranted();
++                    } else {
++                      ShowExtensionWriteFailure(function->GetSenderWebContents(),
++                                                result);
++                      function->Respond(function->Error(kExtensionWriteFailed));
++                    }
++                  },
++                  base::WrapRefCounted(this))));
+
+   return did_respond() ? AlreadyResponded() : RespondLater();
+ }
+@@ -1361,9 +1444,20 @@
+   PermissionsUpdater(browser_context())
+       .RevokeRuntimePermissions(
+           *extension, *permissions_to_remove,
+-          base::BindOnce(&DeveloperPrivateRemoveHostPermissionFunction::
+-                             OnRuntimePermissionsRevoked,
+-                         this));
++          CheckedSiteChange(
++              browser_context(), *extension, ExtensionPrefs::kWithholdHosts,
++              base::BindOnce(
++                  [](scoped_refptr<DeveloperPrivateRemoveHostPermissionFunction> function,
++                     WriteResult result) {
++                    if (result == WriteResult::kSaved) {
++                      function->OnRuntimePermissionsRevoked();
++                    } else {
++                      ShowExtensionWriteFailure(function->GetSenderWebContents(),
++                                                result);
++                      function->Respond(function->Error(kExtensionWriteFailed));
++                    }
++                  },
++                  base::WrapRefCounted(this))));
+
+   return did_respond() ? AlreadyResponded() : RespondLater();
+ }
+--- a/components/prefs/json_pref_store.cc
++++ b/components/prefs/json_pref_store.cc
+@@ -12,6 +12,7 @@
+ #include <string_view>
+ #include <utility>
+
++#include "base/auto_reset.h"
+ #include "base/feature_list.h"
+ #include "base/files/file_path.h"
+ #include "base/files/file_util.h"
+@@ -32,6 +33,7 @@
+ #include "base/time/default_clock.h"
+ #include "base/values.h"
+ #include "components/prefs/pref_filter.h"
++#include "components/prefs/pref_service.h"
+
+ // Result returned from internal read tasks.
+ struct JsonPrefStore::ReadResult {
+@@ -51,6 +53,16 @@
+ JsonPrefStore::ReadResult::~ReadResult() = default;
+
+ namespace {
++
++// A PrefService can dispatch to more than one JsonPrefStore synchronously.
++// Only the selected path, during this stack frame, attaches an observer to
++// its own next write. No observer is left installed for a subsequent batch.
++struct CheckedWrite {
++  base::FilePath path;
++  scoped_refptr<base::RefCountedData<bool>> success;
++};
++
++thread_local CheckedWrite* checked_write = nullptr;
+
+ // Some extensions we'll tack on to copies of the Preferences files.
+ const base::FilePath::CharType kBadExtension[] = FILE_PATH_LITERAL("bad");
+@@ -296,6 +308,22 @@
+                      weak_ptr_factory_.GetWeakPtr()));
+ }
+
++// static
++void JsonPrefStore::CommitFile(PrefService* prefs,
++                               const base::FilePath& file,
++                               base::OnceCallback<void(bool)> reply) {
++  CheckedWrite write{file, base::MakeRefCounted<base::RefCountedData<bool>>(false)};
++  base::AutoReset<CheckedWrite*> observe(&checked_write, &write);
++  prefs->CommitPendingWrite(base::BindOnce(
++      [](scoped_refptr<base::RefCountedData<bool>> result,
++         base::OnceCallback<void(bool)> done) {
++        // Posted after the write task, including its synchronous filter
++        // callback. No callback or serialization failure leaves false.
++        std::move(done).Run(result->data);
++      },
++      write.success, std::move(reply)));
++}
++
+ void JsonPrefStore::CommitPendingWrite(
+     base::OnceClosure reply_callback,
+     base::OnceClosure synchronous_done_callback) {
+@@ -305,6 +333,11 @@
+   // they get flushed when this function is called.
+   SchedulePendingLossyWrites();
+
++  if (checked_write && checked_write->path == path_ &&
++      !writer_.HasPendingWrite() && !read_only_) {
++    // The requested value may be identical to a previous, failed write.
++    writer_.ScheduleWriteWithBackgroundDataSerializer(this);
++  }
+   if (writer_.HasPendingWrite() && !read_only_)
+     writer_.DoScheduledWrite();
+
+@@ -485,11 +518,23 @@
+ JsonPrefStore::GetSerializedDataProducerForBackgroundSequence() {
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+   pending_lossy_write_ = false;
++  OnWriteCallbackPair callbacks;
+   if (pref_filter_) {
+-    OnWriteCallbackPair callbacks = pref_filter_->FilterSerializeData(prefs_);
+-    if (!callbacks.first.is_null() || !callbacks.second.is_null()) {
+-      RegisterOnNextWriteSynchronousCallbacks(std::move(callbacks));
+-    }
++    callbacks = pref_filter_->FilterSerializeData(prefs_);
++  }
++  if (checked_write && checked_write->path == path_) {
++    callbacks.second = base::BindOnce(
++        [](scoped_refptr<base::RefCountedData<bool>> result,
++           base::OnceCallback<void(bool)> original, bool success) {
++          result->data = success;
++          if (original) {
++            std::move(original).Run(success);
++          }
++        },
++        checked_write->success, std::move(callbacks.second));
++  }
++  if (callbacks.first || callbacks.second) {
++    RegisterOnNextWriteSynchronousCallbacks(std::move(callbacks));
+   }
+   return base::BindOnce(&DoSerialize, prefs_.Clone(), path_);
+ }
+--- a/components/prefs/json_pref_store.h
++++ b/components/prefs/json_pref_store.h
+@@ -26,6 +26,7 @@
+ #include "components/prefs/prefs_export.h"
+
+ class PrefFilter;
++class PrefService;
+
+ namespace base {
+ class FilePath;
+@@ -41,6 +42,14 @@
+       private base::ImportantFileWriter::BackgroundDataSerializer {
+  public:
+   struct ReadResult;
++
++  // Like PrefService::CommitPendingWrite, but require an actual successful
++  // replacement of this JSON file. A queue barrier alone cannot report
++  // serialization, read-only, or replace errors. Does not imply power-loss
++  // durability. Other stores and callers keep their usual semantics.
++  static void CommitFile(PrefService* prefs,
++                         const base::FilePath& file,
++                         base::OnceCallback<void(bool)> reply);
+
+   // A pair of callbacks to call before and after the preference file is written
+   // to disk.
+--- a/extensions/browser/api/management/management_api.cc
++++ b/extensions/browser/api/management/management_api.cc
+@@ -46,6 +46,7 @@
+ #include "extensions/browser/uninstall_reason.h"
+ #include "extensions/buildflags/buildflags.h"
+ #include "extensions/common/api/management.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/error_utils.h"
+ #include "extensions/common/event_args.h"
+ #include "extensions/common/extension.h"
+@@ -498,8 +499,28 @@
+     const ManagementAPIDelegate* delegate = ManagementAPI::GetFactoryInstance()
+                                                 ->Get(browser_context())
+                                                 ->GetDelegate();
++    const bool user_action = !extension() &&
++        target_extension->location() == mojom::ManifestLocation::kInternal &&
++        !browser_context()->IsOffTheRecord() &&
++        cm_ubo_lab::IsProfile(browser_context()->GetPath());
+     delegate->DisableExtension(browser_context(), extension(), extension_id_,
+                                reason);
++    if (user_action) {
++      ExtensionPrefs::Get(browser_context())->CommitUserChange(
++          extension_id_, ExtensionPrefs::kKeepDisabled,
++          base::BindOnce(
++              [](scoped_refptr<ManagementSetEnabledFunction> function,
++                 ExtensionPrefs::SaveResult result) {
++                if (result == ExtensionPrefs::SaveResult::kSaved) {
++                  function->Respond(function->NoArguments());
++                } else {
++                  function->Respond(function->Error(
++                      "Unable to save extension settings. Check profile write access."));
++                }
++              },
++              base::WrapRefCounted(this)));
++      return RespondLater();
++    }
+     return RespondNow(NoArguments());
+   }
+
+@@ -645,7 +666,28 @@
+   const ManagementAPIDelegate* delegate = ManagementAPI::GetFactoryInstance()
+                                               ->Get(browser_context())
+                                               ->GetDelegate();
++  const bool user_action = !this->extension() &&
++      extension->location() == mojom::ManifestLocation::kInternal &&
++      !browser_context()->IsOffTheRecord() &&
++      cm_ubo_lab::IsProfile(browser_context()->GetPath());
+   delegate->EnableExtension(browser_context(), extension_id_);
++  if (user_action) {
++    ExtensionPrefs::Get(browser_context())->CommitUserChange(
++        extension_id_, ExtensionPrefs::kNoRestriction,
++        base::BindOnce(
++            [](scoped_refptr<ManagementSetEnabledFunction> function,
++               ExtensionPrefs::SaveResult result) {
++              if (result == ExtensionPrefs::SaveResult::kSaved) {
++                function->Respond(function->NoArguments());
++              } else {
++                function->Respond(function->Error(
++                    "Unable to save extension settings. Check profile write access."));
++              }
++            },
++            base::WrapRefCounted(this)));
++    Release();  // The pending callback now holds its own reference.
++    return;
++  }
+   FinishEnable(NoArguments());
+ }
+
+--- a/extensions/browser/crx_installer.cc
++++ b/extensions/browser/crx_installer.cc
+@@ -8,6 +8,7 @@
+ #include <set>
+ #include <utility>
+
++#include "base/auto_reset.h"
+ #include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "base/files/file_util.h"
+@@ -29,6 +30,7 @@
+ #include "components/keyed_service/content/browser_context_keyed_service_shutdown_notifier_factory.h"
+ #include "components/keyed_service/core/keyed_service_shutdown_notifier.h"
+ #include "components/prefs/pref_service.h"
++#include "components/prefs/scoped_user_pref_update.h"
+ #include "components/sync/model/string_ordinal.h"
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/browser_task_traits.h"
+@@ -40,6 +42,7 @@
+ #include "extensions/browser/extension_assets_manager.h"
+ #include "extensions/browser/extension_file_task_runner.h"
+ #include "extensions/browser/extension_management_client.h"
++#include "extensions/browser/pref_names.h"
+ #include "extensions/browser/extension_prefs.h"
+ #include "extensions/browser/extension_prefs_factory.h"
+ #include "extensions/browser/extension_registrar.h"
+@@ -1167,6 +1170,28 @@
+
+   extension()->permissions_data()->BindToCurrentThread();
+
++  const bool checked_profile =
++      !browser_context_->IsOffTheRecord() &&
++      cm_ubo_lab::IsProfile(browser_context_->GetPath());
++  const bool reviewed_local =
++      client_ && client_.get() == cm_ubo_lab::active_prompt &&
++      (install_flags_ & kInstallFlagInstallImmediately) &&
++      cm_ubo_lab::IsLocalCrx(*extension());
++  const bool reviewed_store =
++      is_gallery_install() && approved_ && !is_update_ &&
++      extension()->from_webstore() && extension()->is_extension() &&
++      extension()->location() == mojom::ManifestLocation::kInternal;
++  const bool reviewed_crx = checked_profile && (reviewed_local || reviewed_store);
++  // Snapshot just the affected record before GrantActivePermissions. If
++  // writing fails, an unrelated later save must not publish a failed update.
++  auto snapshot = [&]() {
++    auto* prefs = ExtensionPrefs::Get(browser_context_)->pref_service();
++    const auto* row = prefs->GetDict(pref_names::kExtensions)
++                          .FindDict(extension()->id());
++    return row ? row->Clone() : base::DictValue();
++  };
++  auto previous = reviewed_crx ? snapshot() : base::DictValue();
++
+   if (!update_from_settings_page_) {
+     // If there is a client, tell the client about installation.
+     if (client_) {
+@@ -1176,7 +1201,9 @@
+           cm_ubo_lab::IsProfile(browser_context_->GetPath())) {
+         client_->SetSkipPostInstallUI(true);
+       }
+-      client_->OnInstallSuccess(extension_, install_icon_.get());
++      if (!reviewed_crx) {
++        client_->OnInstallSuccess(extension_, install_icon_.get());
++      }
+     }
+
+     // We update the extension's granted permissions if the user already
+@@ -1197,19 +1224,20 @@
+                               true);
+   }
+
+-  registrar_->OnExtensionInstalled(extension(), page_ordinal_, install_flags_,
+-                                   std::move(ruleset_install_prefs_));
+-
+-  if (client_ && client_.get() == cm_ubo_lab::active_prompt &&
+-      (install_flags_ & kInstallFlagInstallImmediately) &&
+-      !browser_context_->IsOffTheRecord() &&
+-      cm_ubo_lab::IsProfile(browser_context_->GetPath()) &&
+-      cm_ubo_lab::IsLocalCrx(*extension())) {
++  {
++    base::AutoReset<const Extension*> checking(
++        &cm_ubo_lab::checked_install, reviewed_crx ? extension() : nullptr);
++    registrar_->OnExtensionInstalled(extension(), page_ordinal_, install_flags_,
++                                     std::move(ruleset_install_prefs_));
++  }
++
++  if (reviewed_crx) {
+     // Queue completion behind the registrar's preference barrier. Keeping
+     // the client alive also keeps the single native review slot reserved.
+     ExtensionPrefs::Get(browser_context_)->pref_service()->CommitPendingWrite(
+         base::BindOnce(
+-            [](scoped_refptr<CrxInstaller> installer) {
++            [](scoped_refptr<CrxInstaller> installer, base::DictValue previous,
++               base::DictValue staged) {
+               if (!installer->browser_context_) {
+                 return;
+               }
+@@ -1218,14 +1246,62 @@
+                   ExtensionRegistry::Get(installer->browser_context_)
+                       ->GetInstalledExtension(package->id());
+               if (!current || current->path() != package->path()) {
++                auto* prefs = ExtensionPrefs::Get(installer->browser_context_);
++                const auto& id = package->id();
++                auto info = prefs->GetInstalledExtensionInfo(id);
++                if (info && info->extension_path == package->path()) {
++                  // Never restore a removed or superseded extension. Preserve
++                  // concurrent edits to individual settings and permissions.
++                  {
++                    ScopedDictPrefUpdate rows(prefs->pref_service(),
++                                              pref_names::kExtensions);
++                    auto* row = rows->FindDict(id);
++                    if (row) {
++                      for (auto [key, value] : previous) {
++                        if (!staged.contains(key) && !row->contains(key)) {
++                          row->Set(key, value.Clone());
++                        }
++                      }
++                      for (auto [key, value] : staged) {
++                        const auto* now = row->Find(key);
++                        if (!now || *now != value) {
++                          continue;
++                        }
++                        if (const auto* old = previous.Find(key)) {
++                          row->Set(key, old->Clone());
++                        } else {
++                          row->Remove(key);
++                        }
++                      }
++                      if (row->empty()) {
++                        rows->Remove(id);
++                      }
++                    }
++                  }
++                  prefs->pref_service()->CommitPendingWrite();
++                  const bool ru = ExtensionsBrowserClient::Get()
++                                      ->GetApplicationLocale().starts_with("ru");
++                  installer->NotifyCrxInstallComplete(CrxInstallError(
++                      CrxInstallErrorType::OTHER,
++                      CrxInstallErrorDetail::MOVE_DIRECTORY_TO_PROFILE_FAILED,
++                      ru ? u"Не удалось сохранить расширение. Проверьте доступ "
++                           u"к профилю и свободное место на диске."
++                         : u"Could not save the extension. Check profile access "
++                           u"and free disk space."));
++                  return;
++                }
+                 installer->NotifyCrxInstallComplete(CrxInstallError(
+                     CrxInstallErrorType::OTHER,
+                     CrxInstallErrorDetail::USER_ABORTED));
+                 return;
+               }
++              if (installer->client_ && !installer->update_from_settings_page_) {
++                installer->client_->OnInstallSuccess(
++                    installer->extension_, installer->install_icon_.get());
++              }
+               installer->NotifyCrxInstallComplete(std::nullopt);
+             },
+-            base::WrapRefCounted(this)));
++            base::WrapRefCounted(this), std::move(previous), snapshot()));
+     return;
+   }
+   NotifyCrxInstallComplete(std::nullopt);
+--- a/extensions/browser/extension_prefs.cc
++++ b/extensions/browser/extension_prefs.cc
+@@ -9,11 +9,16 @@
+
+ #include <algorithm>
+ #include <iterator>
++#include <map>
+ #include <string_view>
+ #include <utility>
+ #include <vector>
+
+ #include "base/check.h"
++#include "base/functional/bind.h"
++#include "base/functional/callback_helpers.h"
++#include "base/supports_user_data.h"
++#include "base/task/sequenced_task_runner.h"
+ #include "base/check_op.h"
+ #include "base/containers/flat_set.h"
+ #include "base/json/values_util.h"
+@@ -33,10 +38,12 @@
+ #include "components/content_settings/core/common/content_settings.h"
+ #include "components/crx_file/id_util.h"
+ #include "components/pref_registry/pref_registry_syncable.h"
++#include "components/prefs/json_pref_store.h"
+ #include "components/prefs/pref_registry_simple.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/supervised_user/core/common/buildflags.h"
+ #include "components/supervised_user/core/common/pref_names.h"
++#include "content/public/browser/browser_context.h"
+ #include "extensions/browser/api/declarative_net_request/utils.h"
+ #include "extensions/browser/app_sorting.h"
+ #include "extensions/browser/blocklist_extension_prefs.h"
+@@ -58,6 +65,7 @@
+ #include "extensions/browser/pref_types.h"
+ #include "extensions/browser/user_script_manager.h"
+ #include "extensions/common/api/types.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/constants.h"
+ #include "extensions/common/extension.h"
+ #include "extensions/common/extension_features.h"
+@@ -78,6 +86,83 @@
+ namespace extensions {
+
+ namespace {
++
++// Non-synced, denial-only fallback for a failed Secure Preferences write.
++// It is empty under normal conditions and never a source of permissions.
++constexpr char kPendingDenials[] = "cm_extension_denials";
++constexpr char kAccessBatchKey[] = "cm-checked-extension-write";
++constexpr int kRefreshOnRegrant = 32;
++constexpr int kRestrictionMask = 63;
++using Result = ExtensionPrefs::SaveResult;
++
++struct AccessBatch : public base::SupportsUserData::Data {
++  std::map<ExtensionId, int> restrictions;
++  std::vector<base::OnceCallback<void(Result)>> replies;
++};
++
++using Replies = std::vector<base::OnceCallback<void(Result)>>;
++
++void CompleteChanges(Replies replies, Result result) {
++  for (auto& reply : replies) {
++    if (reply) {
++      std::move(reply).Run(result);
++    }
++  }
++}
++
++void HandleCheckedWrite(base::WeakPtr<content::BrowserContext> context,
++                        std::map<ExtensionId, int> changes,
++                        Replies replies,
++                        bool success) {
++  if (!context || context->ShutdownStarted()) {
++    return;
++  }
++  auto* service = ExtensionPrefs::Get(context.get())->pref_service();
++  auto pending = service->GetDict(kPendingDenials).Clone();
++  bool persist_denials = false;
++  bool all_restricted = true;
++  for (const auto& [id, flags] : changes) {
++    if (success) {
++      persist_denials |= pending.Remove(id);
++    } else if (flags) {
++      pending.Set(id, flags | (pending.FindInt(id).value_or(0) & kRestrictionMask));
++      persist_denials = true;
++    } else {
++      all_restricted = false;
++    }
++  }
++  if (!persist_denials) {
++    CompleteChanges(std::move(replies), success ? Result::kSaved : Result::kFailed);
++    return;
++  }
++  service->SetDict(kPendingDenials, std::move(pending));
++  JsonPrefStore::CommitFile(
++      service, context->GetPath().AppendASCII("Preferences"),
++      base::BindOnce(
++          [](Replies replies, Result result, bool stored) {
++            CompleteChanges(std::move(replies), stored ? result : Result::kFailed);
++          },
++          std::move(replies), success ? Result::kSaved :
++              (all_restricted ? Result::kRestricted : Result::kFailed)));
++}
++
++void FlushUserChanges(base::WeakPtr<content::BrowserContext> context) {
++  if (!context || context->ShutdownStarted()) {
++    return;
++  }
++  auto* batch = static_cast<AccessBatch*>(context->GetUserData(&kAccessBatchKey));
++  if (!batch) {
++    return;
++  }
++  auto changes = std::move(batch->restrictions);
++  auto replies = std::move(batch->replies);
++  context->RemoveUserData(&kAccessBatchKey);
++  JsonPrefStore::CommitFile(
++      ExtensionPrefs::Get(context.get())->pref_service(),
++      context->GetPath().AppendASCII("Secure Preferences"),
++      base::BindOnce(&HandleCheckedWrite, context, std::move(changes),
++                     std::move(replies)));
++}
+
+ // Additional preferences keys, which are not needed by external clients.
+
+@@ -2145,8 +2230,103 @@
+                       base::Value(std::move(to_write)));
+ }
+
++// static
++std::u16string ExtensionPrefs::SaveWarning(SaveResult result, bool russian) {
++  if (result == SaveResult::kRestricted) {
++    return russian
++        ? u"Не удалось записать защищённые настройки. Запрет сохранён отдельно. "
++          u"Проверьте доступ к профилю и свободное место на диске."
++        : u"Could not write protected settings. The restriction was saved "
++          u"separately. Check profile access and free disk space.";
++  }
++  return russian
++      ? u"Не удалось сохранить изменение. После перезапуска могут вернуться "
++        u"прежние права. Проверьте доступ к профилю и свободное место на диске."
++      : u"Could not save the change. Previous permissions may return after "
++        u"restart. Check profile access and free disk space.";
++}
++
++void ExtensionPrefs::CommitUserChange(
++    const ExtensionId& id,
++    int restrictions,
++    base::OnceCallback<void(SaveResult)> reply) {
++  auto* context = browser_context_.get();
++  if (!context || context->IsOffTheRecord() ||
++      !cm_ubo_lab::IsProfile(context->GetPath()) ||
++      !crx_file::id_util::IdIsValid(id)) {
++    if (reply) {
++      std::move(reply).Run(SaveResult::kFailed);
++    }
++    return;
++  }
++  // Coalesce the individual grants and revocations of one user action.
++  auto* batch = static_cast<AccessBatch*>(context->GetUserData(&kAccessBatchKey));
++  if (!batch) {
++    auto owned = std::make_unique<AccessBatch>();
++    batch = owned.get();
++    context->SetUserData(&kAccessBatchKey, std::move(owned));
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, base::BindOnce(&FlushUserChanges, context->GetWeakPtr()));
++  }
++  if ((restrictions & kDenyScripts) != 0) {
++    std::string version;
++    if (ReadPrefAsString(id, "cm_revoked_user_scripts", &version)) {
++      restrictions |= kRefreshOnRegrant;
++    }
++  }
++  batch->restrictions[id] |= restrictions;
++  if (reply) {
++    batch->replies.push_back(std::move(reply));
++  }
++}
++
+ void ExtensionPrefs::InitPrefStore() {
+   TRACE_EVENT0("browser,startup", "ExtensionPrefs::InitPrefStore");
++
++  // Apply pending restrictions before enumerating or loading extensions.
++  // Rewriting the protected store and clearing the fallback is asynchronous.
++  if (browser_context_ && !browser_context_->IsOffTheRecord() &&
++      cm_ubo_lab::IsProfile(browser_context_->GetPath()) &&
++      !prefs_->GetDict(kPendingDenials).empty()) {
++    auto pending = prefs_->GetDict(kPendingDenials).Clone();
++    for (auto [id, value] : pending) {
++      if (!crx_file::id_util::IdIsValid(id) || !value.is_int()) {
++        continue;
++      }
++      const int flags = value.GetInt();
++      auto info = GetInstalledExtensionInfo(id);
++      if (!info || info->extension_location != ManifestLocation::kInternal ||
++          flags <= 0 || (flags & ~kRestrictionMask)) {
++        continue;
++      }
++      if (flags & kWithholdHosts) {
++        UpdateExtensionPref(id, kPrefWithholdingPermissions, base::Value(true));
++        for (const char* key : {kPrefExplicitHosts, kPrefScriptableHosts}) {
++          UpdateExtensionPref(id, JoinPrefs({kPrefRuntimeGrantedPermissions, key}),
++                              std::nullopt);
++        }
++      }
++      if (flags & kDenyScripts) {
++        SetBooleanPref(id, UserScriptManager::kUserScriptsAllowedPref, false);
++        if ((flags & kRefreshOnRegrant) && info->extension_manifest) {
++          const auto* version = info->extension_manifest->FindString("version");
++          if (version) {
++            UpdateExtensionPref(id, "cm_revoked_user_scripts", base::Value(*version));
++          }
++        }
++      }
++      if (flags & kDenyFiles) {
++        UpdateExtensionPref(id, kPrefAllowFileAccess, base::Value(false));
++      }
++      if (flags & kDenyIncognito) {
++        UpdateExtensionPref(id, kPrefIncognitoEnabled, base::Value(false));
++      }
++      if (flags & kKeepDisabled) {
++        AddDisableReason(id, disable_reason::DISABLE_USER_ACTION);
++      }
++      CommitUserChange(id, flags, {});
++    }
++  }
+
+   // When this is called, the PrefService is initialized and provides access
+   // to the user preferences stored in a JSON file.
+@@ -2309,6 +2489,7 @@
+ // static
+ void ExtensionPrefs::RegisterProfilePrefs(
+     user_prefs::PrefRegistrySyncable* registry) {
++  registry->RegisterDictionaryPref(kPendingDenials);
+   registry->RegisterDictionaryPref(pref_names::kExtensions);
+   registry->RegisterListPref(pref_names::kPinnedExtensions,
+                              user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+--- a/extensions/browser/extension_prefs.h
++++ b/extensions/browser/extension_prefs.h
+@@ -13,6 +13,7 @@
+ #include <vector>
+
+ #include "base/files/file_path.h"
++#include "base/functional/callback_forward.h"
+ #include "base/gtest_prod_util.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/observer_list.h"
+@@ -766,6 +767,22 @@
+   // The underlying PrefService.
+   PrefService* pref_service() const { return prefs_; }
+
++  // Only these restrictions may be recovered from the unprotected store.
++  // No positive grant, version, path, or executable data is accepted from it.
++  enum Restriction {
++    kNoRestriction = 0,
++    kWithholdHosts = 1,
++    kDenyScripts = 2,
++    kDenyFiles = 4,
++    kDenyIncognito = 8,
++    kKeepDisabled = 16,
++  };
++  enum class SaveResult { kSaved, kRestricted, kFailed };
++  static std::u16string SaveWarning(SaveResult result, bool russian);
++  void CommitUserChange(const ExtensionId& id,
++                        int restrictions,
++                        base::OnceCallback<void(SaveResult)> reply);
++
+   // The underlying AppSorting.
+   AppSorting* app_sorting() const;
+
+--- a/extensions/browser/extension_registrar.cc
++++ b/extensions/browser/extension_registrar.cc
+@@ -18,6 +18,7 @@
+ #include "base/stl_util.h"
+ #include "base/version_info/version_info.h"
+ #include "build/chromeos_buildflags.h"
++#include "components/prefs/json_pref_store.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/sync/model/string_ordinal.h"
+ #include "content/public/browser/browser_context.h"
+@@ -303,19 +304,23 @@
+   // the new package while a restart will read the old one.
+   if (!browser_context_->IsOffTheRecord() &&
+       cm_ubo_lab::IsProfile(browser_context_->GetPath()) &&
+-      cm_ubo_lab::IsLocalCrx(*extension)) {
++      (cm_ubo_lab::IsLocalCrx(*extension) ||
++       cm_ubo_lab::checked_install == extension)) {
+     auto* verifier = ExtensionSystem::Get(browser_context_)->content_verifier();
+-    if (verifier && verifier->ShouldComputeHashesOnInstall(*extension)) {
++    if (cm_ubo_lab::IsLocalCrx(*extension) && verifier &&
++        verifier->ShouldComputeHashesOnInstall(*extension)) {
+       extension_prefs_->UpdateExtensionPref(
+           extension->id(), cm_ubo_lab::kHashVersionPref,
+           base::Value(extension->VersionString()));
+     }
+-    if (cm_ubo_lab::active_prompt &&
+-        (install_flags & kInstallFlagInstallImmediately)) {
+-      extension_prefs_->pref_service()->CommitPendingWrite(base::BindOnce(
++    if (cm_ubo_lab::checked_install == extension) {
++      JsonPrefStore::CommitFile(
++          extension_prefs_->pref_service(),
++          browser_context_->GetPath().AppendASCII("Secure Preferences"),
++          base::BindOnce(
+           [](base::WeakPtr<ExtensionRegistrar> self,
+-             scoped_refptr<const Extension> package) {
+-            if (!self || !self->IsInitialized()) {
++             scoped_refptr<const Extension> package, bool saved) {
++            if (!saved || !self || !self->IsInitialized()) {
+               return;
+             }
+             // An uninstall or superseding install while waiting for the file
+@@ -507,7 +512,12 @@
+       extension->location() == mojom::ManifestLocation::kInternal &&
+       !browser_context_->IsOffTheRecord() &&
+       cm_ubo_lab::IsProfile(browser_context_->GetPath())) {
+-    extension_prefs_->pref_service()->CommitPendingWrite();
++    if (disable_reasons.contains(disable_reason::DISABLE_USER_ACTION)) {
++      extension_prefs_->CommitUserChange(
++          extension_id, ExtensionPrefs::kKeepDisabled, {});
++    } else {
++      extension_prefs_->pref_service()->CommitPendingWrite();
++    }
+   }
+
+   int include_all_but_disabled =
+@@ -857,7 +867,9 @@
+       extension->location() == mojom::ManifestLocation::kInternal &&
+       !browser_context_->IsOffTheRecord() &&
+       cm_ubo_lab::IsProfile(browser_context_->GetPath())) {
+-    extension_prefs_->pref_service()->CommitPendingWrite();
++    // If a failed uninstall leaves an installed record, do not load it.
++    extension_prefs_->CommitUserChange(
++        extension->id(), ExtensionPrefs::kKeepDisabled, {});
+   }
+
+   return true;
+--- a/extensions/browser/permissions/permissions_updater.cc
++++ b/extensions/browser/permissions/permissions_updater.cc
+@@ -78,7 +78,8 @@
+ }
+
+ void CommitHostPermissions(content::BrowserContext* context,
+-                           const Extension& extension) {
++                           const Extension& extension,
++                           bool revoking) {
+   if (context->IsOffTheRecord() || !cm_ubo_lab::IsProfile(context->GetPath()) ||
+       extension.location() != mojom::ManifestLocation::kInternal) {
+     return;
+@@ -87,10 +88,15 @@
+     context->SetUserData(&kHostWritesKey, std::make_unique<HostWrites>());
+   }
+   ++GetHostWrites(context)->entries[extension.id()].count;
+-  ExtensionPrefs::Get(context)->pref_service()->CommitPendingWrite(
++  auto* prefs = ExtensionPrefs::Get(context);
++  prefs->CommitUserChange(
++      extension.id(),
++      revoking && prefs->GetWithholdingPermissions(extension.id())
++          ? ExtensionPrefs::kWithholdHosts
++          : ExtensionPrefs::kNoRestriction,
+       base::BindOnce(
+           [](base::WeakPtr<content::BrowserContext> context,
+-             const ExtensionId& id) {
++             const ExtensionId& id, ExtensionPrefs::SaveResult) {
+             if (!context) {
+               return;
+             }
+@@ -900,7 +906,7 @@
+     prefs->AddRuntimeGrantedPermissions(extension.id(),
+                                         permissions_to_add_to_prefs);
+     if (!active_permissions_to_add.effective_hosts().is_empty()) {
+-      CommitHostPermissions(browser_context_, extension);
++      CommitHostPermissions(browser_context_, extension, /*revoking=*/false);
+     }
+   }
+
+@@ -939,7 +945,7 @@
+     prefs->RemoveRuntimeGrantedPermissions(extension.id(),
+                                            permissions_to_remove_from_prefs);
+     if (!permissions_to_remove_from_prefs.effective_hosts().is_empty()) {
+-      CommitHostPermissions(browser_context_, extension);
++      CommitHostPermissions(browser_context_, extension, /*revoking=*/true);
+     }
+   }
+
+--- a/extensions/common/chrominimum_ubo_lab.h
++++ b/extensions/common/chrominimum_ubo_lab.h
+@@ -54,6 +54,10 @@
+ // through the end of installation. No renderer or command-line grant.
+ inline const void* active_prompt = nullptr;
+
++// Only the exact package being synchronously handed to the registrar by
++// CrxInstaller. An unrelated or deferred install cannot share its review.
++inline const Extension* checked_install = nullptr;
++
+ inline bool MatchesManifest(const Extension& extension) {
+   return extension.manifest_version() == 2 &&
+          extension.GetType() == Manifest::Type::kExtension &&

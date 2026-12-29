@@ -1,4 +1,4 @@
-"""Check the optional Windows extension recovery engine over alpha.18."""
+"""Verify the Windows extension patches and runtime on top of alpha.18."""
 import argparse
 import hashlib
 import json
@@ -14,7 +14,8 @@ HERE = Path(__file__).resolve().parent
 BASE = runpy.run_path(str(HERE / 'verify-integrated160.py'))
 VERIFY = BASE['VERIFY']
 PATCHES = VERIFY['RECIPE_PATH'].parent / 'experimental'
-EXTRA = '0052-local-extension-integrity.patch'
+RECOVERY = ('extension-integrity160.json', '0052-local-extension-integrity.patch')
+WRITES = ('extension-writes160.json', '0053-check-extension-writes.patch')
 
 
 def verify_sources(source, names):
@@ -53,21 +54,29 @@ def verify_sources(source, names):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check-writes', action='store_true',
+                        help='Include checked saves after the original recovery build')
     parser.add_argument('--runtime', type=Path)
     parser.add_argument('--source', type=Path, help='Chromium src before the extension series')
     args = parser.parse_args()
     recipe, report = BASE['integrated_recipe']()
     baseline = json.loads((HERE / 'integrated160.json').read_bytes())
-    pins = json.loads((HERE / 'extension-integrity160.json').read_bytes())
-    if (pins['base_engine'] != baseline['engine'] or pins['engine'] == pins['base_engine']
-            or pins['shell'] != baseline['shell'] or pins['resources'] != baseline['resources']
-            or not re.fullmatch('[0-9a-f]{64}', pins['engine'])
-            or pins['patch'] != EXTRA or VERIFY['sha256_lf'](PATCHES / EXTRA) != pins['patch_sha256']):
-        raise SystemExit('Unexpected engine, shell, resources or patch for the recovery experiment')
-    report['extension_patches'] += 1
+    pins = baseline
+    names = [row['patch'] for row in baseline['extension_patches_in_order']]
+    for manifest, patch in ([RECOVERY, WRITES] if args.check_writes else [RECOVERY]):
+        parent = pins
+        pins = json.loads((HERE / manifest).read_bytes())
+        if (pins['base_engine'] != parent['engine'] or
+                pins['engine'] in (parent['engine'], baseline['engine'], '0' * 64) or
+                pins['shell'] != baseline['shell'] or pins['resources'] != baseline['resources'] or
+                not re.fullmatch('[0-9a-f]{64}', pins['engine']) or pins['patch'] != patch or
+                VERIFY['sha256_lf'](PATCHES / patch) != pins['patch_sha256']):
+            raise SystemExit(f'Unexpected engine, shell, resources or patch in {manifest}')
+        names.append(patch)
+    report['extension_patches'] = len(names)
+    report['extension_engine'] = pins['engine']
     if args.source:
         report.update(VERIFY['check_source'](recipe, args.source))
-        names = [row['patch'] for row in baseline['extension_patches_in_order']] + [EXTRA]
         actual = verify_sources(args.source, names)
         if actual != pins['sources']:
             raise SystemExit('Applied sources differ from the tested extension build')

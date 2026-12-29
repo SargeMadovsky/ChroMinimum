@@ -70,6 +70,20 @@ exports.install = async function install(env) {
             return 'dialog';
           }
         },'Web Store installation or reported write failure',45000);
+        if (state.status==='error') {
+          // Text can already be in the DOM while the store is animating
+          // the error into view. Check the actual on-screen message too.
+          await waitFor(()=>ctx.page.evaluate(`[...document.querySelectorAll('body *')].some(el=>{
+            if (![...el.childNodes].some(node=>node.nodeType===3 &&
+                /free disk space|свободное место/i.test(node.textContent))) return false;
+            const r=el.getBoundingClientRect();
+            const top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+            return r.width>0 && r.height>0 && el.contains(top) &&
+              el.checkVisibility({opacityProperty:true,visibilityProperty:true});
+          })`),'visible store save error',7000);
+          await delay(500);
+          state.visible = true;
+        }
         await native('menus','store-write-result');
         if (state.status==='dialog') await native('escape');
       });
@@ -118,6 +132,13 @@ exports.restarted = async function restarted(env,installed) {
   const item = await inspect(ctx,installed.version);
   await withWindow(ctx,out,async native=>{
     await exercisePanel(env,native,item);
+    if (process.argv.includes('--write-fault=store')) {
+      // Compare the live MV3 action before the idle worker can go away
+      // during Chromium's delayed cleanup of superseded directories.
+      const fixture = require('./extension-integrity160.cjs');
+      const {folder} = fixture.installed(env.data,item);
+      ctx.record.cleaned = await fixture.waitForCleanup(folder);
+    }
     await nativeUI.command(env,native,item,'remove','store-remove','remove');
     const menu = ctx.record.toolbar.find(x=>x.frame==='store-remove').menus
       .find(m=>m.items.some(i=>i.type==='ControlType.Menu' && i.name===name));
