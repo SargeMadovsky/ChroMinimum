@@ -39,6 +39,10 @@ function damage(data,extension,kind) {
   } else if (kind==='missing') {
     assert.equal(extension.mv,2);
     fs.renameSync(target,path.join(data,'held-background.html'));
+  } else if (kind==='stalled') {
+    assert.equal(extension.mv,2);
+    assert(!computed && !marked);
+    fs.writeFileSync(target,'<!doctype html><title>Missing startup code</title>');
   } else if (kind==='altered') {
     assert.equal(extension.mv,2);
     const bytes = fs.readFileSync(target);
@@ -69,9 +73,9 @@ async function inspect(ctx,extension,waitFor,info,phase) {
   info[phase].waitMs = Math.round(performance.now()-start);
 }
 
-function assertDisabled(info,phase,extension) {
-  assert.equal(info.computed,true);
-  assert.equal(info.marked,true);
+function assertDisabled(info,phase,extension,expectedHashes=true) {
+  assert.equal(info.computed,expectedHashes);
+  assert.equal(info.marked,expectedHashes);
   assert.equal(info[phase].version,extension.version);
   assert.equal(info[phase].state,'DISABLED');
   assert.equal(info[phase].corrupt,true);

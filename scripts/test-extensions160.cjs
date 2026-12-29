@@ -17,7 +17,7 @@ const manage = process.argv.slice(6).includes('--manage') || controlTM;
 const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage','webstore-install','webstore-tm'];
 const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
 const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-trust] [--check-recovery] [--interrupt-access] [--interrupt-menu] [--interrupt-contains] [--interrupt-event] [--check-background-crash] [--measure-commit] [--migrate-from=<alpha.18 exe> [--migrate-current]] [--check-integrity|--check-missing-hashes|--check-missing-background|--check-altered-background] [--interrupt-update=files|registered] [--manage|--manage-control] [--check-tm-popup] [--check-script-return] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-trust] [--check-recovery] [--interrupt-access] [--interrupt-menu] [--interrupt-contains] [--interrupt-event] [--check-background-crash [--check-open-page [--check-disable-after-crash]]] [--measure-commit] [--migrate-from=<alpha.18 exe> [--migrate-current [--legacy-damage=empty|missing|stalled]]] [--check-integrity|--check-missing-hashes|--check-missing-background|--check-altered-background] [--interrupt-update=files|registered] [--manage|--manage-control] [--check-tm-popup] [--check-script-return] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
 assert(process.argv.slice(6).filter(f=>['--check-extension-tabs','--check-extension-windows','--window-control'].includes(f)).length<=1);
 if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
 const damageFlags = ['--check-integrity','--check-missing-hashes','--check-missing-background','--check-altered-background'];
@@ -25,6 +25,9 @@ for (const flag of process.argv.slice(6)) {
   assert((['--check-trust','--check-recovery','--interrupt-access','--interrupt-menu','--interrupt-contains','--interrupt-event','--check-background-crash','--measure-commit',...damageFlags,'--interrupt-update=files','--interrupt-update=registered'].includes(flag) && signed && !stock &&
       process.argv[5]==='ubo-toolbar-install-crx') ||
     ((flag.startsWith('--migrate-from=') || flag==='--migrate-current') && signed && !stock && process.argv[5]==='ubo-toolbar-install-crx') ||
+    (/^--legacy-damage=(empty|missing|stalled)$/.test(flag) && process.argv.slice(6).includes('--migrate-current')) ||
+    (flag==='--check-disable-after-crash' && process.argv.slice(6).includes('--check-open-page')) ||
+    (flag==='--check-open-page' && process.argv.slice(6).includes('--check-background-crash')) ||
     (flag==='--check-covered-warning' && checkLocalProtection) ||
     (['--check-extensions-link','--check-extensions-panel'].includes(flag) && process.argv[5]==='signed-mv3') ||
     (['--extended','--trace','--access','--wait-cache','--navigation'].includes(flag) && process.argv[5]==='ubo') ||
@@ -60,6 +63,7 @@ assert(migrate.length<=1);
 const previousExe = migrate.length && path.resolve(migrate[0].slice('--migrate-from='.length));
 const migrateCurrent = process.argv.slice(6).includes('--migrate-current');
 if (migrateCurrent) {
+  assert(process.argv.slice(6).filter(f=>f.startsWith('--legacy-damage=')).length<=1);
   assert(previousExe && !interruption.length && !process.argv.slice(6).some(f=>
     [...damageFlags,'--measure-commit'].includes(f)),
     'Use --migrate-current with --migrate-from and no other damage or update probe');

@@ -969,12 +969,18 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     });
     assert.equal(results.runs.at(-1).shutdown,true);
     const legacy = kind==='legacy';
-    const info = results.integrity = {snapshot:snapshot(),...fixture.damage(data,item,legacy?'background':kind)};
+    const damage = process.argv.slice(6).find(f=>f.startsWith('--legacy-damage='))?.split('=')[1] || 'empty';
+    const target = legacy ? (damage==='empty' ? 'background' : damage) : kind;
+    const info = results.integrity = {snapshot:snapshot(),...fixture.damage(data,item,target)};
+    if (legacy) info.legacyDamage = damage;
     info.kind = kind;
     log(info);
     if (legacy) {
       assert(!info.computed && !info.marked && !info.snapshot.metadata);
       assert.deepEqual(results.runs.slice(0,4).map(r=>r.legacy),[true,true,false,false]);
+    }
+    const stalled = legacy && damage==='stalled';
+    if (stalled) {
       await launch(true,async ctx=>{
         await capture(ctx.page,'warning-legacy');
         assert.equal(ctx.record.initialPage.warning,'timeout');
@@ -996,14 +1002,14 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
           assert.equal(ctx.record.initialPage.warning,'corrupt');
           assert.match(ctx.record.initialPage.text,ctx.record.locale==='ru'
             ? /Восстановить из CRX/ : /Repair from CRX/);
-          fixture.assertDisabled(info,phase,item);
+          fixture.assertDisabled(info,phase,item,!legacy);
         });
         if (phase==='persisted' && info[phase].corrupt) {
           await signedInstall.repair({ctx,mode,packages,data,out,waitFor,log},item);
         }
       },null,null,{integrityProbe:true});
     }
-    if (!legacy && !info.persisted.corrupt) return; // Preserve both negative results in the control.
+    if (!stalled && !info.persisted.corrupt) return; // Preserve both negative results in the control.
     info.restored = snapshot();
     if (legacy) {
       const {metadata,...payload} = info.restored;
@@ -1024,6 +1030,49 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     log(info);
   }
 
+  // Keep an ordinary site open in a separate tab through the extension
+  // crash. A new top-level navigation alone cannot exercise this case.
+  async function openCrashPage(ctx,bg) {
+    const url = origin+'/probe?p=live-tab';
+    const opened = await bg.evaluate('new Promise(resolve=>chrome.tabs.create({active:false,url:'+
+      JSON.stringify(url)+'},t=>resolve({id:t?.id,error:chrome.runtime.lastError?.message})))');
+    assert(!opened.error && Number.isInteger(opened.id),opened.error);
+    const page = await ctx.target(t=>t.type==='page' && t.url===url,'open site during crash');
+    await waitFor(()=>page.evaluate('document.readyState==="complete" && !!window.replies'),
+      'open site initialized',12000);
+    await page.evaluate('window.cmLiveProbe = true');
+    return page;
+  }
+
+  async function liveRequests(page,info,phase,stopped) {
+    const key = 'live-'+phase;
+    assert.equal(await page.evaluate('window.cmLiveProbe===true'),true,'Original document must survive');
+    const loaded = await page.evaluate('('+async function(names,phase) {
+      return Promise.all(names.map(async name=>{
+        const url = '/cm-lab-'+name+'?p='+phase;
+        if (name.endsWith('.js')) return new Promise(resolve=>{
+          const tag = document.createElement('script');
+          tag.src = url;
+          tag.onload = ()=>resolve(name);
+          tag.onerror = ()=>resolve(null);
+          document.head.appendChild(tag);
+        });
+        try {
+          const response = await fetch(url,{cache:'no-store'});
+          return response.ok ? name : null;
+        } catch { return null; }
+      }));
+    }.toString()+')('+JSON.stringify(assets)+','+JSON.stringify(key)+')');
+    const row = (info.live ||= {})[phase] = {loaded:loaded.filter(Boolean).sort(),
+      received:hits.filter(h=>h.phase===key).map(h=>h.asset).sort()};
+    log({key,...row});
+    checkAfterAll(key,()=>{
+      const expected = stopped ? [] : phase==='disabled' ? [...assets].sort() : ['allow-data','allow.js'];
+      assert.deepEqual(row.received,expected);
+      assert.deepEqual(row.loaded,expected);
+    });
+  }
+
   async function crashBackground() {
     const api = require('./signed-install160.cjs');
     assert(signed && id===api.nativeUI.ubo.id && mode==='ubo-toolbar-install-crx');
@@ -1036,6 +1085,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
         await visit(ctx,'before-background-crash',true);
         await api.checkUbo(ctx);
         const bg = await background(ctx);
+        const live = process.argv.slice(6).includes('--check-open-page') ? await openCrashPage(ctx,bg) : null;
+        if (live) await liveRequests(live,info,'before',false);
         // A debugger command to this test extension's background target only.
         // The main window, CDP connection to the page and test server survive.
         const targets = await ctx.list();
@@ -1046,6 +1097,10 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
           'original background target closed',15000);
         info.state = (await ctx.items()).find(x=>x.id===id)?.state;
         log(info);
+        if (live) {
+          assert.equal(info.state,'TERMINATED');
+          await liveRequests(live,info,'stopped',true);
+        }
         const probe = await ctx.page.call('Page.navigate',{url:origin+'/probe?p='+phase},30000);
         info.error = probe.errorText;
         await waitFor(()=>ctx.page.evaluate(`document.readyState==='complete' &&
@@ -1091,6 +1146,26 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
           await visit(ctx,'immediately-after-reload',true);
           const restored = await background(ctx);
           await settings(ctx,restored,false);
+          if (live) await liveRequests(live,info,'resumed',false);
+          if (live && process.argv.slice(6).includes('--check-disable-after-crash')) {
+            // A deliberate user decision must release the guard even if
+            // Chromium omits a second unload event for a stopped extension.
+            await ctx.webui();
+            const active = (await ctx.list()).find(t=>t.type==='background_page' &&
+              t.url===base()+'background.html');
+            assert(active && active.id!==target.id);
+            await restored.call('Page.crash',{},2500).catch(e=>{info.secondSignal=e.message;});
+            const state = async()=>(await ctx.items()).find(x=>x.id===id)?.state;
+            await waitFor(async()=>await state()==='TERMINATED','stopped again',15000);
+            await liveRequests(live,info,'again',true);
+            for (const enabled of [false,true]) {
+              await ctx.page.evaluate('chrome.management.setEnabled("'+id+'",'+enabled+')');
+              const next = enabled ? 'ENABLED' : 'DISABLED';
+              await waitFor(async()=>await state()===next,'deliberate change to '+next,15000);
+              if (enabled) await settings(ctx,await background(ctx),false);
+              await liveRequests(live,info,enabled?'enabled':'disabled',false);
+            }
+          }
         }
       },null,null,{crashProbe:true});
     } finally {
