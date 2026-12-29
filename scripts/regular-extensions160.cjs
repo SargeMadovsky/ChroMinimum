@@ -27,6 +27,10 @@ const integrated = process.argv.includes('--integrated');
 assert(migration.length<=1 && (!migrate || (integrity && integrated)),
   'Migration requires --integrated --check-integrity and one alpha.18 executable');
 const measureSoak = process.argv.includes('--measure-soak');
+const uboOnly = process.argv.includes('--measure-ubo');
+assert(!uboOnly || (integrated && !migrate && !process.argv.includes('--soak') && !measureSoak),
+  '--measure-ubo requires --integrated without migration or soak');
+const expected = uboOnly ? [ubo] : [ubo,tm];
 assert(!measureSoak || (integrated && process.argv.includes('--soak')),
   '--measure-soak requires --integrated --soak');
 assert(!integrity || integrated,'--check-integrity requires --integrated');
@@ -131,10 +135,11 @@ function preferences(out) {
   });
   const item = id=>Object.assign({},...prefs.map(p=>p.settings?.[id]));
   const pins = prefs.find(p=>p.pinned_extensions)?.pinned_extensions;
-  assert.deepEqual(pins,[ubo.id,tm.id]);
-  assert.equal(item(tm.id).user_scripts_enabled,true);
+  assert.deepEqual(pins,expected.map(pkg=>pkg.id));
+  if(uboOnly) assert.deepEqual(item(tm.id),{});
+  else assert.equal(item(tm.id).user_scripts_enabled,true);
   assert(!prefs.some(p=>p.ui?.developer_mode));
-  for(const pkg of [ubo,tm]) {
+  for(const pkg of expected) {
     const ext = item(pkg.id);
     assert.equal(ext.manifest.version,pkg.version);
     assert.equal(ext.manifest.manifest_version,pkg.mv);
@@ -157,8 +162,19 @@ function preferences(out) {
       assert(metadata.file_hashes.some(f=>f.path===(pkg===ubo?'background.html':'background.js')));
     }
   }
-  return {pins,userScripts:true,versions:[ubo.version,tm.version],developerMode:false,
+  return {pins,userScripts:!uboOnly,versions:expected.map(pkg=>pkg.version),developerMode:false,
     ...(integrity ? {localHashes:!migrate} : {})};
+}
+
+async function observe(pid,start,record,target) {
+  await delay(Math.max(0,target*1000-(performance.now()-start)));
+  const {stdout} = await require('node:util').promisify(execFile)('python',
+    ['-B',path.join(__dirname,'sample-ubo160.py'),'--regular',String(pid),String(target)],
+    {windowsHide:true,timeout:12000,encoding:'utf8'});
+  const sample = JSON.parse(stdout);
+  assert(sample.processes>0 && sample.targetSeconds===target && Math.abs(sample.seconds-target)<1);
+  (record.samples ||= []).push(sample);
+  console.log(JSON.stringify(sample));
 }
 
 async function launch(phase,args,steps,outDir=out) {
@@ -170,7 +186,8 @@ async function launch(phase,args,steps,outDir=out) {
   const exit = once(child,'exit');
   const start = performance.now();
   try {
-    await delay(8000);
+    if(uboOnly && !args.length) await observe(child.pid,start,record,4);
+    await delay(Math.max(0,8000-(performance.now()-start)));
     assert.equal(child.exitCode,null,'Early exit');
     const ctx = {regular:true,exe,pid:child.pid,record};
     await withWindow(ctx,outDir,async native=>{
@@ -261,7 +278,7 @@ async function welcome(native,record) {
 
 async function main() {
   const u = input('uBlock0_1.78.2.chromium.crx','c72ff916ad89b734a95c9b958306a2433c70456dacc0665036939904e7815590');
-  const t = input('tampermonkey.chrome.crx','b5167937817e636adeba462ed9bf9b32ff01c2888f78a9afc6aa4f8e655fe872');
+  const t = uboOnly ? null : input('tampermonkey.chrome.crx','b5167937817e636adeba462ed9bf9b32ff01c2888f78a9afc6aa4f8e655fe872');
   // Test the portable default (profile next to the exe) without inheriting
   // lab variables or duplicating files from a previously used installation.
   assert.equal(path.basename(source),'chrominimum.exe');
@@ -302,6 +319,7 @@ async function main() {
   await launch('install',url,async(context,native,record)=>{
     await install(context,native,ubo,u);
     await checkUbo(native,record,true);
+    if(uboOnly) return;
     await install(context,native,tm,t);
     if(shellTabs || shellWindows || oldTabs || integrated) await welcome(native,record);
     const pinned = async()=>{
@@ -335,30 +353,24 @@ async function main() {
   }
   await launch('restart',url,async(context,native,record)=>{
     await checkUbo(native,record,false);
-    await checkTm(native,record,false);
+    if(!uboOnly) await checkTm(native,record,false);
   });
-  await launch('plain',[],async(context,native,record,start)=>{
-    if (measureSoak) {
-      record.samples = [];
-      for (const target of [15,120,300,600]) {
-        await delay(target*1000-(performance.now()-start));
-        const {stdout} = await require('node:util').promisify(execFile)('python',
-          ['-B',path.join(__dirname,'sample-ubo160.py'),'--regular',String(context.ctx.pid),String(target)],
-          {windowsHide:true,timeout:12000,encoding:'utf8'});
-        const sample = JSON.parse(stdout);
-        assert(sample.processes>0 && sample.targetSeconds===target && sample.seconds>=target-1);
-        record.samples.push(sample);
-        console.log(JSON.stringify(sample));
-      }
+  const plain = async(context,native,record,start)=>{
+    if(measureSoak || uboOnly) {
+      const targets = uboOnly ? [15,30,60] : [15,120,300,600];
+      for (const target of targets) await observe(context.ctx.pid,start,record,target);
     }
     if(process.argv.includes('--soak')) await delay(615000-(performance.now()-start));
     await native('extensions');
     await delay(450);
     const state = await native('menus','plain-menu');
-    for(const pkg of [ubo,tm])
+    for(const pkg of expected)
       assert(state.menus.some(m=>m.items.some(i=>i.enabled && i.name===pkg.name)));
     await native('key',undefined,27);
-  });
+  };
+  if (uboOnly) {
+    for (let n=1;n<=3;n++) await launch('plain-'+n,[],plain);
+  } else await launch('plain',[],plain);
 }
 main().catch(error=>{
   process.exitCode=1;

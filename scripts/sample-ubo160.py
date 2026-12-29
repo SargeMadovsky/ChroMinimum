@@ -30,30 +30,59 @@ def regular(pid, seconds):
         raise RuntimeError('Expected two direct children of the Node test runner')
     args = runner.cmdline()
     script = Path(__file__).resolve().with_name('regular-extensions160.cjs')
+    soak = '--measure-soak' in args
+    single = '--measure-ubo' in args
+    targets = (4, 15, 30, 60) if single else (15, 120, 300, 600)
     if (len(args) < 5 or (Path(runner.cwd()) / args[1]).resolve() != script
-            or '--measure-soak' not in args or seconds not in (15, 120, 300, 600)):
+            or single == soak or '--integrated' not in args or seconds not in targets):
         raise RuntimeError('Unexpected regular runner')
     binary = Path(root.exe()).resolve()
     trials = (Path(runner.cwd()) / args[3]).resolve()
     if (binary.name.lower() != 'chrominimum.exe' or binary.parent.parent != trials
             or not binary.parent.name.startswith('regular-') or len(root.cmdline()) != 1):
         raise RuntimeError('Expected the plain launch from the test directory')
-    return totals(root, root.create_time(), seconds)
+    return totals(root, root.create_time(), seconds, breakdown=True)
 
 
-def totals(root, start, target):
+def role(proc, root):
+    if proc.pid == root.pid:
+        return 'browser'
+    try:
+        args = proc.cmdline()
+    except psutil.AccessDenied:
+        return 'unknown'
+    if '--type=renderer' in args:
+        return 'extension' if '--extension-process' in args else 'renderer'
+    if '--type=gpu-process' in args:
+        return 'gpu'
+    if '--type=utility' in args:
+        return 'utility'
+    return 'other'
+
+
+def totals(root, start, target, breakdown=False):
     cpu = private = count = 0
+    groups = {}
     for proc in [root, *root.children(recursive=True)]:
         try:
             mem = proc.memory_info()
             ticks = proc.cpu_times()
+            if breakdown:
+                name = role(proc, root)
         except psutil.NoSuchProcess:
             continue
         private += mem.private
         cpu += ticks.system + ticks.user
         count += 1
-    return dict(targetSeconds=target, seconds=round(time.time() - start, 3), processes=count,
-                privateBytes=private, liveCpuSeconds=round(cpu, 4))
+        if breakdown:
+            group = groups.setdefault(name, dict(processes=0, privateBytes=0))
+            group['processes'] += 1
+            group['privateBytes'] += mem.private
+    result = dict(targetSeconds=target, seconds=round(time.time() - start, 3), processes=count,
+                  privateBytes=private, liveCpuSeconds=round(cpu, 4))
+    if breakdown:
+        result['byType'] = groups
+    return result
 
 
 if __name__ == '__main__':
