@@ -1,0 +1,306 @@
+--- a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
++++ b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+@@ -63,6 +63,7 @@
+ #include "chrome/browser/ui/views/frame/contents_web_view.h"
+ #include "chrome/browser/ui/views/frame/multi_contents_view.h"
+ #include "content/public/browser/navigation_controller.h"
++#include "content/public/browser/weak_document_ptr.h"
+ #include "content/public/browser/web_contents.h"
+ #include "crypto/hash.h"
+ #include "extensions/browser/crx_file_info.h"
+@@ -570,26 +571,76 @@
+         base::BindOnce(&CmExtensions::Prepared, weak_.GetWeakPtr(), job));
+   }
+
+-  void SaveSelection(const Id& id, int restrictions) {
++  using Package = scoped_refptr<const extensions::Extension>;
++  using SaveResult = extensions::ExtensionPrefs::SaveResult;
++
++  content::WebContents* CurrentDocument(
++      const content::WeakDocumentPtr& document) const {
++    auto* tab = Ready() ? ActiveContents() : nullptr;
++    return tab && tab->GetPrimaryMainFrame() == document.AsRenderFrameHostIfValid()
++               ? tab : nullptr;
++  }
++
++  void ReloadCurrent(content::WeakDocumentPtr document) {
++    if (auto* tab = CurrentDocument(document)) {
++      tab->GetController().Reload(content::ReloadType::NORMAL, false);
++    }
++  }
++
++  void SelectionSaved(Package reload,
++                      content::WeakDocumentPtr document,
++                      SaveResult result) {
++    if (!Ready() || !button_->GetWidget()) {
++      return;
++    }
++    auto* tab = reload && Enabled(reload->id()) == reload.get()
++                    ? CurrentDocument(document) : nullptr;
++    if (result == SaveResult::kSaved) {
++      if (tab) {
++        if (auto* runner = extensions::ExtensionActionRunner::GetForWebContents(tab)) {
++          runner->ShowReloadPageBubble({reload.get()});
++        }
++      }
++      return;
++    }
++    const bool ru = Russian();
++    const auto* title = ru ? u"Ошибка записи настроек" : u"Settings write failed";
++    auto warning = extensions::ExtensionPrefs::SaveWarning(result, ru);
++    if (!tab) {
++      chrome::ShowWarningMessageBoxAsync(button_->GetWidget()->GetNativeWindow(),
++                                         title, warning);
++      return;
++    }
++    // One decision, even if the protected file and the fallback both failed.
++    // Never reload a different document after a slow save or a tab change.
++    ShowDialog(ui::DialogModel::Builder()
++        .SetTitle(title)
++        .AddParagraph(ui::DialogModelLabel(warning))
++        .AddParagraph(ui::DialogModelLabel(
++            ru ? u"Перезагрузить страницу, чтобы применить изменение сейчас?"
++               : u"Reload this page to apply the change now?"))
++        .AddOkButton(base::BindOnce(&CmExtensions::ReloadCurrent,
++                                    weak_.GetWeakPtr(), std::move(document)),
++                     ui::DialogModel::Button::Params().SetLabel(
++                         ru ? u"Перезагрузить" : u"Reload"))
++        .AddCancelButton(base::DoNothing(), ui::DialogModel::Button::Params()
++            .SetLabel(ru ? u"Отмена" : u"Cancel"))
++        .OverrideDefaultButton(ui::mojom::DialogButton::kCancel)
++        .Build());
++  }
++
++  void SaveSelection(const Id& id, int restrictions,
++                     Package reload = nullptr,
++                     content::WeakDocumentPtr document = {}) {
+     auto* profile = browser_->GetProfile();
+     if (profile->IsOffTheRecord() ||
+         !extensions::cm_ubo_lab::IsProfile(profile->GetPath())) {
+       return;
+     }
+-    using Prefs = extensions::ExtensionPrefs;
+-    Prefs::Get(profile)->CommitUserChange(
++    extensions::ExtensionPrefs::Get(profile)->CommitUserChange(
+         id, restrictions,
+-        base::BindOnce([](base::WeakPtr<CmExtensions> self,
+-                          Prefs::SaveResult result) {
+-          if (result == Prefs::SaveResult::kSaved || !self || !self->Ready() ||
+-              !self->button_->GetWidget()) {
+-            return;
+-          }
+-          chrome::ShowWarningMessageBoxAsync(
+-              self->button_->GetWidget()->GetNativeWindow(),
+-              Russian() ? u"Ошибка записи настроек" : u"Settings write failed",
+-              Prefs::SaveWarning(result, Russian()));
+-        }, weak_.GetWeakPtr()));
++        base::BindOnce(&CmExtensions::SelectionSaved, weak_.GetWeakPtr(),
++                       std::move(reload), std::move(document)));
+   }
+
+   void Error(const std::u16string& reason) {
+@@ -662,7 +713,6 @@
+   }
+
+   using Decision = scoped_refptr<CmDecision>;
+-  using Package = scoped_refptr<const extensions::Extension>;
+
+   bool Repairable(const extensions::Extension& ext) const {
+     if (!Manageable(ext) || !extensions::cm_ubo_lab::IsLocalCrx(ext)) {
+@@ -1272,13 +1322,25 @@
+         SiteAccess(*ext, contents) == item.access && item.access != Choice(key) &&
+         Permissions::Get(contents->GetBrowserContext())->CanUserSelectSiteAccess(
+             *ext, contents->GetLastCommittedURL(), Choice(key))) {
+-      const auto changed_id = ext->id();
++      using Runner = extensions::ExtensionActionRunner;
+       auto weak = weak_.GetWeakPtr();
+-      extensions::SitePermissionsHelper(contents->GetBrowserContext())
+-          .UpdateSiteAccess(*ext, contents, Choice(key), origin_);
++      auto package = item.extension;
++      auto document = contents->GetPrimaryMainFrame()->GetWeakDocumentPtr();
++      Runner::SiteReload reload{*contents, *package};
++      {
++        auto* context = contents->GetBrowserContext();
++        auto scope = Runner::DeferSiteReload(
++            !context->IsOffTheRecord() &&
++                    extensions::cm_ubo_lab::IsProfile(context->GetPath())
++                ? &reload : nullptr);
++        extensions::SitePermissionsHelper(context).UpdateSiteAccess(
++            *package, contents, Choice(key), origin_);
++      }
+       if (weak && weak->Ready()) {
+-        weak->SaveSelection(changed_id, key == kAll ? extensions::ExtensionPrefs::kNoRestriction
+-                                                   : extensions::ExtensionPrefs::kWithholdHosts);
++        weak->SaveSelection(
++            package->id(), key == kAll ? extensions::ExtensionPrefs::kNoRestriction
++                                      : extensions::ExtensionPrefs::kWithholdHosts,
++            reload.requested ? package : nullptr, std::move(document));
+       }
+     }
+   }
+@@ -1556,6 +1618,20 @@
+     return;
+   }
+   cm_extension_window::open = &OpenCmWindow;
++  using Prefs = extensions::ExtensionPrefs;
++  Prefs::show_save_warning = [](content::WebContents* sender,
++                                Prefs::SaveResult result) {
++    if (!sender || sender->IsBeingDestroyed() ||
++        !sender->GetTopLevelNativeWindow() ||
++        !extensions::cm_ubo_lab::IsProfile(sender->GetBrowserContext()->GetPath())) {
++      return;
++    }
++    const bool ru = g_browser_process->GetApplicationLocale().starts_with("ru");
++    chrome::ShowWarningMessageBoxAsync(
++        sender->GetTopLevelNativeWindow(),
++        ru ? u"Ошибка записи настроек" : u"Settings write failed",
++        Prefs::SaveWarning(result, ru));
++  };
+   // Store only a stateless capability check. Never retain a window or tab.
+   cm_extension_tab::has_strip = [](content::WebContents* contents) -> bool {
+     if (!contents) {
+--- a/chrome/browser/extensions/api/developer_private/developer_private_functions.cc
++++ b/chrome/browser/extensions/api/developer_private/developer_private_functions.cc
+@@ -49,10 +49,6 @@
+ #include "chrome/browser/ui/safety_hub/menu_notification_service_factory.h"
+ #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
+ #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
+-#if BUILDFLAG(IS_WIN)
+-#include "chrome/browser/browser_process.h"
+-#include "chrome/browser/ui/simple_message_box.h"
+-#endif
+ #include "chrome/common/pref_names.h"
+ #include "chrome/common/url_constants.h"
+ #include "chrome/grit/generated_resources.h"
+@@ -168,15 +164,9 @@
+
+ void ShowExtensionWriteFailure(content::WebContents* sender,
+                                WriteResult result) {
+-#if BUILDFLAG(IS_WIN)
+-  if (sender && !sender->IsBeingDestroyed()) {
+-    const bool ru = g_browser_process->GetApplicationLocale().starts_with("ru");
+-    chrome::ShowWarningMessageBoxAsync(
+-        sender->GetTopLevelNativeWindow(),
+-        ru ? u"Ошибка записи настроек" : u"Settings write failed",
+-        ExtensionPrefs::SaveWarning(result, ru));
+-  }
+-#endif
++  if (ExtensionPrefs::show_save_warning) {
++    ExtensionPrefs::show_save_warning(sender, result);
++  }
+ }
+
+ // PermissionsUpdater applies the in-memory change synchronously, but can
+--- a/chrome/browser/extensions/extension_action_runner.cc
++++ b/chrome/browser/extensions/extension_action_runner.cc
+@@ -458,8 +458,24 @@
+   }
+ }
+
++namespace {
++thread_local ExtensionActionRunner::SiteReload* deferred_site_reload = nullptr;
++}  // namespace
++
++// static
++base::AutoReset<ExtensionActionRunner::SiteReload*>
++ExtensionActionRunner::DeferSiteReload(SiteReload* request) {
++  return base::AutoReset<SiteReload*>(&deferred_site_reload, request);
++}
++
+ void ExtensionActionRunner::ShowReloadPageBubble(
+     const std::vector<const Extension*>& extensions) {
++  if (deferred_site_reload && &deferred_site_reload->tab == web_contents() &&
++      extensions.size() == 1 &&
++      &deferred_site_reload->extension == extensions.front()) {
++    deferred_site_reload->requested = true;
++    return;
++  }
+   reload_page_dialog_controller_ = std::make_unique<ReloadPageDialogController>(
+       web_contents(), browser_context_);
+   reload_page_dialog_controller_->TriggerShow(extensions);
+--- a/chrome/browser/extensions/extension_action_runner.h
++++ b/chrome/browser/extensions/extension_action_runner.h
+@@ -12,6 +12,7 @@
+ #include <set>
+ #include <vector>
+
++#include "base/auto_reset.h"
+ #include "base/functional/callback.h"
+ #include "base/gtest_prod_util.h"
+ #include "base/memory/raw_ptr.h"
+@@ -96,6 +97,16 @@
+   // the on accepted callback.
+   void ShowReloadPageBubble(const std::vector<const Extension*>& extensions);
+
++  // The CM menu saves site access asynchronously. Capture just the reload
++  // prompt requested during this synchronous update of a single site.
++  struct SiteReload {
++    const content::WebContents& tab;
++    const Extension& extension;
++    bool requested = false;
++  };
++  [[nodiscard]] static base::AutoReset<SiteReload*> DeferSiteReload(
++      SiteReload* request);
++
+   // Notifies the ExtensionActionRunner that an extension has been granted
+   // active tab permissions. This will run any pending injections for that
+   // extension.
+--- a/extensions/browser/api/management/management_api.cc
++++ b/extensions/browser/api/management/management_api.cc
+@@ -84,6 +84,19 @@
+
+ constexpr char kChromeUIExtensionsHost[] = "extensions";
+
++// chrome://extensions intentionally ignores setEnabled() rejections (a user
++// may simply have cancelled). Only report a failed profile write, and only
++// to the settings page that initiated the operation.
++void ReportManagementWriteFailure(ExtensionFunction* function,
++                                  ExtensionPrefs::SaveResult result) {
++  if (ExtensionPrefs::show_save_warning &&
++      function->source_context_type() == mojom::ContextType::kWebUi &&
++      function->source_url().SchemeIs(content::kChromeUIScheme) &&
++      function->source_url().host() == kChromeUIExtensionsHost) {
++    ExtensionPrefs::show_save_warning(function->GetSenderWebContents(), result);
++  }
++}
++
+ using ExtensionInfoList = std::vector<management::ExtensionInfo>;
+ using IconInfoList = std::vector<management::IconInfo>;
+
+@@ -514,6 +527,7 @@
+                 if (result == ExtensionPrefs::SaveResult::kSaved) {
+                   function->Respond(function->NoArguments());
+                 } else {
++                  ReportManagementWriteFailure(function.get(), result);
+                   function->Respond(function->Error(
+                       "Unable to save extension settings. Check profile write access."));
+                 }
+@@ -680,6 +694,7 @@
+               if (result == ExtensionPrefs::SaveResult::kSaved) {
+                 function->Respond(function->NoArguments());
+               } else {
++                ReportManagementWriteFailure(function.get(), result);
+                 function->Respond(function->Error(
+                     "Unable to save extension settings. Check profile write access."));
+               }
+--- a/extensions/browser/extension_prefs.h
++++ b/extensions/browser/extension_prefs.h
+@@ -42,6 +42,7 @@
+
+ namespace content {
+ class BrowserContext;
++class WebContents;
+ }
+
+ namespace prefs {
+@@ -779,6 +780,10 @@
+   };
+   enum class SaveResult { kSaved, kRestricted, kFailed };
+   static std::u16string SaveWarning(SaveResult result, bool russian);
++  // Stateless UI-thread hook installed by the CM window. Never retain the
++  // sender and never open an unparented dialog during startup or shutdown.
++  inline static void (*show_save_warning)(content::WebContents*, SaveResult) =
++      nullptr;
+   void CommitUserChange(const ExtensionId& id,
+                         int restrictions,
+                         base::OnceCallback<void(SaveResult)> reply);

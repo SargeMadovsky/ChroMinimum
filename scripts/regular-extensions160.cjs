@@ -22,9 +22,15 @@ const control = process.argv.includes('--control');
 const shellTabs = process.argv.includes('--shell-tabs');
 const shellWindows = process.argv.includes('--shell-windows');
 const oldTabs = process.argv.includes('--old-tabs');
-const development = process.argv.includes('--development');
-const writes = development || process.argv.includes('--check-writes');
-const integrity = writes || process.argv.includes('--check-integrity');
+const builds = {
+  '--check-integrity':'./extension-integrity160.json',
+  '--check-writes':'./extension-writes160.json',
+  '--check-guards':'./extension-guards160.json',
+  '--development':'./extension-ui160.json',
+};
+const revisions = process.argv.slice(5).filter(f=>Object.hasOwn(builds,f));
+assert(revisions.length<=1,'Choose one extension build');
+const integrity = revisions.length===1;
 const integrated = process.argv.includes('--integrated');
 assert(migration.length<=1 && (!migrate || (integrity && integrated)),
   'Migration requires --integrated, verification of the extension build and one alpha.18 executable');
@@ -304,8 +310,7 @@ async function main() {
   // lab variables or duplicating files from a previously used installation.
   assert.equal(path.basename(source),'chrominimum.exe');
   const runtime = path.dirname(source);
-  const pins = require(development?'./extension-guards160.json':
-    writes?'./extension-writes160.json':integrity?'./extension-integrity160.json':
+  const pins = require(integrity?builds[revisions[0]]:
     integrated?'./integrated160.json':control?'./redesign-install160.json':
     shellWindows?'./extension-windows160.json':
     shellTabs?'./extension-tabs160.json':'./regular-install160.json');

@@ -63,7 +63,7 @@ const UPDATE = /^(Update from CRX|Обновить из CRX)/;
 const REPAIR = /^(Repair from CRX|Восстановить из CRX)/;
 const RISK = ['Я принимаю риск','I accept the risk'];
 const commands = m=>m.items.filter(i=>i.enabled && i.type==='ControlType.MenuItem');
-async function open(env,native,options,retries=1) {
+async function open(env,native,options,retries=2) {
   const {file,folder,update,label} = options;
   const {ctx,waitFor} = env;
   const key = async code=>{await native('key',undefined,code); await delay(120);};
@@ -104,17 +104,31 @@ async function open(env,native,options,retries=1) {
   const index = commands(menu).findIndex(i=>update ? i.name===update.name :
     (folder?FOLDER:CRX).test(i.name));
   assert(index>=0,JSON.stringify(commands(menu)));
-  // Reset selection even if a pointer happened to hover over a command.
-  await key(36);
-  for(let n=0;n<index;n++) await key(40);
   if (update) {
+    // Reset selection even if a pointer happened to hover over a command.
+    await key(36);
+    for(let n=0;n<index;n++) await key(40);
     await key(39);
     await delay(300);
+    // The accessibility tree can publish the root before the requested
+    // submenu. Retry only before activation and never dismiss a dialog.
+    const rootOnly = menus=>menus.length===1 &&
+      commands(menus[0]).some(i=>CRX.test(i.name)) &&
+      commands(menus[0]).some(i=>i.name===update.name);
+    for (let n=0;n<10;n++) {
+      if (!rootOnly((await native('menus')).menus)) break;
+      await delay(120);
+    }
     const state = await native('menus',label+'-sub');
     const sub = state.menus.find(m=>
       commands(m).some(i=>(options.repair?REPAIR:UPDATE).test(i.name)));
-    // An extension may open its changelog and dismiss the menu. Retry only
-    // before activating a command, when focus and the entire menu were lost.
+    if (!sub && retries && rootOnly(state.menus)) {
+      await key(27);
+      await waitFor(async()=>!(await native('menus')).menus.length,'stale update menu dismissed');
+      (ctx.record.dismissedMenus ||= []).push(label);
+      return open(env,native,options,retries-1);
+    }
+    // An extension may open its changelog and dismiss the entire menu.
     if (!sub && retries && !state.foreground && !state.menus.some(m=>commands(m).length) &&
         (!state.menus.length || state.menus.some(m=>m.title.includes(update.name)))) {
       (ctx.record.dismissedMenus ||= []).push(label);
@@ -143,7 +157,15 @@ async function open(env,native,options,retries=1) {
     }
     await native(options.repair?'repair-item':'update-item',undefined,update.name);
   } else {
-    await key(13);
+    // A background menu may ignore an Enter posted to the main window.
+    // Never repeat the invocation or file selection after activation.
+    const selection = await native('picker-item',undefined,commands(menu)[index].name);
+    if (selection.menuClosed) {
+      assert(retries,'Extensions menu closed before selecting the input');
+      (ctx.record.dismissedMenus ||= []).push(label);
+      return open(env,native,options,retries-1);
+    }
+    await delay(120);
   }
   const pick = input=>execFileSync('python',['-B',path.join(__dirname,'extension-folder.py'),
     String(ctx.pid),input],{timeout:18000,windowsHide:true});
@@ -815,10 +837,15 @@ async function command(env,native,item,key,frame,confirm) {
     if (key==='enable') {
       assert(!selected.items.some(i=>labels.pin.includes(i.name) || labels.all.includes(i.name)));
     }
+    const reply = await native('manage-item',undefined,{name,command,retryIfClosed:attempt<2});
+    if (reply.menuClosed) {
+      (ctx.record.dismissedMenus ||= []).push(frame);
+      selected = undefined;
+      continue;
+    }
     break;
   }
   assert(selected,'Lost menu before '+frame);
-  await native('manage-item',undefined,{name,command});
   (ctx.record.commands ||= []).push({name,key,frame,confirm});
   // In a write-failure run we must inspect the warning and the reload
   // choice together before dismissing either one.

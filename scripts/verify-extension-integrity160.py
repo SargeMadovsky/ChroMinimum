@@ -17,6 +17,7 @@ PATCHES = VERIFY['RECIPE_PATH'].parent / 'experimental'
 RECOVERY = ('extension-integrity160.json', '0052-local-extension-integrity.patch')
 WRITES = ('extension-writes160.json', '0053-check-extension-writes.patch')
 GUARD = ('extension-guards160.json', '0054-protect-web-worker-requests.patch')
+UI = ('extension-ui160.json', '0055-report-extension-save-errors.patch')
 
 
 def verify_sources(source, names):
@@ -55,11 +56,17 @@ def verify_sources(source, names):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.set_defaults(last=RECOVERY)
     versions = parser.add_mutually_exclusive_group()
-    versions.add_argument('--check-writes', action='store_true',
+    versions.add_argument('--check-writes', action='store_const', dest='last',
+                          const=WRITES,
                           help='Include checked saves after the original recovery build')
-    versions.add_argument('--development', action='store_true',
+    versions.add_argument('--check-guards', action='store_const', dest='last',
+                          const=GUARD,
                           help='Include checked saves and the worker request guard')
+    versions.add_argument('--development', action='store_const', dest='last',
+                          const=UI,
+                          help='Check all patches, including the user-facing save errors')
     parser.add_argument('--runtime', type=Path)
     parser.add_argument('--source', type=Path, help='Chromium src before the extension series')
     args = parser.parse_args()
@@ -67,12 +74,8 @@ def main():
     baseline = json.loads((HERE / 'integrated160.json').read_bytes())
     pins = baseline
     names = [row['patch'] for row in baseline['extension_patches_in_order']]
-    series = [RECOVERY]
-    if args.check_writes or args.development:
-        series.append(WRITES)
-    if args.development:
-        series.append(GUARD)
-    for manifest, patch in series:
+    series = [RECOVERY, WRITES, GUARD, UI]
+    for manifest, patch in series[:series.index(args.last) + 1]:
         parent = pins
         pins = json.loads((HERE / manifest).read_bytes())
         if (pins['base_engine'] != parent['engine'] or

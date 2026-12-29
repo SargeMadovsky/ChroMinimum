@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {spawn} = require('node:child_process');
 const {once} = require('node:events');
+const {setTimeout:delay} = require('node:timers/promises');
 const {createInterface} = require('node:readline');
 const {createHash} = require('node:crypto');
 const {withWindow} = require('./ubo-toolbar160.cjs');
@@ -66,11 +67,14 @@ async function deny(env,kind,item,run) {
   return withReadLock(env,kind==='both' || kind==='menu-both',async unchanged=>{
     const state = ctx.record.writeFault = {kind,before:saved(data,item.id)};
     const started = performance.now();
-    await run(state);
-    state.elapsedMs = Math.round(performance.now()-started);
-    state.disk = saved(data,item.id);
-    state.backup = pending(data,item.id);
-    state.unchanged = unchanged();
+    try {
+      await run(state);
+    } finally {
+      state.elapsedMs = Math.round(performance.now()-started);
+      state.disk = saved(data,item.id);
+      state.backup = pending(data,item.id);
+      state.unchanged = unchanged();
+    }
     assert(state.unchanged,'Settings changed while locked');
     log(state);
     if (ctx.stopDuringWrite) ctx.stopDuringWrite();
@@ -94,6 +98,8 @@ async function warning({ctx,out,waitFor},state) {
     const read = view=>view.menus.map(m=>[m.title,...m.items.map(i=>i.name)].join(' '))
       .find(t=>/free disk space|свободное место/i.test(t));
     await waitFor(async()=>read(await native('menus')),'settings warning',7500);
+    // UI Automation can see the buttons before the show animation finishes.
+    await delay(550);
     const view = await native('menus','write-warning');
     const text = read(view);
     assert(text);
@@ -106,8 +112,28 @@ async function warning({ctx,out,waitFor},state) {
       const labels = dialog.items.filter(i=>i.type==='ControlType.Button' && i.enabled).map(i=>i.name);
       assert(labels.some(name=>/^(Reload|Перезагрузить)$/.test(name)));
       assert(labels.some(name=>/^(Cancel|Отмена)$/.test(name)));
+      if (state.kind==='menu-both') {
+        await delay(1800);
+        const settled = await native('menus','write-warning-settled');
+        assert.equal(settled.children.length,1);
+        assert.equal(read(settled),text);
+      }
       const reload = state.kind==='menu-reload';
-      state.choice = (await native('confirm-install',undefined,reload?'reload':'cancel')).choice;
+      const moved = state.kind==='menu-next';
+      if (moved) {
+        // The site may navigate while a modal is open. Even on the same
+        // origin, the previous document cannot request another reload.
+        await ctx.go(ctx.origin+'/probe?p=write-next');
+        await waitFor(()=>ctx.page.evaluate('!!window.replies'),'replacement page',12000);
+        await ctx.page.evaluate('window.cmWriteDocument=true');
+        const current = await native('menus','write-after-navigation');
+        assert(current.children.length<=1);
+        state.closedOnNavigation = !current.children.length;
+        if (!state.closedOnNavigation) assert(read(current));
+      }
+      if (!state.closedOnNavigation) {
+        state.choice = (await native('confirm-install',undefined,reload||moved?'reload':'cancel')).choice;
+      }
       await waitFor(async()=>(await native()).children.length===0,'single settings dialog closed');
       if (reload) {
         await waitFor(()=>ctx.page.evaluate('!window.cmWriteDocument && !!window.replies'),
@@ -115,6 +141,7 @@ async function warning({ctx,out,waitFor},state) {
         const probe = await ctx.page.evaluate('[window.executed,window.replies]');
         assert.deepEqual(probe,[['allow','deny'],['allow','deny']]);
       }
+      if (!reload) await delay(550);
       state.reloaded = !await ctx.page.evaluate('!!window.cmWriteDocument');
       assert.equal(state.reloaded,reload);
     }
@@ -130,7 +157,16 @@ async function deniedChange(env,item,config) {
   return deny(env,kind,item,async state=>{
     state.initial = await live(ctx,item.id);
     const start = performance.now();
-    state.reply = await ctx.api(change+'.then(()=> "accepted",e=>String(e.message))');
+    try {
+      state.reply = await ctx.api(change+'.then(()=> "accepted",e=>String(e.message))');
+    } catch (error) {
+      // Keep both handles open for diagnostics. Never retry the command
+      // or turn a late reply into a successful test.
+      state.failedAfterMs = Math.round(performance.now()-start);
+      state.live = await live(ctx,item.id).catch(()=>null);
+      await warning(env,state).catch(e=>{state.warningError=e.message;});
+      throw error;
+    }
     state.replyMs = Math.round(performance.now()-start);
     state.live = await live(ctx,item.id);
     if (state.reply!=='accepted') await warning(env,state);

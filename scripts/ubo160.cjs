@@ -1616,6 +1616,10 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       if (menu) {
         const received = hits.slice(offset).filter(h=>h.phase==='write-original').map(h=>h.asset).sort();
         assert.deepEqual(received,kind==='menu-reload'?[...assets].sort():[]);
+        if (kind==='menu-next') {
+          const moved = hits.slice(offset).filter(h=>h.phase==='write-next').map(h=>h.asset).sort();
+          assert.deepEqual(moved,[...assets].sort(),'Do not reload a replacement document');
+        }
       }
     },null,null,{writeFault:kind});
     assert(results.runs.at(-1).interrupted);
@@ -1693,7 +1697,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       const cycle = process.argv.slice(6).find(f=>f.startsWith('--cycle-access='));
       if (cycle) await cycleAccess(Number(cycle.split('=')[1]));
       const write = process.argv.slice(6).find(f=>f.startsWith('--write-fault='))?.split('=')[1];
-      if (['hosts','site','grant','add-site','both','menu','menu-reload','menu-both'].includes(write)) await writeHostFault(write);
+      if (['hosts','site','grant','add-site','both','menu','menu-reload','menu-next','menu-both'].includes(write)) await writeHostFault(write);
       if (write==='persistent') await writePersistentFault();
       if (['disable','api-disable','api-enable','toggle','private'].includes(write)) await writeSettingsFault(write);
       if (process.argv.slice(6).includes('--check-recovery')) await recovery();

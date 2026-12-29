@@ -417,6 +417,13 @@ function Invoke-TestAction($request) {
                     }
                 }
             }
+            # Report only a dismissal before invoking anything. Never retry
+            # an ambiguous match, a visible menu, or an attempted action.
+            if ($hits.Count -eq 0 -and $request.point.retryIfClosed -and
+                [CmTestWindow]::Owned($main,$BrowserId).Length -eq 0) {
+                $result.menuClosed = $true
+                return $result
+            }
             if ($hits.Count -ne 1) { throw 'Expected a unique command in the selected submenu' }
             $hit = $hits[0]
             $pattern = $null
@@ -500,6 +507,26 @@ function Invoke-TestAction($request) {
         }
         'place' { [CmTestWindow]::Place($main,$BrowserId,$request.point,$dpi) }
         'narrow' { [CmTestWindow]::Narrow($main,$BrowserId) }
+        'picker-item' {
+            $allowed = @('Install from CRX…','Установить из CRX…','Choose folder and CRX…','Выбрать папку и CRX…')
+            if ($request.point -cnotin $allowed) { throw 'Unexpected extension input command' }
+            $popup = [CmTestWindow]::Owned($main,$BrowserId)
+            if (!$popup.Length) {
+                $result.menuClosed = $true
+                return $result
+            }
+            if ($popup.Length -ne 1) { throw 'Expected just the extensions menu' }
+            $root = [Windows.Automation.AutomationElement]::FromHandle($popup[0])
+            $hits = @($root.FindAll([Windows.Automation.TreeScope]::Descendants,
+                [Windows.Automation.Condition]::TrueCondition) | Where-Object {
+                $_.Current.ProcessId -eq $BrowserId -and
+                $_.Current.ControlType -eq [Windows.Automation.ControlType]::MenuItem -and
+                $_.Current.IsEnabled -and !$_.Current.IsOffscreen -and
+                $_.Current.Name -ceq $request.point
+            })
+            if ($hits.Count -ne 1) { throw 'Expected one extension input command' }
+            $hits[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        }
         'key' { [CmTestWindow]::MenuKey($main,$BrowserId,[int]$request.point) }
         { $_ -in 'extensions','mv3' } {
             $buttons = $result[$request.action]

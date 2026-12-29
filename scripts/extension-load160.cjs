@@ -166,3 +166,64 @@ exports.prepare = async function prepare(out,minutes) {
     },
   };
 };
+
+
+// Chrome Web Store Tampermonkey. Four ordinary shutdowns divide the workload
+// into runs below the smoke-process time limit. The fixture only matches the
+// runner's loopback site and waits for both GM.setValue and GM.getValue.
+exports.exerciseScripts = async function exerciseScripts({
+  minutes,id,origin,run,results,visit,userScripts,waitFor,out,finish,log,
+}) {
+  const rounds = minutes*60/4;
+  const series = results.scriptLoad = [];
+  let counter = 1; // The accepted script ran once during installation.
+  assert(results.runs[0].inDashboard && results.runs[0].confirmScriptWrite);
+  for (let batch=0;batch<4;batch++) {
+    await run(origin,async ctx=>{
+      await ctx.webui();
+      const item = (await ctx.items()).find(x=>x.id===id);
+      assert.equal(item?.location,'FROM_STORE');
+      assert.equal(item.version,'5.5.1');
+      assert.equal(item.state,'ENABLED');
+      assert.equal(item.userScripts.isActive,batch===0);
+      if (batch) {
+        await visit(ctx,'/check/disabled-start-'+batch,null);
+        await userScripts(ctx,id,true,waitFor,out);
+      }
+      const row = {first:counter+1,ms:[]};
+      series.push(row);
+      const start = performance.now();
+      let paused = 0;
+      for (let i=0;i<rounds;i++) {
+        if (i===rounds/2) {
+          const idle = performance.now();
+          await ctx.go(origin+'/outside');
+          await delay(45000);
+          row.workerPresent = (await ctx.list()).some(t=>t.type==='service_worker' &&
+            t.url.startsWith('chrome-extension://'+id+'/'));
+          paused = performance.now()-idle;
+          row.pauseMs = Math.round(paused);
+        }
+        const before = performance.now();
+        const target = '/check/load-'+(++counter);
+        await visit(ctx,target,String(counter));
+        row.ms.push(Math.round(performance.now()-before));
+        assert.equal(results.http.filter(x=>x===target).length,1);
+        await delay(Math.max(0,start+(i+1)*1000+paused-performance.now()));
+      }
+      row.seconds = Math.round((performance.now()-start-paused)/100)/10;
+      assert(row.seconds>=rounds);
+      row.last = counter;
+      await ctx.webui();
+      await userScripts(ctx,id,false,waitFor,out);
+      await visit(ctx,'/check/disabled-end-'+batch,null);
+      log({batch,first:row.first,last:row.last,seconds:row.seconds,workerPresent:row.workerPresent});
+    });
+  }
+  assert.equal(results.http.filter(p=>p.startsWith('/check/load-')).length,minutes*60);
+  assert.equal(counter,minutes*60+1);
+  await run(origin,async ctx=>{
+    await visit(ctx,'/check/disabled-final',null);
+    await finish(ctx,String(counter+1));
+  });
+};
