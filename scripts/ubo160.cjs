@@ -317,6 +317,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   const signed = process.argv.slice(6).includes('--signed');
   const localInstall = mode.startsWith('ubo-toolbar-install-');
   const empty = mode==='ubo-toolbar-cost' || localInstall;
+  const migrateCurrent = process.argv.slice(6).includes('--migrate-current');
   if (!empty) prepare(diagnostic ? '--stage-ubo-diagnostic' : '--stage-ubo',dir);
   results.mode = mode;
   const toolbar = mode.startsWith('ubo-toolbar');
@@ -373,20 +374,9 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   }
   let id;
   const base = () => 'chrome-extension://' + id + '/';
-  const launch = (enabled,step,startup,preview,interrupt=false) => run(origin,step,{
-    startup,preview,interrupt,
-    network({constants,events}) {
-      const counts = new Map();
-      let loopback = 0;
-      for (const {type,params} of events) {
-        if (type !== constants.logEventTypes.URL_REQUEST_START_JOB || !params?.url) continue;
-        if (!/^https?:\/\//.test(params.url)) continue;
-        const {hostname} = new URL(params.url);
-        if (['127.0.0.1','127.0.0.2','localhost'].includes(hostname)) loopback++;
-        else counts.set(hostname,(counts.get(hostname) || 0)+1);
-      }
-      return {loopback,externalJobs:Object.fromEntries(counts)};
-    },
+  const launch = (enabled,step,startup,preview,options={}) => run(origin,step,{
+    startup,preview,...options,
+    network:require('./extension-integrity160.cjs').network,
     beforeLaunch(env,record) {
       if (localInstall && !signed && results.runs.length>1) prepare('--check-ubo',dir);
       if (!empty) prepare(diagnostic ? '--check-ubo-diagnostic' : '--check-ubo',dir);
@@ -408,6 +398,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       const count = str=>lines.filter(l=>l.includes('[CM uBO lab] '+str)).length;
       const life = record.lifecycle = {
         deferred:count('navigation deferred'),resumed:count('navigation resumed'),
+        blockedDeferred:count('protection unavailable after deferral'),
         timeouts:count('extension startup timeout'),acks:count('parser ack'),
         parserTimeouts:count('parser timeout'),
         rendererHints:count('renderer hint'), sent:count('commit ack sent'),
@@ -417,9 +408,10 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       const phase = 'lifecycle-'+results.runs.length;
       checkAfterAll(phase,()=>{
         if (checkShell) assert.equal(record.earlyStyleErrors,0);
-        assert.equal(life.timeouts,0);
+        assert.equal(life.timeouts,options.legacyTimeout ? 1 : 0);
         assert.equal(life.parserTimeouts,0);
-        assert.equal(life.deferred,life.resumed);
+        assert.equal(life.deferred,life.resumed+life.blockedDeferred+life.timeouts);
+        if (!options.integrityProbe && !options.crashProbe) assert.equal(life.blockedDeferred,0);
         if (!record.optIn || root!==data) {
           assert.equal(life.acks+life.deferred+life.rendererHints+life.sent,0);
         }
@@ -719,7 +711,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     if (info.state==='DISABLED') assert(!info.views.includes('EXTENSION_BACKGROUND_PAGE'));
     return info;
   }
-  async function background(ctx,expectedHosts='all') {
+  async function background(ctx,expectedHosts='all',version) {
     const bg = await ctx.target(t=>t.type==='background_page' && t.url===base()+'background.html','uBO background');
     const state = ctx.record.background = await bg.evaluate(`new Promise(resolve=>{
       const m=chrome.runtime.getManifest();
@@ -730,7 +722,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     log(state);
     assert.equal(state.mv,2);
     const beforeUpdate = signed && mode.endsWith('-crx') && results.runs.length===1;
-    assert.equal(state.version,beforeUpdate?'1.78.0':'1.78.2');
+    assert.equal(state.version,version ?? (beforeUpdate?'1.78.0':'1.78.2'));
     assert.equal(state.id,id);
     assert(state.permissions.includes('webRequestBlocking') && state.permissions.includes('storage'));
     if (expectedHosts==='all') assert(state.origins.includes('<all_urls>'));
@@ -913,11 +905,272 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     await toggleSite(ctx,bg,false,'127.0.0.2');
     await visit(ctx,'both-restored',true);
   }
+  // Exercise either publication boundary on a separate run. A complete old
+  // or new version is valid until the new preferences have been committed.
+  async function upgradeUbo() {
+    const api = require('./signed-install160.cjs');
+    const env = ctx=>({ctx,mode,packages,data,out,waitFor,log});
+    if (results.runs[0].legacy && !migrateCurrent) {
+      const {installed} = require('./extension-integrity160.cjs');
+      const snapshot = version=>{
+        const {folder,marked} = installed(data,{...api.nativeUI.ubo,version});
+        return {...JSON.parse(prepare('--snapshot-installed-ubo',folder)),marked};
+      };
+      const legacy = results.legacy = {before:snapshot('1.78.0')};
+      assert(!legacy.before.metadata && !legacy.before.marked);
+      await launch(true,async ctx=>{
+        await visit(ctx,'legacy-still-protected',true);
+        const bg = await background(ctx,'all','1.78.0');
+        await settings(ctx,bg,false);
+      });
+      legacy.after = snapshot('1.78.0');
+      assert.deepEqual(legacy.after,legacy.before,'Never backfill checksums from a running profile');
+      checkAfterAll('migrated',()=>{
+        legacy.updated = snapshot('1.78.2');
+        assert(legacy.updated.marked && legacy.updated.metadata);
+      });
+      log(legacy);
+    }
+    const boundary = process.argv.slice(6).find(s=>s.startsWith('--interrupt-update='))?.split('=')[1];
+    if (!boundary) return ctx=>api.upgrade(env(ctx));
+    const recovery = results.updateRecovery = {boundary};
+    await launch(true,async ctx=>{
+      await changeHostAccess(ctx,'ON_ALL_SITES','ON_CLICK');
+      await visit(ctx,'withheld-before-update',false);
+    });
+    await launch(true,async ctx=>{
+      await visit(ctx,'withheld-before-kill',false);
+      await api.interruptUpgrade(env(ctx),boundary);
+    },null,null,{interruptUpdate:boundary});
+    const root = path.join(data,'profile-smoke','Default','Extensions',id);
+    recovery.folders = fs.readdirSync(root);
+    log(recovery);
+    return async ctx=>{
+      await visit(ctx,'withheld-after-kill',false);
+      await ctx.webui();
+      const found = (await ctx.items()).filter(x=>x.id===id);
+      assert.equal(found.length,1);
+      const version = recovery.version = found[0].version;
+      assert(['1.78.0','1.78.2'].includes(version) && found[0].state==='ENABLED');
+      const folder = recovery.folders.filter(name=>name.startsWith(version+'_'));
+      assert.equal(folder.length,1);
+      recovery.snapshot = JSON.parse(prepare('--snapshot-installed-ubo',path.join(root,folder[0])));
+      if (boundary==='registered') {
+        checkAfterAll('registered-update',()=>assert.equal(version,'1.78.2'));
+      }
+      log(recovery);
+      const bg = await background(ctx,[],version);
+      await settings(ctx,bg,false);
+      await api.upgrade(env(ctx),version==='1.78.2');
+      await visit(ctx,'withheld-after-update',false);
+      await changeHostAccess(ctx,'ON_CLICK','ON_ALL_SITES');
+    };
+  }
+
+  async function checkIntegrity(kind) {
+    const signedInstall = require('./signed-install160.cjs');
+    const fixture = require('./extension-integrity160.cjs');
+    const item = signedInstall.nativeUI.ubo;
+    assert.equal(id,item.id);
+    const snapshot = ()=>JSON.parse(prepare('--snapshot-installed-ubo',fixture.installed(data,item).folder));
+    await launch(true,async ctx=>{
+      await changeHostAccess(ctx,'ON_ALL_SITES','ON_CLICK');
+      await visit(ctx,'withheld-before-damage',false);
+    });
+    assert.equal(results.runs.at(-1).shutdown,true);
+    const legacy = kind==='legacy';
+    const info = results.integrity = {snapshot:snapshot(),...fixture.damage(data,item,legacy?'background':kind)};
+    info.kind = kind;
+    log(info);
+    if (legacy) {
+      assert(!info.computed && !info.marked && !info.snapshot.metadata);
+      assert.deepEqual(results.runs.slice(0,4).map(r=>r.legacy),[true,true,false,false]);
+      await launch(true,async ctx=>{
+        await capture(ctx.page,'warning-legacy');
+        assert.equal(ctx.record.initialPage.warning,'timeout');
+        checkAfterAll('legacy-timeout',()=>{
+          assert.equal(ctx.record.network.loopback,0);
+          assert.match(ctx.record.initialPage.text,/Восстановить из CRX|Repair from CRX/);
+        });
+        await signedInstall.checkUbo(ctx);
+        await signedInstall.repair({ctx,mode,packages,data,out,waitFor,log},item,true);
+      },null,null,{integrityProbe:true,legacyTimeout:true});
+    } else for (const phase of ['detected','persisted']) {
+      await launch(true,async ctx=>{
+        await capture(ctx.page,'warning-'+phase);
+        await fixture.inspect(ctx,item,waitFor,info,phase);
+        await capture(ctx.page,'integrity-'+phase);
+        log(info[phase]);
+        checkAfterAll('integrity-'+phase,()=>{
+          assert.equal(ctx.record.network.loopback,0,'No request to the destination');
+          assert.equal(ctx.record.initialPage.warning,'corrupt');
+          assert.match(ctx.record.initialPage.text,ctx.record.locale==='ru'
+            ? /Восстановить из CRX/ : /Repair from CRX/);
+          fixture.assertDisabled(info,phase,item);
+        });
+        if (phase==='persisted' && info[phase].corrupt) {
+          await signedInstall.repair({ctx,mode,packages,data,out,waitFor,log},item);
+        }
+      },null,null,{integrityProbe:true});
+    }
+    if (!legacy && !info.persisted.corrupt) return; // Preserve both negative results in the control.
+    info.restored = snapshot();
+    if (legacy) {
+      const {metadata,...payload} = info.restored;
+      assert.equal(metadata.files,info.snapshot.files);
+      assert.deepEqual(payload,info.snapshot);
+    } else assert.deepEqual(info.restored,info.snapshot);
+    assert(fixture.installed(data,item).marked);
+    await launch(true,async ctx=>{
+      await visit(ctx,'withheld-after-repair',false);
+      await signedInstall.checkUbo(ctx);
+      await changeHostAccess(ctx,'ON_CLICK','ON_ALL_SITES');
+      const bg = await background(ctx);
+      await settings(ctx,bg,false);
+      await visit(ctx,'restored-after-repair',true);
+      await modifiers(ctx,'repaired-policy',true);
+    });
+    assert.deepEqual(snapshot(),info.restored);
+    log(info);
+  }
+
+  async function crashBackground() {
+    const api = require('./signed-install160.cjs');
+    assert(signed && id===api.nativeUI.ubo.id && mode==='ubo-toolbar-install-crx');
+    const phase = 'after-background-crash';
+    const info = results.backgroundCrash = {documents:0};
+    const onRequest = req=>{ if (req.url==='/probe?p='+phase) info.documents++; };
+    server.on('request',onRequest);
+    try {
+      await launch(true,async ctx=>{
+        await visit(ctx,'before-background-crash',true);
+        await api.checkUbo(ctx);
+        const bg = await background(ctx);
+        // A debugger command to this test extension's background target only.
+        // The main window, CDP connection to the page and test server survive.
+        const targets = await ctx.list();
+        const target = targets.find(t=>t.type==='background_page' && t.url===base()+'background.html');
+        assert(target);
+        await bg.call('Page.crash',{},2500).catch(e=>{info.signal=e.message;});
+        await waitFor(async()=>!(await ctx.list()).some(t=>t.id===target.id),
+          'original background target closed',15000);
+        info.state = (await ctx.items()).find(x=>x.id===id)?.state;
+        log(info);
+        const probe = await ctx.page.call('Page.navigate',{url:origin+'/probe?p='+phase},30000);
+        info.error = probe.errorText;
+        await waitFor(()=>ctx.page.evaluate(`document.readyState==='complete' &&
+          (location.protocol==='chrome-error:' || !!window.replies || !!document.body?.dataset.cmUbo)`),
+          'post-crash navigation',30000);
+        await delay(500);
+        info.warning = await ctx.page.evaluate('document.body?.dataset.cmUbo');
+        info.text = await ctx.page.evaluate('document.body.innerText.slice(0,360)');
+        info.received = hits.filter(h=>h.phase===phase).map(h=>h.asset).sort();
+        if (info.documents) info.page = await ctx.page.evaluate('('+readPage.toString()+')()');
+        await capture(ctx.page,'background-crash');
+        log(info);
+        checkAfterAll('background-crash',()=>{
+          if (info.documents) {
+            assert.equal(info.documents,1);
+            assertPage({phase,received:info.received,...info.page},true);
+          } else {
+            assert.equal(info.warning,'terminated');
+            assert.equal(info.error,'net::ERR_BLOCKED_BY_CLIENT');
+            assert.deepEqual(info.received,[]);
+          }
+        });
+        await ctx.webui();
+        if (info.state==='TERMINATED') {
+          // Use the actual reload action on the regular extensions page.
+          const button = await waitFor(()=>ctx.page.evaluate(`(()=>{
+            const manager=document.querySelector('extensions-manager')?.shadowRoot;
+            const items=manager?.querySelector('extensions-item-list')?.shadowRoot;
+            const card=items?.getElementById('${id}');
+            const control=card?.shadowRoot?.getElementById('terminated-reload-button');
+            const rect=control?.getBoundingClientRect();
+            if (!rect?.width || !rect.height || control.disabled) return;
+            return {x:rect.x+rect.width/2,y:rect.y+rect.height/2,label:control.innerText.trim()};
+          })()`),'reload action for stopped uBO',12000);
+          await capture(ctx.page,'background-reload');
+          info.reload = button.label;
+          for (const type of ['mousePressed','mouseReleased']) {
+            await ctx.page.call('Input.dispatchMouseEvent',
+              {type,button:'left',x:button.x,y:button.y,clickCount:1});
+          }
+          await waitFor(async()=>(await ctx.items()).find(x=>x.id===id && x.state==='ENABLED'),
+            'extension reloaded',15000);
+          await visit(ctx,'immediately-after-reload',true);
+          const restored = await background(ctx);
+          await settings(ctx,restored,false);
+        }
+      },null,null,{crashProbe:true});
+    } finally {
+      server.off('request',onRequest);
+    }
+    await launch(true,async ctx=>{
+      await visit(ctx,'restart-after-background-crash',true);
+      await api.checkUbo(ctx);
+      await settings(ctx,await background(ctx),false);
+    });
+  }
+
+  async function revokeAndInterrupt(menu) {
+    const api = require('./signed-install160.cjs');
+    if (menu) {
+      await launch(true,async ctx=>{
+        await visit(ctx,'before-'+menu+'-revocation',true);
+        const bg = await background(ctx);
+        // Listen before the native click so a fast onRemoved cannot be lost.
+        if (menu==='event') {
+          await bg.evaluate(`void(self.cmRemoval=new Promise(resolve=>{
+            chrome.permissions.onRemoved.addListener(change=>{
+              if (change.origins?.includes('<all_urls>')) resolve(true);
+            });
+          }))`);
+        }
+        const probe = {
+          menu:`new Promise(resolve=>chrome.permissions.getAll(
+            p=>resolve(!p.origins.includes('<all_urls>'))))`,
+          contains:`new Promise(resolve=>chrome.permissions.contains(
+            {origins:['<all_urls>']},value=>resolve(!value)))`,
+          event:'self.cmRemoval',
+        }[menu];
+        const onMenuRevocation = async ()=>{
+          const start = performance.now();
+          await waitFor(()=>bg.evaluate(probe,10000),'uBO observed revocation via '+menu);
+          ctx.record[menu+'RevokedMs'] = Math.round(performance.now()-start);
+          ctx.interruptMenu();
+        };
+        await require('./ubo-toolbar160.cjs').withWindow(ctx,out,native=>
+          api.site({ctx,waitFor,onMenuRevocation},native,'ubo','click','revoke-'+menu));
+      },null,null,{interruptMenu:menu});
+    } else {
+      await launch(true,async ctx=>{
+        await api.checkUbo(ctx);
+        await changeHostAccess(ctx,'ON_ALL_SITES','ON_CLICK');
+      },null,null,{interrupt:'--interrupt-access'});
+    }
+    await launch(true,async ctx=>{
+      await visit(ctx,menu?'after-'+menu+'-revocation':'immediately-after-revocation',false);
+      await api.checkUbo(ctx);
+      const access = await ctx.api('getExtensionInfo("'+id+'")'+
+        '.then(e=>e.permissions.runtimeHostPermissions.hostAccess)');
+      const key = (menu||'access')+'AfterInterruption';
+      results[key] = access;
+      log({[key]:access});
+      checkAfterAll('saved-'+key,()=>assert.equal(access,'ON_CLICK'));
+      if (access==='ON_CLICK') await changeHostAccess(ctx,'ON_CLICK','ON_ALL_SITES');
+      const bg = await background(ctx);
+      await settings(ctx,bg,false);
+      await visit(ctx,menu?'active-after-'+menu+'-revocation':'active-after-revocation',true);
+    });
+  }
+
   async function recovery() {
-    const installed = path.join(data,'profile-smoke','Default','Extensions',id,'1.78.2_0');
+    const signedInstall = require('./signed-install160.cjs');
+    const fixture = require('./extension-integrity160.cjs');
+    const installed = fixture.installed(data,signedInstall.nativeUI.ubo).folder;
     const snapshot = () => JSON.parse(prepare('--snapshot-installed-ubo',installed));
     const first = results.installedSnapshot = snapshot();
-    const signedInstall = require('./signed-install160.cjs');
     await launch(true,async ctx=>{
       await signedInstall.checkUbo(ctx);
       await changeHostAccess(ctx,'ON_ALL_SITES','ON_CLICK');
@@ -928,7 +1181,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       await visit(ctx,'before-interruption',false);
       await signedInstall.checkUbo(ctx);
       assert.deepEqual(snapshot(),first);
-    },null,null,true);
+    },null,null,{interrupt:'--check-recovery'});
     assert.deepEqual(snapshot(),first);
     await launch(true,async ctx=>{
       await visit(ctx,'after-interruption',false);
@@ -946,10 +1199,21 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   async function runCases() {
     if (toolbar) {
       await require('./ubo-toolbar160.cjs')({
-        mode,launch,boot,origin,installUbo,settings,background,visit,trustTransitions,assertPage,readPage,data,packages,signed,
+        mode,launch,boot,origin,installUbo,settings,background,visit,upgradeUbo,trustTransitions,assertPage,readPage,data,packages,signed,
         waitFor,base,log,out,paintIfHidden,capture,checkAfterAll,reports,results,
       });
+      if (signed && localInstall && process.argv.slice(6).includes('--measure')) {
+        for (const n of ['one','two','three','four','five']) await boot('boot-signed-'+n,true,true);
+      }
       if (process.argv.slice(6).includes('--check-recovery')) await recovery();
+      if (process.argv.slice(6).includes('--interrupt-access')) await revokeAndInterrupt();
+      for (const probe of ['menu','contains','event']) {
+        if (process.argv.slice(6).includes('--interrupt-'+probe)) await revokeAndInterrupt(probe);
+      }
+      if (process.argv.slice(6).includes('--check-background-crash')) await crashBackground();
+      if (migrateCurrent) await checkIntegrity('legacy');
+      if (process.argv.slice(6).includes('--check-integrity')) await checkIntegrity('background');
+      if (process.argv.slice(6).includes('--check-missing-hashes')) await checkIntegrity('metadata');
       return;
     }
     if (mode==='ubo-demo') {

@@ -2,6 +2,7 @@
 Only these exact bytes are accepted. This is not a general CRX installer.
 """
 import argparse
+import base64
 import hashlib
 import io
 import json
@@ -12,6 +13,8 @@ import zipfile
 from pathlib import Path
 
 PACKAGES = {
+    'ubo-previous': ('uBlock0_1.78.0.chromium.crx',
+                     '5f2c1669a1307f2f9dbac6ff1473dab1f014ddf44cb0a460084a3dd006878d14'),
     'ubo': ('uBlock0_1.78.2.chromium.crx',
             'c72ff916ad89b734a95c9b958306a2433c70456dacc0665036939904e7815590'),
     'tampermonkey': ('tampermonkey.chrome.crx',
@@ -60,7 +63,9 @@ def check_ubo(folder, target, *, diagnostic=False, installed=False):
     # restarting a profile whose developer-mode extension is already installed.
     if target.resolve(strict=True) != target:
         raise ValueError('Redirected uBO directory')
-    with open_pinned(folder, 'ubo') as archive:
+    previous = installed and target.name.startswith('1.78.0_')
+    metadata = None
+    with open_pinned(folder, 'ubo-previous' if previous else 'ubo') as archive:
         expected = {i.filename for i in archive.infolist() if not i.is_dir()}
         hashes = {}
         transformed = []
@@ -74,6 +79,9 @@ def check_ubo(folder, target, *, diagnostic=False, installed=False):
             for name in files:
                 file = Path(parent) / name
                 rel = file.relative_to(target).as_posix()
+                if installed and rel == '_metadata/computed_hashes.json' and rel not in expected:
+                    metadata = file.read_bytes()
+                    continue
                 if rel not in expected:
                     raise ValueError('Unexpected or modified uBO file')
                 payload = archive.read(rel)
@@ -97,7 +105,28 @@ def check_ubo(folder, target, *, diagnostic=False, installed=False):
             raise ValueError('Incomplete uBO directory')
         if installed:
             digest = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
-            return dict(files=len(hashes), transformed=len(transformed), sha256=digest)
+            snapshot = dict(files=len(hashes), transformed=len(transformed), sha256=digest)
+            if metadata is not None:
+                # Check each block against the final bytes after Chromium's
+                # manifest, locale and icon transformations. Never use paths
+                # from the metadata before checking the exact file list.
+                data = json.loads(metadata)
+                entries = data['file_hashes']
+                if (data['version'] != 2 or len(entries) != len(hashes)
+                        or {entry['path'] for entry in entries} != set(hashes)):
+                    raise ValueError('Invalid installed hash file list')
+                for entry in entries:
+                    size = entry['block_size']
+                    if type(size) is not int or not 0 < size <= 2**24 or size % 1024:
+                        raise ValueError('Invalid installed hash block size')
+                    content = (target / entry['path']).read_bytes()
+                    actual = [base64.b64encode(hashlib.sha256(content[i:i+size]).digest()).decode()
+                              for i in range(0, max(1, len(content)), size)]
+                    if entry['block_hashes'] != actual:
+                        raise ValueError('Installed block mismatch: ' + entry['path'])
+                snapshot['metadata'] = dict(files=len(entries), bytes=len(metadata),
+                                            sha256=hashlib.sha256(metadata).hexdigest())
+            return snapshot
 
 
 def raise_error(error):
@@ -136,5 +165,5 @@ if __name__ == '__main__':
     elif args.check_ubo_diagnostic:
         check_ubo(root, args.check_ubo_diagnostic.absolute(), diagnostic=True)
     else:
-        for package in PACKAGES:
+        for package in ('ubo', 'tampermonkey'):
             unpack(root, package, root / package)

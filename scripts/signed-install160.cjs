@@ -38,7 +38,11 @@ async function inspect(ctx,expected) {
     const installed = list.find(x=>x.id===item.id);
     assert(installed,JSON.stringify(list));
     for (const field of ['name','version']) assert.equal(installed[field],item[field]);
-    assert.equal(installed.state,'ENABLED');
+    assert.equal(installed.state,item.corrupt?'DISABLED':'ENABLED');
+    if (item.corrupt) {
+      const disabled = await ctx.api('getExtensionInfo("'+item.id+'").then(x=>x.disableReasons)');
+      assert.equal(disabled.corruptInstall,true);
+    }
     assert.notEqual(installed.location,'UNPACKED');
     const access = await ctx.api('getExtensionInfo("'+item.id+'").then(x=>({file:x.fileAccess.isActive,private:x.incognitoAccess.isActive}))');
     assert.deepEqual(access,{file:false,private:false});
@@ -56,6 +60,7 @@ async function inspect(ctx,expected) {
 const CRX = /^(Install from CRX|Установить из CRX)/;
 const FOLDER = /^(Choose folder|Выбрать папку)/;
 const UPDATE = /^(Update from CRX|Обновить из CRX)/;
+const REPAIR = /^(Repair from CRX|Восстановить из CRX)/;
 const RISK = ['Я принимаю риск','I accept the risk'];
 const commands = m=>m.items.filter(i=>i.enabled && i.type==='ControlType.MenuItem');
 async function open(env,native,options,retries=1) {
@@ -107,7 +112,7 @@ async function open(env,native,options,retries=1) {
     await delay(300);
     const state = await native('menus',label+'-sub');
     const sub = state.menus.find(m=>
-      commands(m).some(i=>UPDATE.test(i.name)));
+      commands(m).some(i=>(options.repair?REPAIR:UPDATE).test(i.name)));
     // An extension may open its changelog and dismiss the menu. Retry only
     // before activating a command, when focus and the entire menu were lost.
     if (!sub && retries && !state.foreground && !state.menus.some(m=>commands(m).length) &&
@@ -131,7 +136,12 @@ async function open(env,native,options,retries=1) {
     }
     // A pointer crossing the submenu can reset keyboard selection to Open.
     // Invoke the specific accessible item belonging to this extension.
-    await native('update-item',undefined,update.name);
+    if (options.repair) {
+      assert(!commands(sub).some(i=>/^(Enable|Включить)$/.test(i.name)));
+      const status = options.legacy ? /No file hashes|Нет контрольных сумм/ : /Damaged files|Файлы повреждены/;
+      assert(sub.items.some(i=>status.test(i.name)));
+    }
+    await native(options.repair?'repair-item':'update-item',undefined,update.name);
   } else {
     await key(13);
   }
@@ -149,7 +159,7 @@ async function dialog({ctx,waitFor},native,label,skipRisk=false) {
   const read = result=>result.menus.find(m=>
     result.children.some(rect=>rect.every((v,i)=>v===m.bounds[i])) &&
     m.items.some(i=>i.type==='ControlType.Button' && i.enabled &&
-      ['OK','ОК','Отмена','Cancel','Install','Установить','Update','Обновить',...RISK].includes(i.name)) &&
+      ['OK','ОК','Отмена','Cancel','Install','Установить','Update','Обновить','Repair','Восстановить',...RISK].includes(i.name)) &&
     (!skipRisk || !m.items.some(i=>RISK.includes(i.name))));
   await waitFor(async()=>read(await native('menus')),'native dialog '+label,25000);
   await delay(550);
@@ -198,16 +208,24 @@ async function dialog({ctx,waitFor},native,label,skipRisk=false) {
       }
     }
   }
-  return {text:lines.join('\n'),buttons,async click(action){
+  return {text:lines.join('\n'),buttons,async click(action,settleMs=750){
     info.choice = (await native('confirm-install',undefined,action)).choice;
-    await delay(750);
+    if (settleMs) await delay(settleMs);
   }};
+}
+
+async function selectManager(ctx,native,waitFor) {
+  // A welcome or changelog tab may now own the shell. CDP alone can bring
+  // the manager's WebContents to front without activating its CM tab.
+  await native('select-manager-tab');
+  await waitFor(async()=>/^chrome:\/\/extensions\/?$/.test((await native('manager-location')).location)
+    && await ctx.page.evaluate('document.visibilityState==="visible"'),'active CM manager tab');
 }
 
 async function reject(env,native,options,reason,before) {
   const review = await open(env,native,options);
   assert.match(review.text,reason);
-  assert(!review.buttons.some(b=>RISK.includes(b)||['Install','Установить','Update','Обновить'].includes(b)));
+  assert(!review.buttons.some(b=>RISK.includes(b)||['Install','Установить','Update','Обновить','Repair','Восстановить'].includes(b)));
   await review.click('dismiss');
   await inspect(env.ctx,before);
 }
@@ -234,6 +252,11 @@ async function submit(env,native,options,item,before,choice) {
   assert(!/developer mode|режим разработчика/i.test(text),text);
   if (options.update) assert(text.includes(options.update.version+' → '+item.version),text);
   if (options.folder) assert.match(text,/Folder matches|Папка совпадает/);
+  if (options.repair) {
+    assert.match(text,options.legacy ? /save file hashes|сохранит контрольные суммы/ :
+      /replace the damaged files|Повреждённые файлы будут заменены/);
+    assert(review.buttons.some(b=>['Repair','Восстановить'].includes(b)));
+  }
   if (item.id===tm.id || item.id===ubo.id) {
     assert.match(text,/<all_urls>/);
     assert.match(text,/webRequestBlocking/);
@@ -251,9 +274,24 @@ async function submit(env,native,options,item,before,choice) {
     return inspect(ctx,before);
   }
   if (options.folder) fs.writeFileSync(path.join(options.folder,'manifest.json'),'{}');
-  await review.click(options.update?'update':'accept');
-  await waitFor(async()=>(await ctx.items()).find(x=>x.id===item.id && x.version===item.version &&
-    x.state==='ENABLED'),'registered '+title,25000);
+  if (options.interrupt) {
+    return interruptUpgrade(env,review,options.interrupt);
+  }
+  const command = options.repair?'repair':options.update?'update':'accept';
+  const previous = options.legacy ? new Set((await ctx.list()).map(x=>x.id)) : null;
+  const registered = ()=>waitFor(async()=>{
+    // The old legacy copy was also enabled with the same version. Wait for
+    // its replacement's own target instead of matching that original entry.
+    if (previous && !(await ctx.list()).some(x=>x.type==='background_page' &&
+        x.url==='chrome-extension://'+item.id+'/background.html' && !previous.has(x.id))) return;
+    return (await ctx.items()).find(x=>x.id===item.id && x.version===item.version && x.state==='ENABLED');
+  },'registered '+title,25000);
+  if (process.argv.includes('--measure-commit') && item.id===ubo.id) {
+    await observeCommit(env,item,command,review,registered);
+  } else {
+    await review.click(command);
+    await registered();
+  }
   const list = await inspect(ctx,[...before.filter(x=>x.id!==item.id),item]);
   return list.find(x=>x.id===item.id);
 }
@@ -283,15 +321,103 @@ exports.install = async function install(env,pkg) {
   return ctx.record.installed;
 };
 
-exports.upgrade = async function upgrade(env) {
+// Compare two independently observed events. The clock begins before the
+// native consent click. Seeing a complete settings file does not prove that
+// a storage device has flushed its cache in a sudden power loss.
+async function observeCommit({ctx,data,waitFor,log},item,command,review,registered) {
+  const root = path.join(data,'profile-smoke','Default');
+  const pref = 'Secure Preferences';
+  const sample = {command,version:item.version};
+  (ctx.record.writes ||= []).push(sample);
+  const start = performance.now();
+  const elapsed = ()=>Math.round(performance.now()-start);
+  let error;
+  const watch = fs.watch(root,(_,name)=>{
+    if (name!==pref || sample.savedMs!==undefined) return;
+    try {
+      const prefs = JSON.parse(fs.readFileSync(path.join(root,pref),'utf8'));
+      const entry = prefs.extensions?.settings?.[item.id];
+      if (entry?.manifest?.version===item.version &&
+          (entry.disable_reasons===undefined ||
+           Array.isArray(entry.disable_reasons) && entry.disable_reasons.length===0) &&
+          path.basename(entry.path).startsWith(item.version+'_')) {
+        sample.savedMs = elapsed();
+        sample.marked = entry.cm_local_hash_version===item.version;
+      }
+    } catch (e) {
+      if (e.code!=='ENOENT') error = e;
+    }
+  });
+  watch.on('error',e=>{ error=e; });
+  try {
+    await review.click(command,0);
+    await registered();
+    sample.registeredMs = elapsed();
+    await waitFor(()=>error || sample.savedMs!==undefined,'settings on disk',30000);
+    if (error) throw error;
+  } finally {
+    watch.close();
+    log(sample);
+  }
+}
+
+// An event in the already installed extension's own directory fires as
+// Chromium publishes the new version. This is not a timer from program start.
+async function interruptUpgrade({ctx,data,waitFor},review,boundary) {
+  const dir = path.join(data,'profile-smoke','Default','Extensions',ubo.id);
+  assert.equal(fs.realpathSync.native(dir),dir);
+  assert.deepEqual(fs.readdirSync(dir),['1.78.0_0']);
+  const event = ctx.record.updateInterruption = {boundary};
+  const start = performance.now();
+  const stop = () => {
+    event.elapsedMs = Math.round(performance.now()-start);
+    ctx.interruptUpdate();
+  };
+  if (boundary==='registered') {
+    // Observe the same active version exposed to the user's extensions page.
+    await review.click('update',0);
+    await waitFor(async()=>(await ctx.items()).find(x=>x.id===ubo.id && x.version===ubo.version &&
+      x.state==='ENABLED'),'active updated extension',25000);
+    stop();
+    return;
+  }
+  assert.equal(boundary,'files');
+  let failure;
+  const watcher = fs.watch(dir,(kind,filename)=>{
+    if (kind!=='rename' || !/^1\.78\.2_\d+$/.test(filename) || event.folder) return;
+    event.folder = filename;
+    try { stop(); } catch (error) { failure = error; }
+  });
+  watcher.on('error',error=>{ failure = error; });
+  try {
+    await review.click('update',0);
+    await waitFor(()=>failure || ctx.record.interrupted,'new version directory',25000);
+    if (failure) throw failure;
+    assert(fs.statSync(path.join(dir,event.folder)).isDirectory());
+  } finally {
+    watcher.close();
+  }
+}
+
+exports.interruptUpgrade = async function(env,boundary) {
   const {ctx,out,data} = env;
   await ctx.webui();
   await inspect(ctx,[old]);
+  await withWindow(ctx,out,native=>submit(env,native,
+    {file:archive(data,'ubo'),label:'interrupt-update',update:old,interrupt:boundary},ubo,[old],'accept'));
+};
+
+exports.upgrade = async function upgrade(env,alreadyUpdated=false) {
+  const {ctx,out,data} = env;
+  await ctx.webui();
+  await inspect(ctx,[alreadyUpdated?ubo:old]);
   const file = archive(data,'ubo');
   await withWindow(ctx,out,async native=>{
-    const options = {file,update:old};
-    await submit(env,native,{...options,label:'abort-update'},ubo,[old],'cancel');
-    ctx.record.installed = await submit(env,native,{...options,label:'update'},ubo,[old],'accept');
+    if (!alreadyUpdated) {
+      const options = {file,update:old};
+      await submit(env,native,{...options,label:'abort-update'},ubo,[old],'cancel');
+      ctx.record.installed = await submit(env,native,{...options,label:'update'},ubo,[old],'accept');
+    }
     await reject(env,native,{file:original(env),update:ubo,label:'downgrade'},
       /более новую версию|newer version/,[ubo]);
   });
@@ -322,8 +448,41 @@ exports.upgradeTM = async function upgradeTM(env) {
     const opts = {file:archive(data,'tampermonkey'),update:before};
     await submit(env,native,{...opts,label:'decline-upgrade'},after,[before],'cancel');
     ctx.record.installed = await submit(env,native,{...opts,label:'upgrade'},after,[before],'accept');
+    await delay(1800);
+    await selectManager(ctx,native,env.waitFor);
     await reject(env,native,{file:previousTampermonkey(env),update:after,label:'downgrade'},
       /newer version|новую версию/,[after]);
+  });
+};
+
+exports.repair = async function repair(env,item,legacy=false) {
+  const {ctx,out,data} = env;
+  const before = [{...item,corrupt:!legacy}];
+  const file = archive(data,item===ubo?'ubo':'tampermonkey');
+  const previous = item===ubo?original(env):previousTampermonkey(env);
+  await inspect(ctx,before);
+  await withWindow(ctx,out,async native=>{
+    if (legacy) {
+      await reject(env,native,{file,update:item,label:'legacy-same'},
+        /newer version|более новую версию/,before);
+    }
+    const opts = {file,repair:true,legacy,update:item};
+    await reject(env,native,{...opts,file:previous,label:'repair-downgrade'},
+      /same or a newer version|ту же или более новую версию/,before);
+    if (item===ubo) {
+      const wrong = fixture(env,'tampermonkey',true);
+      await reject(env,native,{...opts,file:wrong,label:'repair-wrong'},
+        /ID or signing key|ID или ключ/,before);
+      await submit(env,native,{...opts,label:'repair-stop'},item,before,'cancel-risk');
+    }
+    await submit(env,native,{...opts,label:'repair-decline'},item,before,'cancel');
+    ctx.record.repaired = await submit(env,native,{...opts,label:'repair'},item,before,'accept');
+    if (item===tm) {
+      await delay(1800);
+      await selectManager(ctx,native,env.waitFor);
+    }
+    await reject(env,native,{file,update:item,label:'repair-same'},
+      /newer version|более новую версию/,[item]);
   });
 };
 
@@ -437,7 +596,20 @@ async function exercisePanel({ctx,waitFor},native,item) {
     const start = top.address[0]+top.address[2];
     const end = top.extensions[0].bounds[0];
     const actions = top.toolbar.filter(i=>i.bounds[0]>=start && i.bounds[0]<end);
-    assert.deepEqual(actions.map(i=>i.name),enabled && pinned?[item.name]:[],frame+' toolbar');
+    let title = item.name;
+    if (enabled && pinned && item.id===tm.id) {
+      // CM exposes the active tab's action title as the accessible label.
+      // Tampermonkey changes it on restricted chrome:// pages.
+      const worker = await ctx.target(t=>t.type==='service_worker' &&
+        t.url==='chrome-extension://'+item.id+'/background.js','Tampermonkey worker');
+      const actionInfo = await worker.evaluate(`(async()=>{
+        const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+        return {id:chrome.runtime.id,title:await chrome.action.getTitle({tabId:tab.id})};
+      })()`);
+      assert.equal(actionInfo.id,tm.id);
+      title = actionInfo.title || item.name;
+    }
+    assert.deepEqual(actions.map(i=>i.name),enabled && pinned?[title]:[],frame+' toolbar');
     (ctx.record.panel ||= []).push({frame,state,pinned,visible:actions.length===1,action});
     if (action) await native('panel-click',undefined,(action==='pin'?pin:toggle).name);
     else await native('key',undefined,27);
@@ -615,6 +787,10 @@ async function command(env,native,item,key,frame,confirm) {
   assert(selected,'Lost menu before '+frame);
   await native('manage-item',undefined,{name,command});
   (ctx.record.commands ||= []).push({name,key,frame,confirm});
+  if (env.onMenuRevocation) {
+    assert(item===ubo && key==='click' && !confirm && ctx.interruptMenu);
+    return env.onMenuRevocation();
+  }
   await delay(600);
   if (confirm) {
     const prompt = await dialog(env,native,frame+'-dialog');
@@ -703,11 +879,7 @@ exports.manage = async function manage(env) {
       await submit(env,native,{file:fixture(env,'ubo',true),label:'manage-ubo'},ubo,[],'accept');
       await submit(env,native,{file:fixture(env,'tampermonkey',true),label:'manage-tm'},tm,[ubo],'accept');
       await delay(1800);
-      // A welcome tab may now own the shell. CDP alone can bring the
-      // manager's WebContents to front without activating its CM tab.
-      await native('select-manager-tab');
-      await waitFor(async()=>/^chrome:\/\/extensions\/?$/.test((await native('manager-location')).location)
-        && await ctx.page.evaluate('document.visibilityState==="visible"'),'active CM manager tab');
+      await selectManager(ctx,native,waitFor);
       await buttons(true,true,'initial');
       await act(tm,'pin','unpin-default');
       await buttons(true,false,'just-ubo');

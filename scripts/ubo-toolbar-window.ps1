@@ -263,12 +263,20 @@ function Invoke-TestAction($request) {
         $toolbar += $info
         if ($node.Name -eq 'CM mv3') { $mv3 += $info }
     }
-    $owned = @([CmTestWindow]::Owned($main,$BrowserId) | Where-Object {
-        $r = [CmTestWindow]::Bounds($_)
-        $r.Width -ge 160 -and $r.Height -ge 120
-    })
+    $owned = @()
     $children = @()
-    foreach ($child in $owned) { $children += ,(Get-TestBounds ([CmTestWindow]::Bounds($child))) }
+    foreach ($child in [CmTestWindow]::Owned($main,$BrowserId)) {
+        # A transient popup may close after EnumWindows. Never ignore a
+        # geometry failure on a window that is still visible in this process.
+        try { $bounds = [CmTestWindow]::Bounds($child) }
+        catch {
+            if ([CmTestWindow]::Valid($child,$BrowserId)) { throw }
+            continue
+        }
+        if ($bounds.Width -lt 160 -or $bounds.Height -lt 120) { continue }
+        $owned += $child
+        $children += ,(Get-TestBounds $bounds)
+    }
     $result = @{main=(Get-TestBounds $rect);dpi=$dpi;windowsDpi=$windowsDpi
         work=(Get-TestBounds ([CmTestWindow]::WorkArea($main)))
         address=$address;controls=$controls;children=$children;extensions=$extensions;mv3=$mv3;toolbar=$toolbar}
@@ -298,20 +306,20 @@ function Invoke-TestAction($request) {
                         $manager += @{h=$w;rect=$v.BoundingRectangle}
                     }
                     if ($v.ProcessId -eq $BrowserId -and $item.type -in 'ControlType.Button','ControlType.CheckBox' -and
-                        $item.name -match ' — (CM permission check|Tab Session Manager|Reader|Page notes and highlights for long articles)$') {
+                        $item.name -match ' — (CM permission check|Tab Session Manager|Tampermonkey|Reader|Page notes and highlights for long articles)$') {
                         $pattern = $null
                         if ($e.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$pattern)) {
                             $item.toggle = $pattern.Current.ToggleState.ToString()
                         }
                         $item.offscreen = $v.IsOffscreen
-                        if ($request.action -eq 'panel-click' -and $item.name -cmatch ' — (CM permission check|Tab Session Manager)$' -and
+                        if ($request.action -eq 'panel-click' -and $item.name -cmatch ' — (CM permission check|Tab Session Manager|Tampermonkey)$' -and
                             $item.name -ceq $request.point -and
                             $item.enabled -and !$item.offscreen) {
                             $panelButtons += $v.BoundingRectangle
                         }
                     }
                     if ($request.action -eq 'panel-click' -and $v.ProcessId -eq $BrowserId -and
-                        $item.type -eq 'ControlType.MenuItem' -and $item.name -cin 'CM permission check','Tab Session Manager' -and
+                        $item.type -eq 'ControlType.MenuItem' -and $item.name -cin 'CM permission check','Tab Session Manager','Tampermonkey' -and
                         $item.enabled -and !$v.IsOffscreen) {
                         $panelRows += $v.BoundingRectangle
                     }
@@ -419,7 +427,12 @@ function Invoke-TestAction($request) {
                 [CmTestWindow]::Click($hit.h,$BrowserId,($b.X+$b.Width/2),($b.Y+$b.Height/2),$false)
             }
         }
-        'update-item' {
+        { $_ -in 'update-item','repair-item' } {
+            $label = if ($request.action -eq 'repair-item') {
+                '^(Repair from CRX|Восстановить из CRX)'
+            } else {
+                '^(Update from CRX|Обновить из CRX)'
+            }
             $hits = @()
             foreach ($w in [CmTestWindow]::Others($main,$BrowserId)) {
                 $root = [Windows.Automation.AutomationElement]::FromHandle($w)
@@ -434,7 +447,7 @@ function Invoke-TestAction($request) {
                     [Windows.Automation.Condition]::TrueCondition) | Where-Object {
                     $_.Current.ControlType -eq [Windows.Automation.ControlType]::MenuItem -and
                     $_.Current.IsEnabled -and !$_.Current.IsOffscreen -and
-                    $_.Current.Name -match '^(Update from CRX|Обновить из CRX)'
+                    $_.Current.Name -match $label
                 })
             }
             if ($hits.Count -ne 1 -or $hits[0].Current.ProcessId -ne $BrowserId) {
@@ -444,11 +457,12 @@ function Invoke-TestAction($request) {
         }
         'confirm-install' {
             $labels = if ($request.point -eq 'accept') { @('Install','Установить') }
-                      elseif ($request.point -eq 'webstore' -and !$Regular -and !$Preview) {
+                      elseif ($request.point -cin 'webstore','webstore-tm' -and !$Regular -and !$Preview) {
                           @('Add extension','Установить расширение')
                       }
                       elseif ($request.point -eq 'risk') { @('I accept the risk','Я принимаю риск') }
                       elseif ($request.point -eq 'update') { @('Update','Обновить') }
+                      elseif ($request.point -eq 'repair') { @('Repair','Восстановить') }
                       elseif ($request.point -eq 'allow') { @('Allow','Разрешить') }
                       elseif ($request.point -eq 'remove') { @('Remove','Удалить') }
                       elseif ($request.point -eq 'dismiss') { @('OK','ОК') }
@@ -458,12 +472,14 @@ function Invoke-TestAction($request) {
             # Match the owner, not a fixed pixel width (924 px at 200%).
             foreach ($dialog in $owned) {
                 $top = [Windows.Automation.AutomationElement]::FromHandle($dialog)
-                if ($request.point -eq 'webstore') {
+                if ($request.point -cin 'webstore','webstore-tm') {
+                    $storeName = if ($request.point -ceq 'webstore-tm') { 'Tampermonkey' } else { 'Tab Session Manager' }
+                    $expectedTitles = @('Установить "' + $storeName + '"?'; 'Add "' + $storeName + '"?')
                     $titles = @($top.FindAll([Windows.Automation.TreeScope]::Descendants,
                         [Windows.Automation.Condition]::TrueCondition) | Where-Object {
                             $_.Current.ProcessId -eq $BrowserId -and
                             $_.Current.ControlType -eq [Windows.Automation.ControlType]::Window -and
-                            $_.Current.Name -in 'Установить "Tab Session Manager"?','Add "Tab Session Manager"?'
+                            $_.Current.Name -cin $expectedTitles
                         })
                     if ($titles.Count -ne 1) { continue }
                 }
@@ -490,8 +506,8 @@ function Invoke-TestAction($request) {
             $b = $buttons[0].bounds
             [CmTestWindow]::Click($main,$BrowserId,($b[0]+$b[2]/2),($b[1]+$b[3]/2),$false)
         }
-        { $_ -in 'extension-tabs','select-test-tab','select-manager-tab','manager-location' } {
-            $managerProbe = $request.action -in 'select-manager-tab','manager-location'
+        { $_ -in 'extension-tabs','select-test-tab','select-manager-tab','select-store-tab','manager-location' } {
+            $managerProbe = $request.action -in 'select-manager-tab','select-store-tab','manager-location'
             if (!$address -or ($managerProbe -and ($Regular -or $Preview)) -or
                 (!$managerProbe -and !$Regular)) { throw 'Wrong test window for tab inspection' }
             $result.otherWindows = @()
@@ -511,8 +527,10 @@ function Invoke-TestAction($request) {
                     $b.Width -lt 60*$dpi/96 -or $node.ProcessId -ne $BrowserId) { continue }
                 $result.tabs += @{name=$node.Name;bounds=(Get-TestBounds $b)}
             }
-            if ($request.action -in 'select-test-tab','select-manager-tab') {
-                $pattern = if ($managerProbe) {
+            if ($request.action -in 'select-test-tab','select-manager-tab','select-store-tab') {
+                $pattern = if ($request.action -eq 'select-store-tab') {
+                    '^Tampermonkey - (Интернет-магазин Chrome|Chrome Web Store)$'
+                } elseif ($managerProbe) {
                     '^(Extensions|Расширения)$'
                 } else {
                     switch ($request.point) {

@@ -77,7 +77,7 @@ function popupState() {
 }
 
 module.exports = async function toolbar({
-  mode,launch,boot,origin,installUbo,settings,background,visit,trustTransitions,assertPage,readPage,data,packages,signed,
+  mode,launch,boot,origin,installUbo,settings,background,visit,upgradeUbo,trustTransitions,assertPage,readPage,data,packages,signed,
   waitFor,base,log,out,paintIfHidden,capture,checkAfterAll,reports,results,
 }) {
   const demo = mode==='ubo-toolbar-demo';
@@ -541,8 +541,9 @@ module.exports = async function toolbar({
       });
     });
     if (signed && mode.endsWith('-crx')) {
+      const upgrade = await upgradeUbo();
       await launch(true,async ctx=>{
-        await require('./signed-install160.cjs').upgrade({ctx,mode,packages,data,out,waitFor,log});
+        await upgrade(ctx);
         const bg = await background(ctx);
         await settings(ctx,bg,false);
         await withWindow(ctx,out,async native=>{
@@ -583,6 +584,14 @@ module.exports = async function toolbar({
       if (process.argv.slice(6).includes('--check-trust')) {
         await visit(ctx,'trust-initial',true,origin);
         await trustTransitions(ctx,bg);
+      }
+      if (results.updateRecovery) {
+        const {ubo} = require('./signed-install160.cjs').nativeUI;
+        const {installed,waitForCleanup} = require('./extension-integrity160.cjs');
+        const {folder} = installed(data,ubo);
+        results.updateRecovery.active = path.basename(folder);
+        results.updateRecovery.cleaned = await waitForCleanup(folder);
+        log(results.updateRecovery);
       }
     }));
     return;

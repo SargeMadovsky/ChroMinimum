@@ -5,14 +5,16 @@ const {setTimeout:delay} = require('node:timers/promises');
 const {withWindow} = require('./ubo-toolbar160.cjs');
 const {exercisePanel,nativeUI} = require('./signed-install160.cjs');
 
-const id = 'iaiomicjabeggjcfkbimgmglanimpnae';
-const name = 'Tab Session Manager';
-const url = 'https://chromewebstore.google.com/detail/tab-session-manager/'+id+'?hl=ru&utm_source=ext_sidebar';
+const tm = process.argv[5]==='webstore-tm';
+const {id,name} = tm ? nativeUI.tm :
+  {id:'iaiomicjabeggjcfkbimgmglanimpnae',name:'Tab Session Manager'};
+const url = 'https://chromewebstore.google.com/detail/'+
+  (tm ? 'tampermonkey/'+id+'?hl=ru' : 'tab-session-manager/'+id+'?hl=ru&utm_source=ext_sidebar');
 
 async function request({ctx,waitFor},native,accept) {
   const {page} = ctx;
   const point = await waitFor(()=>page.evaluate(`(()=>{
-    if (location.href!==${JSON.stringify(url)} || !document.title.includes('Tab Session Manager')) return;
+    if (location.href!==${JSON.stringify(url)} || !document.title.includes(${JSON.stringify(name)})) return;
     const b = [...document.querySelectorAll('button')].find(b=>b.innerText==='Установить');
     if (!b || b.disabled) return;
     const r = b.getBoundingClientRect(), x = r.x+r.width/2, y = r.y+r.height*0.72;
@@ -22,14 +24,14 @@ async function request({ctx,waitFor},native,accept) {
     await page.call('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});
   }
   const dialog = state=>state.menus.find(m=>m.items.some(i=>i.type==='ControlType.Window' &&
-      ['Установить "Tab Session Manager"?','Add "Tab Session Manager"?'].includes(i.name)));
+      ['Установить "'+name+'"?','Add "'+name+'"?'].includes(i.name)));
   await waitFor(async()=>dialog(await native('menus')),'native store prompt',20000);
   await delay(1200);
   const prompt = dialog(await native('menus',accept?'store-consent':'store-cancel'));
   assert(prompt?.items.some(i=>i.type==='ControlType.Button' && i.enabled &&
     ['Установить расширение','Add extension'].includes(i.name)));
   assert.equal(await page.evaluate('location.href'),url);
-  const {choice} = await native('confirm-install',undefined,accept?'webstore':'cancel');
+  const {choice} = await native('confirm-install',undefined,accept?(tm?'webstore-tm':'webstore'):'cancel');
   (ctx.record.choices ||= []).push(choice);
   await waitFor(async()=>!dialog(await native('menus')),'prompt dismissed');
 }
@@ -59,7 +61,7 @@ exports.install = async function install(env) {
     let installed, result;
     try {
       installed = await waitFor(async()=>(await list()).find(x=>x.id===id && x.enabled),
-        'enabled Tab Session Manager',45000);
+        'enabled '+name,45000);
     } finally {
       await delay(1500);
       result = await native('menus','store-result');
@@ -74,6 +76,11 @@ exports.install = async function install(env) {
     // Inspect the process before bringing the listing back to the foreground.
     ctx.record.extraWindows = result.menus.map(m=>m.title);
     assert.deepEqual(ctx.record.extraWindows,[],'Unexpected post-install window');
+    if (tm) {
+      // The store package opens its own welcome tab. Return to the
+      // original CM tab before checking its visible listing and consent.
+      await native('select-store-tab');
+    }
     await ctx.page.call('Page.bringToFront');
     await waitFor(()=>ctx.page.evaluate(`!document.hidden && [...document.querySelectorAll('button')]
       .some(b=>b.innerText.startsWith('Удалить') && b.getClientRects().length)`),
