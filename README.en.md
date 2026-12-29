@@ -14,14 +14,14 @@ ChroMinimum opens websites and PDFs in a simple shell. **Windows alpha.18** incl
 
 ## New in Windows alpha.18
 
-- **Chrome Web Store installs.** Select Install next to an MV3 extension and review the permissions. Fixed a hang after confirmation. [Tested with Tab Session Manager 7.4.0](docs/research/release18.md). Store extensions do not receive automatic updates yet.
+- **Chrome Web Store installs.** Select Install next to an MV3 extension and review the permissions. Fixed a hang after confirmation. Tested with [Tab Session Manager 7.4.0](docs/research/release18.md) and [Tampermonkey 5.5.1](docs/research/extension-integrity160.md). For [Tampermonkey from the store](https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo), enable user scripts separately on the extension’s details page. Store extensions do not receive automatic updates yet.
 - **Browser controls and settings.** Updated tab colors, rounded address bar corners, spacing and form controls in Settings. Use the toggle and pin in the extensions menu to manage store extensions too.
 
 ![Tab Session Manager in the ChroMinimum menu, shown in Russian](docs/research/webstore160-panel-initial-1.png)
 
 ## Also on Windows
 
-- **Full uBlock Origin and Tampermonkey.** Install from a CRX3 file or folder using the extensions menu. Toolbar buttons, site access, disabling and removal are available. Signed-package updates are manual, preserve the extension ID and require permission confirmation. Tampermonkey user scripts need a separate permission.
+- **Full uBlock Origin.** Select the author’s signed CRX3 file in the extensions menu. You can also install from a verified folder, pin toolbar buttons, manage site access, disable or remove the extension. Signed-package updates are manual, preserve the extension ID and require permission confirmation.
 - **Local protection against unsafe sites.** Bundled CERT Polska and URLhaus lists work from the first launch. Addresses are checked on the device; this component does not send visited URLs or their hashes. List updates are off until you opt in. Enabling them downloads five lists, then refreshes them every 12 hours while the browser runs. Lists can be outdated or incorrect; file scanning and cloud download reputation are not provided.
 - **Redesigned settings.** Protection is under Privacy and security. Optional first-launch prewarming after Windows sign-in is under Performance and requires the installed launcher. Its effect depends on the system; a speedup is not guaranteed.
 
@@ -47,7 +47,7 @@ Chromium is still a substantial engine. **An overall memory or speed advantage h
 - PDFs, local HTML/HTM, Chromium download UI and fullscreen. H.264/AAC use Windows system decoders; availability depends on OS and GPU. DRM support is not claimed.
 - Alpha.15 improved tab-strip scrolling and switching between visible tabs, and preserved muting after background navigation. [D069 and limitations](docs/DECISIONS.md).
 
-**Extensions on Windows.** Alpha.16 has been tested in specific workflows with full **uBlock Origin 1.78.2** and **Tampermonkey 5.5.1**. Manifest V2 admission is limited to signed uBlock Origin with its original ID; support for arbitrary MV2/MV3 extensions or Firefox APIs is not claimed. Extensions are not preinstalled. Check package sources and permissions. [Tests](docs/research/integrated160.md) · [Compatibility matrix and limitations](docs/EXTENSIONS_POLICY.md).
+**Extensions on Windows.** Tests on alpha.18 covered full **uBlock Origin 1.78.2** from the [author’s signed package](https://github.com/gorhill/uBlock/releases/tag/1.78.2) and **Tampermonkey 5.5.1** from the store. Manifest V2 support is limited to signed uBlock Origin with its original ID. Extensions are not preinstalled. Check the source and requested permissions. uBO 1.78.2 has a [known limitation when switching sites](docs/research/ubo-trust160.md). [Crash recovery](docs/research/extension-integrity160.md) is available only on the experimental branch. [Compatibility matrix](docs/EXTENSIONS_POLICY.md).
 
 ## Download and update
 
