@@ -1,0 +1,128 @@
+'use strict';
+// Windows only. Hold a read-only handle on the settings files of the runner's own
+// fresh profile. The filter lists, package and preferences are never edited.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {spawn} = require('node:child_process');
+const {once} = require('node:events');
+const {createInterface} = require('node:readline');
+const {createHash} = require('node:crypto');
+const {withWindow} = require('./ubo-toolbar160.cjs');
+
+function settingsFile(data,secure=true) {
+  assert.equal(path.dirname(data),fs.realpathSync.native(os.tmpdir()));
+  assert(/^cm-ext160-[\w-]{6}$/.test(path.basename(data)));
+  const file = path.join(data,'profile-smoke','Default',secure?'Secure Preferences':'Preferences');
+  assert.equal(fs.realpathSync.native(file),file);
+  const stat = fs.lstatSync(file);
+  assert(stat.isFile() && stat.nlink===1);
+  return file;
+}
+function saved(data,id) {
+  const info = JSON.parse(fs.readFileSync(settingsFile(data),'utf8')).extensions?.settings?.[id];
+  return info?.path ? {version:info.manifest.version,hosts:!!info.withholding_permissions,
+    scripts:!!info.user_scripts_enabled,disabled:!!info.disable_reasons?.length} : null;
+}
+async function deny(env,kind,item,run) {
+  const {data,ctx,log} = env;
+  await env.waitFor(()=>['Secure Preferences','Preferences'].every(name=>
+    fs.existsSync(path.join(data,'profile-smoke','Default',name))),
+    'browser-created settings files',20000);
+  const file = settingsFile(data);
+  const regular = settingsFile(data,false);
+  const both = kind==='both';
+  const args = ['-NoProfile','-NonInteractive','-Command',[
+    "$ErrorActionPreference='Stop'",
+    "$p=[IO.Path]::GetFullPath($env:CM_LOCK_PATH)",
+    "$expected=Join-Path ([IO.Path]::GetTempPath()) $env:CM_LOCK_ROOT 'profile-smoke' 'Default' 'Secure Preferences'",
+    "if ($env:CM_LOCK_ROOT -notmatch '^cm-ext160-[\\w-]{6}$' -or $expected -ne $p) {throw 'Unexpected profile'}",
+    "$h=[IO.File]::Open($p,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)",
+    "try {",
+    ...(both?["$second=[IO.File]::Open((Join-Path (Split-Path $p) 'Preferences'),[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)"]:[]),
+    "[Console]::WriteLine('locked'); [void][Console]::ReadLine()",
+    "} finally { if ($second) { $second.Dispose() }; $h.Dispose() }",
+  ].join('\n')];
+  const helper = spawn('pwsh',args,{windowsHide:true,stdio:['pipe','pipe','inherit'],
+    env:{...process.env,CM_LOCK_PATH:file,CM_LOCK_ROOT:path.basename(data)}});
+  const ended = once(helper,'exit');
+  const lines = createInterface({input:helper.stdout});
+  const fingerprint = ()=>[file,...(both?[regular]:[])].map(name=>
+    createHash('sha256').update(fs.readFileSync(name)).digest('hex')).join('-');
+  try {
+    const first = await lines[Symbol.asyncIterator]().next();
+    assert.equal(first.value,'locked','Failed to lock disposable settings file');
+    const start = fingerprint();
+    const state = ctx.record.writeFault = {kind,before:saved(data,item.id)};
+    const started = performance.now();
+    await run(state);
+    state.elapsedMs = Math.round(performance.now()-started);
+    state.disk = saved(data,item.id);
+    state.backup = pending(data,item.id);
+    state.unchanged = start===fingerprint();
+    assert(state.unchanged && helper.exitCode===null,'Settings changed while locked');
+    log(state);
+    if (ctx.stopDuringWrite) ctx.stopDuringWrite();
+    return state;
+  } finally {
+    lines.close();
+    helper.stdin.end();
+    const [code] = await ended;
+    assert.equal(code,0,'Test file lock failed');
+  }
+}
+async function live(ctx,id) {
+  return ctx.api('getExtensionInfo("'+id+'").then(e=>({version:e.version,state:e.state,'+
+    'hosts:e.permissions.runtimeHostPermissions?.hostAccess,scripts:e.userScriptsAccess?.isActive,'+
+    'files:e.fileAccess.isActive,incognito:e.incognitoAccess.isActive}))');
+}
+function pending(data,id) {
+  const map = JSON.parse(fs.readFileSync(settingsFile(data,false),'utf8')).cm_extension_denials;
+  if (!map || !Object.hasOwn(map,id)) return 0;
+  assert.deepEqual(Object.keys(map),[id]);
+  assert(Number.isInteger(map[id]) && map[id]>0 && map[id]<=63);
+  return map[id];
+}
+async function warning({ctx,out,waitFor},state) {
+  await withWindow(ctx,out,async native=>{
+    const read = view=>view.menus.map(m=>[m.title,...m.items.map(i=>i.name)].join(' '))
+      .find(t=>/free disk space|свободное место/i.test(t));
+    await waitFor(async()=>read(await native('menus')),'settings warning',7500);
+    const text = read(await native('menus','write-warning'));
+    assert(text);
+    state.warning = /saved separately|сохранён отдельно/i.test(text)?'restricted':
+      /permissions may return|могут вернуться/i.test(text)?'failed':'other';
+  });
+}
+async function deniedChange(env,item,config) {
+  const {ctx} = env;
+  await ctx.webui();
+  const kind = config.userScriptsAccess!==undefined?'scripts':config.fileAccess!==undefined?'private':
+    process.argv.includes('--write-fault=both')?'both':'hosts';
+  return deny(env,kind,item,async state=>{
+    state.initial = await live(ctx,item.id);
+    const start = performance.now();
+    state.reply = await ctx.api('updateExtensionConfiguration('+
+      JSON.stringify({extensionId:item.id,...config})+').then(()=> "accepted",e=>String(e.message))');
+    state.replyMs = Math.round(performance.now()-start);
+    state.live = await live(ctx,item.id);
+    if (state.reply!=='accepted') await warning(env,state);
+  });
+}
+async function menuChange(env,item,kind) {
+  const {ctx,out} = env;
+  const {command} = require('./signed-install160.cjs').nativeUI;
+  return deny(env,kind,item,async state=>{
+    await withWindow(ctx,out,native=>command(env,native,item,kind==='menu'?'click':'disable','write-'+kind));
+    await warning(env,state).catch(error=>{ state.warningError = error.message; });
+    await ctx.webui();
+    state.live = await live(ctx,item.id);
+  });
+}
+exports.menuChange = menuChange;
+exports.pending = pending;
+exports.deny = deny;
+exports.live = live;
+exports.saved = saved;
+exports.deniedChange = deniedChange;

@@ -274,6 +274,22 @@ async function submit(env,native,options,item,before,choice) {
     return inspect(ctx,before);
   }
   if (options.folder) fs.writeFileSync(path.join(options.folder,'manifest.json'),'{}');
+  if (options.writeFault) {
+    assert((item===ubo && options.update===old) || (item===old && !options.update));
+    await review.click(options.update?'update':'accept',0);
+    const status = await waitFor(async()=>{
+      const ui = await native('menus');
+      if (ui.menus.some(m=>m.items.some(i=>i.enabled && ['ОК','OK'].includes(i.name)))) return 'error';
+      if ((await ctx.items()).find(x=>x.id===item.id && x.version===item.version)) return 'published';
+    },'explicit write failure or registry update',25000);
+    options.writeFault.status = status;
+    if (status==='error') {
+      const warning = await dialog(env,native,'update-write-error');
+      options.writeFault.warned = /save|сохран|запис/i.test(warning.text);
+      await warning.click('dismiss');
+    }
+    return;
+  }
   if (options.interrupt) {
     return interruptUpgrade(env,review,options.interrupt);
   }
@@ -308,6 +324,15 @@ exports.install = async function install(env,pkg) {
   await withWindow(ctx,out,async native=>{
     if (item.mv===2) await submit(env,native,{...opts,label:'risk-stop'},item,[],'cancel-risk');
     await submit(env,native,{...opts,label:'decline'},item,[],'cancel');
+    if (item===old && process.argv.includes('--write-fault=install')) {
+      const fault = require('./extension-writes160.cjs');
+      const check = await fault.deny(env,'install',old,state=>submit(env,native,
+        {...opts,label:'failed-install',writeFault:state},old,[],'accept'));
+      assert.equal(check.before,null);
+      assert.equal(check.status,'error');
+      assert(check.warned);
+      await inspect(ctx,[]);
+    }
     ctx.record.installed = await submit(env,native,{...opts,label:'install'},item,[],'accept');
     if (item===tm && crx) {
       await reject(env,native,{file:opts.file,update:tm,label:'same'},
@@ -405,6 +430,14 @@ exports.interruptUpgrade = async function(env,boundary) {
   await inspect(ctx,[old]);
   await withWindow(ctx,out,native=>submit(env,native,
     {file:archive(data,'ubo'),label:'interrupt-update',update:old,interrupt:boundary},ubo,[old],'accept'));
+};
+
+exports.failedUpgrade = async function failedUpgrade(env,state) {
+  const {ctx,out,data} = env;
+  await ctx.webui();
+  await inspect(ctx,[old]);
+  await withWindow(ctx,out,native=>submit(env,native,
+    {file:archive(data,'ubo'),label:'blocked-update',update:old,writeFault:state},ubo,[old],'accept'));
 };
 
 exports.upgrade = async function upgrade(env,alreadyUpdated=false) {

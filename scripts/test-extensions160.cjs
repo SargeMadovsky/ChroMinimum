@@ -17,12 +17,14 @@ const manage = process.argv.slice(6).includes('--manage') || controlTM;
 const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage','webstore-install','webstore-tm'];
 const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
 const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure [--measure-minute]] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-trust] [--check-recovery] [--interrupt-access] [--interrupt-menu] [--interrupt-contains] [--interrupt-event] [--check-background-crash [--check-open-page [--check-peer-page] [--check-disable-after-crash]]] [--measure-commit] [--migrate-from=<alpha.18 exe> [--migrate-current [--legacy-damage=empty|missing|stalled]]] [--check-integrity|--check-missing-hashes|--check-missing-background|--check-altered-background] [--interrupt-update=files|registered] [--manage|--manage-control] [--check-tm-popup] [--check-script-return] [--interrupt-script-access [--confirm-script-write]] [--direct-grant] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure [--measure-minute]] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-trust] [--check-recovery] [--interrupt-access] [--interrupt-menu] [--interrupt-contains] [--interrupt-event] [--write-fault=hosts|menu|both|disable|private|install|update|update-close|scripts|store] [--check-background-crash [--check-open-page [--check-peer-page] [--check-disable-after-crash]]] [--measure-commit] [--migrate-from=<alpha.18 exe> [--migrate-current [--legacy-damage=empty|missing|stalled]]] [--check-integrity|--check-missing-hashes|--check-missing-background|--check-altered-background] [--interrupt-update=files|registered] [--manage|--manage-control] [--check-tm-popup] [--check-script-return] [--interrupt-script-access [--confirm-script-write]] [--direct-grant] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
 assert(process.argv.slice(6).filter(f=>['--check-extension-tabs','--check-extension-windows','--window-control'].includes(f)).length<=1);
 if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
 const damageFlags = ['--check-integrity','--check-missing-hashes','--check-missing-background','--check-altered-background'];
 for (const flag of process.argv.slice(6)) {
-  assert((['--check-trust','--check-recovery','--interrupt-access','--interrupt-menu','--interrupt-contains','--interrupt-event','--check-background-crash','--measure-commit',...damageFlags,'--interrupt-update=files','--interrupt-update=registered'].includes(flag) && signed && !stock &&
+  assert((['--write-fault=scripts','--write-fault=store'].includes(flag) && !stock && process.argv[5]==='webstore-tm') ||
+    (['--write-fault=hosts','--write-fault=install','--write-fault=update-close','--write-fault=update','--write-fault=both','--write-fault=menu','--write-fault=disable','--write-fault=private'].includes(flag) && signed && !stock && process.argv[5]==='ubo-toolbar-install-crx') ||
+    (['--check-trust','--check-recovery','--interrupt-access','--interrupt-menu','--interrupt-contains','--interrupt-event','--check-background-crash','--measure-commit',...damageFlags,'--interrupt-update=files','--interrupt-update=registered'].includes(flag) && signed && !stock &&
       process.argv[5]==='ubo-toolbar-install-crx') ||
     ((flag.startsWith('--migrate-from=') || flag==='--migrate-current') && signed && !stock && process.argv[5]==='ubo-toolbar-install-crx') ||
     (/^--legacy-damage=(empty|missing|stalled)$/.test(flag) && process.argv.slice(6).includes('--migrate-current')) ||
@@ -61,6 +63,10 @@ for (const flag of process.argv.slice(6)) {
 }
 assert(process.argv.slice(6).filter(f=>damageFlags.includes(f)).length<=1,
   'Specify only one damage case');
+const writeFaults = process.argv.slice(6).filter(f=>f.startsWith('--write-fault='));
+if (writeFaults.length) assert(writeFaults.length===1 && process.argv.slice(6).every(f=>
+  [...writeFaults,'--signed','--ru','--check-shell','--direct-grant','--check-position'].includes(f)),
+  'Specify a single isolated write failure');
 const interruption = process.argv.slice(6).filter(s=>s.startsWith('--interrupt-update='));
 assert(interruption.length<=1,'Specify only one update boundary');
 const migrate = process.argv.slice(6).filter(s=>s.startsWith('--migrate-from='));
@@ -159,7 +165,7 @@ async function connect(t) {
     observers.add(callback);
     return () => observers.delete(callback);
   }
-  return {call, evaluate, observe, close: () => socket.close()};
+  return {call, evaluate, observe, targetId:t.id, close: () => socket.close()};
 }
 async function sampleStartup(pid) {
   // Start the local reader late enough to stay out of the normal launch
@@ -337,11 +343,20 @@ async function run(origin, step, options = {}) {
       const storeRevoke = mode==='webstore-tm' && options.interrupt==='--interrupt-script-access' &&
         results.runs.length===2 && Number.isFinite(record.revokeScriptMs);
       assert(!stock && !state.finished && !record.interrupted);
-      assert(storeRevoke || (signed && mode==='ubo-toolbar-install-crx'));
+      const lockedScript = options.writeFault==='scripts' && mode==='webstore-tm' &&
+        results.runs.length===2 && record.writeFault?.unchanged;
+      assert(storeRevoke || lockedScript || (signed && mode==='ubo-toolbar-install-crx'));
       assert(child.kill('SIGKILL'));
       record.interrupted = true;
     };
     const ctx = {record,page,go,webui,api,items,install,list,target,origin,pid:child.pid,exe:binary};
+    if (options.writeFault) {
+      assert(process.argv.slice(6).includes('--write-fault='+options.writeFault));
+      ctx.stopDuringWrite = ()=>{
+        assert(record.writeFault?.unchanged && record.writeFault.kind===options.writeFault);
+        interrupt();
+      };
+    }
     if (options.interruptUpdate) {
       assert.equal(interruption[0],'--interrupt-update='+options.interruptUpdate);
       ctx.interruptUpdate = interrupt;
@@ -572,7 +587,8 @@ async function matrix(origin) {
 // Keep the original fire-and-forget stress case. Its DOM marker means
 // "ran", not "storage finished". The additional fixture waits for the
 // userscript API to acknowledge the write and checks the value it returns.
-const confirmScriptWrite = process.argv.slice(6).includes('--confirm-script-write');
+const confirmScriptWrite = process.argv.slice(6).includes('--confirm-script-write') ||
+  writeFaults.includes('--write-fault=scripts');
 const userscript = [
   '// ==UserScript==', '// @name CM Local Test', '// @namespace http://127.0.0.1/',
   '// @version 1.0', '// @match http://127.0.0.1/check/*',
@@ -724,10 +740,19 @@ async function tampermonkey(origin) {
     await confirm.call('Input.dispatchMouseEvent',{type:'mouseMoved',...button});
     await delay(300);
     for (const type of ['mousePressed','mouseReleased']) {
-      await confirm.call('Input.dispatchMouseEvent',{type,button:'left',clickCount:1,...button});
+      try {
+        await confirm.call('Input.dispatchMouseEvent',{type,button:'left',clickCount:1,...button});
+      } catch (error) {
+        // The Install button can close its own confirmation target before
+        // DevTools replies to mouseReleased. Verify the exact target was lost.
+        if (type!=='mouseReleased' || error.message!=='Target closed' || !confirm.targetId ||
+            (await list()).some(t=>t.id===confirm.targetId)) throw error;
+        record.closedOnRelease = true;
+      }
     }
     await delay(1600);
-    const closed = async () => !(await list()).some(t=>t.url.startsWith(base+'ask.html'));
+    const closed = async () => !(await list()).some(t=>t.id===confirm.targetId ||
+      t.url.startsWith(base+'ask.html'));
     record.confirmClosed = await closed();
     if (!record.confirmClosed) await capture('after');
     log(record.confirmClosed);
@@ -788,6 +813,31 @@ async function tampermonkey(origin) {
     fs.writeFileSync(path.join(out,'dashboard.png'),Buffer.from((await page.call('Page.captureScreenshot')).data,'base64'));
     log({dashboard: record.inDashboard});
   });
+  if (writeFaults.includes('--write-fault=scripts')) {
+    const fault = require('./extension-writes160.cjs');
+    const info = results.writeFault = {};
+    await run(origin,async ctx=>{
+      await visit(ctx,'/check/restart','2');
+      info.attempt = await fault.deniedChange(env(ctx),{id},{userScriptsAccess:false});
+    },{writeFault:'scripts'});
+    assert(results.runs.at(-1).interrupted);
+    await run(origin,async ctx=>{
+      await ctx.webui();
+      info.restart = await fault.live(ctx,id);
+      log(info);
+      await visit(ctx,'/check/revoked-restart',null);
+      assert.equal(info.restart.scripts,false);
+      await returnScriptGrant(ctx,'3');
+      await store.restarted(env(ctx),results.runs[0].installed);
+    });
+    const a = info.attempt;
+    assert(a.initial.scripts && a.before.scripts && !a.live.scripts);
+    assert.match(a.reply,/Unable to save extension settings/);
+    assert.equal(a.warning,'restricted');
+    assert.equal(a.backup & 2,2);
+    assert.equal(fault.pending(data,id),0);
+    return;
+  }
   if (upgradeTM) {
     await run(origin,async ctx=>{
       await require('./signed-install160.cjs').checkBeforeUpdate(ctx);
@@ -948,8 +998,9 @@ async function main() {
     } else if (signedModes.includes(mode)) {
       const test = require('./signed-install160.cjs');
       const env = ctx=>({ctx,mode,packages,data,out,waitFor,log});
-      if (mode==='webstore-tm') await tampermonkey(origin);
-      if (mode==='webstore-install') {
+      const storeWrite = writeFaults.includes('--write-fault=store');
+      if (mode==='webstore-tm' && !storeWrite) await tampermonkey(origin);
+      if (mode==='webstore-install' || storeWrite) {
         const store = require('./webstore-install160.cjs');
         let installed;
         await run(origin,async ctx=>{ installed=await store.install(env(ctx)); });

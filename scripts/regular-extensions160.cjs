@@ -35,9 +35,16 @@ assert(!measureSoak || (integrated && process.argv.includes('--soak')),
   '--measure-soak requires --integrated --soak');
 assert(!integrity || integrated,'--check-integrity requires --integrated');
 assert([control,shellTabs,shellWindows,oldTabs,integrated].filter(Boolean).length<=1);
+const load = process.argv.slice(5).filter(a=>a.startsWith('--load-minutes='));
+const minutes = load.length?Number(load[0].slice('--load-minutes='.length)):0;
+assert(!load.length || (load.length===1 && Number.isInteger(minutes) && minutes>=1 && minutes<=240 &&
+  integrated && !migrate && !uboOnly && !measureSoak && !process.argv.includes('--soak')),
+  'Use --integrated --load-minutes=1..240 without other measurements or migration');
+let redirect;
 const results = [];
 const server = http.createServer((req,res)=>{
   if(req.url!=='/regular') return res.writeHead(404).end();
+  if (redirect) return res.writeHead(302,{'Location':redirect,'Cache-Control':'no-store'}).end();
   res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});
   res.end('<title>CM regular</title><h1>Extension preferences</h1>');
 });
@@ -78,13 +85,13 @@ async function install(context,native,item,file) {
   await delay(7500);
 }
 
-async function popup(native,item,phase) {
+async function popup(native,item,phase,site='127.0.0.1') {
   await native(item===ubo?'click':'tm-pinned');
   await waitFor(async()=>(await native()).children.length===1,'popup');
   await waitFor(async()=>{
     const info=await native('menus');
     const names=info.menus.flatMap(m=>m.items.map(i=>i.name));
-    return item===ubo ? names.includes('127.0.0.1') :
+    return item===ubo ? names.includes(site) :
       names.some(n=>/^(Enabled|Disabled|Включ[её]н[оа]?|Отключ[её]н[оа]?|Выключ[её]н[оа]?)$/i.test(n));
   },'popup contents '+phase);
   await delay(500);
@@ -125,6 +132,18 @@ async function checkTm(native,record,installing) {
   await dismiss(native);
 }
 
+async function enabledTm(native,record,restore=false) {
+  if (restore) {
+    await popup(native,tm,record.phase+'-enable-tm');
+    await native('power',undefined,'tm');
+    await delay(1300);
+    await dismiss(native);
+  }
+  const labels = await popup(native,tm,record.phase+'-enabled-tm');
+  record.tmEnabled = labels.find(l=>/^(Enabled|Включ[её]н[оа]?)$/i.test(l));
+  assert(record.tmEnabled,labels.join(' '));
+  await dismiss(native);
+}
 function preferences(out) {
   const profile = path.join(out,'profile','Default');
   for(const name of ['profile-smoke','smoke.log','profile/DevToolsActivePort'])
@@ -354,7 +373,30 @@ async function main() {
   await launch('restart',url,async(context,native,record)=>{
     await checkUbo(native,record,false);
     if(!uboOnly) await checkTm(native,record,false);
+    if(minutes) await enabledTm(native,record,true);
   });
+  if (minutes) {
+    const workload = await require('./extension-load160.cjs').prepare(out,minutes);
+    redirect = workload.url;
+    try {
+      await launch('load',url,async(context,native,record,start)=>{
+        await workload.verify(context.ctx.pid,start,record,observe);
+        const site = '127.0.0.2';
+        const labels = await popup(native,ubo,'loaded-ubo',site);
+        assert(labels.includes(site));
+        await dismiss(native);
+        assert.match((await native()).controls[0].name,/^uBlock Origin \(\d+\)$/);
+        await enabledTm(native,record);
+      });
+    } finally {
+      redirect = undefined;
+      workload.close();
+    }
+    return launch('after-load',url,async(context,native,record)=>{
+      await checkUbo(native,record,false);
+      await enabledTm(native,record);
+    });
+  }
   const plain = async(context,native,record,start)=>{
     if(measureSoak || uboOnly) {
       const targets = uboOnly ? [15,30,60] : [15,120,300,600];

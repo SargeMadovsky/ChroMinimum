@@ -1,5 +1,6 @@
 """Measure an isolated CM startup or regular-extensions160 run. Requires benchmark psutil."""
 import json
+import re
 from pathlib import Path
 import sys
 import time
@@ -57,15 +58,23 @@ def regular(pid, seconds):
     script = Path(__file__).resolve().with_name('regular-extensions160.cjs')
     soak = '--measure-soak' in args
     single = '--measure-ubo' in args
+    load = [int(arg.split('=')[1]) for arg in args if re.fullmatch(r'--load-minutes=[1-9][0-9]{0,2}', arg)]
+    active = len(load) == 1 and load[0] <= 240
     targets = (4, 15, 30, 60) if single else (15, 120, 300, 600)
+    if active:
+        targets = (15, 30, *range(60, 60 * load[0] + 1, 60))
     if (len(args) < 5 or (Path(runner.cwd()) / args[1]).resolve() != script
-            or single == soak or '--integrated' not in args or seconds not in targets):
+            or sum((single, soak, active)) != 1 or '--integrated' not in args or seconds not in targets):
         raise RuntimeError('Unexpected regular runner')
     binary = Path(root.exe()).resolve()
     trials = (Path(runner.cwd()) / args[3]).resolve()
+    flags = root.cmdline()[1:]
+    expected = not flags
+    if active:
+        expected = (len(flags) == 1 and re.fullmatch(r'--url=http://127\.0\.0\.1:[0-9]+/regular', flags[0]))
     if (binary.name.lower() != 'chrominimum.exe' or binary.parent.parent != trials
-            or not binary.parent.name.startswith('regular-') or len(root.cmdline()) != 1):
-        raise RuntimeError('Expected the plain launch from the test directory')
+            or not binary.parent.name.startswith('regular-') or not expected):
+        raise RuntimeError('Expected a regular launch from the test directory')
     return totals(root, root.create_time(), seconds, breakdown=True)
 
 

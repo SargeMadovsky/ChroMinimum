@@ -703,6 +703,12 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   }
   async function background(ctx,expectedHosts='all',version) {
     const bg = await ctx.target(t=>t.type==='background_page' && t.url===base()+'background.html','uBO background');
+    if (results.runs.length===1 && ctx.record.installed) {
+      // The target is listed before the first extension context is bound.
+      // Do not add a readiness delay to any restart or navigation probe.
+      await waitFor(()=>bg.evaluate('typeof globalThis.chrome?.runtime?.getManifest==="function"'),
+        'installed uBO extension context');
+    }
     const state = ctx.record.background = await bg.evaluate(`new Promise(resolve=>{
       const m=chrome.runtime.getManifest();
       chrome.permissions.getAll(p=>resolve({name:m.name,version:m.version,mv:m.manifest_version,
@@ -922,6 +928,43 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       log(legacy);
     }
     const boundary = process.argv.slice(6).find(s=>s.startsWith('--interrupt-update='))?.split('=')[1];
+    const normalClose = process.argv.includes('--write-fault=update-close');
+    if (normalClose || process.argv.includes('--write-fault=update')) {
+      const fault = require('./extension-writes160.cjs');
+      const info = results.writeFault = {};
+      await launch(true,async ctx=>{
+        await visit(ctx,'write-old-before',true);
+        info.attempt = await fault.deny(env(ctx),normalClose?'update-close':'update',api.nativeUI.ubo,async state=>{
+          await api.failedUpgrade(env(ctx),state);
+          state.live = await fault.live(ctx,id);
+        });
+        if (normalClose) {
+          // A later successful preferences write must not publish an update
+          // for which the browser has already reported failure.
+          await changeHostAccess(ctx,'ON_ALL_SITES','ON_CLICK');
+          await changeHostAccess(ctx,'ON_CLICK','ON_ALL_SITES');
+          assert.equal(fault.saved(data,id).version,'1.78.0');
+          await visit(ctx,'write-after-unlock',true);
+        }
+      },null,null,normalClose?{}:{writeFault:'update'});
+      assert.equal(!!results.runs.at(-1).interrupted,!normalClose);
+      return async ctx=>{
+        await ctx.webui();
+        info.restart = await fault.live(ctx,id);
+        log(info);
+        assert.equal(info.restart.version,'1.78.0');
+        await settings(ctx,await background(ctx,'all','1.78.0'),false);
+        await visit(ctx,'write-old-after',true);
+        await api.upgrade(env(ctx));
+        checkAfterAll('write-update',()=>{
+          const a=info.attempt;
+          assert.deepEqual(a.disk,a.before);
+          assert.equal(a.status,'error','Published a version absent from disk');
+          assert(a.warned,'Expected a useful write error');
+          assert.equal(a.live.version,'1.78.0');
+        });
+      };
+    }
     if (!boundary) return ctx=>api.upgrade(env(ctx));
     const recovery = results.updateRecovery = {boundary};
     await launch(true,async ctx=>{
@@ -1240,6 +1283,112 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     });
   }
 
+  async function writeSettingsFault(kind) {
+    const fault = require('./extension-writes160.cjs');
+    const {ubo,command} = require('./signed-install160.cjs').nativeUI;
+    const info = results.writeFault = {};
+    const config = enabled=>'updateExtensionConfiguration('+
+      JSON.stringify({extensionId:id,fileAccess:enabled,incognitoAccess:enabled})+')';
+    if (kind==='private') await launch(true,async ctx=>{
+      await ctx.webui();
+      await ctx.api(config(true));
+    });
+    await launch(true,async ctx=>{
+      await ctx.webui();
+      const env = {data,ctx,log,waitFor,out};
+      if (kind==='disable') {
+        assert.equal((await fault.live(ctx,id)).state,'ENABLED');
+        info.attempt = await fault.menuChange(env,ubo,kind);
+      } else {
+        info.attempt = await fault.deniedChange(env,ubo,{fileAccess:false,incognitoAccess:false});
+      }
+    },null,null,{writeFault:kind});
+    assert(results.runs.at(-1).interrupted);
+    await launch(true,async ctx=>{
+      await ctx.webui();
+      info.restart = await fault.live(ctx,id);
+      log(info);
+      if (kind==='disable') {
+        await visit(ctx,'write-restart',info.restart.state==='ENABLED');
+        if (info.restart.state==='DISABLED') {
+          await require('./ubo-toolbar160.cjs').withWindow(ctx,out,native=>
+            command({ctx,waitFor},native,ubo,'enable','write-enable','risk'));
+        }
+      } else {
+        await ctx.api(config(true));
+      }
+    });
+    await launch(true,async ctx=>{
+      await ctx.webui();
+      info.retry = await fault.live(ctx,id);
+      assert.equal(info.retry.state,'ENABLED');
+      if (kind==='private') {
+        assert(info.retry.incognito && info.retry.files);
+        await ctx.api(config(false));
+      }
+      await visit(ctx,'write-recovered',true);
+    });
+    checkAfterAll('write-'+kind,()=>{
+      const a = info.attempt;
+      if (kind==='disable') {
+        assert.equal(a.before.disabled,false);
+        assert.equal(a.live.state,'DISABLED');
+        assert.equal(info.restart.state,'DISABLED');
+      } else {
+        assert(a.initial.incognito && a.initial.files);
+        assert.match(a.reply,/Unable to save extension settings/);
+        assert(!a.live.incognito && !a.live.files && !info.restart.incognito && !info.restart.files);
+      }
+      assert.equal(a.warning,'restricted');
+      assert.equal(a.backup,kind==='disable'?16:12);
+      assert.equal(fault.pending(data,id),0);
+    });
+  }
+
+  async function writeHostFault() {
+    const both = process.argv.includes('--write-fault=both');
+    const menu = process.argv.includes('--write-fault=menu');
+    const fault = require('./extension-writes160.cjs');
+    const {ubo} = require('./signed-install160.cjs').nativeUI;
+    const info = results.writeFault = {};
+    await launch(true,async ctx=>{
+      await visit(ctx,'write-original',true);
+      const env = {data,ctx,log,waitFor,out};
+      info.attempt = menu ? await fault.menuChange(env,ubo,'menu') :
+        await fault.deniedChange(env,ubo,{hostAccess:'ON_CLICK'});
+    },null,null,{writeFault:both?'both':menu?'menu':'hosts'});
+    assert(results.runs.at(-1).interrupted);
+    await launch(true,async ctx=>{
+      await ctx.webui();
+      info.restart = await fault.live(ctx,id);
+      log(info);
+      const on = info.restart.hosts==='ON_ALL_SITES';
+      await visit(ctx,'write-restart',on);
+      if (on) await changeHostAccess(ctx,'ON_ALL_SITES','ON_CLICK');
+      await visit(ctx,'write-retry',false);
+    });
+    await launch(true,async ctx=>{
+      await ctx.webui();
+      info.retry = await fault.live(ctx,id);
+      assert.equal(info.retry.hosts,'ON_CLICK');
+      await visit(ctx,'write-saved',false);
+      await changeHostAccess(ctx,'ON_CLICK','ON_ALL_SITES');
+      await visit(ctx,'write-recovered',true);
+    });
+    checkAfterAll('write-hosts',()=>{
+      const a = info.attempt;
+      if (!menu) assert.equal(a.initial.hosts,'ON_ALL_SITES');
+      assert.equal(a.before.hosts,false);
+      assert.deepEqual(a.disk,a.before);
+      if (!menu) assert.match(a.reply,/Unable to save extension settings/);
+      assert.equal(a.warning,both?'failed':'restricted');
+      assert.equal(a.backup,both?0:1);
+      assert.equal(fault.pending(data,id),0);
+      assert.equal(a.live.hosts,'ON_CLICK');
+      assert.equal(info.restart.hosts,both?'ON_ALL_SITES':'ON_CLICK','Unexpected access after restart');
+    });
+  }
+
   async function recovery() {
     const signedInstall = require('./signed-install160.cjs');
     const fixture = require('./extension-integrity160.cjs');
@@ -1280,6 +1429,9 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       if (signed && localInstall && process.argv.slice(6).includes('--measure')) {
         for (const n of ['one','two','three','four','five']) await boot('boot-signed-'+n,true,true);
       }
+      if (process.argv.slice(6).some(f=>['--write-fault=hosts','--write-fault=both','--write-fault=menu'].includes(f))) await writeHostFault();
+      if (process.argv.includes('--write-fault=disable')) await writeSettingsFault('disable');
+      if (process.argv.includes('--write-fault=private')) await writeSettingsFault('private');
       if (process.argv.slice(6).includes('--check-recovery')) await recovery();
       if (process.argv.slice(6).includes('--interrupt-access')) await revokeAndInterrupt();
       for (const probe of ['menu','contains','event']) {

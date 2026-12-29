@@ -57,6 +57,27 @@ exports.install = async function install(env) {
     await request(env,native,false);
     await delay(1200);
     assert.deepEqual(ctx.record.afterCancel=await list(),[]);
+    if (tm && process.argv.includes('--write-fault=store')) {
+      const fault = require('./extension-writes160.cjs');
+      const check = await fault.deny(env,'store',{id},async state=>{
+        await request(env,native,true);
+        state.status = await waitFor(async()=>{
+          if ((await list()).some(x=>x.id===id)) return 'published';
+          const text = await ctx.page.evaluate('document.body.innerText');
+          if (/free disk space|свободное место/i.test(text)) return 'error';
+          const ui = await native('menus');
+          if (ui.menus.some(m=>m.items.some(i=>/free disk space|свободное место/i.test(i.name)))) {
+            return 'dialog';
+          }
+        },'Web Store installation or reported write failure',45000);
+        await native('menus','store-write-result');
+        if (state.status==='dialog') await native('escape');
+      });
+      assert.equal(check.before,null);
+      assert(['error','dialog'].includes(check.status),'Store published a package absent from disk');
+      assert.deepEqual(await list(),[]);
+      await ctx.go(url);
+    }
     await request(env,native,true);
     let installed, result;
     try {

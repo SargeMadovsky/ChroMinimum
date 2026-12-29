@@ -1,0 +1,168 @@
+'use strict';
+// Alternating top-level origins in a regular browser. Count what crossed the
+// network separately from script execution and cosmetic rules in the page.
+const assert = require('node:assert/strict');
+const {randomUUID} = require('node:crypto');
+const {once} = require('node:events');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const {setTimeout:delay} = require('node:timers/promises');
+
+const perPage = 30;
+const lanes = 4;
+const names = ['cm-control-script.js','admanager.js'];
+
+function fixture(first,nonce,next) {
+  return '<!doctype html><meta charset="utf-8"><title>CM load</title>'+
+    '<h1>CM load</h1><div class="cm-control-slot">Control</div>'+
+    '<div class="ad_banner">Banner</div><output></output><script>('+
+    exercise.toString()+')('+JSON.stringify({first,nonce,next,perPage,lanes,names})+')</script>';
+}
+
+// Runs inside each fresh document. Resource errors and execution are independent.
+async function exercise({first,nonce,next,perPage,lanes,names}) {
+  const output = document.querySelector('output');
+  const visible = el=>el.getClientRects().length>0;
+  const script = (name,n,i)=>new Promise(resolve=>{
+    const el = document.createElement('script');
+    el.onload = el.onerror = event=>{ el.remove(); resolve(Number(event.type==='load')); };
+    el.src = '/'+name+'?id='+nonce+'&round='+n+'&lane='+i;
+    document.head.append(el);
+  });
+  for (let n=first;n<first+perPage;n++) {
+    globalThis.executed = [0,0];
+    const before = performance.now();
+    const added = document.createElement('div');
+    added.textContent = 'Dynamic banner';
+    added.className = 'ad_banner';
+    document.body.append(added);
+    const loaded = await Promise.all(names.map(async name=>{
+      const hits = await Promise.all(Array.from({length:lanes},(_,i)=>script(name,n,i)));
+      return hits.reduce((sum,v)=>sum+v,0);
+    }));
+    const ms = Math.round((performance.now()-before)*10)/10;
+    // Give uBO time to apply its cosmetic selectors to the new document.
+    await new Promise(resolve=>setTimeout(resolve,n===first?500:80));
+    const props = [n,...loaded,...globalThis.executed,
+      Number(visible(document.querySelector('.cm-control-slot'))),
+      Number(visible(document.querySelector('.ad_banner'))),Number(visible(added)),ms];
+    output.value = 'Round '+(n+1);
+    added.remove();
+    performance.clearResourceTimings();
+    const response = await fetch('/report/'+nonce+'/'+props.join('/'),{method:'POST'});
+    if (!response.ok) throw Error('Fixture rejected round '+n);
+  }
+  if (next) location.replace(next);
+  else document.title = 'CM load complete';
+}
+
+exports.prepare = async function prepare(out,minutes) {
+  assert(Number.isInteger(minutes) && minutes>=1 && minutes<=240);
+  const nonce = randomUUID();
+  const rounds = minutes*60;
+  const sites = ['127.0.0.1','127.0.0.2'];
+  const servers = sites.map((ip,side)=>http.createServer((req,res)=>{
+    if (req.url==='/favicon.ico') return res.writeHead(204).end();
+    if (error || !req.url.includes(nonce)) return res.writeHead(404).end();
+    try {
+      assert.equal(req.headers.host,ip+':'+servers[side].address().port);
+      assert.equal(req.socket.remoteAddress.startsWith('127.'),true);
+      assert.equal(side,Math.floor(rows.length/perPage)%2);
+      res.setHeader('Cache-Control','no-store');
+      const n = rows.length;
+      if (n%perPage===0 && req.url==='/load/'+nonce+'/'+n) {
+        assert.equal(req.method,'GET');
+        assert.equal(pages,n/perPage);
+        pages++;
+        if (!n) started = last = performance.now();
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+        return res.end(fixture(n,nonce,n+perPage===rounds?null:url(n+perPage)));
+      }
+      assert.equal(pages,Math.floor(n/perPage)+1);
+      const urlInfo = new URL(req.url,'http://'+req.headers.host);
+      const kind = names.indexOf(urlInfo.pathname.slice(1));
+      if (kind>=0) {
+        assert.equal(req.method,'GET');
+        const params = urlInfo.searchParams;
+        assert.equal(params.get('id'),nonce);
+        assert.equal(params.get('round'),String(n));
+        const lane = Number(params.get('lane'));
+        assert(Number.isInteger(lane) && lane>=0 && lane<lanes);
+        assert(!seen[kind].has(lane),'Unexpected repeated network request');
+        seen[kind].add(lane);
+        res.writeHead(200,{'Content-Type':'text/javascript'});
+        return res.end('globalThis.executed['+kind+']++;');
+      }
+      assert.equal(req.method,'POST');
+      const prefix = '/report/'+nonce+'/';
+      assert(req.url.startsWith(prefix));
+      const values = req.url.slice(prefix.length).split('/').map(Number);
+      const ms = values.pop();
+      const expected = side?0:lanes;
+      const hits = seen.map(s=>s.size);
+      const elapsed = Math.round(performance.now()-started);
+      const row = {round:n,side,elapsed,ms,hits,reported:values};
+      fs.appendFileSync(path.join(out,'rounds.jsonl'),JSON.stringify(row)+'\n');
+      assert(Number.isFinite(ms) && ms>=0);
+      assert.deepEqual(hits,[lanes,expected],'Server counts for round '+n);
+      assert.deepEqual(values,[n,lanes,expected,lanes,expected,1,1-side,1-side],
+        'Page execution or visibility for round '+n);
+      seen.forEach(s=>s.clear());
+      rows.push(row);
+      last = performance.now();
+      const wait = Math.max(0,started+rows.length*1000-last);
+      setTimeout(()=>{
+        res.writeHead(204).end();
+        if (rows.length===rounds) finished = performance.now();
+      },wait);
+    } catch (failure) {
+      error = failure;
+      res.writeHead(500).end();
+    }
+  }));
+  const seen = [new Set(),new Set()];
+  let error,started,last,finished,pages=0;
+  const rows = [];
+  const url = n=>'http://'+sites[Math.floor(n/perPage)%2]+':'+
+    servers[Math.floor(n/perPage)%2].address().port+'/load/'+nonce+'/'+n;
+  const close = ()=>servers.forEach(server=>{
+    server.close();
+    server.closeAllConnections();
+  });
+  try {
+    for (const [i,server] of servers.entries()) {
+      server.listen(0,sites[i]);
+      await once(server,'listening');
+    }
+  } catch (e) {
+    close();
+    throw e;
+  }
+  return {
+    url:url(0),close,
+    async verify(pid,start,record,observe) {
+      const targets = [15,30,...Array.from({length:minutes},(_,i)=>(i+1)*60)];
+      while (!finished || targets.length) {
+        if (error) throw error;
+        const now = performance.now();
+        assert(now-(last||start)<20000,'No progress at round '+rows.length);
+        assert(now-start<(rounds+120)*1000,'Workload missed its deadline');
+        if (targets.length && now>=start+targets[0]*1000-100) {
+          await observe(pid,start,record,targets.shift());
+        } else await delay(100);
+      }
+      if (error) throw error;
+      assert.equal(rows.length,rounds);
+      assert.equal(pages,rounds/perPage);
+      const sorted = rows.map(r=>r.ms).sort((a,b)=>a-b);
+      const summary = record.load = {minutes,rounds,pages,
+        seconds:Math.round((finished-started)/100)/10,
+        allowed:rounds*lanes*1.5,blocked:rounds*lanes/2,
+        p50:sorted[Math.ceil(rounds*0.5)-1],p95:sorted[Math.ceil(rounds*0.95)-1],
+        maximum:sorted.at(-1)};
+      assert(summary.seconds>=rounds);
+      console.log(JSON.stringify(summary));
+    },
+  };
+};
