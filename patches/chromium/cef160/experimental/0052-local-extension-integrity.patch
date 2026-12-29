@@ -361,15 +361,16 @@
  #if BUILDFLAG(IS_CHROMEOS)
 --- a/chrome/browser/extensions/user_script_listener.cc
 +++ b/chrome/browser/extensions/user_script_listener.cc
-@@ -22,6 +22,7 @@
+@@ -22,6 +22,8 @@
  #include "content/public/browser/navigation_throttle.h"
  #include "content/public/browser/navigation_throttle_registry.h"
  #include "content/public/browser/web_contents.h"
++#include "extensions/browser/api/web_request/web_request_api.h"
 +#include "extensions/browser/content_verifier/content_verifier.h"
  #include "extensions/browser/disable_reason.h"
  #include "extensions/browser/event_router.h"
  #include "extensions/browser/extension_prefs.h"
-@@ -64,8 +65,18 @@
+@@ -64,8 +66,18 @@
    ThrottleCheckResult WillStartRequest() override {
      auto* context = navigation_handle()->GetWebContents()->GetBrowserContext();
      auto* system = ExtensionSystem::Get(context);
@@ -389,10 +390,15 @@
      }
 
      router_ = EventRouter::Get(context);
-@@ -89,6 +100,81 @@
+@@ -89,37 +101,100 @@
    }
 
   private:
+-  static bool HasListener(content::BrowserContext* context,
+-                          const ExtensionId& id,
+-                          const std::string& name) {
+-    auto* router = EventRouter::Get(context);
+-    if (!router) {
 +  enum class Failure { kNone, kCorrupt, kTerminated, kWorkerTimeout, kTimeout };
 +
 +  static Failure FailureFor(content::BrowserContext* context) {
@@ -468,19 +474,12 @@
 +    return {CANCEL, net::ERR_BLOCKED_BY_CLIENT, std::move(html)};
 +  }
 +
-   static bool HasListener(content::BrowserContext* context,
-                           const ExtensionId& id,
-                           const std::string& name) {
-@@ -112,7 +198,21 @@
-     return false;
-   }
-
 +  void OnWorkersChecked() {
 +    waiting_for_workers_ = false;
 +    CheckAfterRegistration();
 +  }
 +
-   bool CanProceed(content::BrowserContext* context) {
++  bool CanProceed(content::BrowserContext* context) {
 +    if (const auto* ready = ContentVerifier::PendingLocalWorkers(context)) {
 +      if (!waiting_for_workers_) {
 +        waiting_for_workers_ = true;
@@ -488,12 +487,37 @@
 +                    base::BindOnce(&UboStartupThrottle::OnWorkersChecked,
 +                                   weak_factory_.GetWeakPtr()));
 +      }
-+      return false;
-+    }
+       return false;
+     }
+-    const auto& map = router->listeners().listeners();
+-    for (auto it = map.lower_bound(name);
+-         it != map.end() && it->first.starts_with(name); ++it) {
+-      if (EventRouter::GetBaseEventName(it->first) != name) {
+-        continue;
+-      }
+-      for (const auto& listener : it->second) {
+-        if (listener->extension_id() == id &&
+-            listener->browser_context() == context && !listener->IsLazy()) {
+-          return true;
+-        }
+-      }
+-    }
+-    return false;
+-  }
+-
+-  bool CanProceed(content::BrowserContext* context) {
      auto* registry = ExtensionRegistry::Get(context);
      for (const auto& e : registry->enabled_extensions()) {
        if (cm_ubo_lab::IsPackage(*e)) {
-@@ -127,8 +227,14 @@
+-        return HasListener(context, e->id(), "runtime.onUpdateAvailable") &&
+-               HasListener(context, e->id(), "webNavigation.onCommitted") &&
+-               HasListener(context, e->id(), "webRequest.onBeforeRequest") &&
+-               HasListener(context, e->id(), "webRequest.onHeadersReceived");
++        return WebRequestAPI::UboListenersReady(context);
+       }
+     }
+     // The lab may be re-enabled after a run without opt-in. The MV2 handler
+@@ -127,8 +202,14 @@
      for (const auto& e : registry->disabled_extensions()) {
        if (cm_ubo_lab::IsPackage(*e)) {
          const auto reasons = ExtensionPrefs::Get(context)->GetDisableReasons(e->id());
@@ -509,7 +533,7 @@
        }
      }
      return true;
-@@ -165,7 +271,17 @@
+@@ -165,7 +246,17 @@
 
    void CheckAfterRegistration() {
      auto* context = navigation_handle()->GetWebContents()->GetBrowserContext();
@@ -528,7 +552,7 @@
        StopObserving();
        LOG(WARNING) << "[CM uBO lab] navigation resumed";
        Resume();
-@@ -177,9 +293,11 @@
+@@ -177,9 +268,11 @@
      // broken startup, and chrome://extensions/ is never gated.
      StopObserving();
      LOG(ERROR) << "[CM uBO lab] extension startup timeout";
@@ -603,6 +627,198 @@
  }
 
  ExtensionFunction::ResponseAction PermissionsRemoveFunction::Run() {
+--- a/extensions/browser/api/web_request/web_request_api.cc
++++ b/extensions/browser/api/web_request/web_request_api.cc
+@@ -48,6 +48,7 @@
+ #include "extensions/browser/bad_message.h"
+ #include "extensions/browser/browser_frame_context_data.h"
+ #include "extensions/browser/browser_process_context_data.h"
++#include "extensions/browser/disable_reason.h"
+ #include "extensions/browser/event_router.h"
+ #include "extensions/browser/extension_navigation_ui_data.h"
+ #include "extensions/browser/extension_prefs.h"
+@@ -58,10 +59,12 @@
+ #include "extensions/browser/install_prefs_helper.h"
+ #include "extensions/browser/process_manager.h"
+ #include "extensions/browser/process_map.h"
++#include "extensions/browser/unloaded_extension_reason.h"
+ #include "extensions/browser/warning_service.h"
+ #include "extensions/browser/warning_set.h"
+ #include "extensions/buildflags/buildflags.h"
+ #include "extensions/common/api/web_request.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/constants.h"
+ #include "extensions/common/extension.h"
+ #include "extensions/common/extension_api.h"
+@@ -378,6 +381,63 @@
+
+   proxy->HandleAuthRequest(auth_info, std::move(response_headers),
+                            request_id.request_id, std::move(callback));
++}
++
++// static
++bool WebRequestAPI::UboListenersReady(content::BrowserContext* context) {
++  auto* router = EventRouter::Get(context);
++  if (!router) {
++    return false;
++  }
++  const auto& map = router->listeners().listeners();
++  const auto has_listener = [&](const std::string& name) {
++    for (auto it = map.lower_bound(name);
++         it != map.end() && it->first.starts_with(name); ++it) {
++      if (EventRouter::GetBaseEventName(it->first) != name) {
++        continue;
++      }
++      for (const auto& listener : it->second) {
++        if (listener->extension_id() == cm_ubo_lab::kSignedUbo &&
++            listener->browser_context() == context && !listener->IsLazy()) {
++          return true;
++        }
++      }
++    }
++    return false;
++  };
++  return has_listener("runtime.onUpdateAvailable") &&
++         has_listener("webNavigation.onCommitted") &&
++         has_listener("webRequest.onBeforeRequest") &&
++         has_listener("webRequest.onHeadersReceived");
++}
++
++bool WebRequestAPI::ProxySet::ShouldHoldForUbo(
++    content::BrowserContext* context) {
++  DCHECK_CURRENTLY_ON(BrowserThread::UI);
++  if (!waiting_for_ubo_ || context->IsOffTheRecord() ||
++      !cm_ubo_lab::IsProfile(context->GetPath())) {
++    return false;
++  }
++  const ExtensionId id = cm_ubo_lab::kSignedUbo;
++  auto* registry = ExtensionRegistry::Get(context);
++  if (registry->terminated_extensions().Contains(id)) {
++    return true;
++  }
++  if (registry->enabled_extensions().Contains(id)) {
++    if (!WebRequestAPI::UboListenersReady(context)) {
++      return true;
++    }
++  } else if (registry->disabled_extensions().Contains(id)) {
++    auto* prefs = ExtensionPrefs::Get(context);
++    if (prefs->HasDisableReason(id, disable_reason::DISABLE_CORRUPTED) ||
++        prefs->HasDisableReason(id, disable_reason::DISABLE_RELOAD)) {
++      return true;
++    }
++  }
++  // The user may disable or uninstall an already terminated extension.
++  // Chromium does not dispatch a second unload notification in that case.
++  waiting_for_ubo_ = false;
++  return false;
+ }
+
+ void WebRequestAPI::ProxySet::OnDNRExtensionUnloaded(
+@@ -807,7 +867,9 @@
+       "Extensions.WebRequest.WebViewDependentExtensionCount",
+       web_view_extension_ids_.size(), kMaxCount);
+
++  // A proxy retained only for recovery has no active listener to count.
+   if (decision == ProxyDecision::kWillProxyForExtension &&
++      !proxies_->waiting_for_ubo() &&
+       !base::FeatureList::IsEnabled(
+           extensions_features::kForceWebRequestProxyForTest)) {
+     // Check if kWillProxyForExtension is decided only for one type of
+@@ -1020,7 +1082,9 @@
+
+   return (web_request_extension_count_ > 0) ||
+          (declarative_request_extension_count_ > 0) ||
+-         (web_view_extension_ids_.size() > 0);
++         (web_view_extension_ids_.size() > 0) ||
++         (proxies_ && proxies_->waiting_for_ubo() &&
++          proxies_->ShouldHoldForUbo(browser_context_));
+ }
+
+ bool WebRequestAPI::MayHaveProxiesForFrame(
+@@ -1190,6 +1254,17 @@
+   CHECK(extension);
+   bool update_may_have_proxies = false;
+   if (HasAnyWebRequestPermissions(*extension)) {
++    // Keep the existing proxy when the last listener was the signed
++    // blocker. Otherwise already open tabs switch to the network directly.
++    if (proxies_ && cm_ubo_lab::IsPackage(*extension) &&
++        !browser_context->IsOffTheRecord() &&
++        cm_ubo_lab::IsProfile(browser_context->GetPath()) &&
++        (reason == UnloadedExtensionReason::TERMINATE ||
++         (reason == UnloadedExtensionReason::DISABLE &&
++          ExtensionPrefs::Get(browser_context)->HasDisableReason(
++              extension->id(), disable_reason::DISABLE_CORRUPTED)))) {
++      proxies_->WaitForUbo();
++    }
+     --web_request_extension_count_;
+     update_may_have_proxies = true;
+   }
+--- a/extensions/browser/api/web_request/web_request_api.h
++++ b/extensions/browser/api/web_request/web_request_api.h
+@@ -145,6 +145,11 @@
+
+     void OnDNRExtensionUnloaded(const Extension* extension);
+
++    // The same proxy set serves existing and newly created factories.
++    void WaitForUbo() { waiting_for_ubo_ = true; }
++    bool waiting_for_ubo() const { return waiting_for_ubo_; }
++    bool ShouldHoldForUbo(content::BrowserContext* context);
++
+    private:
+     // Although these members are initialized on the UI thread, we expect at
+     // least one memory barrier before actually calling Generate in the IO
+@@ -155,6 +160,7 @@
+     std::map<content::GlobalRequestID, raw_ptr<Proxy>> request_id_to_proxy_map_;
+     std::map<Proxy*, std::set<content::GlobalRequestID>>
+         proxy_to_request_id_map_;
++    bool waiting_for_ubo_ = false;
+   };
+
+   class RequestIDGenerator {
+@@ -284,6 +290,9 @@
+
+   void ForceProxyForTesting();
+
++  // Shared with the top-level navigation throttle in Chrome.
++  static bool UboListenersReady(content::BrowserContext* context);
++
+   // Returns true if any extension is installed that could potentially require
+   // network request proxying (e.g. extensions with 'webRequest',
+   // 'declarativeNetRequest', or 'webview' permissions). This is a global
+--- a/extensions/browser/api/web_request/web_request_proxying_url_loader_factory.cc
++++ b/extensions/browser/api/web_request/web_request_proxying_url_loader_factory.cc
+@@ -46,6 +46,7 @@
+ #include "extensions/common/extension_features.h"
+ #include "extensions/common/extensions_client.h"
+ #include "extensions/common/manifest_handlers/web_accessible_resources_info.h"
++#include "mojo/public/cpp/bindings/remote.h"
+ #include "net/base/auth.h"
+ #include "net/base/ip_endpoint.h"
+ #include "net/base/isolation_info.h"
+@@ -1671,6 +1672,23 @@
+   DCHECK(render_process_id_ != -1 || navigation_ui_data_ ||
+          IsForServiceWorkerScript() || IsForPrefetch());
+
++  // Cover new HTTP(S) subresource loads by a live web document only.
++  // Browser UI, extensions, workers and navigations have their own paths.
++  if (proxies_->waiting_for_ubo() &&
++      loader_factory_type_ == content::ContentBrowserClient::
++                                  URLLoaderFactoryType::kDocumentSubResource &&
++      request.url.SchemeIsHTTPOrHTTPS() &&
++      proxies_->ShouldHoldForUbo(browser_context_)) {
++    auto* frame = content::RenderFrameHost::FromID(render_process_id_,
++                                                   frame_routing_id_);
++    if (frame && frame->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
++      mojo::Remote<network::mojom::URLLoaderClient> remote(std::move(client));
++      remote->OnComplete(
++          network::URLLoaderCompletionStatus(net::ERR_BLOCKED_BY_CLIENT));
++      return;
++    }
++  }
++
+   // The `web_request_id` doesn't really matter. It just needs to be
+   // unique per-BrowserContext so extensions can make sense of it.
+   // Note that `request_id_for_network_service` by contrast is not
 --- a/extensions/browser/content_verifier/content_verifier.cc
 +++ b/extensions/browser/content_verifier/content_verifier.cc
 @@ -5,19 +5,26 @@
