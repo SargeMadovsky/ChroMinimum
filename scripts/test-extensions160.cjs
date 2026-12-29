@@ -17,18 +17,23 @@ const manage = process.argv.slice(6).includes('--manage') || controlTM;
 const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage','webstore-install','webstore-tm'];
 const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
 const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure [--measure-minute]] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-trust] [--check-recovery] [--interrupt-access] [--interrupt-menu] [--interrupt-contains] [--interrupt-event] [--write-fault=hosts|menu|both|disable|private|install|update|update-close|scripts|store] [--check-background-crash [--check-open-page [--check-peer-page] [--check-disable-after-crash]]] [--measure-commit] [--migrate-from=<alpha.18 exe> [--migrate-current [--legacy-damage=empty|missing|stalled]]] [--check-integrity|--check-missing-hashes|--check-missing-background|--check-altered-background] [--interrupt-update=files|registered] [--manage|--manage-control] [--check-tm-popup] [--check-script-return] [--interrupt-script-access [--confirm-script-write]] [--direct-grant] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure [--measure-minute]] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-trust] [--check-recovery] [--interrupt-access] [--interrupt-menu] [--interrupt-contains] [--interrupt-event] [--write-fault=hosts|menu|site|grant|add-site|both|disable|api-disable|private|install|update|update-close|scripts|store] [--check-background-crash [--check-open-page [--check-worker [--check-extra-workers]] [--check-peer-page [--check-peer-window]] [--check-disable-after-crash]]] [--cycle-access=odd-seconds] [--measure-commit] [--migrate-from=<alpha.18 exe> [--migrate-current [--legacy-damage=empty|missing|stalled]]] [--check-integrity|--check-missing-hashes|--check-missing-background|--check-altered-background] [--interrupt-update=files|registered] [--manage|--manage-control] [--check-tm-popup] [--check-script-return] [--interrupt-script-access [--confirm-script-write]] [--direct-grant] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
 assert(process.argv.slice(6).filter(f=>['--check-extension-tabs','--check-extension-windows','--window-control'].includes(f)).length<=1);
 if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
+const uboFaults = ['hosts','menu','site','grant','add-site','both','disable','api-disable',
+  'private','install','update','update-close'].map(name=>'--write-fault='+name);
 const damageFlags = ['--check-integrity','--check-missing-hashes','--check-missing-background','--check-altered-background'];
 for (const flag of process.argv.slice(6)) {
   assert((['--write-fault=scripts','--write-fault=store'].includes(flag) && !stock && process.argv[5]==='webstore-tm') ||
-    (['--write-fault=hosts','--write-fault=install','--write-fault=update-close','--write-fault=update','--write-fault=both','--write-fault=menu','--write-fault=disable','--write-fault=private'].includes(flag) && signed && !stock && process.argv[5]==='ubo-toolbar-install-crx') ||
+    (/^--cycle-access=[1-9][0-9]{0,2}$/.test(flag) && signed && !stock && process.argv[5]==='ubo-toolbar-install-crx') ||
+    (uboFaults.includes(flag) && signed && !stock && process.argv[5]==='ubo-toolbar-install-crx') ||
     (['--check-trust','--check-recovery','--interrupt-access','--interrupt-menu','--interrupt-contains','--interrupt-event','--check-background-crash','--measure-commit',...damageFlags,'--interrupt-update=files','--interrupt-update=registered'].includes(flag) && signed && !stock &&
       process.argv[5]==='ubo-toolbar-install-crx') ||
     ((flag.startsWith('--migrate-from=') || flag==='--migrate-current') && signed && !stock && process.argv[5]==='ubo-toolbar-install-crx') ||
     (/^--legacy-damage=(empty|missing|stalled)$/.test(flag) && process.argv.slice(6).includes('--migrate-current')) ||
-    (['--check-disable-after-crash','--check-peer-page'].includes(flag) && process.argv.slice(6).includes('--check-open-page')) ||
+    (flag==='--check-extra-workers' && process.argv.slice(6).includes('--check-worker')) ||
+    (flag==='--check-peer-window' && process.argv.slice(6).includes('--check-peer-page')) ||
+    (['--check-worker','--check-disable-after-crash','--check-peer-page'].includes(flag) && process.argv.slice(6).includes('--check-open-page')) ||
     (flag==='--check-open-page' && process.argv.slice(6).includes('--check-background-crash')) ||
     (flag==='--check-covered-warning' && checkLocalProtection) ||
     (['--check-extensions-link','--check-extensions-panel'].includes(flag) && process.argv[5]==='signed-mv3') ||
@@ -63,6 +68,13 @@ for (const flag of process.argv.slice(6)) {
 }
 assert(process.argv.slice(6).filter(f=>damageFlags.includes(f)).length<=1,
   'Specify only one damage case');
+const cycleFlags = process.argv.slice(6).filter(f=>f.startsWith('--cycle-access='));
+if (cycleFlags.length) {
+  const count = Number(cycleFlags[0].split('=')[1]);
+  assert(count%2===1 && count<=481 && cycleFlags.length===1 &&
+    process.argv.slice(6).every(f=>[...cycleFlags,'--signed','--ru','--check-shell'].includes(f)),
+    'Use a single odd number of access changes per process from 1 to 481');
+}
 const writeFaults = process.argv.slice(6).filter(f=>f.startsWith('--write-fault='));
 if (writeFaults.length) assert(writeFaults.length===1 && process.argv.slice(6).every(f=>
   [...writeFaults,'--signed','--ru','--check-shell','--direct-grant','--check-position'].includes(f)),

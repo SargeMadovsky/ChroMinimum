@@ -116,7 +116,7 @@ async function open(env,native,options,retries=1) {
     // An extension may open its changelog and dismiss the menu. Retry only
     // before activating a command, when focus and the entire menu were lost.
     if (!sub && retries && !state.foreground && !state.menus.some(m=>commands(m).length) &&
-        state.menus.some(m=>m.title.includes(update.name))) {
+        (!state.menus.length || state.menus.some(m=>m.title.includes(update.name)))) {
       (ctx.record.dismissedMenus ||= []).push(label);
       return open(env,native,options,retries-1);
     }

@@ -9,7 +9,7 @@
 ```powershell
 $test = 'scripts/test-extensions160.cjs'
 $ubo = @('ubo-toolbar-install-crx','--signed','--ru','--check-shell')
-foreach ($fault in 'hosts','menu','both','disable','private','install','update','update-close') {
+foreach ($fault in 'hosts','menu','site','grant','add-site','both','disable','api-disable','private','install','update','update-close') {
     node $test $exe (Join-Path $dest $fault) $packages @ubo "--write-fault=$fault"
 }
 node $test $exe (Join-Path $dest 'store') $packages webstore-tm --write-fault=store
@@ -28,6 +28,19 @@ node $test $exe (Join-Path $dest 'scripts') $packages webstore-tm --direct-grant
 | `store13b` | Магазин увидел установленный Tampermonkey, хотя под блокировкой записи о расширении на диске не было. Проверяли состояние до штатного выхода. |
 
 Подписанный полнофункциональный uBlock Origin работает по узкому исключению для Manifest V2. Tampermonkey из магазина использует Manifest V3. Выдача прав на пользовательские скрипты проверяется отдельно от установки.
+
+## Дополнительные проверки
+
+```powershell
+node $test $exe (Join-Path $dest 'workers') $packages @ubo --check-background-crash --check-open-page --check-peer-page --check-peer-window --check-worker --check-extra-workers --check-disable-after-crash
+node $test $exe (Join-Path $dest 'cycles') $packages @ubo --cycle-access=421
+```
+
+В двух окнах остаются открыты разные сайты и работающие на них выделенные и общие workers и service workers. Каждый запрашивает разрешённые и запрещённые данные. Отдельно запускается новый worker. Проверяем обычный режим, остановку фоновой страницы оригинального uBO, возврат через диспетчер, повторную остановку, ручные отключение и включение. Пока защита остановлена без решения пользователя, новые запросы тестовых страниц и их workers не должны уходить в сеть.
+
+В исходной r13 за две остановки сервер получил 0 из 16 запросов документов к ресурсам, но все 24 запроса запущенных workers и все 4 запроса скрипта нового worker. В 12 случаях до сервера дошли данные, которые отсеивались с работающим uBO. Контроль `disable13c` показал ещё одну потерю состояния. Выключенный через меню uBO включился после прерывания при отказе записи. Проверка `site14` показала сохранение запрета для отдельного сайта, но отсутствие сообщения об ошибке записи.
+
+В проверке `--cycle-access` нечётное число смен в каждой серии оставляет состояние, противоположное исходному. В каждом цикле после ответа API проверяем Secure Preferences, режим в диспетчере, ответ самого uBO через permissions.contains и по четыре запроса из двух неизменных документов. После первой серии ожидаем режим по нажатию, после второй — восстановление полного доступа с действующей фильтрацией. Короткий контроль `cycles13probe` дал ожидаемые 36 из 48 запросов на сервере.
 
 ## Методика непрерывной нагрузки
 

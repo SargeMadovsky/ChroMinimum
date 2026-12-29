@@ -75,7 +75,7 @@ def regular(pid, seconds):
     if (binary.name.lower() != 'chrominimum.exe' or binary.parent.parent != trials
             or not binary.parent.name.startswith('regular-') or not expected):
         raise RuntimeError('Expected a regular launch from the test directory')
-    return totals(root, root.create_time(), seconds, breakdown=True)
+    return totals(root, root.create_time(), seconds, breakdown=True, load=active)
 
 
 def role(proc, root):
@@ -94,7 +94,7 @@ def role(proc, root):
     return 'other'
 
 
-def totals(root, start, target, breakdown=False):
+def totals(root, start, target, breakdown=False, load=False):
     cpu = private = count = 0
     groups = {}
     for proc in [root, *root.children(recursive=True)]:
@@ -103,6 +103,8 @@ def totals(root, start, target, breakdown=False):
             ticks = proc.cpu_times()
             if breakdown:
                 name = role(proc, root)
+            if load:
+                handles = proc.num_handles()
         except psutil.NoSuchProcess:
             continue
         private += mem.private
@@ -112,6 +114,11 @@ def totals(root, start, target, breakdown=False):
             group = groups.setdefault(name, dict(processes=0, privateBytes=0))
             group['processes'] += 1
             group['privateBytes'] += mem.private
+            if load:
+                group['handles'] = group.get('handles', 0) + handles
+                group['workingSetBytes'] = group.get('workingSetBytes', 0) + mem.rss
+                group['liveCpuSeconds'] = round(group.get('liveCpuSeconds', 0)
+                                                + ticks.system + ticks.user, 4)
     result = dict(targetSeconds=target, seconds=round(time.time() - start, 3), processes=count,
                   privateBytes=private, liveCpuSeconds=round(cpu, 4))
     if breakdown:

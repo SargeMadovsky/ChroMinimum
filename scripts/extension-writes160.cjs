@@ -98,18 +98,29 @@ async function warning({ctx,out,waitFor},state) {
 async function deniedChange(env,item,config) {
   const {ctx} = env;
   await ctx.webui();
-  const kind = config.userScriptsAccess!==undefined?'scripts':config.fileAccess!==undefined?'private':
-    process.argv.includes('--write-fault=both')?'both':'hosts';
+  const kind = process.argv.find(s=>s.startsWith('--write-fault=')).split('=')[1];
+  const site = (kind==='site'?'remove':'add')+'HostPermission('+JSON.stringify(item.id)+',"http://127.0.0.1/*")';
+  const change = (kind==='site' || kind==='add-site') ? site :
+    'updateExtensionConfiguration('+JSON.stringify({extensionId:item.id,...config})+')';
   return deny(env,kind,item,async state=>{
     state.initial = await live(ctx,item.id);
     const start = performance.now();
-    state.reply = await ctx.api('updateExtensionConfiguration('+
-      JSON.stringify({extensionId:item.id,...config})+').then(()=> "accepted",e=>String(e.message))');
+    state.reply = await ctx.api(change+'.then(()=> "accepted",e=>String(e.message))');
     state.replyMs = Math.round(performance.now()-start);
     state.live = await live(ctx,item.id);
     if (state.reply!=='accepted') await warning(env,state);
   });
 }
+exports.disable = async function disable(env,item) {
+  const {ctx} = env;
+  return deny(env,'api-disable',item,async state=>{
+    const start = performance.now();
+    state.reply = await ctx.page.evaluate('chrome.management.setEnabled('+
+      JSON.stringify(item.id)+',false).then(()=> "accepted",e=>String(e.message))');
+    state.replyMs = Math.round(performance.now()-start);
+    state.live = await live(ctx,item.id);
+  });
+};
 async function menuChange(env,item,kind) {
   const {ctx,out} = env;
   const {command} = require('./signed-install160.cjs').nativeUI;
