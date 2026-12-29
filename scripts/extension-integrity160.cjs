@@ -36,6 +36,18 @@ function damage(data,extension,kind) {
   if (kind==='metadata') {
     assert(computed && marked);
     fs.renameSync(target,path.join(data,'held-hash-list.json'));
+  } else if (kind==='missing') {
+    assert.equal(extension.mv,2);
+    fs.renameSync(target,path.join(data,'held-background.html'));
+  } else if (kind==='altered') {
+    assert.equal(extension.mv,2);
+    const bytes = fs.readFileSync(target);
+    // Change one whitespace character without changing byte length or markup.
+    const offset = bytes.indexOf(0x20);
+    assert(offset>=0);
+    bytes[offset] = 0x09;
+    fs.writeFileSync(target,bytes);
+    assert.equal(fs.statSync(target).size,stat.size);
   } else {
     assert.equal(kind,'background');
     fs.truncateSync(target,0);
@@ -90,20 +102,55 @@ exports.waitForCleanup = async folder=>{
 // Count HTTP jobs in the test profile without exposing URLs or query data.
 // Chromium requests store signatures using a nested "x" parameter. That
 // path is forbidden for these local CRX tests even if the transfer fails.
+// The component updater uses the same endpoint as extensions. Preserve the
+// total and count unrelated jobs only when every reported ID is explicit.
+const observedIds = new Set([
+  'fkgkibajhfbepljeaefdnfnegdcjomkh', // uBlock Origin
+  'dhdgffkkebhmkfjojejmpbldmpobfkfo', // Tampermonkey
+  'iaiomicjabeggjcfkbimgmglanimpnae', // Tab Session Manager
+]);
 exports.network = ({constants,events})=>{
   const counts = new Map();
-  let loopback = 0, signatureFetches = 0;
-  for (const {type,params} of events) {
+  let loopback = 0, signatureFetches = 0, updateJobs = 0;
+  const updates = [];
+  for (const {type,params,source} of events) {
     if (type!==constants.logEventTypes.URL_REQUEST_START_JOB || !params?.url ||
         !/^https?:\/\//.test(params.url)) continue;
-    const {hostname,searchParams} = new URL(params.url);
+    const {hostname,pathname,searchParams} = new URL(params.url);
     if (['127.0.0.1','127.0.0.2','localhost'].includes(hostname)) loopback++;
     else counts.set(hostname,(counts.get(hostname) || 0)+1);
     if (searchParams.getAll('x').some(q=>new URLSearchParams(q).get('installsource')==='signature')) {
       signatureFetches++;
+    } else if (['clients2.google.com','clients2.googleusercontent.com','update.googleapis.com'].includes(hostname) &&
+               /^\/service\/update2(?:\/|$)/.test(pathname)) {
+      updateJobs++;
+      updates.push({source:source.id,ids:searchParams.getAll('x').map(q=>new URLSearchParams(q).get('id'))});
     }
   }
-  return {loopback,signatureFetches,externalJobs:Object.fromEntries(counts)};
+  let packageUpdates = 0, unknownUpdates = 0;
+  if (updates.length) {
+    const headers = new Map();
+    for (const {source,params,type} of events) {
+      if (!Array.isArray(params?.headers) ||
+          ![constants.logEventTypes.HTTP_TRANSACTION_SEND_REQUEST_HEADERS,
+            constants.logEventTypes.HTTP_TRANSACTION_HTTP2_SEND_REQUEST_HEADERS,
+            constants.logEventTypes.HTTP_TRANSACTION_QUIC_SEND_REQUEST_HEADERS].includes(type)) continue;
+      for (const header of params.headers) {
+        const match = /^x-goog-update-appid:\s*(.*)$/i.exec(header);
+        if (!match) continue;
+        const ids = headers.get(source.id) || [];
+        ids.push(...match[1].split(',').map(s=>s.trim()));
+        headers.set(source.id,ids);
+      }
+    }
+    for (const request of updates) {
+      const ids = request.ids.concat(headers.get(request.source) || []);
+      if (ids.some(id=>observedIds.has(id))) packageUpdates++;
+      else if (!ids.length || !ids.every(id=>/^[a-p]{32}$/.test(id))) unknownUpdates++;
+    }
+  }
+  return {loopback,signatureFetches,updateJobs,packageUpdates,unknownUpdates,
+    externalJobs:Object.fromEntries(counts)};
 };
 
 exports.installed = installed;

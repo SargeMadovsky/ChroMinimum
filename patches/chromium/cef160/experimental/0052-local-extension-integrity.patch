@@ -1254,6 +1254,122 @@
    }
 
    ReportSuccess();
+--- a/extensions/browser/user_script_manager.cc
++++ b/extensions/browser/user_script_manager.cc
+@@ -5,8 +5,10 @@
+ #include "extensions/browser/user_script_manager.h"
+
+ #include "base/feature_list.h"
++#include "base/functional/callback_helpers.h"
+ #include "base/one_shot_event.h"
+ #include "content/public/browser/browser_context.h"
++#include "content/public/browser/service_worker_context.h"
+ #include "extensions/browser/extension_prefs.h"
+ #include "extensions/browser/extension_registry.h"
+ #include "extensions/browser/extension_system.h"
+@@ -19,8 +21,10 @@
+ #include "extensions/browser/state_store.h"
+ #include "extensions/browser/user_script_loader.h"
+ #include "extensions/common/api/content_scripts.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/extension_features.h"
+ #include "extensions/common/features/feature_developer_mode_only.h"
++#include "extensions/common/manifest_handlers/background_info.h"
+ #include "extensions/common/manifest_handlers/content_scripts_handler.h"
+ #include "extensions/common/manifest_handlers/permissions_parser.h"
+ #include "extensions/common/mojom/api_permission_id.mojom-shared.h"
+@@ -29,8 +33,54 @@
+ #include "extensions/common/permissions/permissions_data.h"
+ #include "extensions/common/user_scripts_allowed_state.h"
+ #include "extensions/common/utils/content_script_utils.h"
++#include "third_party/blink/public/common/storage_key/storage_key.h"
+
+ namespace extensions {
++namespace {
++
++// A same-version repair legitimately clears Chromium's script registrations.
++// Remember only which local install had scripts when access was revoked.
++// Never restore executable code from the damaged installation.
++constexpr char kRevokedScripts[] = "cm_revoked_user_scripts";
++
++bool NeedsWorkerRefresh(content::BrowserContext* context,
++                       const Extension& extension,
++                       ExtensionUserScriptLoader* loader,
++                       bool enabled) {
++  if (context->IsOffTheRecord() || !cm_ubo_lab::IsProfile(context->GetPath()) ||
++      !cm_ubo_lab::IsLocalCrx(extension) ||
++      !BackgroundInfo::IsServiceWorkerBased(&extension)) {
++    return false;
++  }
++  const auto& id = extension.id();
++  auto* prefs = ExtensionPrefs::Get(context);
++  const std::string version = extension.VersionString() + "/";
++  const std::string install = version + extension.path().BaseName().AsUTF8Unsafe();
++  bool has_scripts = false;
++  for (const auto& script_id : loader->GetPersistentDynamicScriptIDs()) {
++    if (UserScript::GetSourceForScriptID(script_id) ==
++        UserScript::Source::kDynamicUserScript) {
++      has_scripts = true;
++      break;
++    }
++  }
++  if (!enabled) {
++    if (has_scripts) {
++      prefs->UpdateExtensionPref(id, kRevokedScripts, base::Value(install));
++    } else {
++      prefs->UpdateExtensionPref(id, kRevokedScripts, std::nullopt);
++    }
++    return false;
++  }
++  std::string previous;
++  if (!prefs->ReadPrefAsString(id, kRevokedScripts, &previous)) {
++    return false;
++  }
++  prefs->UpdateExtensionPref(id, kRevokedScripts, std::nullopt);
++  return !has_scripts && previous != install && previous.starts_with(version);
++}
++
++}  // namespace
+
+ UserScriptManager::UserScriptManager(content::BrowserContext* browser_context)
+     : browser_context_(browser_context) {
+@@ -146,9 +196,10 @@
+
+   // If the extension is not enabled, its dynamic user script source will be
+   // enabled in OnExtensionLoaded().
+-  if (!ExtensionRegistry::Get(browser_context_)
+-           ->enabled_extensions()
+-           .GetByID(extension_id)) {
++  const auto* active =
++      ExtensionRegistry::Get(browser_context_)->enabled_extensions().GetByID(
++          extension_id);
++  if (!active) {
+     return;
+   }
+
+@@ -158,10 +209,22 @@
+   // correct allowed state before we then update the renderer.
+   ExtensionUserScriptLoader* loader =
+       GetUserScriptLoaderForExtension(extension_id);
++  const bool refresh =
++      NeedsWorkerRefresh(browser_context_, *active, loader, enabled);
+   loader->SetSourceEnabled(UserScript::Source::kDynamicUserScript, enabled);
+
+   RendererStartupHelperFactory::GetForBrowserContext(browser_context_)
+       ->OnUserScriptsAllowedChanged(extension_id, /*allowed=*/enabled);
++  if (refresh) {
++    // Only after explicit re-grant following local same-version repair.
++    // Let the newly verified worker recreate its own registrations.
++    auto* sw = util::GetServiceWorkerContextForExtensionId(extension_id,
++                                                          browser_context_);
++    const auto key = blink::StorageKey::CreateFirstParty(active->origin());
++    sw->StopAllServiceWorkersForStorageKey(key);
++    sw->StartWorkerForScope(active->url(), key, base::DoNothing(),
++                            base::DoNothing());
++  }
+ }
+
+ void UserScriptManager::OnExtensionWillBeInstalled(
 --- a/extensions/common/chrominimum_ubo_lab.h
 +++ b/extensions/common/chrominimum_ubo_lab.h
 @@ -67,6 +67,17 @@

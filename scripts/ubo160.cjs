@@ -3,8 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const {execFile,execFileSync} = require('node:child_process');
-const runFile = require('node:util').promisify(execFile);
+const {execFileSync} = require('node:child_process');
 const http = require('node:http');
 const {randomInt} = require('node:crypto');
 const {setTimeout: delay} = require('node:timers/promises');
@@ -305,7 +304,7 @@ function assertPage(row,filtered) {
 
 // No writes to extension storage or to the background's internal objects.
 // Enter rules through the built-in editor and let uBO save them itself.
-module.exports = async function ubo({run,waitFor,results,data,out,packages,log,mode}) {
+module.exports = async function ubo({run,waitFor,results,data,out,packages,log,mode,sampleStartup}) {
   const root = mode==='ubo-other-profile' ? path.join(data,'other-root') : data;
   if (root!==data) fs.mkdirSync(root);
   const dir = path.join(root,'ubo-1.78.2');
@@ -419,15 +418,6 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       });
     },
   });
-  async function sampleStartup(pid) {
-    // Start the local reader late enough to stay out of the normal launch
-    // path but independently of the test page. Its clock uses the browser
-    // process creation time, not the JS timer or the HTTP report.
-    await delay(3000);
-    const {stdout} = await runFile('python',['-B',path.join(__dirname,'sample-ubo160.py'),
-      String(pid)],{encoding:'utf8',windowsHide:true,timeout:15000});
-    return {...JSON.parse(stdout),method:'scheduled'};
-  }
   async function boot(phase,enabled,filtered) {
     // The very first navigation is the probe. No CDP, dashboard, warm-up
     // page or extension API call. The smoke window closes on its own.
@@ -1214,6 +1204,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       if (migrateCurrent) await checkIntegrity('legacy');
       if (process.argv.slice(6).includes('--check-integrity')) await checkIntegrity('background');
       if (process.argv.slice(6).includes('--check-missing-hashes')) await checkIntegrity('metadata');
+      if (process.argv.slice(6).includes('--check-missing-background')) await checkIntegrity('missing');
+      if (process.argv.slice(6).includes('--check-altered-background')) await checkIntegrity('altered');
       return;
     }
     if (mode==='ubo-demo') {

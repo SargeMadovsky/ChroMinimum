@@ -3,7 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const http = require('node:http');
-const {spawn, execFileSync} = require('node:child_process');
+const {spawn, execFile, execFileSync} = require('node:child_process');
+const runFile = require('node:util').promisify(execFile);
 const {setTimeout: delay} = require('node:timers/promises');
 const {observeChild, waitForTestPort, waitForExit} = require('./diagnose-media.cjs');
 
@@ -16,11 +17,12 @@ const manage = process.argv.slice(6).includes('--manage') || controlTM;
 const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage','webstore-install','webstore-tm'];
 const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
 const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-trust] [--check-recovery] [--interrupt-access] [--interrupt-menu] [--interrupt-contains] [--interrupt-event] [--check-background-crash] [--measure-commit] [--migrate-from=<alpha.18 exe> [--migrate-current]] [--check-integrity|--check-missing-hashes] [--interrupt-update=files|registered] [--manage|--manage-control] [--check-tm-popup] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-trust] [--check-recovery] [--interrupt-access] [--interrupt-menu] [--interrupt-contains] [--interrupt-event] [--check-background-crash] [--measure-commit] [--migrate-from=<alpha.18 exe> [--migrate-current]] [--check-integrity|--check-missing-hashes|--check-missing-background|--check-altered-background] [--interrupt-update=files|registered] [--manage|--manage-control] [--check-tm-popup] [--check-script-return] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
 assert(process.argv.slice(6).filter(f=>['--check-extension-tabs','--check-extension-windows','--window-control'].includes(f)).length<=1);
 if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
+const damageFlags = ['--check-integrity','--check-missing-hashes','--check-missing-background','--check-altered-background'];
 for (const flag of process.argv.slice(6)) {
-  assert((['--check-trust','--check-recovery','--interrupt-access','--interrupt-menu','--interrupt-contains','--interrupt-event','--check-background-crash','--measure-commit','--check-integrity','--check-missing-hashes','--interrupt-update=files','--interrupt-update=registered'].includes(flag) && signed && !stock &&
+  assert((['--check-trust','--check-recovery','--interrupt-access','--interrupt-menu','--interrupt-contains','--interrupt-event','--check-background-crash','--measure-commit',...damageFlags,'--interrupt-update=files','--interrupt-update=registered'].includes(flag) && signed && !stock &&
       process.argv[5]==='ubo-toolbar-install-crx') ||
     ((flag.startsWith('--migrate-from=') || flag==='--migrate-current') && signed && !stock && process.argv[5]==='ubo-toolbar-install-crx') ||
     (flag==='--check-covered-warning' && checkLocalProtection) ||
@@ -38,16 +40,18 @@ for (const flag of process.argv.slice(6)) {
     (['--check-extension-tabs','--check-extension-windows','--window-control'].includes(flag) && signed && process.argv[5]==='ubo-toolbar-install-crx') ||
     (flag==='--check-local-protection' && process.argv.slice(6).includes('--check-extension-tabs')) ||
     (flag==='--check-integrity' && signed && !stock && process.argv[5]==='tm-install-update') ||
+    (flag==='--check-script-return' && !stock && (process.argv[5]==='webstore-tm' ||
+      (signed && process.argv[5]==='tm-install-update'))) ||
     (flag==='--check-tm-popup' && signed && manage && process.argv[5]==='tm-install-crx') ||
     (flag==='--manage-control' && signed && process.argv[5]==='tm-install-crx') ||
     (flag==='--manage' && !controlTM && signed && ['tm-install-crx','ubo-toolbar-install-crx'].includes(process.argv[5])) ||
     (flag==='--signed' && /^(?:(?:tm|ubo-toolbar)-install-(?:crx|folder)|tm-install-update)$/.test(process.argv[5])) ||
     (flag==='--lab' && ['matrix','tm'].includes(process.argv[5])) ||
     (flag==='--disable-extensions' && process.argv[5]==='ubo-toolbar-cost') ||
-    (flag==='--measure' && signed && process.argv[5]==='ubo-toolbar-install-crx') ||
+    (flag==='--measure' && signed && ['ubo-toolbar-install-crx','tm-install-update'].includes(process.argv[5])) ||
     (flag==='--measure' && ['ubo','ubo-control','ubo-off','ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])), 'Unsupported option '+flag);
 }
-assert(process.argv.slice(6).filter(f=>['--check-integrity','--check-missing-hashes'].includes(f)).length<=1,
+assert(process.argv.slice(6).filter(f=>damageFlags.includes(f)).length<=1,
   'Specify only one damage case');
 const interruption = process.argv.slice(6).filter(s=>s.startsWith('--interrupt-update='));
 assert(interruption.length<=1,'Specify only one update boundary');
@@ -57,7 +61,7 @@ const previousExe = migrate.length && path.resolve(migrate[0].slice('--migrate-f
 const migrateCurrent = process.argv.slice(6).includes('--migrate-current');
 if (migrateCurrent) {
   assert(previousExe && !interruption.length && !process.argv.slice(6).some(f=>
-    ['--check-integrity','--check-missing-hashes','--measure-commit'].includes(f)),
+    [...damageFlags,'--measure-commit'].includes(f)),
     'Use --migrate-current with --migrate-from and no other damage or update probe');
 }
 if (previousExe) {
@@ -144,8 +148,20 @@ async function connect(t) {
   }
   return {call, evaluate, observe, close: () => socket.close()};
 }
+async function sampleStartup(pid) {
+  // Start the local reader late enough to stay out of the normal launch
+  // path but independently of the test page. Its clock uses the browser
+  // process creation time, not the JS timer or the HTTP report.
+  await delay(3000);
+  const {stdout} = await runFile('python',['-B',path.join(__dirname,'sample-ubo160.py'),
+    String(pid)],{encoding:'utf8',windowsHide:true,timeout:15000});
+  return {...JSON.parse(stdout),method:'scheduled'};
+}
 async function run(origin, step, options = {}) {
-  if (upgradeTM && process.argv.slice(6).includes('--check-integrity')) {
+  // A store visit is explicit. Check subsequent launches separately so
+  // installation traffic cannot hide an unsolicited fetch on restart.
+  const storeRestart = results.runs.length>0 && ['webstore-tm','webstore-install'].includes(mode);
+  if (storeRestart || (upgradeTM && process.argv.slice(6).includes('--check-integrity'))) {
     options.network = require('./extension-integrity160.cjs').network;
   }
   const record = {};
@@ -224,7 +240,7 @@ async function run(origin, step, options = {}) {
     assert.match(record.version, /\/160\.0\.8195\.19$/);
     if (options.integrityProbe) {
       assert(signed && mode==='ubo-toolbar-install-crx' && process.argv.slice(6)
-        .some(f=>['--check-integrity','--check-missing-hashes','--migrate-current'].includes(f)));
+        .some(f=>[...damageFlags,'--migrate-current'].includes(f)));
       // Also record an unexpected successful load as evidence of a failure.
       await waitFor(()=>fs.existsSync(smokeLog) && fs.readFileSync(smokeLog).subarray(offset)
         .toString('utf8').includes('main_frame_loaded;'), 'initial navigation finished',35000);
@@ -400,6 +416,10 @@ async function run(origin, step, options = {}) {
       if (signed && options.network===require('./extension-integrity160.cjs').network) {
         assert.equal(record.network.signatureFetches,0,'Unexpected store signature request for a local CRX');
       }
+      if (storeRestart) {
+        assert.equal(record.network.packageUpdates,0,'Unrequested store update on restart');
+        assert.equal(record.network.unknownUpdates,0,'Cannot identify a store update on restart');
+      }
     }
   }
 }
@@ -544,6 +564,50 @@ async function tampermonkey(origin) {
     (ctx.record.tm ||= []).push({path,actual});
     log({path,actual});
     assert.equal(actual,expected);
+  }
+  async function returnScriptGrant(ctx,expected) {
+    await ctx.webui();
+    await userScripts(ctx,id,true,waitFor,out);
+    const start = performance.now();
+    try {
+      await visit(ctx,'/check/restored',expected);
+      ctx.record.grantPageMs = Math.round(performance.now()-start);
+      log({grantPageMs:ctx.record.grantPageMs});
+    } catch (error) {
+      // Diagnostics only. A later page or a manual reload must not turn a
+      // missed first document into a pass. Never inspect userscript source.
+      const evidence = ctx.record.grantFailure = {};
+      try {
+        const worker = await workerFor(ctx,id);
+        evidence.scripts = await worker.evaluate(`(async()=>{
+          const count=async fn=>{try{return (await fn()).length}catch{return null}};
+          return {
+            dynamic:await count(()=>chrome.userScripts.getScripts()),
+            content:await count(()=>chrome.scripting.getRegisteredContentScripts()),
+          };
+        })()`);
+        for (const check of ['second','afterReload']) {
+          if (check==='afterReload') {
+            await ctx.webui();
+            await ctx.page.evaluate('void chrome.developerPrivate.reload("'+id+'")');
+            await waitFor(async()=>(await ctx.items()).find(x=>x.id===id &&
+              x.state==='ENABLED' && x.userScripts.isActive),'permission after reload');
+            await workerFor(ctx,id);
+            await delay(2000);
+          }
+          await ctx.go(origin+'/check/'+check);
+          await delay(2500);
+          evidence[check] = await ctx.page.evaluate('document.documentElement.dataset.tm || null');
+        }
+      } catch {
+        evidence.incomplete = true;
+      }
+      log(evidence);
+      throw error;
+    }
+    await ctx.webui();
+    await userScripts(ctx,id,false,waitFor,out);
+    await visit(ctx,'/check/disabled-again',null);
   }
   await run(origin,async ctx => {
     const {record,webui,install,go,page,target,list} = ctx;
@@ -711,7 +775,15 @@ async function tampermonkey(origin) {
   if (store) {
     await run(origin,async ctx=>{
       await visit(ctx,'/check/revoked-restart',null);
+      if (process.argv.slice(6).includes('--check-script-return')) await returnScriptGrant(ctx,'3');
       await store.restarted(env(ctx),results.runs[0].installed);
+    });
+  }
+  if (upgradeTM && process.argv.slice(6).includes('--check-script-return') &&
+      !process.argv.slice(6).includes('--check-integrity')) {
+    await run(origin,async ctx=>{
+      await visit(ctx,'/check/revoked-restart',null);
+      await returnScriptGrant(ctx,'5');
     });
   }
   if (process.argv.slice(6).includes('--check-integrity')) {
@@ -738,12 +810,24 @@ async function tampermonkey(origin) {
     await run(origin,async ctx=>{
       await signedInstall.checkTampermonkey(ctx);
       await visit(ctx,'/check/still-revoked',null);
-      await ctx.webui();
-      await userScripts(ctx,id,true,waitFor,out);
-      await visit(ctx,'/check/restored','5');
-      await ctx.webui();
-      await userScripts(ctx,id,false,waitFor,out);
-      await visit(ctx,'/check/disabled-again',null);
+      await returnScriptGrant(ctx,'5');
+    });
+  }
+  // The worker may start from cache. Time its real startup on a locally
+  // installed MV3 after the separate user-script grant has been revoked.
+  if (upgradeTM && process.argv.slice(6).includes('--measure')) {
+    for (let i=1;i<=5;i++) {
+      const phase = 'boot-worker-'+i;
+      const url = '/'+phase;
+      await run(origin,async ({record,pid})=>{
+        record.startup = phase;
+        record.sample = await sampleStartup(pid);
+      },{startup:url});
+      assert.equal(results.http.filter(p=>p===url).length,1,'first MV3 document');
+    }
+    await run(origin,async ctx=>{
+      await require('./signed-install160.cjs').checkTampermonkey(ctx);
+      await visit(ctx,'/check/after-measure',null);
     });
   }
 }
@@ -751,7 +835,7 @@ async function main() {
   results.mode = mode;
   if (['ubo','ubo-control','ubo-off','ubo-other-profile','ubo-demo',...toolbarModes].includes(mode)) {
     assert(!stock, 'The experimental run requires the CM smoke profile');
-    return require('./ubo160.cjs')({run,waitFor,results,data,out,packages,log,mode});
+    return require('./ubo160.cjs')({run,waitFor,results,data,out,packages,log,mode,sampleStartup});
   }
   const server = http.createServer((req,res) => {
     (results.http ||= []).push(req.url.split("?")[0]);

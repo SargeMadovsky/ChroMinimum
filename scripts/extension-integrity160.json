@@ -1,10 +1,10 @@
 {
   "base_engine": "2a5fefb7acb013ba9b97c9b7c1706fa85fa922b72958e7d0423ded97ca809854",
-  "engine": "f86ea8d472771c056f257cdd8c2b1a26da608eafc7dac338d7f970ea5b566591",
+  "engine": "6751c7827cba5c6e3e5ef73a657ba3a9ab163edc96edad35c1b75232d4d8c796",
   "shell": "ae91424796f720e4dae2781dbddc3fb3006e5c2f65b6aa0e7716d2580d8d0403",
   "resources": "ccd11f3c17d902216359e3c9c7e346b134efe94906f689a17d8f18ce7038f20c",
   "patch": "0052-local-extension-integrity.patch",
-  "patch_sha256": "0ea701f5bbb0c6a663ec6d3e17f4fcb17dea728d5e842e04ab01d56b9bb019ca",
+  "patch_sha256": "7531998e3a6da0a08dd06ee7db9af29ac30ad54771523512f33e6d7c32c98a7d",
   "sources": {
     "cef/libcef/browser/browser_info_manager.cc": "3e0e0d88e10be5cbfb41522fcd98311ee2df6010dabbb1e0f66c469df23ff9e6",
     "cef/libcef/browser/chrome/chrome_browser_host_impl.cc": "40b35fc180118383d43da720ef0c540bcf14d0151d51dbb166bac81c61568f57",
@@ -31,6 +31,7 @@
     "extensions/browser/permissions/permissions_updater.cc": "ab6c4725dff0b46f08a00b3a699243a4b9b742b3cbbc84edc6a70c6080efda1f",
     "extensions/browser/permissions/permissions_updater.h": "b073f3bf1f33098c4f7ed7418a16c26f414f2c52753c9891e1e97edc40d75927",
     "extensions/browser/sandboxed_unpacker.cc": "51d55dd1c3eb8bb9585b0cdbe48f0e7ba156451a1c7c728b314f184a3175a7c2",
+    "extensions/browser/user_script_manager.cc": "48e12c830377de2e93ffc4b77cbfc791cce533e2f14b24f83ca9cc09394e014f",
     "extensions/common/chrominimum_ubo_lab.h": "a775b811bdb73574b15c8915228f91541632964db3d4c8cdf5d367b1b24dee96",
     "extensions/renderer/extension_frame_helper.cc": "117adef57f5a05dda6736510a5ebe25a582ff9c4db4b6c848be769171a74e059",
     "third_party/blink/renderer/core/page/chrome_client_impl.cc": "017cad8963fbd9cd4a2c9a65ba43e71d07d39b5a98bc71bd658c48f00f01333a"
