@@ -34,6 +34,18 @@
       "size": 309140992,
       "sha": "37be732dca7552a7b1ff7cac98ca36de27a01640479d9e6d6eb8bd81165233f8",
       "patch": "5dc9ba84c704df447ae2cca8d00e558de9a1358f466aabd82dc5c640f353a6ee"
+    },
+    "r7": {
+      "seconds": 80.572,
+      "size": 309143552,
+      "sha": "284fcfc49c1d78a25a15d7f51f8a756546b9ad3d8637fd4aa2c117e9acf0cbf0",
+      "patch": "ed30c708051d51bae683eca05aefabd3d7ff63ec9cb02a5156d14e80415bf344"
+    },
+    "r8": {
+      "seconds": 257.735,
+      "size": 309144064,
+      "sha": "f86ea8d472771c056f257cdd8c2b1a26da608eafc7dac338d7f970ea5b566591",
+      "patch": "0ea701f5bbb0c6a663ec6d3e17f4fcb17dea728d5e842e04ab01d56b9bb019ca"
     }
   },
   "attempts": {
@@ -1397,6 +1409,629 @@
           "page"
         ]
       }
+    },
+    "tmR6": {
+      "engine": "r6",
+      "mode": "tm-install-update",
+      "starts": 4,
+      "shutdowns": 4,
+      "interruptions": 0,
+      "result": "see journal",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "integrity": {
+        "kind": "background",
+        "computed": true,
+        "marked": true,
+        "bytes": 615157
+      },
+      "netlog": {
+        "fullLogs": 4,
+        "signatureJobs": 0
+      },
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/updated": "3",
+        "/check/reopened": "4",
+        "/check/revoked": null
+      },
+      "startFailure": {
+        "originLoaded": false,
+        "errorPage": false,
+        "state": "complete",
+        "targets": [
+          "page"
+        ]
+      }
+    },
+    "coreR6": {
+      "engine": "r6",
+      "mode": "ubo-toolbar-install-crx",
+      "starts": 19,
+      "shutdowns": 14,
+      "interruptions": 5,
+      "result": "pass",
+      "locale": "ru",
+      "rules": 16,
+      "accessAfterInterruption": "ON_CLICK",
+      "menuAfterInterruption": "ON_CLICK",
+      "containsAfterInterruption": "ON_CLICK",
+      "eventAfterInterruption": "ON_CLICK",
+      "backgroundCrash": {
+        "documents": 0,
+        "state": "TERMINATED",
+        "error": "net::ERR_BLOCKED_BY_CLIENT",
+        "warning": "terminated",
+        "received": [],
+        "reload": "Перезагрузить"
+      },
+      "recovery": {
+        "boundary": "registered",
+        "folders": [
+          "1.78.0_0",
+          "1.78.2_0"
+        ],
+        "version": "1.78.2",
+        "snapshot": {
+          "files": 669,
+          "transformed": 76,
+          "sha256": "f56a141acbbe6ccda01a2979282ddb077505022ae4b0cd2f33b4dda8916a46ed",
+          "metadata": {
+            "files": 669,
+            "bytes": 245814,
+            "sha256": "83e664c1938d29c37ea113497c7856991cc0fb8c007a2e93a11aeaa738bd5a69"
+          }
+        },
+        "active": "1.78.2_0",
+        "cleaned": true
+      },
+      "integrity": {
+        "kind": "background",
+        "computed": true,
+        "marked": true,
+        "bytes": 269,
+        "snapshot": {
+          "files": 669,
+          "transformed": 76,
+          "sha256": "f56a141acbbe6ccda01a2979282ddb077505022ae4b0cd2f33b4dda8916a46ed",
+          "metadata": {
+            "files": 669,
+            "bytes": 245814,
+            "sha256": "83e664c1938d29c37ea113497c7856991cc0fb8c007a2e93a11aeaa738bd5a69"
+          }
+        },
+        "detected": {
+          "state": "DISABLED",
+          "version": "1.78.2",
+          "corrupt": true,
+          "views": [],
+          "waitMs": 2
+        },
+        "persisted": {
+          "state": "DISABLED",
+          "version": "1.78.2",
+          "corrupt": true,
+          "views": [],
+          "waitMs": 2
+        },
+        "restoredPayloadMatch": true,
+        "restoredMetadataMatch": true
+      },
+      "netlog": {
+        "fullLogs": 14,
+        "signatureJobs": 0
+      },
+      "writes": [
+        {
+          "command": "accept",
+          "version": "1.78.0",
+          "savedMs": 124,
+          "marked": true,
+          "registeredMs": 179
+        },
+        {
+          "command": "repair",
+          "version": "1.78.2",
+          "savedMs": 140,
+          "marked": true,
+          "registeredMs": 168
+        }
+      ],
+      "updateInterruption": {
+        "boundary": "registered",
+        "elapsedMs": 166
+      },
+      "server": {
+        "withheld-after-kill": [
+          "allow-data",
+          "allow.js",
+          "deny-data",
+          "deny.js"
+        ],
+        "withheld-after-update": [
+          "allow-data",
+          "allow.js",
+          "deny-data",
+          "deny.js"
+        ],
+        "immediately-after-revocation": [
+          "allow-data",
+          "allow.js",
+          "deny-data",
+          "deny.js"
+        ],
+        "active-after-revocation": [
+          "allow-data",
+          "allow.js"
+        ],
+        "before-menu-revocation": [
+          "allow-data",
+          "allow.js"
+        ],
+        "after-menu-revocation": [
+          "allow-data",
+          "allow.js",
+          "deny-data",
+          "deny.js"
+        ],
+        "active-after-menu-revocation": [
+          "allow-data",
+          "allow.js"
+        ],
+        "before-contains-revocation": [
+          "allow-data",
+          "allow.js"
+        ],
+        "after-contains-revocation": [
+          "allow-data",
+          "allow.js",
+          "deny-data",
+          "deny.js"
+        ],
+        "active-after-contains-revocation": [
+          "allow-data",
+          "allow.js"
+        ],
+        "before-event-revocation": [
+          "allow-data",
+          "allow.js"
+        ],
+        "after-event-revocation": [
+          "allow-data",
+          "allow.js",
+          "deny-data",
+          "deny.js"
+        ],
+        "active-after-event-revocation": [
+          "allow-data",
+          "allow.js"
+        ],
+        "immediately-after-reload": [
+          "allow-data",
+          "allow.js"
+        ],
+        "restart-after-background-crash": [
+          "allow-data",
+          "allow.js"
+        ],
+        "withheld-after-repair": [
+          "allow-data",
+          "allow.js",
+          "deny-data",
+          "deny.js"
+        ],
+        "restored-after-repair": [
+          "allow-data",
+          "allow.js"
+        ]
+      },
+      "menuRevokedMs": 38,
+      "containsRevokedMs": 40,
+      "eventRevokedMs": 36,
+      "warnings": [
+        {
+          "observedMs": 375,
+          "warning": "corrupt",
+          "deferred": 1,
+          "blockedDeferred": 1,
+          "timeouts": 0,
+          "loopback": 0
+        },
+        {
+          "observedMs": 313,
+          "warning": "corrupt",
+          "deferred": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "loopback": 0
+        }
+      ]
+    },
+    "rejectR6": {
+      "engine": "r6",
+      "mode": "signed-reject",
+      "starts": 1,
+      "shutdowns": 1,
+      "interruptions": 0,
+      "result": "see journal",
+      "locale": "ru"
+    },
+    "tmDiagR7": {
+      "engine": "r7",
+      "mode": "tm-install-update",
+      "starts": 4,
+      "shutdowns": 4,
+      "interruptions": 0,
+      "result": "see journal",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "integrity": {
+        "kind": "background",
+        "computed": true,
+        "marked": true,
+        "bytes": 615157
+      },
+      "netlog": {
+        "fullLogs": 4,
+        "signatureJobs": 0
+      },
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/updated": "3",
+        "/check/reopened": "4",
+        "/check/revoked": null
+      },
+      "startFailure": {
+        "originLoaded": false,
+        "errorPage": false,
+        "state": "complete",
+        "targets": [
+          "page"
+        ]
+      }
+    },
+    "rejectR6b": {
+      "engine": "r6",
+      "mode": "signed-reject",
+      "starts": 1,
+      "shutdowns": 1,
+      "interruptions": 0,
+      "result": "see journal",
+      "locale": "ru"
+    },
+    "rejectR6c": {
+      "engine": "r6",
+      "mode": "signed-reject",
+      "starts": 1,
+      "shutdowns": 1,
+      "interruptions": 0,
+      "result": "pass",
+      "locale": "ru"
+    },
+    "reject18": {
+      "engine": "alpha.18",
+      "mode": "signed-reject",
+      "starts": 1,
+      "shutdowns": 1,
+      "interruptions": 0,
+      "result": "pass",
+      "locale": "ru"
+    },
+    "folder18": {
+      "engine": "alpha.18",
+      "mode": "ubo-toolbar-install-folder",
+      "starts": 2,
+      "shutdowns": 2,
+      "interruptions": 0,
+      "result": "pass",
+      "locale": "ru",
+      "rules": 16,
+      "netlog": {
+        "fullLogs": 2,
+        "signatureJobs": 0
+      }
+    },
+    "storeControl18": {
+      "engine": "alpha.18",
+      "mode": "webstore-install",
+      "starts": 2,
+      "shutdowns": 2,
+      "interruptions": 0,
+      "result": "pass",
+      "locale": "ru",
+      "store": {
+        "name": "Tab Session Manager",
+        "version": "7.4.0",
+        "state": "ENABLED",
+        "location": "FROM_STORE"
+      },
+      "afterCancel": 0,
+      "panelSteps": 7,
+      "removed": true
+    },
+    "tmR8": {
+      "engine": "r8",
+      "mode": "tm-install-update",
+      "starts": 6,
+      "shutdowns": 6,
+      "interruptions": 0,
+      "result": "see journal",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "integrity": {
+        "kind": "background",
+        "computed": true,
+        "marked": true,
+        "bytes": 615157,
+        "detected": {
+          "state": "DISABLED",
+          "version": "5.5.1",
+          "corrupt": true,
+          "views": [],
+          "waitMs": 2
+        },
+        "persisted": {
+          "state": "DISABLED",
+          "version": "5.5.1",
+          "corrupt": true,
+          "views": [],
+          "waitMs": 3
+        }
+      },
+      "netlog": {
+        "fullLogs": 6,
+        "signatureJobs": 0
+      },
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/updated": "3",
+        "/check/reopened": "4",
+        "/check/revoked": null,
+        "/check/still-revoked": null
+      }
+    },
+    "coreR8": {
+      "engine": "r8",
+      "mode": "ubo-toolbar-install-crx",
+      "starts": 19,
+      "shutdowns": 14,
+      "interruptions": 5,
+      "result": "pass",
+      "locale": "ru",
+      "rules": 16,
+      "accessAfterInterruption": "ON_CLICK",
+      "menuAfterInterruption": "ON_CLICK",
+      "containsAfterInterruption": "ON_CLICK",
+      "eventAfterInterruption": "ON_CLICK",
+      "backgroundCrash": {
+        "documents": 0,
+        "state": "TERMINATED",
+        "error": "net::ERR_BLOCKED_BY_CLIENT",
+        "warning": "terminated",
+        "received": [],
+        "reload": "Перезагрузить"
+      },
+      "recovery": {
+        "boundary": "registered",
+        "folders": [
+          "1.78.0_0",
+          "1.78.2_0"
+        ],
+        "version": "1.78.2",
+        "snapshot": {
+          "files": 669,
+          "transformed": 76,
+          "sha256": "f56a141acbbe6ccda01a2979282ddb077505022ae4b0cd2f33b4dda8916a46ed",
+          "metadata": {
+            "files": 669,
+            "bytes": 245814,
+            "sha256": "83e664c1938d29c37ea113497c7856991cc0fb8c007a2e93a11aeaa738bd5a69"
+          }
+        },
+        "active": "1.78.2_0",
+        "cleaned": true
+      },
+      "integrity": {
+        "kind": "background",
+        "computed": true,
+        "marked": true,
+        "bytes": 269,
+        "snapshot": {
+          "files": 669,
+          "transformed": 76,
+          "sha256": "f56a141acbbe6ccda01a2979282ddb077505022ae4b0cd2f33b4dda8916a46ed",
+          "metadata": {
+            "files": 669,
+            "bytes": 245814,
+            "sha256": "83e664c1938d29c37ea113497c7856991cc0fb8c007a2e93a11aeaa738bd5a69"
+          }
+        },
+        "detected": {
+          "state": "DISABLED",
+          "version": "1.78.2",
+          "corrupt": true,
+          "views": [],
+          "waitMs": 3
+        },
+        "persisted": {
+          "state": "DISABLED",
+          "version": "1.78.2",
+          "corrupt": true,
+          "views": [],
+          "waitMs": 2
+        },
+        "restoredPayloadMatch": true,
+        "restoredMetadataMatch": true
+      },
+      "netlog": {
+        "fullLogs": 14,
+        "signatureJobs": 0
+      },
+      "writes": [
+        {
+          "command": "accept",
+          "version": "1.78.0",
+          "savedMs": 138,
+          "marked": true,
+          "registeredMs": 186
+        },
+        {
+          "command": "repair",
+          "version": "1.78.2",
+          "savedMs": 143,
+          "marked": true,
+          "registeredMs": 170
+        }
+      ],
+      "updateInterruption": {
+        "boundary": "registered",
+        "elapsedMs": 178
+      },
+      "server": {
+        "withheld-after-kill": [
+          "allow-data",
+          "allow.js",
+          "deny-data",
+          "deny.js"
+        ],
+        "withheld-after-update": [
+          "allow-data",
+          "allow.js",
+          "deny-data",
+          "deny.js"
+        ],
+        "immediately-after-revocation": [
+          "allow-data",
+          "allow.js",
+          "deny-data",
+          "deny.js"
+        ],
+        "active-after-revocation": [
+          "allow-data",
+          "allow.js"
+        ],
+        "before-menu-revocation": [
+          "allow-data",
+          "allow.js"
+        ],
+        "after-menu-revocation": [
+          "allow-data",
+          "allow.js",
+          "deny-data",
+          "deny.js"
+        ],
+        "active-after-menu-revocation": [
+          "allow-data",
+          "allow.js"
+        ],
+        "before-contains-revocation": [
+          "allow-data",
+          "allow.js"
+        ],
+        "after-contains-revocation": [
+          "allow-data",
+          "allow.js",
+          "deny-data",
+          "deny.js"
+        ],
+        "active-after-contains-revocation": [
+          "allow-data",
+          "allow.js"
+        ],
+        "before-event-revocation": [
+          "allow-data",
+          "allow.js"
+        ],
+        "after-event-revocation": [
+          "allow-data",
+          "allow.js",
+          "deny-data",
+          "deny.js"
+        ],
+        "active-after-event-revocation": [
+          "allow-data",
+          "allow.js"
+        ],
+        "immediately-after-reload": [
+          "allow-data",
+          "allow.js"
+        ],
+        "restart-after-background-crash": [
+          "allow-data",
+          "allow.js"
+        ],
+        "withheld-after-repair": [
+          "allow-data",
+          "allow.js",
+          "deny-data",
+          "deny.js"
+        ],
+        "restored-after-repair": [
+          "allow-data",
+          "allow.js"
+        ]
+      },
+      "menuRevokedMs": 35,
+      "containsRevokedMs": 36,
+      "eventRevokedMs": 44,
+      "warnings": [
+        {
+          "observedMs": 359,
+          "warning": "corrupt",
+          "deferred": 1,
+          "blockedDeferred": 1,
+          "timeouts": 0,
+          "loopback": 0
+        },
+        {
+          "observedMs": 289,
+          "warning": "corrupt",
+          "deferred": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "loopback": 0
+        }
+      ]
+    },
+    "storeTmR8": {
+      "engine": "r8",
+      "mode": "webstore-tm",
+      "starts": 3,
+      "shutdowns": 3,
+      "interruptions": 0,
+      "result": "pass",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/revoked": null,
+        "/check/revoked-restart": null
+      },
+      "store": {
+        "name": "Tampermonkey",
+        "version": "5.5.1",
+        "state": "ENABLED",
+        "location": "FROM_STORE"
+      },
+      "afterCancel": 0,
+      "panelSteps": 7,
+      "removed": true
     }
   },
   "samples": [],

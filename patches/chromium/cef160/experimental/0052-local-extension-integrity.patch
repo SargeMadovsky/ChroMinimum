@@ -361,7 +361,15 @@
  #if BUILDFLAG(IS_CHROMEOS)
 --- a/chrome/browser/extensions/user_script_listener.cc
 +++ b/chrome/browser/extensions/user_script_listener.cc
-@@ -64,8 +64,18 @@
+@@ -22,6 +22,7 @@
+ #include "content/public/browser/navigation_throttle.h"
+ #include "content/public/browser/navigation_throttle_registry.h"
+ #include "content/public/browser/web_contents.h"
++#include "extensions/browser/content_verifier/content_verifier.h"
+ #include "extensions/browser/disable_reason.h"
+ #include "extensions/browser/event_router.h"
+ #include "extensions/browser/extension_prefs.h"
+@@ -64,8 +65,18 @@
    ThrottleCheckResult WillStartRequest() override {
      auto* context = navigation_handle()->GetWebContents()->GetBrowserContext();
      auto* system = ExtensionSystem::Get(context);
@@ -381,11 +389,11 @@
      }
 
      router_ = EventRouter::Get(context);
-@@ -89,6 +99,75 @@
+@@ -89,6 +100,81 @@
    }
 
   private:
-+  enum class Failure { kNone, kCorrupt, kTerminated, kTimeout };
++  enum class Failure { kNone, kCorrupt, kTerminated, kWorkerTimeout, kTimeout };
 +
 +  static Failure FailureFor(content::BrowserContext* context) {
 +    auto* registry = ExtensionRegistry::Get(context);
@@ -406,10 +414,13 @@
 +  // Static, offline error document. No destination URL, privileged links,
 +  // script or extension-supplied data. Management remains reachable.
 +  static ThrottleCheckResult Blocked(Failure failure) {
++    const bool workers = failure == Failure::kWorkerTimeout;
 +    const bool corrupt = failure == Failure::kCorrupt;
 +    const bool stopped = failure == Failure::kTerminated;
 +    const bool ru = g_browser_process->GetApplicationLocale().starts_with("ru");
-+    const char* title = corrupt
++    const char* title = workers
++        ? (ru ? "Проверка расширений не завершена" : "Extension checks did not finish")
++        : corrupt
 +        ? (ru ? "Файлы uBlock Origin повреждены" : "uBlock Origin files are damaged")
 +        : stopped
 +        ? (ru ? "Работа uBlock Origin прервана" : "uBlock Origin stopped working")
@@ -427,13 +438,16 @@
 +</style><title>)";
 +    html += title;
 +    html += "</title><body data-cm-ubo=";
-+    html += corrupt ? "corrupt>" : stopped ? "terminated>" : "timeout>";
++    html += workers ? "workers>" : corrupt ? "corrupt>" : stopped ? "terminated>" : "timeout>";
 +    html += ru ? "<strong>Страница не открыта</strong><h1>"
 +               : "<strong>Page not opened</strong><h1>";
 +    html += title;
 +    html += ru ? "</h1><p>Браузер остановил переход, чтобы не открывать сайт без защиты.</p><p>"
 +               : "</h1><p>The browser stopped this visit to avoid loading the site without protection.</p><p>";
-+    if (corrupt) {
++    if (workers) {
++      html += ru ? "Обновите страницу. Если проверка снова не завершится, откройте «Управление расширениями»."
++                 : "Reload the page. If the check times out again, open Manage extensions.";
++    } else if (corrupt) {
 +      html += ru ? "В меню «Расширения» выберите uBlock Origin и «Восстановить из CRX…». "
 +                   "Укажите подписанный пакет той же или более новой версии. Затем обновите страницу."
 +                 : "In the Extensions menu, choose uBlock Origin and Repair from CRX. "
@@ -457,7 +471,29 @@
    static bool HasListener(content::BrowserContext* context,
                            const ExtensionId& id,
                            const std::string& name) {
-@@ -127,8 +206,14 @@
+@@ -112,7 +198,21 @@
+     return false;
+   }
+
++  void OnWorkersChecked() {
++    waiting_for_workers_ = false;
++    CheckAfterRegistration();
++  }
++
+   bool CanProceed(content::BrowserContext* context) {
++    if (const auto* ready = ContentVerifier::PendingLocalWorkers(context)) {
++      if (!waiting_for_workers_) {
++        waiting_for_workers_ = true;
++        ready->Post(FROM_HERE,
++                    base::BindOnce(&UboStartupThrottle::OnWorkersChecked,
++                                   weak_factory_.GetWeakPtr()));
++      }
++      return false;
++    }
+     auto* registry = ExtensionRegistry::Get(context);
+     for (const auto& e : registry->enabled_extensions()) {
+       if (cm_ubo_lab::IsPackage(*e)) {
+@@ -127,8 +227,14 @@
      for (const auto& e : registry->disabled_extensions()) {
        if (cm_ubo_lab::IsPackage(*e)) {
          const auto reasons = ExtensionPrefs::Get(context)->GetDisableReasons(e->id());
@@ -473,7 +509,7 @@
        }
      }
      return true;
-@@ -165,7 +250,17 @@
+@@ -165,7 +271,17 @@
 
    void CheckAfterRegistration() {
      auto* context = navigation_handle()->GetWebContents()->GetBrowserContext();
@@ -492,28 +528,21 @@
        StopObserving();
        LOG(WARNING) << "[CM uBO lab] navigation resumed";
        Resume();
-@@ -177,7 +272,7 @@
+@@ -177,9 +293,11 @@
      // broken startup, and chrome://extensions/ is never gated.
      StopObserving();
      LOG(ERROR) << "[CM uBO lab] extension startup timeout";
 -    CancelDeferredNavigation(ThrottleCheckResult(CANCEL, net::ERR_BLOCKED_BY_CLIENT));
-+    CancelDeferredNavigation(Blocked(Failure::kTimeout));
-   }
-
-   raw_ptr<EventRouter> router_ = nullptr;
-@@ -449,6 +544,12 @@
-     }
-   }
-   ReplaceURLPatterns(browser_context, new_patterns);
-+  // A verifier can disable the last script owner before its initial script
-+  // load completes. No script patterns remain to hold matching navigations.
-+  if (new_patterns.empty() && !browser_context->IsOffTheRecord() &&
-+      cm_ubo_lab::IsProfile(browser_context->GetPath())) {
-+    UserScriptsReady(browser_context);
+-  }
+-
++    CancelDeferredNavigation(Blocked(
++        waiting_for_workers_ ? Failure::kWorkerTimeout : Failure::kTimeout));
 +  }
- }
-
- void UserScriptListener::OnShutdown(ExtensionRegistry* registry) {
++
++  bool waiting_for_workers_ = false;
+   raw_ptr<EventRouter> router_ = nullptr;
+   base::ScopedObservation<ExtensionRegistry, ExtensionRegistryObserver> registry_{this};
+   base::WeakPtrFactory<UboStartupThrottle> weak_factory_{this};
 --- a/extensions/browser/api/permissions/permissions_api.cc
 +++ b/extensions/browser/api/permissions/permissions_api.cc
 @@ -10,7 +10,9 @@
@@ -576,7 +605,7 @@
  ExtensionFunction::ResponseAction PermissionsRemoveFunction::Run() {
 --- a/extensions/browser/content_verifier/content_verifier.cc
 +++ b/extensions/browser/content_verifier/content_verifier.cc
-@@ -5,10 +5,13 @@
+@@ -5,19 +5,25 @@
  #include "extensions/browser/content_verifier/content_verifier.h"
 
  #include <algorithm>
@@ -590,7 +619,11 @@
  #include "base/files/file_path.h"
  #include "base/functional/bind.h"
  #include "base/functional/callback_helpers.h"
-@@ -18,6 +21,7 @@
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/scoped_refptr.h"
+ #include "base/memory/weak_ptr.h"
++#include "base/one_shot_event.h"
++#include "base/supports_user_data.h"
  #include "base/metrics/histogram_functions.h"
  #include "base/strings/string_util.h"
  #include "base/strings/stringprintf.h"
@@ -598,7 +631,7 @@
  #include "base/threading/thread_restrictions.h"
  #include "base/trace_event/typed_macros.h"
  #include "content/public/browser/browser_context.h"
-@@ -29,6 +33,7 @@
+@@ -29,6 +35,7 @@
  #include "extensions/browser/content_verifier/content_verifier_utils.h"
  #include "extensions/browser/extension_file_task_runner.h"
  #include "extensions/common/api/declarative_net_request/dnr_manifest_data.h"
@@ -606,10 +639,46 @@
  #include "extensions/common/constants.h"
  #include "extensions/common/extension_features.h"
  #include "extensions/common/extension_id.h"
-@@ -49,6 +54,33 @@
+@@ -49,6 +56,69 @@
 
  ContentVerifier::TestObserver* g_content_verifier_test_observer = nullptr;
  using content_verifier_utils::CanonicalRelativePath;
++
++// Unloading the last webRequest listener resets URLLoaderFactories. Do not
++// start a navigation through a lazy listener until its local worker is checked.
++// The event is per profile and exists only while a check is in flight.
++struct LocalWorkerChecks final : base::SupportsUserData::Data {
++  int count = 0;
++  base::OneShotEvent done;
++};
++
++constexpr char kWorkerChecksKey[] = "cm-local-worker-checks";
++
++LocalWorkerChecks* WorkerChecks(content::BrowserContext* context) {
++  return static_cast<LocalWorkerChecks*>(
++      context->GetUserData(&kWorkerChecksKey));
++}
++
++base::ScopedClosureRunner BeginWorkerCheck(content::BrowserContext* context) {
++  if (!WorkerChecks(context)) {
++    context->SetUserData(&kWorkerChecksKey, std::make_unique<LocalWorkerChecks>());
++  }
++  ++WorkerChecks(context)->count;
++  return base::ScopedClosureRunner(base::BindPostTask(
++      content::GetUIThreadTaskRunner({}),
++      base::BindOnce(
++          [](base::WeakPtr<content::BrowserContext> context) {
++            if (!context) {
++              return;
++            }
++            auto* pending = WorkerChecks(context.get());
++            if (pending && --pending->count == 0) {
++              pending->done.Signal();
++              context->RemoveUserData(&kWorkerChecksKey);
++            }
++          },
++          context->GetWeakPtr())));
++}
 +
 +// Registered service workers can start from Chromium's script cache without
 +// touching the installed file. Stream that file through the same verifier once
@@ -640,11 +709,27 @@
 
  // This function converts paths like "foo/bar", "./foo/bar", and "foo/x/../bar"
  // to "foo/bar". It also converts path separators to "/".
-@@ -769,17 +801,28 @@
+@@ -756,6 +826,14 @@
+   delegate_->VerifyFailed(extension_id, reason);
+ }
+
++// static
++const base::OneShotEvent* ContentVerifier::PendingLocalWorkers(
++    content::BrowserContext* context) {
++  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
++  auto* pending = WorkerChecks(context);
++  return pending ? &pending->done : nullptr;
++}
++
+ void ContentVerifier::OnExtensionLoaded(
+     content::BrowserContext* browser_context,
+     const Extension* extension) {
+@@ -769,17 +847,34 @@
 
    std::unique_ptr<ContentVerifierIOData::ExtensionData> io_data =
        CreateIOData(extension, delegate_.get());
 +  base::FilePath local_worker;
++  base::ScopedClosureRunner worker_check;
 +  if (io_data && io_data->source_type ==
 +                     ContentVerifierDelegate::VerifierSourceType::UNSIGNED_HASHES &&
 +      BackgroundInfo::IsServiceWorkerBased(extension) &&
@@ -652,13 +737,17 @@
 +      cm_ubo_lab::IsLocalCrx(*extension)) {
 +    local_worker = file_util::ExtensionURLToRelativeFilePath(
 +        BackgroundInfo::GetBackgroundServiceWorkerScriptURL(extension));
++    if (!local_worker.empty()) {
++      worker_check = BeginWorkerCheck(browser_context);
++    }
 +  }
    content::GetIOThreadTaskRunner({})->PostTask(
        FROM_HERE, base::BindOnce(&ContentVerifier::OnExtensionLoadedOnIO, this,
                                  extension->id(), extension->path(),
 -                                extension->version(), std::move(io_data)));
 +                                extension->version(), std::move(io_data),
-+                                std::move(local_worker)));
++                                std::move(local_worker),
++                                std::move(worker_check)));
  }
 
  void ContentVerifier::OnExtensionLoadedOnIO(
@@ -667,11 +756,12 @@
      const base::Version& extension_version,
 -    std::unique_ptr<ContentVerifierIOData::ExtensionData> data) {
 +    std::unique_ptr<ContentVerifierIOData::ExtensionData> data,
-+    const base::FilePath& local_worker) {
++    const base::FilePath& local_worker,
++    base::ScopedClosureRunner worker_check) {
    TRACE_EVENT("extensions.content_verifier.debug",
                "ContentVerifier::OnExtensionLoadedOnIO", "extension_id",
                extension_id, "extension_root", extension_root,
-@@ -792,10 +835,34 @@
+@@ -792,10 +887,35 @@
    // case, we just mark the extension as ready.
    if (data) {
      io_data_.AddData(extension_id, std::move(*data));
@@ -681,13 +771,14 @@
 +      // never fetches signatures or creates hashes from an installed copy.
 +      callback = base::BindOnce(
 +          [](scoped_refptr<ContentVerifier> self,
++             base::ScopedClosureRunner worker_check,
 +             scoped_refptr<ContentVerifyJob> job,
 +             scoped_refptr<const ContentHash> hash) {
 +            if (self->shutdown_on_io_ ||
 +                hash->extension_root() != job->extension_root()) {
 +              return;
 +            }
-+            self->StartJob(job);
++            self->StartJob(job, std::move(worker_check));
 +            if (!hash->succeeded()) {
 +              // StartJob has already reported a missing or damaged table.
 +              job->DoneReading();
@@ -696,7 +787,7 @@
 +            GetExtensionFileTaskRunner()->PostTask(
 +                FROM_HERE, base::BindOnce(&ReadLocalWorker, std::move(job)));
 +          },
-+          base::WrapRefCounted(this),
++          base::WrapRefCounted(this), std::move(worker_check),
 +          base::MakeRefCounted<ContentVerifyJob>(
 +              extension_id, extension_version, extension_root, local_worker));
 +    }
@@ -709,7 +800,17 @@
    }
 
    OnExtensionDataReady(extension_id);
-@@ -904,8 +971,34 @@
+@@ -881,7 +1001,8 @@
+   }
+ }
+
+-void ContentVerifier::StartJob(const scoped_refptr<ContentVerifyJob>& job) {
++void ContentVerifier::StartJob(const scoped_refptr<ContentVerifyJob>& job,
++                               base::ScopedClosureRunner worker_check) {
+   TRACE_EVENT("extensions.content_verifier.debug", "ContentVerifier::StartJob",
+               "job_extension_id", job->extension_id());
+   const ContentVerifierIOData::ExtensionData* data =
+@@ -904,8 +1025,38 @@
    }
 
    std::vector<VerifiedFileType> file_types({verified_file_type});
@@ -724,7 +825,10 @@
 +    callback = base::BindPostTask(
 +        content::GetUIThreadTaskRunner({}),
 +        base::BindOnce(
-+            [](scoped_refptr<ContentVerifier> self, const ExtensionId& id,
++            // On success the job releases the guard when destroyed. On
++            // failure, complete disable/unload before waking navigations.
++            [](scoped_refptr<ContentVerifier> self,
++               base::ScopedClosureRunner worker_check, const ExtensionId& id,
 +               const base::FilePath& root, const base::Version& version,
 +               VerifiedFileType type, ContentVerifyJob::FailureReason reason) {
 +              if (self->shutdown_on_ui_) {
@@ -737,7 +841,8 @@
 +                self->VerifyFailed(id, {type}, reason);
 +              }
 +            },
-+            base::WrapRefCounted(this), job->extension_id(),
++            base::WrapRefCounted(this), std::move(worker_check),
++            job->extension_id(),
 +            job->extension_root(), job->extension_version(), verified_file_type));
 +  } else {
 +    callback = base::BindOnce(&ContentVerifier::VerifyFailed, this,
@@ -748,13 +853,51 @@
      // This verify job must've started after a newer version of the extension
 --- a/extensions/browser/content_verifier/content_verifier.h
 +++ b/extensions/browser/content_verifier/content_verifier.h
-@@ -228,7 +228,8 @@
+@@ -11,6 +11,7 @@
+ #include <unordered_set>
+ #include <vector>
+
++#include "base/functional/callback_helpers.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/ref_counted.h"
+ #include "base/memory/scoped_refptr.h"
+@@ -29,6 +30,7 @@
+
+ namespace base {
+ class FilePath;
++class OneShotEvent;
+ }
+
+ namespace content {
+@@ -76,6 +78,10 @@
+
+   static void SetObserverForTests(TestObserver* observer);
+
++  // UI only. Callers may immediately post a continuation, never retain it.
++  static const base::OneShotEvent* PendingLocalWorkers(
++      content::BrowserContext* context);
++
+   ContentVerifier(content::BrowserContext* context,
+                   std::unique_ptr<ContentVerifierDelegate> delegate);
+
+@@ -203,7 +209,8 @@
+   //   manifest.json, locale files).
+   // - The job is for an older version of an extension that has since been
+   //   updated.
+-  void StartJob(const scoped_refptr<ContentVerifyJob>& job);
++  void StartJob(const scoped_refptr<ContentVerifyJob>& job,
++                base::ScopedClosureRunner worker_check = {});
+
+   struct CacheKey;
+   class HashHelper;
+@@ -228,7 +235,9 @@
        const ExtensionId& extension_id,
        const base::FilePath& extension_root,
        const base::Version& extension_version,
 -      std::unique_ptr<ContentVerifierIOData::ExtensionData> data);
 +      std::unique_ptr<ContentVerifierIOData::ExtensionData> data,
-+      const base::FilePath& local_worker);
++      const base::FilePath& local_worker,
++      base::ScopedClosureRunner worker_check);
    // Performs IO thread operations after extension unload.
    void OnExtensionUnloadedOnIO(const ExtensionId& extension_id,
                                 const base::Version& extension_version,
