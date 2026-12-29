@@ -1,4 +1,4 @@
-"""Optional snapshot of an isolated CM smoke test. Requires benchmark psutil."""
+"""Snapshot of an isolated smoke test or regular-extensions160 soak. Requires benchmark psutil."""
 import json
 from pathlib import Path
 import sys
@@ -18,6 +18,30 @@ def sample(pid):
         raise RuntimeError('Expected a CM smoke process')
     start = root.create_time()
     time.sleep(max(0.0, start + SAMPLE_AT_SECONDS - time.time()))
+    return totals(root, start, SAMPLE_AT_SECONDS)
+
+
+def regular(pid, seconds):
+    # Only the regular test runner can sample its own disposable browser.
+    # Do not accept a path to a browser or a pre-existing profile.
+    runner = psutil.Process().parent()
+    root = psutil.Process(pid)
+    if runner is None or root.ppid() != runner.pid or runner.name().lower() != 'node.exe':
+        raise RuntimeError('Expected two direct children of the Node test runner')
+    args = runner.cmdline()
+    script = Path(__file__).resolve().with_name('regular-extensions160.cjs')
+    if (len(args) < 5 or (Path(runner.cwd()) / args[1]).resolve() != script
+            or '--measure-soak' not in args or seconds not in (15, 120, 300, 600)):
+        raise RuntimeError('Unexpected regular runner')
+    binary = Path(root.exe()).resolve()
+    trials = (Path(runner.cwd()) / args[3]).resolve()
+    if (binary.name.lower() != 'chrominimum.exe' or binary.parent.parent != trials
+            or not binary.parent.name.startswith('regular-') or len(root.cmdline()) != 1):
+        raise RuntimeError('Expected the plain launch from the test directory')
+    return totals(root, root.create_time(), seconds)
+
+
+def totals(root, start, target):
     cpu = private = count = 0
     for proc in [root, *root.children(recursive=True)]:
         try:
@@ -28,9 +52,12 @@ def sample(pid):
         private += mem.private
         cpu += ticks.system + ticks.user
         count += 1
-    return dict(targetSeconds=SAMPLE_AT_SECONDS, seconds=round(time.time() - start, 3), processes=count,
+    return dict(targetSeconds=target, seconds=round(time.time() - start, 3), processes=count,
                 privateBytes=private, liveCpuSeconds=round(cpu, 4))
 
 
 if __name__ == '__main__':
-    print(json.dumps(sample(int(sys.argv[1]))))
+    if sys.argv[1] == '--regular':
+        print(json.dumps(regular(int(sys.argv[2]), int(sys.argv[3]))))
+    else:
+        print(json.dumps(sample(int(sys.argv[1]))))

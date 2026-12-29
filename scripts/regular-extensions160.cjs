@@ -11,17 +11,24 @@ const http = require('node:http');
 const {withWindow} = require('./ubo-toolbar160.cjs');
 const {nativeUI:{open,dialog,command,ubo,tm}} = require('./signed-install160.cjs');
 const [source,trials,packages] = process.argv.slice(2,5).map(s=>path.resolve(s));
-const out = path.join(trials,'regular-'+randomUUID().replaceAll('-',''));
-const profile = path.join(out,'profile','Default');
+const trialDir = ()=>path.join(trials,'regular-'+randomUUID().replaceAll('-',''));
+const out = trialDir();
+const migration = process.argv.slice(5).filter(a=>a.startsWith('--migrate-from='));
+const migrate = migration.length===1;
+const initialDir = migrate ? trialDir() : out;
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
   !/^(CHROMINIMUM_|GOOGLE_API_KEY|GOOGLE_DEFAULT_CLIENT_)/i.test(key)));
-const exe = path.join(out,'chrominimum.exe');
 const control = process.argv.includes('--control');
 const shellTabs = process.argv.includes('--shell-tabs');
 const shellWindows = process.argv.includes('--shell-windows');
 const oldTabs = process.argv.includes('--old-tabs');
 const integrity = process.argv.includes('--check-integrity');
 const integrated = process.argv.includes('--integrated');
+assert(migration.length<=1 && (!migrate || (integrity && integrated)),
+  'Migration requires --integrated --check-integrity and one alpha.18 executable');
+const measureSoak = process.argv.includes('--measure-soak');
+assert(!measureSoak || (integrated && process.argv.includes('--soak')),
+  '--measure-soak requires --integrated --soak');
 assert(!integrity || integrated,'--check-integrity requires --integrated');
 assert([control,shellTabs,shellWindows,oldTabs,integrated].filter(Boolean).length<=1);
 const results = [];
@@ -59,7 +66,7 @@ async function install(context,native,item,file) {
     assert(review.text.includes(word),review.text);
   if(item===tm) assert.match(review.text,/userScripts/);
   await review.click('accept');
-  await waitFor(()=>fs.existsSync(path.join(profile,'Extensions',item.id)),item.name);
+  await waitFor(()=>fs.existsSync(path.join(initialDir,'profile','Default','Extensions',item.id)),item.name);
   if(item===ubo) {
     await waitFor(async()=>/^uBlock Origin \(\d+\)$/.test((await native()).controls[0]?.name),
       'uBO initialized for the fixture',45000);
@@ -114,7 +121,8 @@ async function checkTm(native,record,installing) {
   await dismiss(native);
 }
 
-function preferences() {
+function preferences(out) {
+  const profile = path.join(out,'profile','Default');
   for(const name of ['profile-smoke','smoke.log','profile/DevToolsActivePort'])
     assert(!fs.existsSync(path.join(out,name)),name);
   const prefs = ['Preferences','Secure Preferences'].map(name=>{
@@ -132,30 +140,40 @@ function preferences() {
     assert.equal(ext.manifest.manifest_version,pkg.mv);
     assert(!ext.disable_reasons?.length);
     if (integrity) {
-      assert.equal(ext.cm_local_hash_version,pkg.version);
       assert.equal(path.dirname(ext.path),pkg.id);
       const dir = path.join(profile,'Extensions',ext.path);
       assert.equal(fs.realpathSync.native(dir),dir);
-      const metadata = JSON.parse(fs.readFileSync(path.join(dir,'_metadata','computed_hashes.json'),'utf8'));
+      const metadataFile = path.join(dir,'_metadata','computed_hashes.json');
+      if (migrate) {
+        // Old installations have no trusted post-unpack hashes. Never
+        // bootstrap a new baseline from the live installed files.
+        assert.equal(ext.cm_local_hash_version,undefined);
+        assert.equal(fs.existsSync(metadataFile),false);
+        continue;
+      }
+      assert.equal(ext.cm_local_hash_version,pkg.version);
+      const metadata = JSON.parse(fs.readFileSync(metadataFile,'utf8'));
       assert.equal(metadata.version,2);
       assert(metadata.file_hashes.some(f=>f.path===(pkg===ubo?'background.html':'background.js')));
     }
   }
   return {pins,userScripts:true,versions:[ubo.version,tm.version],developerMode:false,
-    ...(integrity ? {localHashes:true} : {})};
+    ...(integrity ? {localHashes:!migrate} : {})};
 }
 
-async function launch(phase,args,steps) {
+async function launch(phase,args,steps,outDir=out) {
+  const exe = path.join(outDir,'chrominimum.exe');
   const record = {phase,arguments:args.length};
+  if (migrate) record.migration = outDir===initialDir ? 'alpha.18' : 'recovery';
   results.push(record);
-  const child = spawn(exe,args,{cwd:out,env,stdio:'ignore'});
+  const child = spawn(exe,args,{cwd:outDir,env,stdio:'ignore'});
   const exit = once(child,'exit');
   const start = performance.now();
   try {
     await delay(8000);
     assert.equal(child.exitCode,null,'Early exit');
     const ctx = {regular:true,exe,pid:child.pid,record};
-    await withWindow(ctx,out,async native=>{
+    await withWindow(ctx,outDir,async native=>{
       const state = await native('probe',phase);
       record.menuCount = state.extensions.length;
       if(control) {
@@ -201,8 +219,8 @@ async function launch(phase,args,steps) {
     [record.exit] = await exit;
     assert.equal(record.exit,0);
   }
-  assert(fs.existsSync(path.join(profile,'Preferences')));
-  if(!control) record.preferences = preferences();
+  assert(fs.existsSync(path.join(outDir,'profile','Default','Preferences')));
+  if(!control) record.preferences = preferences(outDir);
   console.log(phase,record.seconds,record.menuCount);
 }
 
@@ -252,22 +270,31 @@ async function main() {
     integrated?'./integrated160.json':control?'./redesign-install160.json':
     shellWindows?'./extension-windows160.json':
     shellTabs?'./extension-tabs160.json':'./regular-install160.json');
-  const verify = dir=>execFileSync('pwsh',['-NoProfile','-File',path.join(__dirname,'run-ubo-toolbar160.ps1'),
-    '-Runtime',dir,'-Trials',trials,'-Packages',packages,'-VerifyOnly',
-    '-EngineSha256',pins.engine,'-ShellSha256',pins.shell,'-ResourcesSha256',pins.resources],
-    {windowsHide:true,stdio:'inherit'});
-  verify(runtime);
-  fs.mkdirSync(out);
-  console.log(out);
-  const files = require('../patches/chromium/cef160/recipe.json').local_candidate_pins.files;
-  for(const file of Object.keys(files)) {
-    const dest = path.join(out,file);
-    fs.mkdirSync(path.dirname(dest),{recursive:true});
-    fs.copyFileSync(path.join(runtime,file),dest,fs.constants.COPYFILE_EXCL);
+  function stage(runtime,out,pins) {
+    const verify = dir=>execFileSync('pwsh',['-NoProfile','-File',path.join(__dirname,'run-ubo-toolbar160.ps1'),
+      '-Runtime',dir,'-Trials',trials,'-Packages',packages,'-VerifyOnly',
+      '-EngineSha256',pins.engine,'-ShellSha256',pins.shell,'-ResourcesSha256',pins.resources],
+      {windowsHide:true,stdio:'inherit'});
+    verify(runtime);
+    fs.mkdirSync(out);
+    console.log(out);
+    const files = require('../patches/chromium/cef160/recipe.json').local_candidate_pins.files;
+    for(const file of Object.keys(files)) {
+      const dest = path.join(out,file);
+      fs.mkdirSync(path.dirname(dest),{recursive:true});
+      fs.copyFileSync(path.join(runtime,file),dest,fs.constants.COPYFILE_EXCL);
+    }
+    verify(out);
+    execFileSync('icacls.exe',[out,'/grant','*S-1-15-2-1:(RX)','*S-1-15-2-2:(RX)','/T','/Q'],
+      {windowsHide:true});
   }
-  verify(out);
-  execFileSync('icacls.exe',[out,'/grant','*S-1-15-2-1:(RX)','*S-1-15-2-2:(RX)','/T','/Q'],
-    {windowsHide:true});
+  stage(runtime,out,pins);
+  if (migrate) {
+    const original = path.resolve(migration[0].slice('--migrate-from='.length));
+    assert.equal(path.basename(original),'chrominimum.exe');
+    assert.notEqual(original,source);
+    stage(path.dirname(original),initialDir,require('./integrated160.json'));
+  }
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
   const url = ['--url=http://127.0.0.1:'+server.address().port+'/regular'];
@@ -292,12 +319,38 @@ async function main() {
     await waitFor(pinned,'TM pinned');
     await command(context,native,tm,'scripts','grant-scripts','allow');
     await checkTm(native,record,true);
-  });
+  },initialDir);
+  if (migrate) {
+    // Both roots are created by this invocation, after verifying their own
+    // runtime. Only copy the freshly closed disposable profile.
+    const from = path.join(initialDir,'profile');
+    const to = path.join(out,'profile');
+    assert(!fs.existsSync(to));
+    fs.cpSync(from,to,{recursive:true,force:false,errorOnExist:true,filter:entry=>{
+      assert.equal(fs.realpathSync.native(entry),entry);
+      assert(!fs.lstatSync(entry).isSymbolicLink());
+      return true;
+    }});
+    assert.deepEqual(preferences(out),results[0].preferences);
+  }
   await launch('restart',url,async(context,native,record)=>{
     await checkUbo(native,record,false);
     await checkTm(native,record,false);
   });
   await launch('plain',[],async(context,native,record,start)=>{
+    if (measureSoak) {
+      record.samples = [];
+      for (const target of [15,120,300,600]) {
+        await delay(target*1000-(performance.now()-start));
+        const {stdout} = await require('node:util').promisify(execFile)('python',
+          ['-B',path.join(__dirname,'sample-ubo160.py'),'--regular',String(context.ctx.pid),String(target)],
+          {windowsHide:true,timeout:12000,encoding:'utf8'});
+        const sample = JSON.parse(stdout);
+        assert(sample.processes>0 && sample.targetSeconds===target && sample.seconds>=target-1);
+        record.samples.push(sample);
+        console.log(JSON.stringify(sample));
+      }
+    }
     if(process.argv.includes('--soak')) await delay(615000-(performance.now()-start));
     await native('extensions');
     await delay(450);

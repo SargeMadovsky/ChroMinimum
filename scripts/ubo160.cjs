@@ -1032,20 +1032,27 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
 
   // Keep an ordinary site open in a separate tab through the extension
   // crash. A new top-level navigation alone cannot exercise this case.
-  async function openCrashPage(ctx,bg) {
-    const url = origin+'/probe?p=live-tab';
+  async function openCrashPage(ctx,bg,otherSite=false) {
+    const host = otherSite ? origin.replace('127.0.0.1','127.0.0.2') : origin;
+    const url = host+'/probe?p=live-tab'+(otherSite?'-peer':'');
     const opened = await bg.evaluate('new Promise(resolve=>chrome.tabs.create({active:false,url:'+
       JSON.stringify(url)+'},t=>resolve({id:t?.id,error:chrome.runtime.lastError?.message})))');
     assert(!opened.error && Number.isInteger(opened.id),opened.error);
     const page = await ctx.target(t=>t.type==='page' && t.url===url,'open site during crash');
     await waitFor(()=>page.evaluate('document.readyState==="complete" && !!window.replies'),
       'open site initialized',12000);
+    assert.equal(await page.evaluate('location.href'),url);
     await page.evaluate('window.cmLiveProbe = true');
-    return page;
+    return {page,otherSite};
   }
 
-  async function liveRequests(page,info,phase,stopped) {
-    const key = 'live-'+phase;
+  async function liveRequests(pages,info,phase,stopped) {
+    await Promise.all(pages.map(({page,otherSite})=>
+      probeLiveTab(page,info,phase,stopped,otherSite)));
+  }
+
+  async function probeLiveTab(page,info,phase,stopped,otherSite) {
+    const key = 'live-'+phase+(otherSite?'-peer':'');
     assert.equal(await page.evaluate('window.cmLiveProbe===true'),true,'Original document must survive');
     const loaded = await page.evaluate('('+async function(names,phase) {
       return Promise.all(names.map(async name=>{
@@ -1063,7 +1070,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
         } catch { return null; }
       }));
     }.toString()+')('+JSON.stringify(assets)+','+JSON.stringify(key)+')');
-    const row = (info.live ||= {})[phase] = {loaded:loaded.filter(Boolean).sort(),
+    const row = (info[otherSite?'peer':'live'] ||= {})[phase] = {loaded:loaded.filter(Boolean).sort(),
       received:hits.filter(h=>h.phase===key).map(h=>h.asset).sort()};
     log({key,...row});
     checkAfterAll(key,()=>{
@@ -1085,7 +1092,9 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
         await visit(ctx,'before-background-crash',true);
         await api.checkUbo(ctx);
         const bg = await background(ctx);
-        const live = process.argv.slice(6).includes('--check-open-page') ? await openCrashPage(ctx,bg) : null;
+        const flags = process.argv.slice(6);
+        const live = flags.includes('--check-open-page') ? [await openCrashPage(ctx,bg)] : null;
+        if (flags.includes('--check-peer-page')) live.push(await openCrashPage(ctx,bg,true));
         if (live) await liveRequests(live,info,'before',false);
         // A debugger command to this test extension's background target only.
         // The main window, CDP connection to the page and test server survive.
@@ -1114,6 +1123,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
         await capture(ctx.page,'background-crash');
         log(info);
         checkAfterAll('background-crash',()=>{
+          if (info.state==='TERMINATED') assert.equal(info.documents,0);
           if (info.documents) {
             assert.equal(info.documents,1);
             assertPage({phase,received:info.received,...info.page},true);
@@ -1147,7 +1157,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
           const restored = await background(ctx);
           await settings(ctx,restored,false);
           if (live) await liveRequests(live,info,'resumed',false);
-          if (live && process.argv.slice(6).includes('--check-disable-after-crash')) {
+          if (live && flags.includes('--check-disable-after-crash')) {
             // A deliberate user decision must release the guard even if
             // Chromium omits a second unload event for a stopped extension.
             await ctx.webui();
