@@ -1548,7 +1548,7 @@
  #include "extensions/common/manifest_handlers/content_scripts_handler.h"
  #include "extensions/common/manifest_handlers/permissions_parser.h"
  #include "extensions/common/mojom/api_permission_id.mojom-shared.h"
-@@ -29,8 +33,54 @@
+@@ -29,8 +33,49 @@
  #include "extensions/common/permissions/permissions_data.h"
  #include "extensions/common/user_scripts_allowed_state.h"
  #include "extensions/common/utils/content_script_utils.h"
@@ -1557,53 +1557,48 @@
  namespace extensions {
 +namespace {
 +
-+// A same-version repair legitimately clears Chromium's script registrations.
-+// Remember only which local install had scripts when access was revoked.
-+// Never restore executable code from the damaged installation.
++// Record only the version which had real, persistent user scripts when
++// the user revoked access. Never copy registrations or script bytes.
 +constexpr char kRevokedScripts[] = "cm_revoked_user_scripts";
 +
 +bool NeedsWorkerRefresh(content::BrowserContext* context,
-+                       const Extension& extension,
-+                       ExtensionUserScriptLoader* loader,
-+                       bool enabled) {
++                        const Extension& extension,
++                        ExtensionUserScriptLoader* loader,
++                        bool enabled) {
 +  if (context->IsOffTheRecord() || !cm_ubo_lab::IsProfile(context->GetPath()) ||
-+      !cm_ubo_lab::IsLocalCrx(extension) ||
++      extension.location() != mojom::ManifestLocation::kInternal ||
++      !extension.is_extension() || extension.public_key().empty() ||
++      (extension.creation_flags() & Extension::INSTALLED_VIA_CDP) ||
 +      !BackgroundInfo::IsServiceWorkerBased(&extension)) {
 +    return false;
 +  }
 +  const auto& id = extension.id();
 +  auto* prefs = ExtensionPrefs::Get(context);
-+  const std::string version = extension.VersionString() + "/";
-+  const std::string install = version + extension.path().BaseName().AsUTF8Unsafe();
-+  bool has_scripts = false;
++  if (enabled) {
++    std::string previous;
++    if (!prefs->ReadPrefAsString(id, kRevokedScripts, &previous)) {
++      return false;
++    }
++    prefs->UpdateExtensionPref(id, kRevokedScripts, std::nullopt);
++    return previous == extension.VersionString();
++  }
 +  for (const auto& script_id : loader->GetPersistentDynamicScriptIDs()) {
 +    if (UserScript::GetSourceForScriptID(script_id) ==
 +        UserScript::Source::kDynamicUserScript) {
-+      has_scripts = true;
-+      break;
++      prefs->UpdateExtensionPref(id, kRevokedScripts,
++                                 base::Value(extension.VersionString()));
++      return false;
 +    }
-+  }
-+  if (!enabled) {
-+    if (has_scripts) {
-+      prefs->UpdateExtensionPref(id, kRevokedScripts, base::Value(install));
-+    } else {
-+      prefs->UpdateExtensionPref(id, kRevokedScripts, std::nullopt);
-+    }
-+    return false;
-+  }
-+  std::string previous;
-+  if (!prefs->ReadPrefAsString(id, kRevokedScripts, &previous)) {
-+    return false;
 +  }
 +  prefs->UpdateExtensionPref(id, kRevokedScripts, std::nullopt);
-+  return !has_scripts && previous != install && previous.starts_with(version);
++  return false;
 +}
 +
 +}  // namespace
 
  UserScriptManager::UserScriptManager(content::BrowserContext* browser_context)
      : browser_context_(browser_context) {
-@@ -146,9 +196,10 @@
+@@ -146,9 +191,10 @@
 
    // If the extension is not enabled, its dynamic user script source will be
    // enabled in OnExtensionLoaded().
@@ -1617,7 +1612,7 @@
      return;
    }
 
-@@ -158,10 +209,22 @@
+@@ -158,10 +204,23 @@
    // correct allowed state before we then update the renderer.
    ExtensionUserScriptLoader* loader =
        GetUserScriptLoaderForExtension(extension_id);
@@ -1628,8 +1623,9 @@
    RendererStartupHelperFactory::GetForBrowserContext(browser_context_)
        ->OnUserScriptsAllowedChanged(extension_id, /*allowed=*/enabled);
 +  if (refresh) {
-+    // Only after explicit re-grant following local same-version repair.
-+    // Let the newly verified worker recreate its own registrations.
++    // A running worker may have cached the absence of userScripts at
++    // startup. After explicit re-grant, let that extension re-evaluate
++    // access immediately, including after a crash or same-version repair.
 +    auto* sw = util::GetServiceWorkerContextForExtensionId(extension_id,
 +                                                          browser_context_);
 +    const auto key = blink::StorageKey::CreateFirstParty(active->origin());
