@@ -1,4 +1,4 @@
-"""Snapshot of an isolated smoke test or regular-extensions160 soak. Requires benchmark psutil."""
+"""Measure an isolated CM startup or regular-extensions160 run. Requires benchmark psutil."""
 import json
 from pathlib import Path
 import sys
@@ -19,6 +19,31 @@ def sample(pid):
     start = root.create_time()
     time.sleep(max(0.0, start + SAMPLE_AT_SECONDS - time.time()))
     return totals(root, start, SAMPLE_AT_SECONDS)
+
+
+def minute(pid):
+    runner = psutil.Process().parent()
+    root = psutil.Process(pid)
+    if runner is None or root.ppid() != runner.pid or runner.name().lower() != 'node.exe':
+        raise RuntimeError('Expected a browser started by the test runner')
+    args = runner.cmdline()
+    script = Path(__file__).resolve().with_name('test-extensions160.cjs')
+    if (len(args) < 7 or (Path(runner.cwd()) / args[1]).resolve() != script
+            or '--measure-minute' not in args or '--measure' not in args
+            or (Path(runner.cwd()) / args[2]).resolve() != Path(root.exe()).resolve()):
+        raise RuntimeError('Unexpected startup test runner')
+    flags = root.cmdline()
+    if (root.name().lower() != 'chrominimum.exe' or '--test-cdp' in flags
+            or not {'--smoke-test', '--test-startup-marks', '--test-extensions-inspect'}.issubset(flags)):
+        raise RuntimeError('Expected the dedicated startup process')
+    start = root.create_time()
+    readings = []
+    for target in (4, 15, 30, 60):
+        time.sleep(max(0.0, start + target - time.time()))
+        if not root.is_running():
+            raise RuntimeError('Startup process closed before the end of the test')
+        readings.append(totals(root, start, target, breakdown=True))
+    return readings
 
 
 def regular(pid, seconds):
@@ -86,7 +111,9 @@ def totals(root, start, target, breakdown=False):
 
 
 if __name__ == '__main__':
-    if sys.argv[1] == '--regular':
+    if sys.argv[1] == '--minute':
+        print(json.dumps(minute(int(sys.argv[2]))))
+    elif sys.argv[1] == '--regular':
         print(json.dumps(regular(int(sys.argv[2]), int(sys.argv[3]))))
     else:
         print(json.dumps(sample(int(sys.argv[1]))))

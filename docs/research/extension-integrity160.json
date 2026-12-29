@@ -4831,7 +4831,8 @@
         "updateChecks": 1,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "script": {
         "/check/before": null,
@@ -4871,7 +4872,8 @@
         "updateChecks": 1,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "script": {
         "/check/before": null,
@@ -4930,7 +4932,8 @@
         "updateChecks": 6,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "script": {
         "/check/before": null,
@@ -5049,7 +5052,8 @@
         "updateChecks": 14,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "writes": [
         {
@@ -5254,7 +5258,8 @@
         "updateChecks": 5,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "server": {
         "immediately-after-reload": [
@@ -5316,7 +5321,8 @@
         "updateChecks": 5,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "server": {
         "immediately-after-reload": [
@@ -5345,7 +5351,8 @@
         "updateChecks": 2,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "script": {
         "/check/before": null,
@@ -5385,7 +5392,8 @@
         "updateChecks": 2,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "script": {
         "/check/before": null,
@@ -5454,7 +5462,8 @@
         "updateChecks": 6,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "updateInterruption": {
         "boundary": "files",
@@ -5547,7 +5556,8 @@
         "updateChecks": 8,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "warnings": [
         {
@@ -5628,7 +5638,8 @@
         "updateChecks": 7,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "warnings": [
         {
@@ -5709,7 +5720,8 @@
         "updateChecks": 7,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "warnings": [
         {
@@ -5776,7 +5788,8 @@
         "updateChecks": 6,
         "updateJobs": 1,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "warnings": [
         {
@@ -5825,7 +5838,8 @@
         "updateChecks": 2,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       }
     },
     "manageR13": {
@@ -5861,7 +5875,8 @@
         "updateChecks": 1,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "store": {
         "name": "Tab Session Manager",
@@ -5920,7 +5935,8 @@
         "updateChecks": 7,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "warnings": [
         {
@@ -6000,7 +6016,8 @@
         "updateChecks": 7,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "warnings": [
         {
@@ -6214,7 +6231,8 @@
         "updateChecks": 5,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "server": {
         "immediately-after-reload": [
@@ -6358,7 +6376,8 @@
         "updateChecks": 5,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       },
       "server": {
         "immediately-after-reload": [
@@ -6435,7 +6454,8 @@
         "updateChecks": 3,
         "updateJobs": 0,
         "packageUpdates": 0,
-        "unknownUpdates": 0
+        "unknownUpdates": 0,
+        "cancelledOtherUpdates": 0
       }
     },
     "workerR13a": {
@@ -6653,6 +6673,677 @@
           "marked": false
         }
       ]
+    },
+    "minuteSignedA1": {
+      "engine": "alpha.18",
+      "mode": "ubo-toolbar-install-crx",
+      "starts": 8,
+      "shutdowns": 8,
+      "interruptions": 0,
+      "result": "pass",
+      "locale": "ru",
+      "rules": 16,
+      "netlog": {
+        "fullLogs": 8,
+        "signatureJobs": 0,
+        "updateChecks": 8,
+        "updateJobs": 5,
+        "packageUpdates": 0,
+        "unknownUpdates": 5,
+        "cancelledOtherUpdates": 5
+      },
+      "writes": [
+        {
+          "command": "accept",
+          "version": "1.78.0",
+          "registeredMs": 163,
+          "savedMs": 10134,
+          "marked": false
+        },
+        {
+          "command": "update",
+          "version": "1.78.2",
+          "registeredMs": 159,
+          "savedMs": 10130,
+          "marked": false
+        }
+      ]
+    },
+    "minuteSignedR13a": {
+      "engine": "r13",
+      "mode": "ubo-toolbar-install-crx",
+      "starts": 8,
+      "shutdowns": 8,
+      "interruptions": 0,
+      "result": "pass",
+      "locale": "ru",
+      "rules": 16,
+      "netlog": {
+        "fullLogs": 8,
+        "signatureJobs": 0,
+        "updateChecks": 8,
+        "updateJobs": 5,
+        "packageUpdates": 0,
+        "unknownUpdates": 5,
+        "cancelledOtherUpdates": 5
+      },
+      "writes": [
+        {
+          "command": "accept",
+          "version": "1.78.0",
+          "savedMs": 139,
+          "marked": true,
+          "registeredMs": 186
+        },
+        {
+          "command": "update",
+          "version": "1.78.2",
+          "savedMs": 137,
+          "marked": true,
+          "registeredMs": 172
+        }
+      ]
+    },
+    "minuteSignedR13b": {
+      "engine": "r13",
+      "mode": "ubo-toolbar-install-crx",
+      "starts": 8,
+      "shutdowns": 8,
+      "interruptions": 0,
+      "result": "pass",
+      "locale": "ru",
+      "rules": 16,
+      "netlog": {
+        "fullLogs": 8,
+        "signatureJobs": 0,
+        "updateChecks": 8,
+        "updateJobs": 5,
+        "packageUpdates": 0,
+        "unknownUpdates": 5,
+        "cancelledOtherUpdates": 5
+      },
+      "writes": [
+        {
+          "command": "accept",
+          "version": "1.78.0",
+          "savedMs": 139,
+          "marked": true,
+          "registeredMs": 188
+        },
+        {
+          "command": "update",
+          "version": "1.78.2",
+          "savedMs": 146,
+          "marked": true,
+          "registeredMs": 177
+        }
+      ]
+    },
+    "minuteSignedA2": {
+      "engine": "alpha.18",
+      "mode": "ubo-toolbar-install-crx",
+      "starts": 8,
+      "shutdowns": 8,
+      "interruptions": 0,
+      "result": "pass",
+      "locale": "ru",
+      "rules": 16,
+      "netlog": {
+        "fullLogs": 8,
+        "signatureJobs": 0,
+        "updateChecks": 8,
+        "updateJobs": 5,
+        "packageUpdates": 0,
+        "unknownUpdates": 5,
+        "cancelledOtherUpdates": 5
+      },
+      "writes": [
+        {
+          "command": "accept",
+          "version": "1.78.0",
+          "registeredMs": 160,
+          "savedMs": 10127,
+          "marked": false
+        },
+        {
+          "command": "update",
+          "version": "1.78.2",
+          "registeredMs": 159,
+          "savedMs": 10135,
+          "marked": false
+        }
+      ]
+    },
+    "minuteWorkerA1": {
+      "engine": "alpha.18",
+      "mode": "tm-install-update",
+      "starts": 9,
+      "shutdowns": 9,
+      "interruptions": 0,
+      "result": "pass",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/updated": "3",
+        "/check/reopened": "4",
+        "/check/revoked": null,
+        "/check/after-measure": null
+      }
+    },
+    "minuteWorkerR13a": {
+      "engine": "r13",
+      "mode": "tm-install-update",
+      "starts": 9,
+      "shutdowns": 9,
+      "interruptions": 0,
+      "result": "pass",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/updated": "3",
+        "/check/reopened": "4",
+        "/check/revoked": null,
+        "/check/after-measure": null
+      }
+    },
+    "minuteWorkerR13b": {
+      "engine": "r13",
+      "mode": "tm-install-update",
+      "starts": 9,
+      "shutdowns": 9,
+      "interruptions": 0,
+      "result": "pass",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/updated": "3",
+        "/check/reopened": "4",
+        "/check/revoked": null,
+        "/check/after-measure": null
+      }
+    },
+    "minuteWorkerA2": {
+      "engine": "alpha.18",
+      "mode": "tm-install-update",
+      "starts": 3,
+      "shutdowns": 3,
+      "interruptions": 0,
+      "result": "see journal",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/updated": "3"
+      }
+    },
+    "minuteWorkerA2b": {
+      "engine": "alpha.18",
+      "mode": "tm-install-update",
+      "starts": 9,
+      "shutdowns": 9,
+      "interruptions": 0,
+      "result": "pass",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/updated": "3",
+        "/check/reopened": "4",
+        "/check/revoked": null,
+        "/check/after-measure": null
+      }
+    },
+    "storeBothR13final": {
+      "engine": "r13",
+      "mode": "webstore-tm",
+      "starts": 3,
+      "shutdowns": 2,
+      "interruptions": 1,
+      "result": "see journal",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "directGrant": true,
+      "scriptAccessAfterInterruption": false,
+      "netlog": {
+        "fullLogs": 1,
+        "signatureJobs": 0,
+        "updateChecks": 1,
+        "updateJobs": 0,
+        "packageUpdates": 0,
+        "unknownUpdates": 0
+      },
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/revoked-restart": null,
+        "/check/restored": "2"
+      },
+      "store": {
+        "name": "Tampermonkey",
+        "version": "5.5.1",
+        "state": "ENABLED",
+        "location": "FROM_STORE"
+      },
+      "afterCancel": 0,
+      "revokeScriptMs": 31,
+      "grantFailure": {
+        "scripts": {
+          "dynamic": 2,
+          "content": 0
+        },
+        "second": "3",
+        "afterReload": "4"
+      }
+    },
+    "storeBothR13final2": {
+      "engine": "r13",
+      "mode": "webstore-tm",
+      "starts": 3,
+      "shutdowns": 2,
+      "interruptions": 1,
+      "result": "pass",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "directGrant": true,
+      "scriptAccessAfterInterruption": false,
+      "netlog": {
+        "fullLogs": 1,
+        "signatureJobs": 0,
+        "updateChecks": 1,
+        "updateJobs": 0,
+        "packageUpdates": 0,
+        "unknownUpdates": 0
+      },
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/revoked-restart": null,
+        "/check/restored": "3",
+        "/check/disabled-again": null
+      },
+      "store": {
+        "name": "Tampermonkey",
+        "version": "5.5.1",
+        "state": "ENABLED",
+        "location": "FROM_STORE"
+      },
+      "afterCancel": 0,
+      "revokeScriptMs": 28,
+      "grantPageMs": 173,
+      "panelSteps": 7,
+      "removed": true
+    },
+    "storeBothR13final3": {
+      "engine": "r13",
+      "mode": "webstore-tm",
+      "starts": 3,
+      "shutdowns": 2,
+      "interruptions": 1,
+      "result": "pass",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "directGrant": true,
+      "scriptAccessAfterInterruption": false,
+      "netlog": {
+        "fullLogs": 1,
+        "signatureJobs": 0,
+        "updateChecks": 1,
+        "updateJobs": 0,
+        "packageUpdates": 0,
+        "unknownUpdates": 0
+      },
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/revoked-restart": null,
+        "/check/restored": "3",
+        "/check/disabled-again": null
+      },
+      "store": {
+        "name": "Tampermonkey",
+        "version": "5.5.1",
+        "state": "ENABLED",
+        "location": "FROM_STORE"
+      },
+      "afterCancel": 0,
+      "revokeScriptMs": 30,
+      "grantPageMs": 158,
+      "panelSteps": 7,
+      "removed": true
+    },
+    "storeBothR13final4": {
+      "engine": "r13",
+      "mode": "webstore-tm",
+      "starts": 3,
+      "shutdowns": 2,
+      "interruptions": 1,
+      "result": "pass",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "directGrant": true,
+      "scriptAccessAfterInterruption": false,
+      "netlog": {
+        "fullLogs": 1,
+        "signatureJobs": 0,
+        "updateChecks": 1,
+        "updateJobs": 0,
+        "packageUpdates": 0,
+        "unknownUpdates": 0
+      },
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/revoked-restart": null,
+        "/check/restored": "3",
+        "/check/disabled-again": null
+      },
+      "store": {
+        "name": "Tampermonkey",
+        "version": "5.5.1",
+        "state": "ENABLED",
+        "location": "FROM_STORE"
+      },
+      "afterCancel": 0,
+      "revokeScriptMs": 28,
+      "grantPageMs": 158,
+      "panelSteps": 7,
+      "removed": true
+    },
+    "confirmed1R13": {
+      "engine": "r13",
+      "mode": "webstore-tm",
+      "starts": 3,
+      "shutdowns": 2,
+      "interruptions": 1,
+      "result": "pass",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "directGrant": true,
+      "confirmScriptWrite": true,
+      "scriptAccessAfterInterruption": false,
+      "netlog": {
+        "fullLogs": 1,
+        "signatureJobs": 0,
+        "updateChecks": 1,
+        "updateJobs": 0,
+        "packageUpdates": 0,
+        "unknownUpdates": 0
+      },
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/revoked-restart": null,
+        "/check/restored": "3",
+        "/check/disabled-again": null
+      },
+      "store": {
+        "name": "Tampermonkey",
+        "version": "5.5.1",
+        "state": "ENABLED",
+        "location": "FROM_STORE"
+      },
+      "afterCancel": 0,
+      "revokeScriptMs": 29,
+      "counterToRevokeMs": 155,
+      "grantPageMs": 174,
+      "panelSteps": 7,
+      "removed": true
+    },
+    "confirmed2R13": {
+      "engine": "r13",
+      "mode": "webstore-tm",
+      "starts": 3,
+      "shutdowns": 2,
+      "interruptions": 1,
+      "result": "pass",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "directGrant": true,
+      "confirmScriptWrite": true,
+      "scriptAccessAfterInterruption": false,
+      "netlog": {
+        "fullLogs": 1,
+        "signatureJobs": 0,
+        "updateChecks": 1,
+        "updateJobs": 0,
+        "packageUpdates": 0,
+        "unknownUpdates": 0
+      },
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/revoked-restart": null,
+        "/check/restored": "3",
+        "/check/disabled-again": null
+      },
+      "store": {
+        "name": "Tampermonkey",
+        "version": "5.5.1",
+        "state": "ENABLED",
+        "location": "FROM_STORE"
+      },
+      "afterCancel": 0,
+      "revokeScriptMs": 29,
+      "counterToRevokeMs": 154,
+      "grantPageMs": 157,
+      "panelSteps": 7,
+      "removed": true
+    },
+    "confirmed3R13": {
+      "engine": "r13",
+      "mode": "webstore-tm",
+      "starts": 3,
+      "shutdowns": 2,
+      "interruptions": 1,
+      "result": "pass",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "directGrant": true,
+      "confirmScriptWrite": true,
+      "scriptAccessAfterInterruption": false,
+      "netlog": {
+        "fullLogs": 1,
+        "signatureJobs": 0,
+        "updateChecks": 1,
+        "updateJobs": 0,
+        "packageUpdates": 0,
+        "unknownUpdates": 0
+      },
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/revoked-restart": null,
+        "/check/restored": "3",
+        "/check/disabled-again": null
+      },
+      "store": {
+        "name": "Tampermonkey",
+        "version": "5.5.1",
+        "state": "ENABLED",
+        "location": "FROM_STORE"
+      },
+      "afterCancel": 0,
+      "revokeScriptMs": 29,
+      "counterToRevokeMs": 168,
+      "grantPageMs": 159,
+      "panelSteps": 7,
+      "removed": true
+    },
+    "confirmedReloadR13": {
+      "engine": "r13",
+      "mode": "webstore-tm",
+      "starts": 3,
+      "shutdowns": 2,
+      "interruptions": 1,
+      "result": "pass",
+      "locale": "en-US",
+      "manifestVersion": 3,
+      "downloads": false,
+      "confirmScriptWrite": true,
+      "scriptAccessAfterInterruption": false,
+      "netlog": {
+        "fullLogs": 1,
+        "signatureJobs": 0,
+        "updateChecks": 1,
+        "updateJobs": 0,
+        "packageUpdates": 0,
+        "unknownUpdates": 0
+      },
+      "script": {
+        "/check/before": null,
+        "/outside": null,
+        "/check/first": "1",
+        "/check/restart": "2",
+        "/check/revoked-restart": null,
+        "/check/restored": "3",
+        "/check/disabled-again": null
+      },
+      "store": {
+        "name": "Tampermonkey",
+        "version": "5.5.1",
+        "state": "ENABLED",
+        "location": "FROM_STORE"
+      },
+      "afterCancel": 0,
+      "revokeScriptMs": 28,
+      "counterToRevokeMs": 153,
+      "grantPageMs": 159,
+      "panelSteps": 7,
+      "removed": true
+    },
+    "choiceR13final": {
+      "engine": "r13",
+      "mode": "ubo-toolbar-install-crx",
+      "starts": 5,
+      "shutdowns": 5,
+      "interruptions": 0,
+      "result": "pass",
+      "locale": "ru",
+      "rules": 16,
+      "backgroundCrash": {
+        "documents": 0,
+        "state": "TERMINATED",
+        "error": "net::ERR_BLOCKED_BY_CLIENT",
+        "warning": "terminated",
+        "received": [],
+        "reload": "Перезагрузить",
+        "live": {
+          "before": {
+            "loaded": [
+              "allow-data",
+              "allow.js"
+            ],
+            "received": [
+              "allow-data",
+              "allow.js"
+            ]
+          },
+          "stopped": {
+            "loaded": [],
+            "received": []
+          },
+          "resumed": {
+            "loaded": [
+              "allow-data",
+              "allow.js"
+            ],
+            "received": [
+              "allow-data",
+              "allow.js"
+            ]
+          },
+          "again": {
+            "loaded": [],
+            "received": []
+          },
+          "disabled": {
+            "loaded": [
+              "allow-data",
+              "allow.js",
+              "deny-data",
+              "deny.js"
+            ],
+            "received": [
+              "allow-data",
+              "allow.js",
+              "deny-data",
+              "deny.js"
+            ]
+          },
+          "enabled": {
+            "loaded": [
+              "allow-data",
+              "allow.js"
+            ],
+            "received": [
+              "allow-data",
+              "allow.js"
+            ]
+          }
+        }
+      },
+      "netlog": {
+        "fullLogs": 5,
+        "signatureJobs": 0,
+        "updateChecks": 5,
+        "updateJobs": 0,
+        "packageUpdates": 0,
+        "unknownUpdates": 0
+      },
+      "server": {
+        "immediately-after-reload": [
+          "allow-data",
+          "allow.js"
+        ],
+        "restart-after-background-crash": [
+          "allow-data",
+          "allow.js"
+        ]
+      }
     }
   },
   "samples": [
@@ -7279,6 +7970,5128 @@
       "privateBytes": 362803200,
       "liveCpuSeconds": 4.5938,
       "valid": true
+    }
+  ],
+  "minuteSamples": [
+    {
+      "attempt": "minuteSignedA1",
+      "engine": "alpha.18",
+      "startup": "boot-signed-one",
+      "windowMs": 210.357,
+      "firstLoadMs": 2750.488,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 364695552,
+      "liveCpuSeconds": 4.6719,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 4.6719,
+          "privateBytes": 364695552,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 53825536
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 125730816
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19791872
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 48336896
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 117010432
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 357384192,
+          "liveCpuSeconds": 7.1562,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 57499648
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 122732544
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19791872
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 49369088
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 107991040
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 312033280,
+          "liveCpuSeconds": 7.75,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 54824960
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 122732544
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19734528
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 49369088
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 65372160
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 7,
+          "privateBytes": 308699136,
+          "liveCpuSeconds": 7.9531,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 54497280
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 119439360
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19759104
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 49369088
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 65634304
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedA1",
+      "engine": "alpha.18",
+      "startup": "boot-signed-two",
+      "windowMs": 204.131,
+      "firstLoadMs": 1063.417,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 405651456,
+      "liveCpuSeconds": 3.2969,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 3.2969,
+          "privateBytes": 405651456,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 56397824
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110538752
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18857984
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 37097472
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 182759424
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 280780800,
+          "liveCpuSeconds": 3.3281,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 56500224
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110358528
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18898944
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38244352
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 56778752
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.006,
+          "processes": 7,
+          "privateBytes": 280883200,
+          "liveCpuSeconds": 3.3281,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 56573952
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110358528
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18898944
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38244352
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 56807424
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 7,
+          "privateBytes": 280408064,
+          "liveCpuSeconds": 4.5938,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 61931520
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 95617024
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19161088
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38244352
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 65454080
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedA1",
+      "engine": "alpha.18",
+      "startup": "boot-signed-three",
+      "windowMs": 216.991,
+      "firstLoadMs": 1074.834,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 395747328,
+      "liveCpuSeconds": 3.1719,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 3.1719,
+          "privateBytes": 395747328,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 57716736
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 113917952
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19922944
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 41668608
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 162521088
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.004,
+          "processes": 7,
+          "privateBytes": 286396416,
+          "liveCpuSeconds": 3.2344,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 57827328
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 113467392
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20041728
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43732992
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 51326976
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.004,
+          "processes": 7,
+          "privateBytes": 286445568,
+          "liveCpuSeconds": 3.2344,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 57856000
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 113467392
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20041728
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43732992
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 51347456
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 7,
+          "privateBytes": 316960768,
+          "liveCpuSeconds": 4.25,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 53530624
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 98738176
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20041728
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43732992
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 100917248
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedA1",
+      "engine": "alpha.18",
+      "startup": "boot-signed-four",
+      "windowMs": 253.18,
+      "firstLoadMs": 914.502,
+      "seconds": 4.006,
+      "processes": 7,
+      "privateBytes": 300236800,
+      "liveCpuSeconds": 3.3438,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.006,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 3.3438,
+          "privateBytes": 300236800,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 53972992
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 120422400
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19968000
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 35717120
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 70156288
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 280219648,
+          "liveCpuSeconds": 3.3594,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 54214656
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 119955456
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20123648
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 37928960
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 47996928
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 280236032,
+          "liveCpuSeconds": 3.375,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 54231040
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 119955456
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20123648
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 37928960
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 47996928
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 7,
+          "privateBytes": 265412608,
+          "liveCpuSeconds": 3.375,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 54132736
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 105230336
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20123648
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 37928960
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 47996928
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedA1",
+      "engine": "alpha.18",
+      "startup": "boot-signed-five",
+      "windowMs": 216.501,
+      "firstLoadMs": 810.693,
+      "seconds": 4.004,
+      "processes": 7,
+      "privateBytes": 314068992,
+      "liveCpuSeconds": 2.7188,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.004,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.7188,
+          "privateBytes": 314068992,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 54992896
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 116109312
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19017728
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 48439296
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 75509760
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 292913152,
+          "liveCpuSeconds": 2.75,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 55173120
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 115503104
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19120128
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 49451008
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 53665792
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 292921344,
+          "liveCpuSeconds": 2.75,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 55181312
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 115503104
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19120128
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 49451008
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 53665792
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 7,
+          "privateBytes": 278249472,
+          "liveCpuSeconds": 2.75,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 55255040
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 100757504
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19120128
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 49451008
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 53665792
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedR13a",
+      "engine": "r13",
+      "startup": "boot-signed-one",
+      "windowMs": 228.023,
+      "firstLoadMs": 2614.062,
+      "seconds": 4.006,
+      "processes": 7,
+      "privateBytes": 516947968,
+      "liveCpuSeconds": 4.5938,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.006,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 4.5938,
+          "privateBytes": 516947968,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 54996992
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 123793408
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19668992
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43778048
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 274710528
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 353783808,
+          "liveCpuSeconds": 7.3906,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 64425984
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 120975360
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19771392
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 44847104
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 103763968
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 313962496,
+          "liveCpuSeconds": 8.0156,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 63365120
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 120975360
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20180992
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 44847104
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 64593920
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.006,
+          "processes": 7,
+          "privateBytes": 311119872,
+          "liveCpuSeconds": 8.1875,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 63152128
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 118292480
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19963904
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 44847104
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 64864256
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedR13a",
+      "engine": "r13",
+      "startup": "boot-signed-two",
+      "windowMs": 211.784,
+      "firstLoadMs": 1077.469,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 416305152,
+      "liveCpuSeconds": 3.2812,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 3.2812,
+          "privateBytes": 416305152,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 58146816
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 107900928
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18640896
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 42827776
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 188788736
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.006,
+          "processes": 7,
+          "privateBytes": 284622848,
+          "liveCpuSeconds": 3.3125,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 58245120
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 107298816
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18837504
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43761664
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 56479744
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 284680192,
+          "liveCpuSeconds": 3.3125,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 58273792
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 107298816
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18837504
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43761664
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 56508416
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.006,
+          "processes": 7,
+          "privateBytes": 284508160,
+          "liveCpuSeconds": 5,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 60289024
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 92581888
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19017728
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43761664
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 68857856
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedR13a",
+      "engine": "r13",
+      "startup": "boot-signed-three",
+      "windowMs": 209.839,
+      "firstLoadMs": 1069.924,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 420462592,
+      "liveCpuSeconds": 3.2656,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 3.2656,
+          "privateBytes": 420462592,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 63623168
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110866432
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19869696
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 41713664
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 184389632
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.004,
+          "processes": 7,
+          "privateBytes": 288870400,
+          "liveCpuSeconds": 3.4531,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 63705088
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110395392
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19906560
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43835392
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 51027968
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 288911360,
+          "liveCpuSeconds": 3.4531,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 63721472
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110395392
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19906560
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43835392
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 51052544
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.004,
+          "processes": 7,
+          "privateBytes": 322428928,
+          "liveCpuSeconds": 4.2812,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 62988288
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 95653888
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19906560
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43835392
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 100044800
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedR13a",
+      "engine": "r13",
+      "startup": "boot-signed-four",
+      "windowMs": 206.761,
+      "firstLoadMs": 813.915,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 317231104,
+      "liveCpuSeconds": 2.9531,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.9531,
+          "privateBytes": 317231104,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 71393280
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110538752
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18751488
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 46710784
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 69836800
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 295723008,
+          "liveCpuSeconds": 2.9688,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 71569408
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110092288
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18874368
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 47742976
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 47443968
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.006,
+          "processes": 7,
+          "privateBytes": 295727104,
+          "liveCpuSeconds": 2.9844,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 71573504
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110092288
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18874368
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 47742976
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 47443968
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 7,
+          "privateBytes": 280702976,
+          "liveCpuSeconds": 2.9844,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 71475200
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 95371264
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18669568
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 47742976
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 47443968
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedR13a",
+      "engine": "r13",
+      "startup": "boot-signed-five",
+      "windowMs": 206.314,
+      "firstLoadMs": 807.35,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 314531840,
+      "liveCpuSeconds": 3.125,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 3.125,
+          "privateBytes": 314531840,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 70586368
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 118931456
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18919424
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 36057088
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 70037504
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 294260736,
+          "liveCpuSeconds": 3.1719,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 70750208
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 118476800
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19025920
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38125568
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 47882240
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.004,
+          "processes": 7,
+          "privateBytes": 294273024,
+          "liveCpuSeconds": 3.1875,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 70762496
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 118476800
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19025920
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38125568
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 47882240
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.004,
+          "processes": 7,
+          "privateBytes": 279580672,
+          "liveCpuSeconds": 3.1875,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 70787072
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 103759872
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19025920
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38125568
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 47882240
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedR13b",
+      "engine": "r13",
+      "startup": "boot-signed-one",
+      "windowMs": 206.253,
+      "firstLoadMs": 2695.794,
+      "seconds": 4.006,
+      "processes": 7,
+      "privateBytes": 468586496,
+      "liveCpuSeconds": 4.7188,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.006,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 4.7188,
+          "privateBytes": 468586496,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 53895168
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 127606784
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19603456
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 42721280
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 224759808
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 360017920,
+          "liveCpuSeconds": 7.4062,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 61689856
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 124555264
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20013056
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43786240
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 109973504
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 318877696,
+          "liveCpuSeconds": 7.9688,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 60559360
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 124555264
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19755008
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43786240
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 70221824
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 7,
+          "privateBytes": 315379712,
+          "liveCpuSeconds": 8.1406,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 60710912
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 120623104
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19771392
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43786240
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 70488064
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedR13b",
+      "engine": "r13",
+      "startup": "boot-signed-two",
+      "windowMs": 205.948,
+      "firstLoadMs": 1065.036,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 374796288,
+      "liveCpuSeconds": 3.4375,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 3.4375,
+          "privateBytes": 374796288,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 59015168
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 114487296
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19988480
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 37031936
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 144273408
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 288030720,
+          "liveCpuSeconds": 3.4844,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 59113472
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 114032640
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20099072
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38137856
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 56647680
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 288083968,
+          "liveCpuSeconds": 3.5,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 59146240
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 114032640
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20099072
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38137856
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 56668160
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 7,
+          "privateBytes": 288710656,
+          "liveCpuSeconds": 5.0938,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 61444096
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 99315712
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20373504
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38137856
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 69439488
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedR13b",
+      "engine": "r13",
+      "startup": "boot-signed-three",
+      "windowMs": 214.981,
+      "firstLoadMs": 1089.947,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 354967552,
+      "liveCpuSeconds": 3.2344,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 3.2344,
+          "privateBytes": 354967552,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 57937920
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110383104
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18743296
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 36143104
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 131760128
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.004,
+          "processes": 7,
+          "privateBytes": 276525056,
+          "liveCpuSeconds": 3.2656,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 58003456
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 109858816
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18882560
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38211584
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 51568640
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 276566016,
+          "liveCpuSeconds": 3.2656,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 58023936
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 109858816
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18882560
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38211584
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 51589120
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.004,
+          "processes": 7,
+          "privateBytes": 307707904,
+          "liveCpuSeconds": 4.0938,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 54185984
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 95137792
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18882560
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38211584
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 101289984
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedR13b",
+      "engine": "r13",
+      "startup": "boot-signed-four",
+      "windowMs": 201.685,
+      "firstLoadMs": 850.044,
+      "seconds": 4.006,
+      "processes": 7,
+      "privateBytes": 302063616,
+      "liveCpuSeconds": 3.1406,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.006,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 3.1406,
+          "privateBytes": 302063616,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 55476224
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 108490752
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18755584
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43143168
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 76197888
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.006,
+          "processes": 7,
+          "privateBytes": 280592384,
+          "liveCpuSeconds": 3.1875,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 55652352
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 107966464
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18825216
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 44015616
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 54132736
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.006,
+          "processes": 7,
+          "privateBytes": 280600576,
+          "liveCpuSeconds": 3.2031,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 55660544
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 107966464
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18825216
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 44015616
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 54132736
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 7,
+          "privateBytes": 265977856,
+          "liveCpuSeconds": 3.2031,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 55656448
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 93347840
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18825216
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 44015616
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 54132736
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedR13b",
+      "engine": "r13",
+      "startup": "boot-signed-five",
+      "windowMs": 211.874,
+      "firstLoadMs": 814.902,
+      "seconds": 4.004,
+      "processes": 7,
+      "privateBytes": 295944192,
+      "liveCpuSeconds": 3.0156,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.004,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 3.0156,
+          "privateBytes": 295944192,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 57982976
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110702592
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18767872
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38535168
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 69955584
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 275017728,
+          "liveCpuSeconds": 3.0625,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 58163200
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110149632
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18915328
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 39907328
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 47882240
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.004,
+          "processes": 7,
+          "privateBytes": 275034112,
+          "liveCpuSeconds": 3.0781,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 58179584
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110149632
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18915328
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 39907328
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 47882240
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.004,
+          "processes": 7,
+          "privateBytes": 260231168,
+          "liveCpuSeconds": 3.0938,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 58089472
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 95436800
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18915328
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 39907328
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 47882240
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedA2",
+      "engine": "alpha.18",
+      "startup": "boot-signed-one",
+      "windowMs": 204.999,
+      "firstLoadMs": 2629.497,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 344711168,
+      "liveCpuSeconds": 4.8281,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 4.8281,
+          "privateBytes": 344711168,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 56057856
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 120971264
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20623360
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 41558016
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 105500672
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.006,
+          "processes": 7,
+          "privateBytes": 345784320,
+          "liveCpuSeconds": 7.3906,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 61341696
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 117862400
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20709376
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43671552
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 102199296
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 304930816,
+          "liveCpuSeconds": 7.9688,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 59064320
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 117862400
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20914176
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43671552
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 63418368
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 7,
+          "privateBytes": 301920256,
+          "liveCpuSeconds": 8.1719,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 59043840
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 114585600
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20930560
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43671552
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 63688704
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedA2",
+      "engine": "alpha.18",
+      "startup": "boot-signed-two",
+      "windowMs": 209.174,
+      "firstLoadMs": 1073.475,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 373452800,
+      "liveCpuSeconds": 3.4375,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 3.4375,
+          "privateBytes": 373452800,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 59109376
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110493696
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19972096
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 41701376
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 142176256
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 289730560,
+          "liveCpuSeconds": 3.4688,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 59195392
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 109907968
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20000768
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43982848
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 56643584
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 289800192,
+          "liveCpuSeconds": 3.4688,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 59232256
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 109907968
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20000768
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43982848
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 56676352
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 7,
+          "privateBytes": 285278208,
+          "liveCpuSeconds": 4.625,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 60157952
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 95186944
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20099072
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43982848
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 65851392
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedA2",
+      "engine": "alpha.18",
+      "startup": "boot-signed-three",
+      "windowMs": 215.205,
+      "firstLoadMs": 1082.965,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 414797824,
+      "liveCpuSeconds": 3.4688,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 3.4688,
+          "privateBytes": 414797824,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 59297792
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110944256
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18931712
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 42725376
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 182898688
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.004,
+          "processes": 7,
+          "privateBytes": 289079296,
+          "liveCpuSeconds": 3.5469,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 59392000
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110481408
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19075072
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43806720
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 56324096
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 289140736,
+          "liveCpuSeconds": 3.5469,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 59428864
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110481408
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19075072
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43806720
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 56348672
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.004,
+          "processes": 7,
+          "privateBytes": 321572864,
+          "liveCpuSeconds": 4.5,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 58146816
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 95739904
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19075072
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43806720
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 104804352
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedA2",
+      "engine": "alpha.18",
+      "startup": "boot-signed-four",
+      "windowMs": 201.781,
+      "firstLoadMs": 801.134,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 305311744,
+      "liveCpuSeconds": 3.1094,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 3.1094,
+          "privateBytes": 305311744,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 65404928
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 108101632
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18808832
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 42622976
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 70373376
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.006,
+          "processes": 7,
+          "privateBytes": 284139520,
+          "liveCpuSeconds": 3.1875,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 65585152
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 107638784
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18923520
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43622400
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 48369664
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 284155904,
+          "liveCpuSeconds": 3.2031,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 65601536
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 107638784
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18923520
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43622400
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 48369664
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 7,
+          "privateBytes": 269340672,
+          "liveCpuSeconds": 3.2031,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 65507328
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 92917760
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18923520
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43622400
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 48369664
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteSignedA2",
+      "engine": "alpha.18",
+      "startup": "boot-signed-five",
+      "windowMs": 202.775,
+      "firstLoadMs": 808.378,
+      "seconds": 4.004,
+      "processes": 7,
+      "privateBytes": 306728960,
+      "liveCpuSeconds": 2.9062,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.004,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.9062,
+          "privateBytes": 306728960,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 65671168
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 114642944
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19234816
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 37527552
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 69652480
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.004,
+          "processes": 7,
+          "privateBytes": 285605888,
+          "liveCpuSeconds": 2.9375,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 65835008
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 114061312
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19300352
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38608896
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 47800320
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 285614080,
+          "liveCpuSeconds": 2.9375,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 65843200
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 114061312
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19300352
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38608896
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 47800320
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 7,
+          "privateBytes": 270815232,
+          "liveCpuSeconds": 2.9531,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 65757184
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 99348480
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19300352
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38608896
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 47800320
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerA1",
+      "engine": "alpha.18",
+      "startup": "boot-worker-1",
+      "windowMs": 201.996,
+      "firstLoadMs": 265.955,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 245121024,
+      "liveCpuSeconds": 2.25,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.25,
+          "privateBytes": 245121024,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43659264
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 107368448
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18857984
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 37978112
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 37257216
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 242372608,
+          "liveCpuSeconds": 2.2656,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43798528
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 106946560
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18972672
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 37982208
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 34672640
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 242409472,
+          "liveCpuSeconds": 2.2656,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43802624
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 106946560
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18972672
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 37982208
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 34705408
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 6,
+          "privateBytes": 191004672,
+          "liveCpuSeconds": 2.2344,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44044288
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 90001408
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18976768
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 37982208
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerA1",
+      "engine": "alpha.18",
+      "startup": "boot-worker-2",
+      "windowMs": 261.289,
+      "firstLoadMs": 336.002,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 235085824,
+      "liveCpuSeconds": 2.4688,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.4688,
+          "privateBytes": 235085824,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43163648
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 107368448
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18894848
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 34066432
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 31592448
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 232235008,
+          "liveCpuSeconds": 2.4688,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43311104
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 106831872
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19034112
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 34074624
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 28983296
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.004,
+          "processes": 7,
+          "privateBytes": 232235008,
+          "liveCpuSeconds": 2.4688,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43311104
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 106831872
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19034112
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 34074624
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 28983296
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.004,
+          "processes": 6,
+          "privateBytes": 186421248,
+          "liveCpuSeconds": 2.3906,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43454464
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 89858048
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19034112
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 34074624
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerA1",
+      "engine": "alpha.18",
+      "startup": "boot-worker-3",
+      "windowMs": 210.005,
+      "firstLoadMs": 272.157,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 243503104,
+      "liveCpuSeconds": 2.2812,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.2812,
+          "privateBytes": 243503104,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43790336
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 111747072
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19152896
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 31285248
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 37527552
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 241106944,
+          "liveCpuSeconds": 2.375,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43954176
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 111222784
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19259392
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 31293440
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 35377152
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 241229824,
+          "liveCpuSeconds": 2.375,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43954176
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 111222784
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19259392
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 31293440
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 35500032
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.006,
+          "processes": 6,
+          "privateBytes": 188923904,
+          "liveCpuSeconds": 2.2031,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44044288
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 94322688
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19263488
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 31293440
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerA1",
+      "engine": "alpha.18",
+      "startup": "boot-worker-4",
+      "windowMs": 203.553,
+      "firstLoadMs": 264.216,
+      "seconds": 4.006,
+      "processes": 7,
+      "privateBytes": 246751232,
+      "liveCpuSeconds": 2.25,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.006,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.25,
+          "privateBytes": 246751232,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44785664
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 105709568
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18829312
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 39133184
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 38293504
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 244424704,
+          "liveCpuSeconds": 2.2969,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44924928
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 105545728
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18968576
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 39145472
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 35840000
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 244424704,
+          "liveCpuSeconds": 2.2969,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44924928
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 105545728
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18968576
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 39145472
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 35840000
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 6,
+          "privateBytes": 191700992,
+          "liveCpuSeconds": 2.1875,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44998656
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 88588288
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18968576
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 39145472
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerA1",
+      "engine": "alpha.18",
+      "startup": "boot-worker-5",
+      "windowMs": 211.238,
+      "firstLoadMs": 275.668,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 252252160,
+      "liveCpuSeconds": 2.1562,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.1562,
+          "privateBytes": 252252160,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43991040
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 111955968
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19824640
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43872256
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 32608256
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 250347520,
+          "liveCpuSeconds": 2.1719,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44142592
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 112054272
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19931136
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43888640
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 30330880
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.006,
+          "processes": 7,
+          "privateBytes": 250417152,
+          "liveCpuSeconds": 2.1719,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44142592
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 112123904
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19931136
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43888640
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 30330880
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 6,
+          "privateBytes": 203018240,
+          "liveCpuSeconds": 2.0938,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44236800
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 95174656
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19718144
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43888640
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerR13a",
+      "engine": "r13",
+      "startup": "boot-worker-1",
+      "windowMs": 205.703,
+      "firstLoadMs": 266.065,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 255365120,
+      "liveCpuSeconds": 2.3438,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.3438,
+          "privateBytes": 255365120,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44347392
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110166016
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18944000
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43573248
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 38334464
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.006,
+          "processes": 7,
+          "privateBytes": 252440576,
+          "liveCpuSeconds": 2.375,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44474368
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 109621248
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19038208
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43577344
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 35729408
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 252440576,
+          "liveCpuSeconds": 2.375,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44474368
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 109621248
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19038208
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43577344
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 35729408
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.006,
+          "processes": 6,
+          "privateBytes": 200224768,
+          "liveCpuSeconds": 2.2969,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44961792
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 92647424
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19038208
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43577344
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerR13a",
+      "engine": "r13",
+      "startup": "boot-worker-2",
+      "windowMs": 247.854,
+      "firstLoadMs": 328.903,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 234586112,
+      "liveCpuSeconds": 2.4375,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.4375,
+          "privateBytes": 234586112,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44208128
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 101134336
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18620416
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32337920
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 38285312
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 232042496,
+          "liveCpuSeconds": 2.4688,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44343296
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 100569088
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18825216
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32342016
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 35962880
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.004,
+          "processes": 7,
+          "privateBytes": 232042496,
+          "liveCpuSeconds": 2.4688,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44343296
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 100569088
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18825216
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32342016
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 35962880
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 6,
+          "privateBytes": 179212288,
+          "liveCpuSeconds": 2.3438,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44412928
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 83632128
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18825216
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32342016
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerR13a",
+      "engine": "r13",
+      "startup": "boot-worker-3",
+      "windowMs": 209.665,
+      "firstLoadMs": 277.78,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 242929664,
+      "liveCpuSeconds": 2.4219,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.4219,
+          "privateBytes": 242929664,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44638208
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 114425856
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18956288
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32268288
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 32641024
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 240480256,
+          "liveCpuSeconds": 2.4844,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44785664
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 113922048
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19075072
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32276480
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 30420992
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.004,
+          "processes": 7,
+          "privateBytes": 240611328,
+          "liveCpuSeconds": 2.4844,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44785664
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 113922048
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19075072
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32276480
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 30552064
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 6,
+          "privateBytes": 193269760,
+          "liveCpuSeconds": 2.375,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44949504
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 96968704
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19075072
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32276480
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerR13a",
+      "engine": "r13",
+      "startup": "boot-worker-4",
+      "windowMs": 207.696,
+      "firstLoadMs": 272.043,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 244965376,
+      "liveCpuSeconds": 2.2812,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.2812,
+          "privateBytes": 244965376,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44564480
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 104050688
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19902464
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38031360
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 38416384
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 242814976,
+          "liveCpuSeconds": 2.3125,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44707840
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 103628800
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19955712
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38039552
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 36483072
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 242814976,
+          "liveCpuSeconds": 2.3125,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44707840
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 103628800
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19955712
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38039552
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 36483072
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 6,
+          "privateBytes": 189472768,
+          "liveCpuSeconds": 2.1719,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44789760
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 86687744
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19955712
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38039552
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerR13a",
+      "engine": "r13",
+      "startup": "boot-worker-5",
+      "windowMs": 215.739,
+      "firstLoadMs": 277.182,
+      "seconds": 4.004,
+      "processes": 7,
+      "privateBytes": 238833664,
+      "liveCpuSeconds": 2.2656,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.004,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.2656,
+          "privateBytes": 238833664,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44400640
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 100220928
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19009536
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 36880384
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 38322176
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 236388352,
+          "liveCpuSeconds": 2.3125,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44539904
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 99782656
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19075072
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 36888576
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 36102144
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.004,
+          "processes": 7,
+          "privateBytes": 236388352,
+          "liveCpuSeconds": 2.3125,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44539904
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 99782656
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19075072
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 36888576
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 36102144
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 6,
+          "privateBytes": 183431168,
+          "liveCpuSeconds": 2.1406,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44638208
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 82829312
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19075072
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 36888576
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerR13b",
+      "engine": "r13",
+      "startup": "boot-worker-1",
+      "windowMs": 209.767,
+      "firstLoadMs": 277.219,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 244465664,
+      "liveCpuSeconds": 2.1094,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.1094,
+          "privateBytes": 244465664,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44056576
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 104398848
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18800640
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38936576
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 38273024
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 241680384,
+          "liveCpuSeconds": 2.1094,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44199936
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 103522304
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18960384
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38944768
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 36052992
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 241680384,
+          "liveCpuSeconds": 2.1094,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44199936
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 103522304
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18960384
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38944768
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 36052992
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 6,
+          "privateBytes": 189030400,
+          "liveCpuSeconds": 2.0781,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44568576
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 86556672
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18960384
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38944768
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerR13b",
+      "engine": "r13",
+      "startup": "boot-worker-2",
+      "windowMs": 206.383,
+      "firstLoadMs": 272.462,
+      "seconds": 4.004,
+      "processes": 7,
+      "privateBytes": 229011456,
+      "liveCpuSeconds": 2.3594,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.004,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.3594,
+          "privateBytes": 229011456,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44912640
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 101457920
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18788352
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32280576
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 31571968
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 226209792,
+          "liveCpuSeconds": 2.3906,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 45043712
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 100896768
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18939904
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32284672
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 29044736
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 226209792,
+          "liveCpuSeconds": 2.3906,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 45043712
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 100896768
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18939904
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32284672
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 29044736
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.004,
+          "processes": 6,
+          "privateBytes": 180289536,
+          "liveCpuSeconds": 2.25,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 45137920
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 83927040
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18939904
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32284672
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerR13b",
+      "engine": "r13",
+      "startup": "boot-worker-3",
+      "windowMs": 209.129,
+      "firstLoadMs": 274.335,
+      "seconds": 4.006,
+      "processes": 7,
+      "privateBytes": 249544704,
+      "liveCpuSeconds": 2.3438,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.006,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.3438,
+          "privateBytes": 249544704,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44355584
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 103469056
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18821120
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 44752896
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 38146048
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 246906880,
+          "liveCpuSeconds": 2.3594,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44511232
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 102973440
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18866176
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 44756992
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 35799040
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 246976512,
+          "liveCpuSeconds": 2.3594,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44511232
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 103043072
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18866176
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 44756992
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 35799040
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.006,
+          "processes": 6,
+          "privateBytes": 194174976,
+          "liveCpuSeconds": 2.2656,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44474368
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 86073344
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18870272
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 44756992
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerR13b",
+      "engine": "r13",
+      "startup": "boot-worker-4",
+      "windowMs": 209.698,
+      "firstLoadMs": 270.611,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 254623744,
+      "liveCpuSeconds": 2.4219,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.4219,
+          "privateBytes": 254623744,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44683264
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 110432256
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18817024
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43520000
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 37171200
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 252026880,
+          "liveCpuSeconds": 2.4531,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44818432
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 109969408
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18968576
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43528192
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 34742272
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 252026880,
+          "liveCpuSeconds": 2.4531,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44818432
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 109969408
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18968576
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43528192
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 34742272
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 6,
+          "privateBytes": 200605696,
+          "liveCpuSeconds": 2.3438,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 45006848
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 93097984
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18972672
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43528192
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerR13b",
+      "engine": "r13",
+      "startup": "boot-worker-5",
+      "windowMs": 205.22,
+      "firstLoadMs": 267.466,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 250040320,
+      "liveCpuSeconds": 2.3438,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.3438,
+          "privateBytes": 250040320,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 46026752
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 102952960
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19341312
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43626496
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 38092800
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 247205888,
+          "liveCpuSeconds": 2.375,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 46178304
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 102502400
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19447808
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43638784
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 35438592
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 247209984,
+          "liveCpuSeconds": 2.375,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 46182400
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 102502400
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19447808
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43638784
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 35438592
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 6,
+          "privateBytes": 194908160,
+          "liveCpuSeconds": 2.2812,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 46264320
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 85557248
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19447808
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 43638784
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerA2b",
+      "engine": "alpha.18",
+      "startup": "boot-worker-1",
+      "windowMs": 212.053,
+      "firstLoadMs": 271.288,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 233857024,
+      "liveCpuSeconds": 2.2188,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.2188,
+          "privateBytes": 233857024,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44449792
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 106250240
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18857984
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32473088
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 31825920
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.006,
+          "processes": 7,
+          "privateBytes": 231084032,
+          "liveCpuSeconds": 2.2656,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44589056
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 105824256
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19013632
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32481280
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 29175808
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 231084032,
+          "liveCpuSeconds": 2.2656,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44589056
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 105824256
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19013632
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32481280
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 29175808
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 6,
+          "privateBytes": 184918016,
+          "liveCpuSeconds": 2.1406,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44560384
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 88862720
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19013632
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32481280
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerA2b",
+      "engine": "alpha.18",
+      "startup": "boot-worker-2",
+      "windowMs": 208.897,
+      "firstLoadMs": 270.309,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 230539264,
+      "liveCpuSeconds": 2.375,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.375,
+          "privateBytes": 230539264,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43491328
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 97972224
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18878464
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38174720
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 32022528
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 227274752,
+          "liveCpuSeconds": 2.3906,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43634688
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 97411072
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18964480
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38178816
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 29085696
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 227274752,
+          "liveCpuSeconds": 2.3906,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43634688
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 97411072
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18964480
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38178816
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 29085696
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 6,
+          "privateBytes": 181448704,
+          "liveCpuSeconds": 2.2969,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43872256
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 80465920
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18931712
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38178816
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerA2b",
+      "engine": "alpha.18",
+      "startup": "boot-worker-3",
+      "windowMs": 209.701,
+      "firstLoadMs": 269.94,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 242352128,
+      "liveCpuSeconds": 2.1875,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.1875,
+          "privateBytes": 242352128,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43503616
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 109428736
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18993152
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38379520
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 32047104
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 238882816,
+          "liveCpuSeconds": 2.2188,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43646976
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 108605440
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19099648
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38383616
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 29147136
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 238882816,
+          "liveCpuSeconds": 2.2188,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43646976
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 108605440
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19099648
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38383616
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 29147136
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 6,
+          "privateBytes": 192851968,
+          "liveCpuSeconds": 2.1562,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43724800
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 91639808
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 19103744
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 38383616
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerA2b",
+      "engine": "alpha.18",
+      "startup": "boot-worker-4",
+      "windowMs": 208.024,
+      "firstLoadMs": 271.225,
+      "seconds": 4.004,
+      "processes": 7,
+      "privateBytes": 227553280,
+      "liveCpuSeconds": 2.1875,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.004,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.1875,
+          "privateBytes": 227553280,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43810816
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 100540416
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18919424
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32403456
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 31879168
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.004,
+          "processes": 7,
+          "privateBytes": 224247808,
+          "liveCpuSeconds": 2.2188,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43950080
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 99733504
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18976768
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32411648
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 29175808
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.004,
+          "processes": 7,
+          "privateBytes": 224247808,
+          "liveCpuSeconds": 2.2188,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 43950080
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 99733504
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18976768
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32411648
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 29175808
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.004,
+          "processes": 6,
+          "privateBytes": 178352128,
+          "liveCpuSeconds": 2.0781,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44191744
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 82771968
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 18976768
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 32411648
+            }
+          }
+        }
+      ]
+    },
+    {
+      "attempt": "minuteWorkerA2b",
+      "engine": "alpha.18",
+      "startup": "boot-worker-5",
+      "windowMs": 211.166,
+      "firstLoadMs": 270.4,
+      "seconds": 4.005,
+      "processes": 7,
+      "privateBytes": 252583936,
+      "liveCpuSeconds": 2.4531,
+      "valid": true,
+      "readings": [
+        {
+          "seconds": 4.005,
+          "targetSeconds": 4,
+          "processes": 7,
+          "liveCpuSeconds": 2.4531,
+          "privateBytes": 252583936,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44179456
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 112644096
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20078592
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 36986880
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 38694912
+            }
+          }
+        },
+        {
+          "targetSeconds": 15,
+          "seconds": 15.005,
+          "processes": 7,
+          "privateBytes": 249159680,
+          "liveCpuSeconds": 2.5,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44314624
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 112312320
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20115456
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 36999168
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 35418112
+            }
+          }
+        },
+        {
+          "targetSeconds": 30,
+          "seconds": 30.005,
+          "processes": 7,
+          "privateBytes": 249192448,
+          "liveCpuSeconds": 2.5,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44314624
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 112312320
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20115456
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 36999168
+            },
+            "extension": {
+              "processes": 1,
+              "privateBytes": 35450880
+            }
+          }
+        },
+        {
+          "targetSeconds": 60,
+          "seconds": 60.005,
+          "processes": 6,
+          "privateBytes": 196997120,
+          "liveCpuSeconds": 2.3438,
+          "byType": {
+            "browser": {
+              "processes": 1,
+              "privateBytes": 44527616
+            },
+            "gpu": {
+              "processes": 1,
+              "privateBytes": 95354880
+            },
+            "utility": {
+              "processes": 2,
+              "privateBytes": 20115456
+            },
+            "renderer": {
+              "processes": 2,
+              "privateBytes": 36999168
+            }
+          }
+        }
+      ]
     }
   ],
   "regular": {
@@ -9812,6 +15625,248 @@
           "privateRange": [
             261877760,
             305782784
+          ]
+        }
+      ]
+    }
+  },
+  "minuteMedians": {
+    "boot-signed/alpha.18": {
+      "attempts": [
+        "minuteSignedA1",
+        "minuteSignedA2"
+      ],
+      "medians": [
+        {
+          "targetSeconds": 4,
+          "n": 10,
+          "processes": 7.0,
+          "privateBytes": 354703360.0,
+          "liveCpuSeconds": 3.32035,
+          "browserBytes": 57057280.0,
+          "extensionBytes": 111255552.0,
+          "privateRange": [
+            300236800,
+            414797824
+          ]
+        },
+        {
+          "targetSeconds": 15,
+          "n": 10,
+          "processes": 7.0,
+          "privateBytes": 287737856.0,
+          "liveCpuSeconds": 3.34375,
+          "browserBytes": 58511360.0,
+          "extensionBytes": 54994944.0,
+          "privateRange": [
+            280219648,
+            357384192
+          ]
+        },
+        {
+          "targetSeconds": 30,
+          "n": 10,
+          "processes": 7.0,
+          "privateBytes": 287793152.0,
+          "liveCpuSeconds": 3.35155,
+          "browserBytes": 58460160.0,
+          "extensionBytes": 55007232.0,
+          "privateRange": [
+            280236032,
+            312033280
+          ]
+        },
+        {
+          "targetSeconds": 60,
+          "n": 10,
+          "processes": 7.0,
+          "privateBytes": 282843136.0,
+          "liveCpuSeconds": 4.375,
+          "browserBytes": 58595328.0,
+          "extensionBytes": 64571392.0,
+          "privateRange": [
+            265412608,
+            321572864
+          ]
+        }
+      ]
+    },
+    "boot-signed/r13": {
+      "attempts": [
+        "minuteSignedR13a",
+        "minuteSignedR13b"
+      ],
+      "medians": [
+        {
+          "targetSeconds": 4,
+          "n": 10,
+          "processes": 7.0,
+          "privateBytes": 364881920.0,
+          "liveCpuSeconds": 3.25,
+          "browserBytes": 58064896.0,
+          "extensionBytes": 138016768.0,
+          "privateRange": [
+            295944192,
+            516947968
+          ]
+        },
+        {
+          "targetSeconds": 15,
+          "n": 10,
+          "processes": 7.0,
+          "privateBytes": 288450560.0,
+          "liveCpuSeconds": 3.28905,
+          "browserBytes": 60401664.0,
+          "extensionBytes": 52850688.0,
+          "privateRange": [
+            275017728,
+            360017920
+          ]
+        },
+        {
+          "targetSeconds": 30,
+          "n": 10,
+          "processes": 7.0,
+          "privateBytes": 288497664.0,
+          "liveCpuSeconds": 3.28905,
+          "browserBytes": 59852800.0,
+          "extensionBytes": 52860928.0,
+          "privateRange": [
+            275034112,
+            318877696
+          ]
+        },
+        {
+          "targetSeconds": 60,
+          "n": 10,
+          "processes": 7.0,
+          "privateBytes": 286609408.0,
+          "liveCpuSeconds": 4.1875,
+          "browserBytes": 61077504.0,
+          "extensionBytes": 66861056.0,
+          "privateRange": [
+            260231168,
+            322428928
+          ]
+        }
+      ]
+    },
+    "boot-worker/alpha.18": {
+      "attempts": [
+        "minuteWorkerA1",
+        "minuteWorkerA2b"
+      ],
+      "medians": [
+        {
+          "targetSeconds": 4,
+          "n": 10,
+          "processes": 7.0,
+          "privateBytes": 242927616.0,
+          "liveCpuSeconds": 2.25,
+          "browserBytes": 43800576.0,
+          "extensionBytes": 32327680.0,
+          "privateRange": [
+            227553280,
+            252583936
+          ]
+        },
+        {
+          "targetSeconds": 15,
+          "n": 10,
+          "processes": 7.0,
+          "privateBytes": 239994880.0,
+          "liveCpuSeconds": 2.28125,
+          "browserBytes": 43952128.0,
+          "extensionBytes": 29753344.0,
+          "privateRange": [
+            224247808,
+            250347520
+          ]
+        },
+        {
+          "targetSeconds": 30,
+          "n": 10,
+          "processes": 7.0,
+          "privateBytes": 240056320.0,
+          "liveCpuSeconds": 2.28125,
+          "browserBytes": 43952128.0,
+          "extensionBytes": 29753344.0,
+          "privateRange": [
+            224247808,
+            250417152
+          ]
+        },
+        {
+          "targetSeconds": 60,
+          "n": 10,
+          "processes": 6.0,
+          "privateBytes": 189964288.0,
+          "liveCpuSeconds": 2.1953,
+          "browserBytes": 44118016.0,
+          "extensionBytes": 0.0,
+          "privateRange": [
+            178352128,
+            203018240
+          ]
+        }
+      ]
+    },
+    "boot-worker/r13": {
+      "attempts": [
+        "minuteWorkerR13a",
+        "minuteWorkerR13b"
+      ],
+      "medians": [
+        {
+          "targetSeconds": 4,
+          "n": 10,
+          "processes": 7.0,
+          "privateBytes": 244715520.0,
+          "liveCpuSeconds": 2.3438,
+          "browserBytes": 44482560.0,
+          "extensionBytes": 38209536.0,
+          "privateRange": [
+            229011456,
+            255365120
+          ]
+        },
+        {
+          "targetSeconds": 15,
+          "n": 10,
+          "processes": 7.0,
+          "privateBytes": 242247680.0,
+          "liveCpuSeconds": 2.375,
+          "browserBytes": 44623872.0,
+          "extensionBytes": 35764224.0,
+          "privateRange": [
+            226209792,
+            252440576
+          ]
+        },
+        {
+          "targetSeconds": 30,
+          "n": 10,
+          "processes": 7.0,
+          "privateBytes": 242247680.0,
+          "liveCpuSeconds": 2.375,
+          "browserBytes": 44623872.0,
+          "extensionBytes": 35764224.0,
+          "privateRange": [
+            226209792,
+            252440576
+          ]
+        },
+        {
+          "targetSeconds": 60,
+          "n": 10,
+          "processes": 6.0,
+          "privateBytes": 191371264.0,
+          "liveCpuSeconds": 2.2734,
+          "browserBytes": 44869632.0,
+          "extensionBytes": 0.0,
+          "privateRange": [
+            179212288,
+            200605696
           ]
         }
       ]

@@ -131,29 +131,52 @@ exports.network = ({constants,events})=>{
       updates.push({source:source.id,ids:searchParams.getAll('x').map(q=>new URLSearchParams(q).get('id'))});
     }
   }
-  let packageUpdates = 0, unknownUpdates = 0;
+  let packageUpdates = 0, unknownUpdates = 0, cancelledOtherUpdates = 0;
   if (updates.length) {
-    const headers = new Map();
-    for (const {source,params,type} of events) {
-      if (!Array.isArray(params?.headers) ||
-          ![constants.logEventTypes.HTTP_TRANSACTION_SEND_REQUEST_HEADERS,
-            constants.logEventTypes.HTTP_TRANSACTION_HTTP2_SEND_REQUEST_HEADERS,
-            constants.logEventTypes.HTTP_TRANSACTION_QUIC_SEND_REQUEST_HEADERS].includes(type)) continue;
-      for (const header of params.headers) {
+    const sent = new Map(), prepared = new Map();
+    const attempted = new Set(), cancelled = new Set();
+    const types = constants.logEventTypes;
+    function collect(map,id,headers) {
+      if (!Array.isArray(headers)) return;
+      for (const header of headers) {
+        if (typeof header!=='string') continue;
         const match = /^x-goog-update-appid:\s*(.*)$/i.exec(header);
         if (!match) continue;
-        const ids = headers.get(source.id) || [];
+        const ids = map.get(id) || [];
         ids.push(...match[1].split(',').map(s=>s.trim()));
-        headers.set(source.id,ids);
+        map.set(id,ids);
       }
     }
+    for (const {source,params,type} of events) {
+      if (type===types.CORS_REQUEST) {
+        collect(prepared,source.id,params?.request_headers?.headers);
+      } else if (type===types.CANCELLED) {
+        cancelled.add(source.id);
+      } else if ([types.HTTP_TRANSACTION_SEND_REQUEST_HEADERS,
+                  types.HTTP_TRANSACTION_HTTP2_SEND_REQUEST_HEADERS,
+                  types.HTTP_TRANSACTION_QUIC_SEND_REQUEST_HEADERS].includes(type)) {
+        attempted.add(source.id);
+        collect(sent,source.id,params?.headers);
+      }
+    }
+    const valid = id=>/^[a-p]{32}$/.test(id);
     for (const request of updates) {
-      const ids = request.ids.concat(headers.get(request.source) || []);
-      if (ids.some(id=>observedIds.has(id))) packageUpdates++;
-      else if (!ids.length || !ids.every(id=>/^[a-p]{32}$/.test(id))) unknownUpdates++;
+      const id = request.source;
+      const ids = request.ids.concat(sent.get(id) || []);
+      const planned = prepared.get(id) || [];
+      // Even a cancelled attempt targeting a tested package is significant.
+      if (ids.some(v=>observedIds.has(v)) || planned.some(v=>observedIds.has(v))) {
+        packageUpdates++;
+      } else if (!ids.length || !ids.every(valid)) {
+        unknownUpdates++;
+        // Keep this subset in the failing total. Prepared headers alone
+        // cannot establish which IDs were actually sent over the network.
+        if (!ids.length && !attempted.has(id) && cancelled.has(id) &&
+            planned.length && planned.every(valid)) cancelledOtherUpdates++;
+      }
     }
   }
-  return {loopback,signatureFetches,updateJobs,packageUpdates,unknownUpdates,
+  return {loopback,signatureFetches,updateJobs,packageUpdates,unknownUpdates,cancelledOtherUpdates,
     externalJobs:Object.fromEntries(counts)};
 };
 

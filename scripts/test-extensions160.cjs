@@ -17,7 +17,7 @@ const manage = process.argv.slice(6).includes('--manage') || controlTM;
 const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage','webstore-install','webstore-tm'];
 const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
 const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-trust] [--check-recovery] [--interrupt-access] [--interrupt-menu] [--interrupt-contains] [--interrupt-event] [--check-background-crash [--check-open-page [--check-peer-page] [--check-disable-after-crash]]] [--measure-commit] [--migrate-from=<alpha.18 exe> [--migrate-current [--legacy-damage=empty|missing|stalled]]] [--check-integrity|--check-missing-hashes|--check-missing-background|--check-altered-background] [--interrupt-update=files|registered] [--manage|--manage-control] [--check-tm-popup] [--check-script-return] [--interrupt-script-access] [--direct-grant] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure [--measure-minute]] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-trust] [--check-recovery] [--interrupt-access] [--interrupt-menu] [--interrupt-contains] [--interrupt-event] [--check-background-crash [--check-open-page [--check-peer-page] [--check-disable-after-crash]]] [--measure-commit] [--migrate-from=<alpha.18 exe> [--migrate-current [--legacy-damage=empty|missing|stalled]]] [--check-integrity|--check-missing-hashes|--check-missing-background|--check-altered-background] [--interrupt-update=files|registered] [--manage|--manage-control] [--check-tm-popup] [--check-script-return] [--interrupt-script-access [--confirm-script-write]] [--direct-grant] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
 assert(process.argv.slice(6).filter(f=>['--check-extension-tabs','--check-extension-windows','--window-control'].includes(f)).length<=1);
 if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
 const damageFlags = ['--check-integrity','--check-missing-hashes','--check-missing-background','--check-altered-background'];
@@ -43,6 +43,8 @@ for (const flag of process.argv.slice(6)) {
     (['--check-extension-tabs','--check-extension-windows','--window-control'].includes(flag) && signed && process.argv[5]==='ubo-toolbar-install-crx') ||
     (flag==='--check-local-protection' && process.argv.slice(6).includes('--check-extension-tabs')) ||
     (flag==='--check-integrity' && signed && !stock && process.argv[5]==='tm-install-update') ||
+    (flag==='--confirm-script-write' && !stock && process.argv[5]==='webstore-tm' &&
+      ['--interrupt-script-access','--check-script-return'].every(f=>process.argv.slice(6).includes(f))) ||
     (['--direct-grant','--interrupt-script-access'].includes(flag) && !stock && process.argv[5]==='webstore-tm') ||
     (flag==='--check-script-return' && !stock && (process.argv[5]==='webstore-tm' ||
       (signed && process.argv[5]==='tm-install-update'))) ||
@@ -52,6 +54,8 @@ for (const flag of process.argv.slice(6)) {
     (flag==='--signed' && /^(?:(?:tm|ubo-toolbar)-install-(?:crx|folder)|tm-install-update)$/.test(process.argv[5])) ||
     (flag==='--lab' && ['matrix','tm'].includes(process.argv[5])) ||
     (flag==='--disable-extensions' && process.argv[5]==='ubo-toolbar-cost') ||
+    (flag==='--measure-minute' && signed && !stock && process.argv.slice(6).includes('--measure') &&
+      ['ubo-toolbar-install-crx','tm-install-update'].includes(process.argv[5])) ||
     (flag==='--measure' && signed && ['ubo-toolbar-install-crx','tm-install-update'].includes(process.argv[5])) ||
     (flag==='--measure' && ['ubo','ubo-control','ubo-off','ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])), 'Unsupported option '+flag);
 }
@@ -63,6 +67,10 @@ const migrate = process.argv.slice(6).filter(s=>s.startsWith('--migrate-from='))
 assert(migrate.length<=1);
 const previousExe = migrate.length && path.resolve(migrate[0].slice('--migrate-from='.length));
 const migrateCurrent = process.argv.slice(6).includes('--migrate-current');
+const minute = process.argv.slice(6).includes('--measure-minute');
+if (minute) assert(process.argv.slice(6).every(flag=>
+  ['--signed','--measure','--measure-minute','--ru','--check-shell','--measure-commit'].includes(flag)),
+  'Use --measure-minute without other probes');
 if (migrateCurrent) {
   assert(process.argv.slice(6).filter(f=>f.startsWith('--legacy-damage=')).length<=1);
   assert(previousExe && !interruption.length && !process.argv.slice(6).some(f=>
@@ -159,8 +167,17 @@ async function sampleStartup(pid) {
   // process creation time, not the JS timer or the HTTP report.
   await delay(3000);
   const {stdout} = await runFile('python',['-B',path.join(__dirname,'sample-ubo160.py'),
-    String(pid)],{encoding:'utf8',windowsHide:true,timeout:15000});
-  return {...JSON.parse(stdout),method:'scheduled'};
+    ...(minute?['--minute']:[]),String(pid)],{encoding:'utf8',windowsHide:true,timeout:minute?75000:15000});
+  const data = JSON.parse(stdout);
+  if (!minute) return {...data,method:'scheduled'};
+  assert.deepEqual(data.map(s=>s.targetSeconds),[4,15,30,60]);
+  for (const s of data) {
+    assert(s.processes>0 && s.seconds>=s.targetSeconds-0.05 && s.seconds<=s.targetSeconds+0.25);
+    for (const key of ['privateBytes','processes']) {
+      assert.equal(Object.values(s.byType).reduce((n,x)=>n+x[key],0),s[key]);
+    }
+  }
+  return {...data[0],method:'minute',later:data.slice(1)};
 }
 async function run(origin, step, options = {}) {
   // A store visit is explicit. Check subsequent launches separately so
@@ -202,6 +219,8 @@ async function run(origin, step, options = {}) {
   // does not enable DevTools, which has a separate switch.
   const inspect = options.preview && process.argv.slice(6).includes('--inspect');
   if (inspect) args.push('--test-menu');
+  // Keep the same startup markers. Only extend the smoke close deadline.
+  if (minute && options.startup) args.push('--test-extensions-inspect');
   args.push('--url=' + (options.preview || origin + (options.startup || '/')));
   if (options.network && !options.preview) args.push('--test-net-log');
   const binary = previousExe && results.runs.length<=(migrateCurrent?2:1) ? previousExe : exe;
@@ -349,6 +368,11 @@ async function run(origin, step, options = {}) {
       // child through its own window, keep the failure and never reuse it.
       list = undefined;
       record.rejectedDebugPort = true;
+    }
+    throw error;
+  } finally {
+    // Without DevTools, close only our own verified child through its window.
+    if (!state.finished && (record.rejectedDebugPort || (minute && options.startup))) {
       execFileSync('pwsh',['-NoProfile','-NonInteractive','-Command',`
         $ErrorActionPreference='Stop'
         $test = Get-CimInstance Win32_Process -Filter "ProcessId=$env:CM_CHILD"
@@ -362,10 +386,8 @@ async function run(origin, step, options = {}) {
         }
         if (!$p.HasExited) { throw 'No window for this child' }
       `],{env:{...env,CM_CHILD:String(child.pid),CM_RUNNER:String(process.pid),CM_EXE:binary,
-        CM_START:origin+'/'},windowsHide:true,timeout:10000});
+        CM_START:origin+(options.startup || '/')},windowsHide:true,timeout:10000});
     }
-    throw error;
-  } finally {
     if (list && !state.finished && !record.interrupted) {
       for (const t of await list().catch(()=>[])) {
         if (t.type !== 'page') continue;
@@ -547,13 +569,27 @@ async function matrix(origin) {
     await check(ctx,'disabled',null);
   });
 }
+// Keep the original fire-and-forget stress case. Its DOM marker means
+// "ran", not "storage finished". The additional fixture waits for the
+// userscript API to acknowledge the write and checks the value it returns.
+const confirmScriptWrite = process.argv.slice(6).includes('--confirm-script-write');
 const userscript = [
   '// ==UserScript==', '// @name CM Local Test', '// @namespace http://127.0.0.1/',
   '// @version 1.0', '// @match http://127.0.0.1/check/*',
   ...(manage?['// @match http://127.0.0.2/check/*']:[]),
-  '// @grant GM_setValue', '// @grant GM_getValue', '// @run-at document-end',
-  '// ==/UserScript==', 'const n = GM_getValue("runs",0)+1;',
-  'GM_setValue("runs", n);', 'document.documentElement.dataset.tm = String(n);',
+  ...(confirmScriptWrite ? [
+    '// @grant GM.setValue', '// @grant GM.getValue', '// @run-at document-end',
+    '// ==/UserScript==', '(async()=>{',
+    '  const n = (await GM.getValue("runs",0))+1;',
+    '  await GM.setValue("runs",n);',
+    '  if (await GM.getValue("runs",0) !== n) throw Error("counter mismatch");',
+    '  document.documentElement.dataset.tm = String(n);',
+    '})().catch(()=>{document.documentElement.dataset.tm="write-failed"});',
+  ] : [
+    '// @grant GM_setValue', '// @grant GM_getValue', '// @run-at document-end',
+    '// ==/UserScript==', 'const n = GM_getValue("runs",0)+1;',
+    'GM_setValue("runs", n);', 'document.documentElement.dataset.tm = String(n);',
+  ]),
 ].join('\n');
 
 async function tampermonkey(origin) {
@@ -622,6 +658,7 @@ async function tampermonkey(origin) {
     const {record,webui,install,go,page,target,list} = ctx;
     await visit(ctx,'/check/before',null);
     await webui();
+    if (confirmScriptWrite) record.confirmScriptWrite = true;
     const copy = path.join(data,'tampermonkey');
     if (!local && !store) fs.cpSync(path.join(packages,'tampermonkey'),copy,{recursive:true});
     const item = store ? await store.install(env(ctx)) : local
@@ -763,6 +800,7 @@ async function tampermonkey(origin) {
   await run(origin,async ctx => {
     if (upgradeTM) await visit(ctx,'/check/reopened','4');
     else await visit(ctx,'/check/restart','2');
+    const counterAt = performance.now();
     if (manage) {
       const peer = origin.replace('127.0.0.1','127.0.0.2');
       const menu = require('./signed-install160.cjs');
@@ -787,6 +825,7 @@ async function tampermonkey(origin) {
       // A screenshot or getExtensionsInfo here would hide the write race.
       await allow(ctx,id,false);
       ctx.record.revokeScriptMs = Math.round(performance.now()-start);
+      ctx.record.counterToRevokeMs = Math.round(performance.now()-counterAt);
       return;
     }
     await userScripts(ctx,id,false,waitFor,out);
