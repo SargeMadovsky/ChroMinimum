@@ -20,7 +20,9 @@ const control = process.argv.includes('--control');
 const shellTabs = process.argv.includes('--shell-tabs');
 const shellWindows = process.argv.includes('--shell-windows');
 const oldTabs = process.argv.includes('--old-tabs');
+const integrity = process.argv.includes('--check-integrity');
 const integrated = process.argv.includes('--integrated');
+assert(!integrity || integrated,'--check-integrity requires --integrated');
 assert([control,shellTabs,shellWindows,oldTabs,integrated].filter(Boolean).length<=1);
 const results = [];
 const server = http.createServer((req,res)=>{
@@ -129,8 +131,18 @@ function preferences() {
     assert.equal(ext.manifest.version,pkg.version);
     assert.equal(ext.manifest.manifest_version,pkg.mv);
     assert(!ext.disable_reasons?.length);
+    if (integrity) {
+      assert.equal(ext.cm_local_hash_version,pkg.version);
+      assert.equal(path.dirname(ext.path),pkg.id);
+      const dir = path.join(profile,'Extensions',ext.path);
+      assert.equal(fs.realpathSync.native(dir),dir);
+      const metadata = JSON.parse(fs.readFileSync(path.join(dir,'_metadata','computed_hashes.json'),'utf8'));
+      assert.equal(metadata.version,2);
+      assert(metadata.file_hashes.some(f=>f.path===(pkg===ubo?'background.html':'background.js')));
+    }
   }
-  return {pins,userScripts:true,versions:[ubo.version,tm.version],developerMode:false};
+  return {pins,userScripts:true,versions:[ubo.version,tm.version],developerMode:false,
+    ...(integrity ? {localHashes:true} : {})};
 }
 
 async function launch(phase,args,steps) {
@@ -236,7 +248,8 @@ async function main() {
   // lab variables or duplicating files from a previously used installation.
   assert.equal(path.basename(source),'chrominimum.exe');
   const runtime = path.dirname(source);
-  const pins = require(integrated?'./integrated160.json':control?'./redesign-install160.json':
+  const pins = require(integrity?'./extension-integrity160.json':
+    integrated?'./integrated160.json':control?'./redesign-install160.json':
     shellWindows?'./extension-windows160.json':
     shellTabs?'./extension-tabs160.json':'./regular-install160.json');
   const verify = dir=>execFileSync('pwsh',['-NoProfile','-File',path.join(__dirname,'run-ubo-toolbar160.ps1'),

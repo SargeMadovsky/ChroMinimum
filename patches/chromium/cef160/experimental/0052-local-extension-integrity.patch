@@ -1,0 +1,1133 @@
+--- a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
++++ b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+@@ -136,10 +136,11 @@
+  public:
+   using Path = base::FilePath;
+   static constexpr uint64_t kLimit = 128 * 1024 * 1024;
+-  CmImport(Path source, Path compare, scoped_refptr<const extensions::Extension> old)
++  CmImport(Path source, Path compare, scoped_refptr<const extensions::Extension> old,
++           bool repair_from_crx)
+       : RefCountedDeleteOnSequence(extensions::GetExtensionFileTaskRunner()),
+         input(std::move(source)), compare_to(std::move(compare)),
+-        previous(std::move(old)) {}
++        previous(std::move(old)), repair(repair_from_crx) {}
+
+   // On the extension file sequence. Descend only into actual directories,
+   // never reparse points. Hash the exact private copy shown for review.
+@@ -228,6 +229,7 @@
+
+   const Path input, compare_to;
+   const scoped_refptr<const extensions::Extension> previous;
++  const bool repair;
+   base::ScopedTempDir work;
+   base::File lock;
+   Path archive, folder;
+@@ -305,7 +307,7 @@
+   using Access = Permissions::UserSiteAccess;
+   using Id = extensions::ExtensionId;
+   enum Command { kGroup, kOpen, kPin, kClick, kSite, kAll, kUpdate,
+-                 kScripts, kDetails, kToggle, kRemove, kStride };
++                 kScripts, kDetails, kToggle, kRepair, kRemove, kStride };
+   struct Item {
+     scoped_refptr<const extensions::Extension> extension;
+     bool pinned;
+@@ -514,10 +516,11 @@
+   }
+
+   void Choose(bool crx, scoped_refptr<const extensions::Extension> previous = nullptr,
+-              base::FilePath folder = {}) {
++              base::FilePath folder = {}, bool repair = false) {
+     if (!Ready() || selecting_ || busy_ || !button_->GetWidget()) {
+       return;
+     }
++    repairing_ = repair;
+     selecting_ = true;
+     crx_ = crx;
+     previous_ = std::move(previous);
+@@ -528,6 +531,8 @@
+     types.allowed_paths = ui::SelectFileDialog::FileTypeInfo::NATIVE_PATH;
+     const auto title = !compare_.empty()
+         ? (Russian() ? u"Выберите подписанный CRX для сверки с папкой" : u"Choose signed CRX to verify this folder")
++        : repairing_
++        ? (Russian() ? u"Выберите подписанный CRX для восстановления" : u"Choose a signed CRX for repair")
+         : previous_
+         ? (Russian() ? u"Выберите новую версию CRX" : u"Choose updated CRX")
+         : crx ? (Russian() ? u"Выберите файл CRX" : u"Select a CRX file")
+@@ -553,13 +558,13 @@
+       if (!file.local_path.empty()) {
+         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+             FROM_HERE, base::BindOnce(&CmExtensions::Choose, weak_.GetWeakPtr(),
+-                                       true, nullptr, file.local_path));
++                                       true, nullptr, file.local_path, false));
+       }
+       return;
+     }
+     busy_ = true;
+     auto job = base::MakeRefCounted<CmImport>(file.local_path, std::move(compare_),
+-                                              std::move(previous_));
++                                              std::move(previous_), repairing_);
+     extensions::GetExtensionFileTaskRunner()->PostTaskAndReplyWithResult(
+         FROM_HERE, base::BindOnce(&CmImport::Prepare, job),
+         base::BindOnce(&CmExtensions::Prepared, weak_.GetWeakPtr(), job));
+@@ -637,6 +642,31 @@
+   using Decision = scoped_refptr<CmDecision>;
+   using Package = scoped_refptr<const extensions::Extension>;
+
++  bool Repairable(const extensions::Extension& ext) const {
++    if (!Manageable(ext) || !extensions::cm_ubo_lab::IsLocalCrx(ext)) {
++      return false;
++    }
++    auto* profile = browser_->GetProfile();
++    auto* policy = extensions::ExtensionSystem::Get(profile)->management_policy();
++    if (!policy || !policy->UserMayModifySettings(&ext, nullptr) ||
++        policy->MustRemainDisabled(&ext, nullptr)) {
++      return false;
++    }
++    auto* prefs = extensions::ExtensionPrefs::Get(profile);
++    if (registry_.GetSource()->disabled_extensions().GetByID(ext.id()) == &ext) {
++      return prefs->HasOnlyDisableReason(
++          ext.id(), extensions::disable_reason::DISABLE_CORRUPTED);
++    }
++
++    // A pre-verifier installation of the signed uBO may already be at the
++    // latest version. Only a fresh review of a signed package can seed its
++    // hashes. Never adopt the potentially damaged installed files as a base.
++    std::string version;
++    return extensions::cm_ubo_lab::IsPackage(ext) && Enabled(ext.id()) == &ext &&
++           !prefs->ReadPrefAsString(
++               ext.id(), extensions::cm_ubo_lab::kHashVersionPref, &version);
++  }
++
+   bool Current(const CmImport& job) const {
+     if (!Ready() || !button_->GetWidget() ||
+         !extensions::cm_ubo_lab::IsProfile(browser_->GetProfile()->GetPath()) ||
+@@ -644,10 +674,12 @@
+       return false;
+     }
+     const auto* now = registry_.GetSource()->GetInstalledExtension(job.signer);
+-    return job.previous ? now == job.previous.get() && Enabled(job.signer) == now &&
+-                              now->location() == extensions::mojom::ManifestLocation::kInternal &&
+-                              !now->from_webstore() && job.key == now->public_key()
+-                        : !now;
++    if (!job.previous) {
++      return !now && !job.repair;
++    }
++    return now == job.previous.get() && job.key == now->public_key() &&
++           extensions::cm_ubo_lab::IsLocalCrx(*now) &&
++           (job.repair ? Repairable(*now) : Enabled(job.signer) == now);
+   }
+
+   void Begin(Import job, bool matched) {
+@@ -709,7 +741,13 @@
+                : u"Could not verify the ID, signature or supported manifest version.");
+       return;
+     }
+-    if (job->previous && ext.version().CompareTo(job->previous->version()) <= 0) {
++    if (job->repair && ext.version().CompareTo(job->previous->version()) < 0) {
++      Error(ru ? u"Для восстановления выберите ту же или более новую версию."
++               : u"Choose the same or a newer version to repair.");
++      return;
++    }
++    if (job->previous && !job->repair &&
++        ext.version().CompareTo(job->previous->version()) <= 0) {
+       Error(ru ? u"Выберите более новую версию. Повторная установка и откат запрещены."
+                : u"Choose a newer version. Reinstall and downgrade are blocked.");
+       return;
+@@ -783,20 +821,28 @@
+         ? (ru ? u"Подпись CRX3 проверена." : u"CRX3 signature verified.")
+         : (ru ? u"Папка совпадает с подписанным CRX3. Установится пакет CRX."
+               : u"Folder matches the signed CRX3. The CRX will be installed.");
+-    if (update) {
++    if (job->repair && Enabled(job->signer)) {
++      notice += ru ? u" Браузер заново установит расширение из CRX и сохранит контрольные суммы для проверки файлов."
++                   : u" The browser will reinstall this extension from the CRX and save file hashes for verification.";
++    } else if (job->repair) {
++      notice += ru ? u" Повреждённые файлы будут заменены. Проверьте разрешения перед восстановлением."
++                   : u" This will replace the damaged files. Review permissions before repairing.";
++    } else if (update) {
+       notice += ru ? u" Проверьте права новой версии перед обновлением."
+                    : u" Review the new version’s permissions before updating.";
+     }
+     notice += ru ? u" Обновления вручную. Устанавливайте пакеты только из доверенных источников."
+                  : u" Manual updates. Only install packages from trusted sources.";
+     auto model = ui::DialogModel::Builder()
+-        .SetTitle(update ? (ru ? u"Обновить расширение?" : u"Update extension?")
++        .SetTitle(job->repair ? (ru ? u"Восстановить расширение?" : u"Repair extension?")
++                   : update ? (ru ? u"Обновить расширение?" : u"Update extension?")
+                          : (ru ? u"Установить расширение?" : u"Install extension?"))
+         .AddParagraph(ui::DialogModelLabel(name))
+         .AddParagraph(ui::DialogModelLabel(summary + list))
+         .AddParagraph(ui::DialogModelLabel(notice))
+         .AddOkButton(base::BindOnce(&CmExtensions::Approved, weak_.GetWeakPtr(), job, decision),
+                      ui::DialogModel::Button::Params().SetLabel(
++                         job->repair ? (ru ? u"Восстановить" : u"Repair") :
+                          update ? (ru ? u"Обновить" : u"Update") : (ru ? u"Установить" : u"Install")))
+         .AddCancelButton(base::BindOnce(&CmDecision::Finish, decision, false),
+                          ui::DialogModel::Button::Params().SetLabel(ru ? u"Отмена" : u"Cancel"))
+@@ -909,6 +955,9 @@
+     if (!policy || !policy->UserMayModifySettings(&ext, nullptr)) {
+       return false;
+     }
++    if (key == kRepair) {
++      return Repairable(ext);
++    }
+     if (key == kRemove) {
+       return !policy->MustRemainInstalled(&ext, nullptr);
+     }
+@@ -949,6 +998,12 @@
+         sub->AddItem(base_id + key, label);
+         sub->SetEnabledAt(sub->GetItemCount() - 1, Allowed(ext, key, disabled));
+       };
++      if ((disabled || extensions::cm_ubo_lab::IsPackage(ext)) &&
++          Repairable(ext)) {
++        sub->AddTitle(disabled ? (ru ? u"Файлы повреждены" : u"Damaged files")
++                              : (ru ? u"Нет контрольных сумм" : u"No file hashes"));
++        add(kRepair, ru ? u"Восстановить из CRX…" : u"Repair from CRX…");
++      }
+       add(kDetails, ru ? u"Разрешения и сведения" : u"Permissions and details");
+       add(kToggle, disabled ? (ru ? u"Включить" : u"Enable")
+                             : (ru ? u"Отключить" : u"Disable"));
+@@ -963,6 +1018,10 @@
+               base::WeakPtr<content::WebContents> tab, bool confirmed) {
+     if (!tab || tab.get() != ActiveContents() || !Allowed(*ext, key, disabled) ||
+         (key == kScripts && Scripts(*ext) != scripts)) {
++      return;
++    }
++    if (key == kRepair) {
++      Choose(true, std::move(ext), {}, true);
+       return;
+     }
+     const bool ru = Russian();
+@@ -1033,8 +1092,12 @@
+             ru ? u"Расширение не удалено" : u"Extension not removed", reason);
+       }
+     } else if (key == kScripts) {
++      auto weak = weak_.GetWeakPtr();
+       extensions::ExtensionSystem::Get(profile)->user_script_manager()
+           ->SetUserScriptPrefEnabled(ext->id(), !scripts);
++      if (weak && weak->Ready()) {
++        weak->browser_->GetProfile()->GetPrefs()->CommitPendingWrite();
++      }
+     } else if (disabled) {
+       registrar->EnableExtension(ext->id());
+     } else {
+@@ -1121,7 +1184,7 @@
+     if (command == kInstallCrx || command == kInstallFolder) {
+       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+           FROM_HERE, base::BindOnce(&CmExtensions::Choose, weak_.GetWeakPtr(),
+-                                     command == kInstallCrx, nullptr, base::FilePath()));
++                                     command == kInstallCrx, nullptr, base::FilePath(), false));
+       return;
+     }
+     const auto index = static_cast<size_t>(command / kStride - 1);
+@@ -1147,7 +1210,7 @@
+     if (key == kUpdate) {
+       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+           FROM_HERE, base::BindOnce(&CmExtensions::Choose, weak_.GetWeakPtr(),
+-                                     true, item.extension, base::FilePath()));
++                                     true, item.extension, base::FilePath(), false));
+       return;
+     }
+     if (key == kPin) {
+@@ -1170,8 +1233,12 @@
+         SiteAccess(*ext, contents) == item.access && item.access != Choice(key) &&
+         Permissions::Get(contents->GetBrowserContext())->CanUserSelectSiteAccess(
+             *ext, contents->GetLastCommittedURL(), Choice(key))) {
++      auto weak = weak_.GetWeakPtr();
+       extensions::SitePermissionsHelper(contents->GetBrowserContext())
+           .UpdateSiteAccess(*ext, contents, Choice(key), origin_);
++      if (weak && weak->Ready() && !weak->browser_->GetProfile()->IsOffTheRecord()) {
++        weak->browser_->GetProfile()->GetPrefs()->CommitPendingWrite();
++      }
+     }
+   }
+
+@@ -1388,6 +1455,7 @@
+   bool busy_ = false;
+   bool selecting_ = false;
+   bool crx_ = false;
++  bool repairing_ = false;
+   Package previous_;
+   base::FilePath compare_;
+   scoped_refptr<ui::SelectFileDialog> chooser_;
+--- a/chrome/browser/extensions/api/developer_private/developer_private_functions.cc
++++ b/chrome/browser/extensions/api/developer_private/developer_private_functions.cc
+@@ -75,6 +75,7 @@
+ #include "extensions/browser/unpacked_installer.h"
+ #include "extensions/browser/user_script_manager.h"
+ #include "extensions/buildflags/buildflags.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/manifest_constants.h"
+ #include "extensions/common/manifest_handlers/background_info.h"
+ #include "extensions/common/manifest_handlers/options_page_info.h"
+@@ -768,6 +769,20 @@
+     }
+   }
+
++  // Acknowledge the permissions change only after the normal asynchronous
++  // preference write. Never block the UI or persist an off-the-record change.
++  if ((update.host_access != developer::HostAccess::kNone ||
++       update.user_scripts_access || update.file_access ||
++       update.incognito_access) &&
++      !browser_context()->IsOffTheRecord() &&
++      cm_ubo_lab::IsProfile(browser_context()->GetPath())) {
++    ExtensionPrefs::Get(browser_context())->pref_service()->CommitPendingWrite(
++        base::BindOnce(
++            [](scoped_refptr<DeveloperPrivateUpdateExtensionConfigurationFunction>
++                   function) { function->Respond(function->NoArguments()); },
++            base::WrapRefCounted(this)));
++    return RespondLater();
++  }
+   return RespondNow(NoArguments());
+ }
+
+--- a/chrome/browser/extensions/chrome_content_verifier_delegate.cc
++++ b/chrome/browser/extensions/chrome_content_verifier_delegate.cc
+@@ -25,6 +25,7 @@
+ #include "chrome/browser/extensions/extension_management.h"
+ #include "chrome/common/chrome_switches.h"
+ #include "chrome/common/extensions/extension_constants.h"
++#include "content/public/browser/browser_context.h"
+ #include "extensions/browser/content_verifier/content_verify_job.h"
+ #include "extensions/browser/disable_reason.h"
+ #include "extensions/browser/extension_prefs.h"
+@@ -35,6 +36,7 @@
+ #include "extensions/browser/management_policy.h"
+ #include "extensions/browser/pref_types.h"
+ #include "extensions/buildflags/buildflags.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/extension_id.h"
+ #include "extensions/common/extension_urls.h"
+ #include "extensions/common/extensions_client.h"
+@@ -246,6 +248,22 @@
+       CorruptedExtensionReinstaller::Get(context_);
+
+   const VerifyInfo info = GetVerifyInfo(*extension);
++
++  // A CM install with a recorded hash set must not fall through to the
++  // legacy "installed without hashes" exception if that set disappears.
++  if ((reason == ContentVerifyJob::MISSING_ALL_HASHES ||
++       reason == ContentVerifyJob::MISSING_EXTENSION_MANIFEST) &&
++      !info.is_from_webstore && !info.should_repair &&
++      info.mode == VerifyInfo::Mode::ENFORCE &&
++      cm_ubo_lab::IsProfile(context_->GetPath()) &&
++      cm_ubo_lab::IsLocalCrx(*extension)) {
++    std::string version;
++    if (ExtensionPrefs::Get(context_)->ReadPrefAsString(
++            extension_id, cm_ubo_lab::kHashVersionPref, &version) &&
++        version == extension->VersionString()) {
++      reason = ContentVerifyJob::CORRUPTED_HASHES;
++    }
++  }
+
+   // A missing manifest.json only proves corruption for extensions installed
+   // from a CRX, and for now it is only acted on for policy installs, which
+@@ -389,6 +407,14 @@
+     return VerifyInfo(VerifyInfo::Mode::NONE, is_from_webstore, should_repair);
+   if (!Manifest::IsAutoUpdateableLocation(extension.location()))
+     return VerifyInfo(VerifyInfo::Mode::NONE, is_from_webstore, should_repair);
++  // Local CRX3 installs get Chromium's post-unpack computed hashes. Never
++  // ask a store to vouch for them. Preserve existing signed verification
++  // when an update URL is classified as a store source by policy.
++  if ((!is_from_webstore || default_mode_ == VerifyInfo::Mode::NONE) &&
++      cm_ubo_lab::IsProfile(context_->GetPath()) &&
++      cm_ubo_lab::IsLocalCrx(extension)) {
++    return VerifyInfo(VerifyInfo::Mode::ENFORCE, false, false);
++  }
+   if (!is_from_webstore)
+     return VerifyInfo(VerifyInfo::Mode::NONE, is_from_webstore, should_repair);
+
+--- a/chrome/browser/extensions/chrome_extension_system.cc
++++ b/chrome/browser/extensions/chrome_extension_system.cc
+@@ -63,6 +63,7 @@
+ #include "extensions/browser/updater/uninstall_ping_sender.h"
+ #include "extensions/browser/user_script_manager.h"
+ #include "extensions/buildflags/buildflags.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/constants.h"
+ #include "extensions/common/features/feature_channel.h"
+ #include "extensions/common/manifest_handlers/manifest_url_handlers.h"
+@@ -258,7 +259,10 @@
+     mode = std::max(mode,
+                     ChromeContentVerifierDelegate::VerifyInfo::Mode::BOOTSTRAP);
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+-    if (mode >= ChromeContentVerifierDelegate::VerifyInfo::Mode::BOOTSTRAP) {
++    // Observe loads in the CM profile even in unbranded builds. The delegate
++    // still selects the verifier source separately for each extension.
++    if (mode >= ChromeContentVerifierDelegate::VerifyInfo::Mode::BOOTSTRAP ||
++        cm_ubo_lab::IsProfile(profile_->GetPath())) {
+       content_verifier_->Start();
+     }
+ #if BUILDFLAG(IS_CHROMEOS)
+--- a/chrome/browser/extensions/user_script_listener.cc
++++ b/chrome/browser/extensions/user_script_listener.cc
+@@ -64,8 +64,18 @@
+   ThrottleCheckResult WillStartRequest() override {
+     auto* context = navigation_handle()->GetWebContents()->GetBrowserContext();
+     auto* system = ExtensionSystem::Get(context);
+-    if (!system || (system->is_ready() && CanProceed(context))) {
++    if (!system) {
+       return PROCEED;
++    }
++    if (system->is_ready()) {
++      const auto failure = FailureFor(context);
++      if (failure != Failure::kNone) {
++        LOG(WARNING) << "[CM uBO lab] protection unavailable";
++        return Blocked(failure);
++      }
++      if (CanProceed(context)) {
++        return PROCEED;
++      }
+     }
+
+     router_ = EventRouter::Get(context);
+@@ -89,6 +99,75 @@
+   }
+
+  private:
++  enum class Failure { kNone, kCorrupt, kTerminated, kTimeout };
++
++  static Failure FailureFor(content::BrowserContext* context) {
++    auto* registry = ExtensionRegistry::Get(context);
++    const auto* disabled =
++        registry->disabled_extensions().GetByID(cm_ubo_lab::kSignedUbo);
++    if (disabled && cm_ubo_lab::IsPackage(*disabled) &&
++        ExtensionPrefs::Get(context)->HasDisableReason(
++            disabled->id(), disable_reason::DISABLE_CORRUPTED)) {
++      return Failure::kCorrupt;
++    }
++    const auto* stopped =
++        registry->terminated_extensions().GetByID(cm_ubo_lab::kSignedUbo);
++    return stopped && cm_ubo_lab::IsPackage(*stopped)
++               ? Failure::kTerminated
++               : Failure::kNone;
++  }
++
++  // Static, offline error document. No destination URL, privileged links,
++  // script or extension-supplied data. Management remains reachable.
++  static ThrottleCheckResult Blocked(Failure failure) {
++    const bool corrupt = failure == Failure::kCorrupt;
++    const bool stopped = failure == Failure::kTerminated;
++    const bool ru = g_browser_process->GetApplicationLocale().starts_with("ru");
++    const char* title = corrupt
++        ? (ru ? "Файлы uBlock Origin повреждены" : "uBlock Origin files are damaged")
++        : stopped
++        ? (ru ? "Работа uBlock Origin прервана" : "uBlock Origin stopped working")
++        : (ru ? "uBlock Origin не запустился" : "uBlock Origin did not start");
++    std::string html = ru ? "<!doctype html><html lang=ru>" : "<!doctype html><html lang=en>";
++    html += R"(<meta charset="utf-8"><meta name="color-scheme" content="light dark">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
++<style>
++body{font:16px/1.55 "Segoe UI",sans-serif;margin:0 auto;max-width:33em;
++padding:clamp(32px,15vh,160px) 24px;overflow-wrap:anywhere}
++h1{font-size:1.65em;font-weight:600;line-height:1.25;margin:.55em 0}
++strong{font-size:.88em;color:#964200}
++@media(prefers-color-scheme:dark){strong{color:#ffbb78}}
++</style><title>)";
++    html += title;
++    html += "</title><body data-cm-ubo=";
++    html += corrupt ? "corrupt>" : stopped ? "terminated>" : "timeout>";
++    html += ru ? "<strong>Страница не открыта</strong><h1>"
++               : "<strong>Page not opened</strong><h1>";
++    html += title;
++    html += ru ? "</h1><p>Браузер остановил переход, чтобы не открывать сайт без защиты.</p><p>"
++               : "</h1><p>The browser stopped this visit to avoid loading the site without protection.</p><p>";
++    if (corrupt) {
++      html += ru ? "В меню «Расширения» выберите uBlock Origin и «Восстановить из CRX…». "
++                   "Укажите подписанный пакет той же или более новой версии. Затем обновите страницу."
++                 : "In the Extensions menu, choose uBlock Origin and Repair from CRX. "
++                   "Select a signed package of the same or a newer version. Then reload this page.";
++    } else if (stopped) {
++      html += ru ? "В меню «Расширения» откройте «Управление расширениями». "
++                   "Перезагрузите uBlock Origin и обновите страницу. "
++                   "Если это не помогло, перезапустите браузер."
++                 : "Open Manage extensions in the Extensions menu. Reload uBlock Origin, "
++                   "then reload this page. If that does not help, restart the browser.";
++    } else {
++      html += ru ? "Обновите страницу. Если ошибка повторится, откройте uBlock Origin в меню «Расширения». "
++                   "Если доступна команда «Восстановить из CRX…», выберите подписанный пакет той же или более новой версии."
++                 : "Reload the page. If the problem persists, open uBlock Origin in the Extensions menu. "
++                   "If Repair from CRX is available, select a signed package of the same or a newer version.";
++    }
++    html += "</p></body></html>";
++    return {CANCEL, net::ERR_BLOCKED_BY_CLIENT, std::move(html)};
++  }
++
+   static bool HasListener(content::BrowserContext* context,
+                           const ExtensionId& id,
+                           const std::string& name) {
+@@ -127,8 +206,14 @@
+     for (const auto& e : registry->disabled_extensions()) {
+       if (cm_ubo_lab::IsPackage(*e)) {
+         const auto reasons = ExtensionPrefs::Get(context)->GetDisableReasons(e->id());
++        // The install prefs can already describe a confirmed repair while
++        // the registry still holds the disabled copy. Wait for activation.
++        if (reasons.empty()) {
++          return false;
++        }
+         return reasons.size() != 1 ||
+-               !reasons.contains(disable_reason::DISABLE_UNSUPPORTED_MANIFEST_VERSION);
++               (!reasons.contains(disable_reason::DISABLE_UNSUPPORTED_MANIFEST_VERSION) &&
++                !reasons.contains(disable_reason::DISABLE_RELOAD));
+       }
+     }
+     return true;
+@@ -165,7 +250,17 @@
+
+   void CheckAfterRegistration() {
+     auto* context = navigation_handle()->GetWebContents()->GetBrowserContext();
+-    if (ExtensionSystem::Get(context)->is_ready() && CanProceed(context)) {
++    if (!ExtensionSystem::Get(context)->is_ready()) {
++      return;
++    }
++    const auto failure = FailureFor(context);
++    if (failure != Failure::kNone) {
++      StopObserving();
++      LOG(WARNING) << "[CM uBO lab] protection unavailable after deferral";
++      CancelDeferredNavigation(Blocked(failure));
++      return;
++    }
++    if (CanProceed(context)) {
+       StopObserving();
+       LOG(WARNING) << "[CM uBO lab] navigation resumed";
+       Resume();
+@@ -177,7 +272,7 @@
+     // broken startup, and chrome://extensions/ is never gated.
+     StopObserving();
+     LOG(ERROR) << "[CM uBO lab] extension startup timeout";
+-    CancelDeferredNavigation(ThrottleCheckResult(CANCEL, net::ERR_BLOCKED_BY_CLIENT));
++    CancelDeferredNavigation(Blocked(Failure::kTimeout));
+   }
+
+   raw_ptr<EventRouter> router_ = nullptr;
+@@ -449,6 +544,12 @@
+     }
+   }
+   ReplaceURLPatterns(browser_context, new_patterns);
++  // A verifier can disable the last script owner before its initial script
++  // load completes. No script patterns remain to hold matching navigations.
++  if (new_patterns.empty() && !browser_context->IsOffTheRecord() &&
++      cm_ubo_lab::IsProfile(browser_context->GetPath())) {
++    UserScriptsReady(browser_context);
++  }
+ }
+
+ void UserScriptListener::OnShutdown(ExtensionRegistry* registry) {
+--- a/extensions/browser/api/permissions/permissions_api.cc
++++ b/extensions/browser/api/permissions/permissions_api.cc
+@@ -10,7 +10,9 @@
+ #include "base/auto_reset.h"
+ #include "base/check_is_test.h"
+ #include "base/functional/bind.h"
++#include "base/memory/scoped_refptr.h"
+ #include "base/notimplemented.h"
++#include "base/one_shot_event.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "content/public/browser/web_contents.h"
+ #include "extensions/browser/api/constants.h"
+@@ -187,8 +189,21 @@
+       active_permissions.scriptable_hosts().Contains(
+           unpack_result->required_scriptable_hosts);
+
+-  return RespondNow(ArgumentList(
+-      api::permissions::Contains::Results::Create(has_all_permissions)));
++  auto result = ArgumentList(
++      api::permissions::Contains::Results::Create(has_all_permissions));
++  if (const auto* pending =
++          PermissionsUpdater::PendingHostWrite(browser_context(), *extension())) {
++    pending->Post(
++        FROM_HERE,
++        base::BindOnce(
++            [](scoped_refptr<PermissionsContainsFunction> function,
++               ResponseValue response) {
++              function->Respond(std::move(response));
++            },
++            base::WrapRefCounted(this), std::move(result)));
++    return RespondLater();
++  }
++  return RespondNow(std::move(result));
+ }
+
+ ExtensionFunction::ResponseAction PermissionsGetAllFunction::Run() {
+@@ -201,8 +216,21 @@
+   std::unique_ptr<Permissions> permissions =
+       permissions_api_helpers::PackPermissionSet(
+           extension()->permissions_data()->active_permissions());
+-  return RespondNow(
+-      ArgumentList(api::permissions::GetAll::Results::Create(*permissions)));
++  auto result = ArgumentList(
++      api::permissions::GetAll::Results::Create(*permissions));
++  if (const auto* pending =
++          PermissionsUpdater::PendingHostWrite(browser_context(), *extension())) {
++    pending->Post(
++        FROM_HERE,
++        base::BindOnce(
++            [](scoped_refptr<PermissionsGetAllFunction> function,
++               ResponseValue response) {
++              function->Respond(std::move(response));
++            },
++            base::WrapRefCounted(this), std::move(result)));
++    return RespondLater();
++  }
++  return RespondNow(std::move(result));
+ }
+
+ ExtensionFunction::ResponseAction PermissionsRemoveFunction::Run() {
+--- a/extensions/browser/content_verifier/content_verifier.cc
++++ b/extensions/browser/content_verifier/content_verifier.cc
+@@ -5,10 +5,13 @@
+ #include "extensions/browser/content_verifier/content_verifier.h"
+
+ #include <algorithm>
++#include <array>
+ #include <utility>
+ #include <vector>
+
++#include "base/containers/span.h"
+ #include "base/feature_list.h"
++#include "base/files/file.h"
+ #include "base/files/file_path.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
+@@ -18,6 +21,7 @@
+ #include "base/metrics/histogram_functions.h"
+ #include "base/strings/string_util.h"
+ #include "base/strings/stringprintf.h"
++#include "base/task/bind_post_task.h"
+ #include "base/threading/thread_restrictions.h"
+ #include "base/trace_event/typed_macros.h"
+ #include "content/public/browser/browser_context.h"
+@@ -29,6 +33,7 @@
+ #include "extensions/browser/content_verifier/content_verifier_utils.h"
+ #include "extensions/browser/extension_file_task_runner.h"
+ #include "extensions/common/api/declarative_net_request/dnr_manifest_data.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/constants.h"
+ #include "extensions/common/extension_features.h"
+ #include "extensions/common/extension_id.h"
+@@ -49,6 +54,33 @@
+
+ ContentVerifier::TestObserver* g_content_verifier_test_observer = nullptr;
+ using content_verifier_utils::CanonicalRelativePath;
++
++// Registered service workers can start from Chromium's script cache without
++// touching the installed file. Stream that file through the same verifier once
++// per load, after the expected hashes are ready, off the UI and IO threads.
++void ReadLocalWorker(scoped_refptr<ContentVerifyJob> job) {
++  auto path = ExtensionResource::GetFilePath(
++      job->extension_root(), job->relative_path(),
++      ExtensionResource::SYMLINKS_MUST_RESOLVE_WITHIN_ROOT);
++  base::File file(path, base::File::FLAG_OPEN | base::File::FLAG_READ);
++  if (!file.IsValid()) {
++    job->BytesRead({}, MOJO_RESULT_DATA_LOSS);
++  } else {
++    std::array<char, 32768> buffer;
++    while (true) {
++      auto size = file.ReadAtCurrentPos(base::as_writable_byte_span(buffer));
++      if (!size) {
++        job->BytesRead({}, MOJO_RESULT_DATA_LOSS);
++        break;
++      }
++      if (!*size) {
++        break;
++      }
++      job->BytesRead(base::span(buffer).first(*size), MOJO_RESULT_OK);
++    }
++  }
++  job->DoneReading();
++}
+
+ // This function converts paths like "foo/bar", "./foo/bar", and "foo/x/../bar"
+ // to "foo/bar". It also converts path separators to "/".
+@@ -769,17 +801,28 @@
+
+   std::unique_ptr<ContentVerifierIOData::ExtensionData> io_data =
+       CreateIOData(extension, delegate_.get());
++  base::FilePath local_worker;
++  if (io_data && io_data->source_type ==
++                     ContentVerifierDelegate::VerifierSourceType::UNSIGNED_HASHES &&
++      BackgroundInfo::IsServiceWorkerBased(extension) &&
++      cm_ubo_lab::IsProfile(browser_context->GetPath()) &&
++      cm_ubo_lab::IsLocalCrx(*extension)) {
++    local_worker = file_util::ExtensionURLToRelativeFilePath(
++        BackgroundInfo::GetBackgroundServiceWorkerScriptURL(extension));
++  }
+   content::GetIOThreadTaskRunner({})->PostTask(
+       FROM_HERE, base::BindOnce(&ContentVerifier::OnExtensionLoadedOnIO, this,
+                                 extension->id(), extension->path(),
+-                                extension->version(), std::move(io_data)));
++                                extension->version(), std::move(io_data),
++                                std::move(local_worker)));
+ }
+
+ void ContentVerifier::OnExtensionLoadedOnIO(
+     const ExtensionId& extension_id,
+     const base::FilePath& extension_root,
+     const base::Version& extension_version,
+-    std::unique_ptr<ContentVerifierIOData::ExtensionData> data) {
++    std::unique_ptr<ContentVerifierIOData::ExtensionData> data,
++    const base::FilePath& local_worker) {
+   TRACE_EVENT("extensions.content_verifier.debug",
+               "ContentVerifier::OnExtensionLoadedOnIO", "extension_id",
+               extension_id, "extension_root", extension_root,
+@@ -792,10 +835,34 @@
+   // case, we just mark the extension as ready.
+   if (data) {
+     io_data_.AddData(extension_id, std::move(*data));
++    ContentHashCallback callback = base::DoNothing();
++    if (!local_worker.empty()) {
++      // Reuse the cache entry used by StartJob. For unsigned sources this
++      // never fetches signatures or creates hashes from an installed copy.
++      callback = base::BindOnce(
++          [](scoped_refptr<ContentVerifier> self,
++             scoped_refptr<ContentVerifyJob> job,
++             scoped_refptr<const ContentHash> hash) {
++            if (self->shutdown_on_io_ ||
++                hash->extension_root() != job->extension_root()) {
++              return;
++            }
++            self->StartJob(job);
++            if (!hash->succeeded()) {
++              // StartJob has already reported a missing or damaged table.
++              job->DoneReading();
++              return;
++            }
++            GetExtensionFileTaskRunner()->PostTask(
++                FROM_HERE, base::BindOnce(&ReadLocalWorker, std::move(job)));
++          },
++          base::WrapRefCounted(this),
++          base::MakeRefCounted<ContentVerifyJob>(
++              extension_id, extension_version, extension_root, local_worker));
++    }
+     CreateContentHash(extension_id, extension_root, extension_version,
+-                      /*force_missing_computed_hashes_creation=*/false,
+-                      // HashHelper will respond directly to OnFetchComplete().
+-                      base::DoNothing());
++                      /*force_missing_computed_hashes_creation=*/!local_worker.empty(),
++                      std::move(callback));
+   }
+
+   OnExtensionDataReady(extension_id);
+@@ -904,8 +971,34 @@
+   }
+
+   std::vector<VerifiedFileType> file_types({verified_file_type});
+-  auto callback = base::BindOnce(&ContentVerifier::VerifyFailed, this,
+-                                 job->extension_id(), file_types);
++  ContentVerifyJob::FailureCallback callback;
++  if (data->source_type ==
++          ContentVerifierDelegate::VerifierSourceType::UNSIGNED_HASHES &&
++      !cm_ubo_lab::Root().empty()) {
++    // A late failure for the old directory must not disable a replacement,
++    // including a repair of exactly the same extension version.
++    callback = base::BindPostTask(
++        content::GetUIThreadTaskRunner({}),
++        base::BindOnce(
++            [](scoped_refptr<ContentVerifier> self, const ExtensionId& id,
++               const base::FilePath& root, const base::Version& version,
++               VerifiedFileType type, ContentVerifyJob::FailureReason reason) {
++              if (self->shutdown_on_ui_) {
++                return;
++              }
++              const auto* current = ExtensionRegistry::Get(self->context_)
++                                        ->enabled_extensions().GetByID(id);
++              if (current && current->path() == root &&
++                  current->version() == version) {
++                self->VerifyFailed(id, {type}, reason);
++              }
++            },
++            base::WrapRefCounted(this), job->extension_id(),
++            job->extension_root(), job->extension_version(), verified_file_type));
++  } else {
++    callback = base::BindOnce(&ContentVerifier::VerifyFailed, this,
++                              job->extension_id(), std::move(file_types));
++  }
+   const base::Version& current_extension_version = data->version;
+   if (current_extension_version != job->extension_version()) {
+     // This verify job must've started after a newer version of the extension
+--- a/extensions/browser/content_verifier/content_verifier.h
++++ b/extensions/browser/content_verifier/content_verifier.h
+@@ -228,7 +228,8 @@
+       const ExtensionId& extension_id,
+       const base::FilePath& extension_root,
+       const base::Version& extension_version,
+-      std::unique_ptr<ContentVerifierIOData::ExtensionData> data);
++      std::unique_ptr<ContentVerifierIOData::ExtensionData> data,
++      const base::FilePath& local_worker);
+   // Performs IO thread operations after extension unload.
+   void OnExtensionUnloadedOnIO(const ExtensionId& extension_id,
+                                const base::Version& extension_version,
+--- a/extensions/browser/crx_installer.cc
++++ b/extensions/browser/crx_installer.cc
+@@ -28,6 +28,7 @@
+ #include "components/crx_file/crx_verifier.h"
+ #include "components/keyed_service/content/browser_context_keyed_service_shutdown_notifier_factory.h"
+ #include "components/keyed_service/core/keyed_service_shutdown_notifier.h"
++#include "components/prefs/pref_service.h"
+ #include "components/sync/model/string_ordinal.h"
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/browser_task_traits.h"
+@@ -1199,6 +1200,34 @@
+   registrar_->OnExtensionInstalled(extension(), page_ordinal_, install_flags_,
+                                    std::move(ruleset_install_prefs_));
+
++  if (client_ && client_.get() == cm_ubo_lab::active_prompt &&
++      (install_flags_ & kInstallFlagInstallImmediately) &&
++      !browser_context_->IsOffTheRecord() &&
++      cm_ubo_lab::IsProfile(browser_context_->GetPath()) &&
++      cm_ubo_lab::IsLocalCrx(*extension())) {
++    // Queue completion behind the registrar's preference barrier. Keeping
++    // the client alive also keeps the single native review slot reserved.
++    ExtensionPrefs::Get(browser_context_)->pref_service()->CommitPendingWrite(
++        base::BindOnce(
++            [](scoped_refptr<CrxInstaller> installer) {
++              if (!installer->browser_context_) {
++                return;
++              }
++              const auto* package = installer->extension();
++              const auto* current =
++                  ExtensionRegistry::Get(installer->browser_context_)
++                      ->GetInstalledExtension(package->id());
++              if (!current || current->path() != package->path()) {
++                installer->NotifyCrxInstallComplete(CrxInstallError(
++                    CrxInstallErrorType::OTHER,
++                    CrxInstallErrorDetail::USER_ABORTED));
++                return;
++              }
++              installer->NotifyCrxInstallComplete(std::nullopt);
++            },
++            base::WrapRefCounted(this)));
++    return;
++  }
+   NotifyCrxInstallComplete(std::nullopt);
+ }
+
+--- a/extensions/browser/extension_registrar.cc
++++ b/extensions/browser/extension_registrar.cc
+@@ -18,12 +18,14 @@
+ #include "base/stl_util.h"
+ #include "base/version_info/version_info.h"
+ #include "build/chromeos_buildflags.h"
++#include "components/prefs/pref_service.h"
+ #include "components/sync/model/string_ordinal.h"
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/browser_thread.h"
+ #include "content/public/browser/devtools_agent_host.h"
+ #include "extensions/browser/blocklist_extension_prefs.h"
+ #include "extensions/browser/blocklist_state.h"
++#include "extensions/browser/content_verifier/content_verifier.h"
+ #include "extensions/browser/delayed_install_manager.h"
+ #include "extensions/browser/disable_reason.h"
+ #include "extensions/browser/extension_host.h"
+@@ -43,6 +45,7 @@
+ #include "extensions/browser/service_worker/service_worker_task_queue.h"
+ #include "extensions/browser/task_queue_util.h"
+ #include "extensions/browser/unloaded_extension_reason.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/extension.h"
+ #include "extensions/common/manifest.h"
+ #include "extensions/common/manifest_handlers/background_info.h"
+@@ -295,6 +298,43 @@
+
+   delayed_install_manager_->Remove(extension->id());
+
++  // This is the accepted install path, never the pending or cancelled CRX.
++  // A fire-and-forget write still leaves a window where the registry shows
++  // the new package while a restart will read the old one.
++  if (!browser_context_->IsOffTheRecord() &&
++      cm_ubo_lab::IsProfile(browser_context_->GetPath()) &&
++      cm_ubo_lab::IsLocalCrx(*extension)) {
++    auto* verifier = ExtensionSystem::Get(browser_context_)->content_verifier();
++    if (verifier && verifier->ShouldComputeHashesOnInstall(*extension)) {
++      extension_prefs_->UpdateExtensionPref(
++          extension->id(), cm_ubo_lab::kHashVersionPref,
++          base::Value(extension->VersionString()));
++    }
++    if (cm_ubo_lab::active_prompt &&
++        (install_flags & kInstallFlagInstallImmediately)) {
++      extension_prefs_->pref_service()->CommitPendingWrite(base::BindOnce(
++          [](base::WeakPtr<ExtensionRegistrar> self,
++             scoped_refptr<const Extension> package) {
++            if (!self || !self->IsInitialized()) {
++              return;
++            }
++            // An uninstall or superseding install while waiting for the file
++            // sequence must not resurrect the previous package.
++            auto info = self->extension_prefs_->GetInstalledExtensionInfo(
++                package->id());
++            if (!info || info->extension_path != package->path() ||
++                info->extension_location != package->location()) {
++              return;
++            }
++            self->delegate_->OnAddNewOrUpdatedExtension(package.get());
++            self->FinishInstallation(package.get());
++          },
++          GetWeakPtr(), base::WrapRefCounted(extension)));
++      return;
++    }
++    extension_prefs_->pref_service()->CommitPendingWrite();
++  }
++
+   delegate_->OnAddNewOrUpdatedExtension(extension);
+
+   FinishInstallation(extension);
+@@ -462,6 +502,13 @@
+
+   extension_prefs_->ReplaceRawDisableReasons(passkey, extension_id,
+                                              disable_reasons);
++  if ((disable_reasons.contains(disable_reason::DISABLE_USER_ACTION) ||
++       disable_reasons.contains(disable_reason::DISABLE_CORRUPTED)) &&
++      extension->location() == mojom::ManifestLocation::kInternal &&
++      !browser_context_->IsOffTheRecord() &&
++      cm_ubo_lab::IsProfile(browser_context_->GetPath())) {
++    extension_prefs_->pref_service()->CommitPendingWrite();
++  }
+
+   int include_all_but_disabled =
+       ExtensionRegistry::EVERYTHING & ~ExtensionRegistry::DISABLED;
+@@ -806,6 +853,12 @@
+
+   extension_prefs_->OnExtensionUninstalled(
+       extension->id(), extension->location(), external_uninstall);
++  if (reason == UNINSTALL_REASON_USER_INITIATED &&
++      extension->location() == mojom::ManifestLocation::kInternal &&
++      !browser_context_->IsOffTheRecord() &&
++      cm_ubo_lab::IsProfile(browser_context_->GetPath())) {
++    extension_prefs_->pref_service()->CommitPendingWrite();
++  }
+
+   return true;
+ }
+--- a/extensions/browser/permissions/permissions_updater.cc
++++ b/extensions/browser/permissions/permissions_updater.cc
+@@ -4,6 +4,7 @@
+
+ #include "extensions/browser/permissions/permissions_updater.h"
+
++#include <map>
+ #include <set>
+ #include <utility>
+ #include <vector>
+@@ -13,9 +14,12 @@
+ #include "base/functional/callback_helpers.h"
+ #include "base/memory/ref_counted.h"
+ #include "base/no_destructor.h"
++#include "base/one_shot_event.h"
++#include "base/supports_user_data.h"
+ #include "base/values.h"
+ #include "components/keyed_service/content/browser_context_keyed_service_shutdown_notifier_factory.h"
+ #include "components/keyed_service/core/keyed_service_shutdown_notifier.h"
++#include "components/prefs/pref_service.h"
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/render_process_host.h"
+ #include "content/public/common/url_constants.h"
+@@ -33,6 +37,7 @@
+ #include "extensions/browser/script_injection_tracker.h"
+ #include "extensions/browser/service_worker/service_worker_host.h"
+ #include "extensions/buildflags/buildflags.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/cors_util.h"
+ #include "extensions/common/extension.h"
+ #include "extensions/common/extension_features.h"
+@@ -53,6 +58,57 @@
+ namespace {
+
+ constexpr char kChromeUIFaviconHost[] = "favicon";
++
++// A toolbar selection can produce several grant/revoke calls. Publish their
++// acknowledgements together after the last pref write for this extension.
++// Enforcement in the browser, network service and renderers is never queued.
++class HostWrites final : public base::SupportsUserData::Data {
++ public:
++  struct Pending {
++    int count = 0;
++    base::OneShotEvent done;
++  };
++  std::map<ExtensionId, Pending> entries;
++};
++
++constexpr char kHostWritesKey[] = "cm-host-writes";
++
++HostWrites* GetHostWrites(content::BrowserContext* context) {
++  return static_cast<HostWrites*>(context->GetUserData(&kHostWritesKey));
++}
++
++void CommitHostPermissions(content::BrowserContext* context,
++                           const Extension& extension) {
++  if (context->IsOffTheRecord() || !cm_ubo_lab::IsProfile(context->GetPath()) ||
++      extension.location() != mojom::ManifestLocation::kInternal) {
++    return;
++  }
++  if (!GetHostWrites(context)) {
++    context->SetUserData(&kHostWritesKey, std::make_unique<HostWrites>());
++  }
++  ++GetHostWrites(context)->entries[extension.id()].count;
++  ExtensionPrefs::Get(context)->pref_service()->CommitPendingWrite(
++      base::BindOnce(
++          [](base::WeakPtr<content::BrowserContext> context,
++             const ExtensionId& id) {
++            if (!context) {
++              return;
++            }
++            auto* data = GetHostWrites(context.get());
++            if (!data) {
++              return;
++            }
++            auto it = data->entries.find(id);
++            if (it != data->entries.end() && --it->second.count == 0) {
++              it->second.done.Signal();
++              data->entries.erase(it);
++              if (data->entries.empty()) {
++                context->RemoveUserData(&kHostWritesKey);
++              }
++            }
++          },
++          context->GetWeakPtr(), extension.id()));
++}
+
+ // A helper class to watch profile lifetime. See `Subscribe()` call below.
+ class PermissionsUpdaterShutdownNotifierFactory
+@@ -232,6 +288,18 @@
+     : browser_context_(browser_context), init_flag_(init_flag) {}
+
+ PermissionsUpdater::~PermissionsUpdater() = default;
++
++// static
++const base::OneShotEvent* PermissionsUpdater::PendingHostWrite(
++    content::BrowserContext* context,
++    const Extension& extension) {
++  auto* data = GetHostWrites(context);
++  if (!data) {
++    return nullptr;
++  }
++  auto it = data->entries.find(extension.id());
++  return it == data->entries.end() ? nullptr : &it->second.done;
++}
+
+ void PermissionsUpdater::GrantOptionalPermissions(
+     const Extension& extension,
+@@ -734,6 +802,33 @@
+     }
+   }
+
++  if (event_type != EventType::kPolicy) {
++    if (const auto* pending = PendingHostWrite(browser_context, *extension)) {
++      pending->Post(
++          FROM_HERE,
++          base::BindOnce(
++              [](base::WeakPtr<content::BrowserContext> context,
++                 scoped_refptr<const Extension> package,
++                 std::unique_ptr<const PermissionSet> change,
++                 PermissionsManager::UpdateReason reason,
++                 base::OnceClosure done) {
++                if (!context || context->ShutdownStarted()) {
++                  return;
++                }
++                if (ExtensionRegistry::Get(context.get())
++                        ->GetInstalledExtension(package->id()) == package.get()) {
++                  PermissionsManager::Get(context.get())
++                      ->NotifyExtensionPermissionsUpdated(*package, *change,
++                                                          reason);
++                }
++                std::move(done).Run();
++              },
++              browser_context->GetWeakPtr(), std::move(extension),
++              std::move(changed), reason, std::move(completion_callback)));
++      return;
++    }
++  }
++
+   // Notify APIs or other interested parties.
+   PermissionsManager::Get(browser_context)
+       ->NotifyExtensionPermissionsUpdated(*extension, *changed, reason);
+@@ -804,6 +899,9 @@
+        PermissionsStore::kRuntimeGrantedPermissions) != 0) {
+     prefs->AddRuntimeGrantedPermissions(extension.id(),
+                                         permissions_to_add_to_prefs);
++    if (!active_permissions_to_add.effective_hosts().is_empty()) {
++      CommitHostPermissions(browser_context_, extension);
++    }
+   }
+
+   NetworkPermissionsUpdateHelper::UpdatePermissions(
+@@ -840,6 +938,9 @@
+        PermissionsStore::kRuntimeGrantedPermissions) != 0) {
+     prefs->RemoveRuntimeGrantedPermissions(extension.id(),
+                                            permissions_to_remove_from_prefs);
++    if (!permissions_to_remove_from_prefs.effective_hosts().is_empty()) {
++      CommitHostPermissions(browser_context_, extension);
++    }
+   }
+
+   // For the notification, we consider the changed set to be the set of
+--- a/extensions/browser/permissions/permissions_updater.h
++++ b/extensions/browser/permissions/permissions_updater.h
+@@ -16,6 +16,10 @@
+
+ static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
+
++namespace base {
++class OneShotEvent;
++}
++
+ namespace content {
+ class BrowserContext;
+ }
+@@ -30,6 +34,11 @@
+ // and notifies interested parties of the changes.
+ class PermissionsUpdater {
+  public:
++  // Only valid for immediately posting a response on this sequence.
++  static const base::OneShotEvent* PendingHostWrite(
++      content::BrowserContext* context,
++      const Extension& extension);
++
+   // If kTransient is specified, this updater is being used for an
+   // extension that is not actually installed (and instead is just being
+   // initialized e.g. to display the permission warnings in an install prompt).
+--- a/extensions/browser/sandboxed_unpacker.cc
++++ b/extensions/browser/sandboxed_unpacker.cc
+@@ -50,6 +50,7 @@
+ #include "extensions/browser/verified_contents.h"
+ #include "extensions/browser/zipfile_installer.h"
+ #include "extensions/common/api/declarative_net_request/dnr_manifest_data.h"
++#include "extensions/common/chrominimum_ubo_lab.h"
+ #include "extensions/common/constants.h"
+ #include "extensions/common/extension.h"
+ #include "extensions/common/extension_id.h"
+@@ -797,6 +798,14 @@
+   } else {
+     LOG(ERROR) << "[extension " << extension_->id()
+                << "] Failed to create computed_hashes.json";
++    if (!cm_ubo_lab::Root().empty() && cm_ubo_lab::IsLocalCrx(*extension_)) {
++      ReportFailure(SandboxedUnpackerFailureReason::
++                        COULD_NOT_WRITE_VERIFIED_CONTENTS_INTO_FILE,
++                    l10n_util::GetStringFUTF16(
++                        IDS_EXTENSION_PACKAGE_INSTALL_ERROR,
++                        u"COULD_NOT_WRITE_COMPUTED_HASHES"));
++      return;
++    }
+   }
+
+   ReportSuccess();
+--- a/extensions/common/chrominimum_ubo_lab.h
++++ b/extensions/common/chrominimum_ubo_lab.h
+@@ -67,6 +67,17 @@
+   return MatchesManifest(extension) && !Root().empty();
+ }
+
++// The browser records which version it unpacked with a local hash set.
++// Old profiles have no such claim. Never generate it from files at startup.
++inline constexpr char kHashVersionPref[] = "cm_local_hash_version";
++
++inline bool IsLocalCrx(const Extension& extension) {
++  return extension.location() == mojom::ManifestLocation::kInternal &&
++         extension.is_extension() && !extension.from_webstore() &&
++         !extension.public_key().empty() &&
++         !(extension.creation_flags() & Extension::INSTALLED_VIA_CDP);
++}
++
+ // A scheduling hint for Windows renderers, whose sandbox filters their
+ // environment. It cannot admit an extension or grant a host permission.
+ inline constexpr char kRendererHint[] = "cm-ubo-lab-extension";
