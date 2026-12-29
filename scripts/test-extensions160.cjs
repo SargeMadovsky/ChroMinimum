@@ -17,10 +17,10 @@ const manage = process.argv.slice(6).includes('--manage') || controlTM;
 const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage','webstore-install','webstore-tm'];
 const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
 const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure [--measure-minute]] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-trust] [--check-recovery] [--interrupt-access] [--interrupt-menu] [--interrupt-contains] [--interrupt-event] [--write-fault=hosts|menu|site|grant|add-site|both|disable|api-disable|private|install|update|update-close|scripts|store] [--check-background-crash [--check-open-page [--check-worker [--check-extra-workers]] [--check-peer-page [--check-peer-window]] [--check-disable-after-crash]]] [--cycle-access=odd-seconds] [--measure-commit] [--migrate-from=<alpha.18 exe> [--migrate-current [--legacy-damage=empty|missing|stalled]]] [--check-integrity|--check-missing-hashes|--check-missing-background|--check-altered-background] [--interrupt-update=files|registered] [--manage|--manage-control] [--check-tm-popup] [--check-script-return] [--interrupt-script-access [--confirm-script-write]] [--direct-grant] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure [--measure-minute]] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-trust] [--check-recovery] [--interrupt-access] [--interrupt-menu] [--interrupt-contains] [--interrupt-event] [--write-fault=hosts|menu|site|grant|add-site|both|persistent|disable|api-disable|private|install|update|update-close|scripts|store] [--check-background-crash [--check-open-page [--check-worker [--check-extra-workers]] [--check-peer-page [--check-peer-window]] [--check-disable-after-crash]]] [--cycle-access=odd-seconds] [--measure-commit] [--migrate-from=<alpha.18 exe> [--migrate-current [--legacy-damage=empty|missing|stalled]]] [--check-integrity|--check-missing-hashes|--check-missing-background|--check-altered-background] [--interrupt-update=files|registered] [--manage|--manage-control] [--check-tm-popup] [--check-script-return] [--interrupt-script-access [--confirm-script-write]] [--direct-grant] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
 assert(process.argv.slice(6).filter(f=>['--check-extension-tabs','--check-extension-windows','--window-control'].includes(f)).length<=1);
 if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
-const uboFaults = ['hosts','menu','site','grant','add-site','both','disable','api-disable',
+const uboFaults = ['hosts','menu','site','grant','add-site','both','persistent','disable','api-disable',
   'private','install','update','update-close'].map(name=>'--write-fault='+name);
 const damageFlags = ['--check-integrity','--check-missing-hashes','--check-missing-background','--check-altered-background'];
 for (const flag of process.argv.slice(6)) {
@@ -156,7 +156,9 @@ async function connect(t) {
       const id = ++seq;
       const timer = setTimeout(() => {
         pending.delete(id);
-        reject(Error('Timeout: ' + method));
+        const api = method==='Runtime.evaluate' &&
+          params.expression?.match(/^chrome\.(?:management|developerPrivate)\.\w+/)?.[0];
+        reject(Error('Timeout: ' + method + (api?' ('+api+')':'')));
       }, timeout);
       pending.set(id,(result,error) => {
         clearTimeout(timer);

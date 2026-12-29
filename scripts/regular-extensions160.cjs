@@ -22,11 +22,12 @@ const control = process.argv.includes('--control');
 const shellTabs = process.argv.includes('--shell-tabs');
 const shellWindows = process.argv.includes('--shell-windows');
 const oldTabs = process.argv.includes('--old-tabs');
-const writes = process.argv.includes('--check-writes');
+const development = process.argv.includes('--development');
+const writes = development || process.argv.includes('--check-writes');
 const integrity = writes || process.argv.includes('--check-integrity');
 const integrated = process.argv.includes('--integrated');
 assert(migration.length<=1 && (!migrate || (integrity && integrated)),
-  'Migration requires --integrated --check-integrity and one alpha.18 executable');
+  'Migration requires --integrated, verification of the extension build and one alpha.18 executable');
 const measureSoak = process.argv.includes('--measure-soak');
 const uboOnly = process.argv.includes('--measure-ubo');
 assert(!uboOnly || (integrated && !migrate && !process.argv.includes('--soak') && !measureSoak),
@@ -34,7 +35,7 @@ assert(!uboOnly || (integrated && !migrate && !process.argv.includes('--soak') &
 const expected = uboOnly ? [ubo] : [ubo,tm];
 assert(!measureSoak || (integrated && process.argv.includes('--soak')),
   '--measure-soak requires --integrated --soak');
-assert(!integrity || integrated,'--check-integrity requires --integrated');
+assert(!integrity || integrated,'Extension build verification requires --integrated');
 assert([control,shellTabs,shellWindows,oldTabs,integrated].filter(Boolean).length<=1);
 const load = process.argv.slice(5).filter(a=>a.startsWith('--load-minutes='));
 const minutes = load.length?Number(load[0].slice('--load-minutes='.length)):0;
@@ -303,7 +304,8 @@ async function main() {
   // lab variables or duplicating files from a previously used installation.
   assert.equal(path.basename(source),'chrominimum.exe');
   const runtime = path.dirname(source);
-  const pins = require(writes?'./extension-writes160.json':integrity?'./extension-integrity160.json':
+  const pins = require(development?'./extension-guards160.json':
+    writes?'./extension-writes160.json':integrity?'./extension-integrity160.json':
     integrated?'./integrated160.json':control?'./redesign-install160.json':
     shellWindows?'./extension-windows160.json':
     shellTabs?'./extension-tabs160.json':'./regular-install160.json');

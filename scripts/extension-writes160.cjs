@@ -25,14 +25,13 @@ function saved(data,id) {
   return info?.path ? {version:info.manifest.version,hosts:!!info.withholding_permissions,
     scripts:!!info.user_scripts_enabled,disabled:!!info.disable_reasons?.length} : null;
 }
-async function deny(env,kind,item,run) {
-  const {data,ctx,log} = env;
+async function withReadLock(env,both,run) {
+  const {data} = env;
   await env.waitFor(()=>['Secure Preferences','Preferences'].every(name=>
     fs.existsSync(path.join(data,'profile-smoke','Default',name))),
     'browser-created settings files',20000);
   const file = settingsFile(data);
   const regular = settingsFile(data,false);
-  const both = kind==='both';
   const args = ['-NoProfile','-NonInteractive','-Command',[
     "$ErrorActionPreference='Stop'",
     "$p=[IO.Path]::GetFullPath($env:CM_LOCK_PATH)",
@@ -54,23 +53,29 @@ async function deny(env,kind,item,run) {
     const first = await lines[Symbol.asyncIterator]().next();
     assert.equal(first.value,'locked','Failed to lock disposable settings file');
     const start = fingerprint();
-    const state = ctx.record.writeFault = {kind,before:saved(data,item.id)};
-    const started = performance.now();
-    await run(state);
-    state.elapsedMs = Math.round(performance.now()-started);
-    state.disk = saved(data,item.id);
-    state.backup = pending(data,item.id);
-    state.unchanged = start===fingerprint();
-    assert(state.unchanged && helper.exitCode===null,'Settings changed while locked');
-    log(state);
-    if (ctx.stopDuringWrite) ctx.stopDuringWrite();
-    return state;
+    return await run(()=>start===fingerprint() && helper.exitCode===null);
   } finally {
     lines.close();
     helper.stdin.end();
     const [code] = await ended;
     assert.equal(code,0,'Test file lock failed');
   }
+}
+async function deny(env,kind,item,run) {
+  const {data,ctx,log} = env;
+  return withReadLock(env,kind==='both',async unchanged=>{
+    const state = ctx.record.writeFault = {kind,before:saved(data,item.id)};
+    const started = performance.now();
+    await run(state);
+    state.elapsedMs = Math.round(performance.now()-started);
+    state.disk = saved(data,item.id);
+    state.backup = pending(data,item.id);
+    state.unchanged = unchanged();
+    assert(state.unchanged,'Settings changed while locked');
+    log(state);
+    if (ctx.stopDuringWrite) ctx.stopDuringWrite();
+    return state;
+  });
 }
 async function live(ctx,id) {
   return ctx.api('getExtensionInfo("'+id+'").then(e=>({version:e.version,state:e.state,'+
@@ -134,6 +139,7 @@ async function menuChange(env,item,kind) {
 exports.menuChange = menuChange;
 exports.pending = pending;
 exports.deny = deny;
+exports.withReadLock = withReadLock;
 exports.live = live;
 exports.saved = saved;
 exports.deniedChange = deniedChange;

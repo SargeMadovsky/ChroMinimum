@@ -16,6 +16,7 @@ VERIFY = BASE['VERIFY']
 PATCHES = VERIFY['RECIPE_PATH'].parent / 'experimental'
 RECOVERY = ('extension-integrity160.json', '0052-local-extension-integrity.patch')
 WRITES = ('extension-writes160.json', '0053-check-extension-writes.patch')
+GUARD = ('extension-guards160.json', '0054-protect-web-worker-requests.patch')
 
 
 def verify_sources(source, names):
@@ -54,8 +55,11 @@ def verify_sources(source, names):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check-writes', action='store_true',
-                        help='Include checked saves after the original recovery build')
+    versions = parser.add_mutually_exclusive_group()
+    versions.add_argument('--check-writes', action='store_true',
+                          help='Include checked saves after the original recovery build')
+    versions.add_argument('--development', action='store_true',
+                          help='Include checked saves and the worker request guard')
     parser.add_argument('--runtime', type=Path)
     parser.add_argument('--source', type=Path, help='Chromium src before the extension series')
     args = parser.parse_args()
@@ -63,7 +67,12 @@ def main():
     baseline = json.loads((HERE / 'integrated160.json').read_bytes())
     pins = baseline
     names = [row['patch'] for row in baseline['extension_patches_in_order']]
-    for manifest, patch in ([RECOVERY, WRITES] if args.check_writes else [RECOVERY]):
+    series = [RECOVERY]
+    if args.check_writes or args.development:
+        series.append(WRITES)
+    if args.development:
+        series.append(GUARD)
+    for manifest, patch in series:
         parent = pins
         pins = json.loads((HERE / manifest).read_bytes())
         if (pins['base_engine'] != parent['engine'] or

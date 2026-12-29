@@ -1,0 +1,55 @@
+--- a/extensions/browser/api/web_request/web_request_api.cc
++++ b/extensions/browser/api/web_request/web_request_api.cc
+@@ -1109,8 +1109,14 @@
+     return true;
+   }
+
++  // kOptimizeWebRequestProxy also uses this check when creating a new
++  // worker loader after the signed blocker's last listener has stopped.
++  // Keep the same recovery proxy as MayHaveProxies() without counting a
++  // listener or extending webRequest permissions.
+   return (web_request_extension_count_ > 0) ||
+-         (declarative_request_extension_count_ > 0);
++         (declarative_request_extension_count_ > 0) ||
++         (proxies_ && proxies_->waiting_for_ubo() &&
++          proxies_->ShouldHoldForUbo(browser_context_));
+ }
+
+ bool WebRequestAPI::HasWebRequestExtension() const {
+--- a/extensions/browser/api/web_request/web_request_proxying_url_loader_factory.cc
++++ b/extensions/browser/api/web_request/web_request_proxying_url_loader_factory.cc
+@@ -1672,16 +1672,24 @@
+   DCHECK(render_process_id_ != -1 || navigation_ui_data_ ||
+          IsForServiceWorkerScript() || IsForPrefetch());
+
+-  // Cover new HTTP(S) subresource loads by a live web document only.
+-  // Browser UI, extensions, workers and navigations have their own paths.
+-  if (proxies_->waiting_for_ubo() &&
+-      loader_factory_type_ == content::ContentBrowserClient::
+-                                  URLLoaderFactoryType::kDocumentSubResource &&
+-      request.url.SchemeIsHTTPOrHTTPS() &&
+-      proxies_->ShouldHoldForUbo(browser_context_)) {
+-    auto* frame = content::RenderFrameHost::FromID(render_process_id_,
+-                                                   frame_routing_id_);
+-    if (frame && frame->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
++  // A worker can outlive its creator or have no RenderFrameHost at all.
++  // Restrict only new HTTP(S) loads from web pages and web worker origins.
++  // In particular, an extension's own worker must be able to recover.
++  if (proxies_->waiting_for_ubo() && request.url.SchemeIsHTTPOrHTTPS()) {
++    using Type = content::ContentBrowserClient::URLLoaderFactoryType;
++    bool web_source = false;
++    if (loader_factory_type_ == Type::kDocumentSubResource) {
++      auto* frame = content::RenderFrameHost::FromID(render_process_id_,
++                                                     frame_routing_id_);
++      web_source = frame && frame->GetLastCommittedURL().SchemeIsHTTPOrHTTPS();
++    } else if (loader_factory_type_ == Type::kWorkerMainResource ||
++               loader_factory_type_ == Type::kWorkerSubResource ||
++               loader_factory_type_ == Type::kServiceWorkerScript ||
++               loader_factory_type_ == Type::kServiceWorkerSubResource) {
++      web_source = request.request_initiator &&
++                   request.request_initiator->GetURL().SchemeIsHTTPOrHTTPS();
++    }
++    if (web_source && proxies_->ShouldHoldForUbo(browser_context_)) {
+       mojo::Remote<network::mojom::URLLoaderClient> remote(std::move(client));
+       remote->OnComplete(
+           network::URLLoaderCompletionStatus(net::ERR_BLOCKED_BY_CLIENT));

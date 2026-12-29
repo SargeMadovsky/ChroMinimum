@@ -175,10 +175,16 @@ function serve(hits,reports,modifiers,builtinRequests,beforeResponse) {
       };
       return send('application/javascript',handler+listen[pathname]);
     }
-    if (process.argv.includes('--check-extra-workers') && pathname==='/cm-fresh-worker.js' &&
-        /^fresh-live-[a-z-]+$/.test(phase)) {
-      hits.push({phase,asset:'new-worker'});
-      return send('application/javascript','postMessage("started");');
+    if (process.argv.includes('--check-extra-workers') && /^fresh-(?:shared-|service-)?live-[a-z-]+$/.test(phase)) {
+      const scripts = {
+        '/cm-fresh-worker.js':'postMessage("started");',
+        '/cm-fresh-shared.js':'self.onconnect = e=>e.ports[0].postMessage("started");',
+        '/cm-fresh-service.js':'self.onmessage = e=>e.ports[0].postMessage("started");',
+      };
+      if (Object.hasOwn(scripts,pathname)) {
+        hits.push({phase,asset:'new-worker'});
+        return send('application/javascript',scripts[pathname]);
+      }
     }
     if (phase && /^[a-z-]+$/.test(phase)) {
       if (pathname==='/redirect' && phase.includes('-redirect-')) {
@@ -1142,18 +1148,49 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     await Promise.all(pages.flatMap(({page,otherSite,workers,extra})=>[
       probeLiveTab(page,info,phase,stopped,otherSite),
       ...workers.map(kind=>probeWorker(page,info,phase,stopped,otherSite,kind)),
-      ...(extra?[probeFreshWorker(page,info,phase,stopped,otherSite)]:[]),
+      ...(extra?workers.map(kind=>probeFreshWorker(page,info,phase,stopped,otherSite,kind)):[]),
     ]));
   }
 
-  async function probeFreshWorker(page,info,phase,stopped,otherSite) {
-    const key = 'fresh-live-'+phase+(otherSite?'-peer':'');
-    const started = await page.evaluate(`new Promise(resolve=>{
-      const w = new Worker('/cm-fresh-worker.js?p=${key}');
-      w.onmessage = e=>{w.terminate();resolve(e.data==='started');};
-      w.onerror = e=>{e.preventDefault();w.terminate();resolve(false);};
-    })`,12000);
-    const row = (info[otherSite?'peerFresh':'fresh'] ||= {})[phase] = {
+  async function probeFreshWorker(page,info,phase,stopped,otherSite,kind) {
+    const suffix = kind==='worker'?'':'-'+kind;
+    const key = 'fresh'+suffix+'-live-'+phase+(otherSite?'-peer':'');
+    const group = (otherSite?'peerFresh':'fresh')+
+      (suffix?kind[0].toUpperCase()+kind.slice(1):'');
+    const started = await page.evaluate('('+async function(kind,key) {
+      const url = '/cm-fresh-'+kind+'.js?p='+key;
+      if (kind==='service') {
+        // Each phase gets its own scope. No test document is controlled.
+        const reg = await navigator.serviceWorker.register(url,{scope:'/cm-new-'+key+'/'})
+          .catch(()=>null);
+        if (!reg) return false;
+        try {
+          const sw = reg.installing || reg.waiting || reg.active;
+          if (sw.state!=='activated') await new Promise((resolve,reject)=>{
+            sw.addEventListener('statechange',()=>{
+              if (sw.state==='activated') resolve();
+              if (sw.state==='redundant') reject(Error('Activation failed'));
+            });
+          });
+          return await new Promise(resolve=>{
+            const channel = new MessageChannel();
+            channel.port1.onmessage = e=>{channel.port1.close();resolve(e.data==='started');};
+            sw.postMessage(key,[channel.port2]);
+          });
+        } finally {
+          await reg.unregister();
+        }
+      }
+      return new Promise(resolve=>{
+        const shared = kind==='shared';
+        const w = shared ? new SharedWorker(url) : new Worker(url);
+        const port = shared ? w.port : w;
+        const done = ok=>{if(shared) port.close(); else w.terminate(); resolve(ok);};
+        port.onmessage = e=>done(e.data==='started');
+        w.onerror = e=>{e.preventDefault();done(false);};
+      });
+    }.toString()+')('+JSON.stringify(kind)+','+JSON.stringify(key)+')',12000);
+    const row = (info[group] ||= {})[phase] = {
       started,received:hits.filter(h=>h.phase===key).map(h=>h.asset),
     };
     log({key,...row});
@@ -1496,6 +1533,59 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     });
   }
 
+  async function writePersistentFault() {
+    const kind = 'persistent';
+    const fault = require('./extension-writes160.cjs');
+    const {ubo} = require('./signed-install160.cjs').nativeUI;
+    const info = results.writeFault = {};
+    await launch(true,async ctx=>{
+      await ctx.webui();
+      await ctx.api('updateExtensionConfiguration('+JSON.stringify({
+        extensionId:id,fileAccess:true,incognitoAccess:true,
+      })+')');
+    });
+    // Keep one read-only handle for the entire interval, including startup
+    // and termination. Each deniedChange also checks the individual write.
+    await fault.withReadLock({data,waitFor},false,async unchanged=>{
+      for (const first of [true,false]) {
+        await launch(true,async ctx=>{
+          await visit(ctx,first?'lock-first':'lock-second',first);
+          const config = first ? {hostAccess:'ON_CLICK'} : {fileAccess:false,incognitoAccess:false};
+          const attempt = await fault.deniedChange({data,ctx,log,waitFor,out},ubo,config);
+          info[first?'attempt':'second'] = attempt;
+          assert(attempt.initial.incognito && attempt.initial.files);
+          assert.equal(attempt.initial.hosts,first?'ON_ALL_SITES':'ON_CLICK');
+          assert.match(attempt.reply,/Unable to save extension settings/);
+          assert.equal(attempt.live.hosts,'ON_CLICK');
+          assert.equal(attempt.live.files,first);
+          assert.equal(attempt.live.incognito,first);
+          assert.equal(attempt.warning,'restricted');
+          assert.equal(attempt.backup,first?1:13);
+          assert.equal(attempt.before.hosts,false);
+          assert.deepEqual(attempt.disk,attempt.before);
+        },null,null,{writeFault:kind});
+        assert(results.runs.at(-1).interrupted);
+        assert(unchanged());
+      }
+      info.lockedRestarts = 2;
+    });
+    for (const phase of ['restart','retry']) {
+      await launch(true,async ctx=>{
+        await ctx.webui();
+        const live = info[phase] = await fault.live(ctx,id);
+        assert.equal(live.hosts,'ON_CLICK');
+        assert(!live.files && !live.incognito);
+        await visit(ctx,'persisted-'+phase,false);
+        await waitFor(()=>fault.pending(data,id)===0,'restriction cleanup');
+        assert.equal(fault.saved(data,id).hosts,true);
+        if (phase==='retry') {
+          await changeHostAccess(ctx,'ON_CLICK','ON_ALL_SITES');
+          await visit(ctx,'persisted-regrant',true);
+        }
+      });
+    }
+  }
+
   async function writeHostFault(kind) {
     const both = kind==='both', menu = kind==='menu', site = kind==='site';
     const grant = kind==='grant' || kind==='add-site';
@@ -1591,6 +1681,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       if (cycle) await cycleAccess(Number(cycle.split('=')[1]));
       const write = process.argv.slice(6).find(f=>f.startsWith('--write-fault='))?.split('=')[1];
       if (['hosts','site','grant','add-site','both','menu'].includes(write)) await writeHostFault(write);
+      if (write==='persistent') await writePersistentFault();
       if (['disable','api-disable','private'].includes(write)) await writeSettingsFault(write);
       if (process.argv.slice(6).includes('--check-recovery')) await recovery();
       if (process.argv.slice(6).includes('--interrupt-access')) await revokeAndInterrupt();

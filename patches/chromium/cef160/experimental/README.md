@@ -322,6 +322,17 @@ node scripts/regular-extensions160.cjs "$runtime/chrominimum.exe" $trials $packa
 
 Для работы откройте `chrominimum.exe` напрямую. Выберите расширение через меню установки. В комплекте нет предустановленных расширений. Профиль находится в `profile/Default` рядом с программой. Одноразовые профили прежних экспериментов автоматически не переносятся. Обычный запуск не создаёт файл smoke.log и не планирует автоматическое закрытие. Ограничения D083, проверка CRX3 и отдельное согласие с риском MV2 сохраняются.
 
+## Проверка записи и загрузки из workers D097 и D098
+
+Для текущей сборки разработки Windows поверх [D096](#восстановление-локальных-расширений-d096) последовательно примените [0053](0053-check-extension-writes.patch) и [0054](0054-protect-web-worker-requests.patch). Пересоберите libcef.dll вместе с зависимостями, включая компоненты настроек Chromium. Используйте те же версии базового кода, GN, средства защиты PE, оболочку и ресурсы, что для alpha.18. Готовые архивы расширений не меняются.
+
+```powershell
+python -B scripts/verify-extension-integrity160.py --development --source $src --runtime $runtime
+node scripts/regular-extensions160.cjs "$runtime/chrominimum.exe" $trials $packages --integrated --development --load-minutes=60
+```
+
+Для проверки применения патчей нужен каталог `$src` с CEF и базовой серией до патчей расширений. Каталог `$runtime` должен содержать чистую сборку. [Состав проверки и результаты](../../../../docs/research/extension-writes160.md). [Сборка после 0053](../../../../scripts/extension-writes160.json) проверяется с `--check-writes`. Для [версии после 0054](../../../../scripts/extension-guards160.json) используется `--development`. Проверка исторического выпуска alpha.18 по-прежнему выполняется через `verify-integrated160.py`.
+
 ## Восстановление локальных расширений D096
 
 Для отдельной сборки Windows с Chromium 160.0.8195.19 и CEF 160.1.0 поверх [D094](#интернет-магазин-chrome-d094) примените [0052](0052-local-extension-integrity.patch) и пересоберите libcef.dll вместе с зависимостями заголовков. Сохраняйте настройки GN, защитные флаги, оболочку и ресурсы alpha.18. Патч не нужен для установки Tampermonkey из магазина. Он не вносит изменений в архивы расширений.
