@@ -467,6 +467,7 @@ function Invoke-TestAction($request) {
                       elseif ($request.point -eq 'remove') { @('Remove','Удалить') }
                       elseif ($request.point -eq 'dismiss') { @('OK','ОК') }
                       elseif ($request.point -eq 'cancel') { @('Cancel','Отмена') }
+                      elseif ($request.point -eq 'reload' -and !$Regular -and !$Preview) { @('Reload','Перезагрузить') }
                       else { throw 'Invalid confirmation' }
             $matchesFound = @()
             # Match the owner, not a fixed pixel width (924 px at 200%).

@@ -63,7 +63,7 @@ async function withReadLock(env,both,run) {
 }
 async function deny(env,kind,item,run) {
   const {data,ctx,log} = env;
-  return withReadLock(env,kind==='both',async unchanged=>{
+  return withReadLock(env,kind==='both' || kind==='menu-both',async unchanged=>{
     const state = ctx.record.writeFault = {kind,before:saved(data,item.id)};
     const started = performance.now();
     await run(state);
@@ -94,10 +94,30 @@ async function warning({ctx,out,waitFor},state) {
     const read = view=>view.menus.map(m=>[m.title,...m.items.map(i=>i.name)].join(' '))
       .find(t=>/free disk space|свободное место/i.test(t));
     await waitFor(async()=>read(await native('menus')),'settings warning',7500);
-    const text = read(await native('menus','write-warning'));
+    const view = await native('menus','write-warning');
+    const text = read(view);
     assert(text);
+    assert.equal(view.children.length,1,'Expected one settings dialog');
     state.warning = /saved separately|сохранён отдельно/i.test(text)?'restricted':
       /permissions may return|могут вернуться/i.test(text)?'failed':'other';
+    if (state.kind.startsWith('menu')) {
+      const dialog = view.menus.find(m=>m.bounds.every((v,i)=>v===view.children[0][i]));
+      assert(dialog);
+      const labels = dialog.items.filter(i=>i.type==='ControlType.Button' && i.enabled).map(i=>i.name);
+      assert(labels.some(name=>/^(Reload|Перезагрузить)$/.test(name)));
+      assert(labels.some(name=>/^(Cancel|Отмена)$/.test(name)));
+      const reload = state.kind==='menu-reload';
+      state.choice = (await native('confirm-install',undefined,reload?'reload':'cancel')).choice;
+      await waitFor(async()=>(await native()).children.length===0,'single settings dialog closed');
+      if (reload) {
+        await waitFor(()=>ctx.page.evaluate('!window.cmWriteDocument && !!window.replies'),
+          'reload after write failure',12000);
+        const probe = await ctx.page.evaluate('[window.executed,window.replies]');
+        assert.deepEqual(probe,[['allow','deny'],['allow','deny']]);
+      }
+      state.reloaded = !await ctx.page.evaluate('!!window.cmWriteDocument');
+      assert.equal(state.reloaded,reload);
+    }
   });
 }
 async function deniedChange(env,item,config) {
@@ -116,22 +136,47 @@ async function deniedChange(env,item,config) {
     if (state.reply!=='accepted') await warning(env,state);
   });
 }
-exports.disable = async function disable(env,item) {
-  const {ctx} = env;
-  return deny(env,'api-disable',item,async state=>{
-    const start = performance.now();
-    state.reply = await ctx.page.evaluate('chrome.management.setEnabled('+
-      JSON.stringify(item.id)+',false).then(()=> "accepted",e=>String(e.message))');
-    state.replyMs = Math.round(performance.now()-start);
+exports.toggle = async function toggle(env,item,kind) {
+  const {ctx,waitFor} = env;
+  const enable = kind==='api-enable';
+  return deny(env,kind,item,async state=>{
+    if (kind==='toggle') {
+      const button = await waitFor(()=>ctx.page.evaluate(`(()=>{
+        const manager=document.querySelector('extensions-manager')?.shadowRoot;
+        const items=manager?.querySelector('extensions-item-list')?.shadowRoot;
+        const card=items?.getElementById('${item.id}');
+        const toggle=card?.shadowRoot?.getElementById('enableToggle');
+        const rect=toggle?.getBoundingClientRect();
+        if (!rect?.width || !rect.height || toggle.disabled || !toggle.checked) return;
+        return {x:rect.x+rect.width/2,y:rect.y+rect.height/2};
+      })()`),'enabled card toggle',12000);
+      await ctx.page.call('Page.bringToFront');
+      for (const type of ['mousePressed','mouseReleased']) {
+        await ctx.page.call('Input.dispatchMouseEvent',{type,button:'left',...button,clickCount:1});
+      }
+      await waitFor(async()=>(await live(ctx,item.id)).state==='DISABLED','disabled by card');
+    } else {
+      const start = performance.now();
+      state.reply = await ctx.page.evaluate('chrome.management.setEnabled('+
+        JSON.stringify(item.id)+','+enable+').then(()=> "accepted",e=>String(e.message))');
+      state.replyMs = Math.round(performance.now()-start);
+    }
     state.live = await live(ctx,item.id);
+    // Compare the state after the interruption as well as the UI. The
+    // caller checks the exact warning after both subsequent launches.
+    try { await warning(env,state); }
+    catch (error) { state.warningError = error.message; }
   });
 };
 async function menuChange(env,item,kind) {
   const {ctx,out} = env;
   const {command} = require('./signed-install160.cjs').nativeUI;
   return deny(env,kind,item,async state=>{
-    await withWindow(ctx,out,native=>command(env,native,item,kind==='menu'?'click':'disable','write-'+kind));
-    await warning(env,state).catch(error=>{ state.warningError = error.message; });
+    const checkReloadWarning = kind.startsWith('menu');
+    if (checkReloadWarning) await ctx.page.evaluate('window.cmWriteDocument=true');
+    await withWindow(ctx,out,native=>command({...env,checkReloadWarning},native,item,
+      checkReloadWarning?'click':'disable','write-'+kind));
+    await warning(env,state);
     await ctx.webui();
     state.live = await live(ctx,item.id);
   });

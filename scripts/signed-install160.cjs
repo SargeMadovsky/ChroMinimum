@@ -820,6 +820,12 @@ async function command(env,native,item,key,frame,confirm) {
   assert(selected,'Lost menu before '+frame);
   await native('manage-item',undefined,{name,command});
   (ctx.record.commands ||= []).push({name,key,frame,confirm});
+  // In a write-failure run we must inspect the warning and the reload
+  // choice together before dismissing either one.
+  if (env.checkReloadWarning) {
+    assert(item===ubo && key==='click' && !confirm && ctx.record.writeFault);
+    return;
+  }
   if (env.onMenuRevocation) {
     assert(item===ubo && key==='click' && !confirm && ctx.interruptMenu);
     return env.onMenuRevocation();

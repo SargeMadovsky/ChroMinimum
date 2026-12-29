@@ -1469,12 +1469,18 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   }
 
   async function writeSettingsFault(kind) {
-    const disable = kind!=='private';
+    const toggle = kind!=='private';
+    const enabling = kind==='api-enable';
     const fault = require('./extension-writes160.cjs');
     const {ubo,command} = require('./signed-install160.cjs').nativeUI;
     const info = results.writeFault = {};
     const config = enabled=>'updateExtensionConfiguration('+
       JSON.stringify({extensionId:id,fileAccess:enabled,incognitoAccess:enabled})+')';
+    if (enabling) await launch(true,async ctx=>{
+      await ctx.webui();
+      await ctx.page.evaluate('chrome.management.setEnabled("'+id+'",false)');
+      assert.equal((await fault.live(ctx,id)).state,'DISABLED');
+    });
     if (kind==='private') await launch(true,async ctx=>{
       await ctx.webui();
       await ctx.api(config(true));
@@ -1482,10 +1488,10 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     await launch(true,async ctx=>{
       await ctx.webui();
       const env = {data,ctx,log,waitFor,out};
-      if (disable) {
-        assert.equal((await fault.live(ctx,id)).state,'ENABLED');
-        info.attempt = kind==='api-disable' ? await fault.disable(env,ubo) :
-          await fault.menuChange(env,ubo,kind);
+      if (toggle) {
+        assert.equal((await fault.live(ctx,id)).state,enabling?'DISABLED':'ENABLED');
+        info.attempt = kind==='disable' ? await fault.menuChange(env,ubo,kind) :
+          await fault.toggle(env,ubo,kind);
       } else {
         info.attempt = await fault.deniedChange(env,ubo,{fileAccess:false,incognitoAccess:false});
       }
@@ -1495,7 +1501,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       await ctx.webui();
       info.restart = await fault.live(ctx,id);
       log(info);
-      if (disable) {
+      if (toggle) {
         await visit(ctx,'write-restart',info.restart.state==='ENABLED');
         if (info.restart.state==='DISABLED') {
           await require('./ubo-toolbar160.cjs').withWindow(ctx,out,native=>
@@ -1517,18 +1523,20 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     });
     checkAfterAll('write-'+kind,()=>{
       const a = info.attempt;
-      if (disable) {
-        assert.equal(a.before.disabled,false);
-        assert.equal(a.live.state,'DISABLED');
+      if (toggle) {
+        assert.equal(a.before.disabled,enabling);
+        assert.equal(a.live.state,enabling?'ENABLED':'DISABLED');
         assert.equal(info.restart.state,'DISABLED');
       } else {
         assert(a.initial.incognito && a.initial.files);
         assert.match(a.reply,/Unable to save extension settings/);
         assert(!a.live.incognito && !a.live.files && !info.restart.incognito && !info.restart.files);
       }
-      if (kind==='api-disable') assert.match(a.reply,/Unable to save extension settings/);
-      else assert.equal(a.warning,'restricted');
-      assert.equal(a.backup,disable?16:12);
+      if (kind.startsWith('api-')) assert.match(a.reply,/Unable to save extension settings/);
+      assert.deepEqual(a.disk,a.before);
+      assert.equal(a.backup,enabling?0:toggle?16:12);
+      assert(!a.warningError,a.warningError);
+      assert.equal(a.warning,enabling?'failed':'restricted');
       assert.equal(fault.pending(data,id),0);
     });
   }
@@ -1587,7 +1595,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   }
 
   async function writeHostFault(kind) {
-    const both = kind==='both', menu = kind==='menu', site = kind==='site';
+    const both = kind==='both' || kind==='menu-both', menu = kind.startsWith('menu'), site = kind==='site';
     const grant = kind==='grant' || kind==='add-site';
     const fault = require('./extension-writes160.cjs');
     const {ubo} = require('./signed-install160.cjs').nativeUI;
@@ -1602,8 +1610,13 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     await launch(true,async ctx=>{
       await visit(ctx,'write-original',!grant);
       const env = {data,ctx,log,waitFor,out};
-      info.attempt = menu ? await fault.menuChange(env,ubo,'menu') :
+      const offset = hits.length;
+      info.attempt = menu ? await fault.menuChange(env,ubo,kind) :
         await fault.deniedChange(env,ubo,{hostAccess:grant?'ON_ALL_SITES':'ON_CLICK'});
+      if (menu) {
+        const received = hits.slice(offset).filter(h=>h.phase==='write-original').map(h=>h.asset).sort();
+        assert.deepEqual(received,kind==='menu-reload'?[...assets].sort():[]);
+      }
     },null,null,{writeFault:kind});
     assert(results.runs.at(-1).interrupted);
     await launch(true,async ctx=>{
@@ -1680,9 +1693,9 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       const cycle = process.argv.slice(6).find(f=>f.startsWith('--cycle-access='));
       if (cycle) await cycleAccess(Number(cycle.split('=')[1]));
       const write = process.argv.slice(6).find(f=>f.startsWith('--write-fault='))?.split('=')[1];
-      if (['hosts','site','grant','add-site','both','menu'].includes(write)) await writeHostFault(write);
+      if (['hosts','site','grant','add-site','both','menu','menu-reload','menu-both'].includes(write)) await writeHostFault(write);
       if (write==='persistent') await writePersistentFault();
-      if (['disable','api-disable','private'].includes(write)) await writeSettingsFault(write);
+      if (['disable','api-disable','api-enable','toggle','private'].includes(write)) await writeSettingsFault(write);
       if (process.argv.slice(6).includes('--check-recovery')) await recovery();
       if (process.argv.slice(6).includes('--interrupt-access')) await revokeAndInterrupt();
       for (const probe of ['menu','contains','event']) {
