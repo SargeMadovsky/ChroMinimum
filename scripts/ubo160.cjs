@@ -683,7 +683,7 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       assert.equal(csp,protectedImage);
     });
   }
-  async function inspectTrust(ctx,bg,reverse=false) {
+  async function inspectTrust(ctx,bg,reverse,prefix) {
     // Preserve the uninstrumented cross-site test above. Repeat independently
     // with the synthetic response held until we have read the old tab state.
     const peerUrl = origin.replace('127.0.0.1','127.0.0.2')+'/';
@@ -698,8 +698,8 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       return {host,trusted:store.isTrusted(),destinationTrusted:self.µBlock.isTrustedSite(${JSON.stringify(origin+'/')})};
     })()`);
     const trial = {before:await read()};
-    ctx.record[reverse ? 'fromTrusted' : 'siteTransition'] = trial;
-    const phase = reverse ? 'from-trusted-held' : 'site-allowed-held';
+    ctx.record[prefix+(reverse ? 'fromTrusted' : 'siteTransition')] = trial;
+    const phase = prefix+(reverse ? 'from-trusted-held' : 'site-allowed-held');
     beforeResponse.set(phase,async()=>{trial.beforeHeaders=await read();});
     await modifiers(ctx,phase,reverse);
     trial.after = await read();
@@ -905,32 +905,54 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       await ctx.page.call('Page.bringToFront');
     }
   }
-  async function trustTransitions(ctx,bg) {
+  async function trustTransitions(ctx,bg,cycles=0) {
+    if (cycles) {
+      // Exercise the signed extension's own site switch. Each first
+      // document after re-enabling is compared with another fresh load.
+      const peerHome = origin.replace('127.0.0.1','127.0.0.2')+'/';
+      for (let i=0;i<cycles;i++) {
+        const key = 'switch-'+String.fromCharCode(97+Math.floor(i/26),97+i%26);
+        if (process.argv.includes('--check-trust')) {
+          await trustCrossing(ctx,bg,key+'-');
+          continue;
+        }
+        await toggleSite(ctx,bg,true);
+        await ctx.go(peerHome);
+        await visit(ctx,key+'-off',false);
+        await toggleSite(ctx,bg,false);
+        await visit(ctx,key+'-on',true);
+        await visit(ctx,key+'-again',true);
+      }
+      return;
+    }
+    await trustCrossing(ctx,bg,'');
+  }
+  async function trustCrossing(ctx,bg,prefix) {
     await toggleSite(ctx,bg,true);
-    await visit(ctx,'site-allowed',false);
-    await builtins(ctx,'site-allowed',false);
+    await visit(ctx,prefix+'site-allowed',false);
+    await builtins(ctx,prefix+'site-allowed',false);
     // The toolbar path skips the built-in filter probes. Always start the
     // ordinary crossing on the protected peer, just like the held response.
     const peerHome = origin.replace('127.0.0.1','127.0.0.2')+'/';
     await ctx.go(peerHome);
-    await modifiers(ctx,'site-allowed',false);
-    await modifiers(ctx,'site-allowed-repeat',false);
-    await modifiers(ctx,'origin-trusted',false,true);
-    await inspectTrust(ctx,bg);
+    await modifiers(ctx,prefix+'site-allowed',false);
+    await modifiers(ctx,prefix+'site-allowed-repeat',false);
+    await modifiers(ctx,prefix+'origin-trusted',false,true);
+    await inspectTrust(ctx,bg,false,prefix);
     await toggleSite(ctx,bg,false);
-    await visit(ctx,'site-restored',true);
-    await modifiers(ctx,'site-restored',true);
+    await visit(ctx,prefix+'site-restored',true);
+    await modifiers(ctx,prefix+'site-restored',true);
     // Check the opposite direction without editing the rule set. Trust
     // the peer, then cross to a protected page with a CSP rule.
     await ctx.go(peerHome);
     await toggleSite(ctx,bg,true,'127.0.0.2');
     await ctx.go(peerHome+'?trusted');
-    await modifiers(ctx,'from-trusted',true);
-    await modifiers(ctx,'from-trusted-repeat',true);
-    await inspectTrust(ctx,bg,true);
+    await modifiers(ctx,prefix+'from-trusted',true);
+    await modifiers(ctx,prefix+'from-trusted-repeat',true);
+    await inspectTrust(ctx,bg,true,prefix);
     await ctx.go(peerHome);
     await toggleSite(ctx,bg,false,'127.0.0.2');
-    await visit(ctx,'both-restored',true);
+    await visit(ctx,prefix+'both-restored',true);
   }
   // Exercise either publication boundary on a separate run. A complete old
   // or new version is valid until the new preferences have been committed.

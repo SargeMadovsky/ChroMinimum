@@ -17,7 +17,7 @@ const manage = process.argv.slice(6).includes('--manage') || controlTM;
 const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage','webstore-install','webstore-tm'];
 const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
 const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
-assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure [--measure-minute]] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-trust] [--check-recovery] [--interrupt-access] [--interrupt-menu] [--interrupt-contains] [--interrupt-event] [--write-fault=hosts|menu|menu-reload|menu-next|menu-both|site|grant|add-site|both|persistent|disable|api-disable|api-enable|toggle|private|install|update|update-close|scripts|store] [--check-background-crash [--check-open-page [--check-worker [--check-extra-workers]] [--check-peer-page [--check-peer-window]] [--check-disable-after-crash]]] [--cycle-access=odd-seconds] [--measure-commit] [--migrate-from=<alpha.18 exe> [--migrate-current [--legacy-damage=empty|missing|stalled]]] [--check-integrity|--check-missing-hashes|--check-missing-background|--check-altered-background] [--interrupt-update=files|registered] [--manage|--manage-control] [--check-tm-popup] [--check-script-return] [--interrupt-script-access [--confirm-script-write]] [--direct-grant [--script-load=4|8|12|16|20|24]] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
+assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure [--measure-minute]] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-trust] [--cycle-trust=1..48] [--check-recovery] [--interrupt-access] [--interrupt-menu] [--interrupt-contains] [--interrupt-event] [--write-fault=hosts|menu|menu-reload|menu-next|menu-both|site|grant|add-site|both|persistent|disable|api-disable|api-enable|toggle|private|install|update|update-close|scripts|store] [--check-background-crash [--check-open-page [--check-worker [--check-extra-workers]] [--check-peer-page [--check-peer-window]] [--check-disable-after-crash]]] [--cycle-access=odd-seconds] [--measure-commit] [--migrate-from=<alpha.18 exe> [--migrate-current [--legacy-damage=empty|missing|stalled]]] [--check-integrity|--check-missing-hashes|--check-missing-background|--check-altered-background] [--interrupt-update=files|registered] [--manage|--manage-control] [--check-tm-popup] [--check-script-return] [--interrupt-script-access [--confirm-script-write [--script-storage=after|direct|wait|tabs|tabs-wait]]] [--direct-grant [--script-load=4|8|12|16|20|24]] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
 assert(process.argv.slice(6).filter(f=>['--check-extension-tabs','--check-extension-windows','--window-control'].includes(f)).length<=1);
 if (['ubo-toolbar-startup','ubo-toolbar-empty','ubo-toolbar-cost'].includes(process.argv[5])) assert(process.argv.slice(6).includes('--measure'),'Specify --measure');
 const uboFaults = ['hosts','menu','menu-reload','menu-next','menu-both','site','grant','add-site','both','persistent','disable','api-disable','api-enable','toggle',
@@ -25,6 +25,7 @@ const uboFaults = ['hosts','menu','menu-reload','menu-next','menu-both','site','
 const damageFlags = ['--check-integrity','--check-missing-hashes','--check-missing-background','--check-altered-background'];
 for (const flag of process.argv.slice(6)) {
   assert((['--write-fault=scripts','--write-fault=store'].includes(flag) && !stock && process.argv[5]==='webstore-tm') ||
+    (/^--cycle-trust=[1-9][0-9]?$/.test(flag) && signed && !stock && process.argv[5]==='ubo-toolbar-install-crx') ||
     (/^--cycle-access=[1-9][0-9]{0,2}$/.test(flag) && signed && !stock && process.argv[5]==='ubo-toolbar-install-crx') ||
     (uboFaults.includes(flag) && signed && !stock && process.argv[5]==='ubo-toolbar-install-crx') ||
     (['--check-trust','--check-recovery','--interrupt-access','--interrupt-menu','--interrupt-contains','--interrupt-event','--check-background-crash','--measure-commit',...damageFlags,'--interrupt-update=files','--interrupt-update=registered'].includes(flag) && signed && !stock &&
@@ -51,7 +52,7 @@ for (const flag of process.argv.slice(6)) {
     (flag==='--check-local-protection' && process.argv.slice(6).includes('--check-extension-tabs')) ||
     (flag==='--check-integrity' && signed && !stock && process.argv[5]==='tm-install-update') ||
     (/^--script-load=(4|8|12|16|20|24)$/.test(flag) && !stock && process.argv[5]==='webstore-tm') ||
-    (flag==='--confirm-script-write' && !stock && process.argv[5]==='webstore-tm' &&
+    ((flag==='--confirm-script-write' || /^--script-storage=(after|direct|wait|tabs|tabs-wait)$/.test(flag)) && !stock && process.argv[5]==='webstore-tm' &&
       ['--interrupt-script-access','--check-script-return'].every(f=>process.argv.slice(6).includes(f))) ||
     (['--direct-grant','--interrupt-script-access'].includes(flag) && !stock && process.argv[5]==='webstore-tm') ||
     (flag==='--check-script-return' && !stock && (process.argv[5]==='webstore-tm' ||
@@ -69,12 +70,21 @@ for (const flag of process.argv.slice(6)) {
 }
 assert(process.argv.slice(6).filter(f=>damageFlags.includes(f)).length<=1,
   'Specify only one damage case');
+const storageProbes = process.argv.slice(6).filter(f=>f.startsWith('--script-storage='));
+assert(storageProbes.length<=1 && (!storageProbes.length || process.argv.includes('--confirm-script-write')),
+  'A single storage probe requires --confirm-script-write');
 const scriptLoads = process.argv.slice(6).filter(f=>f.startsWith('--script-load='));
 if (scriptLoads.length) {
   const flags = process.argv.slice(6);
   assert(scriptLoads.length===1 && flags.includes('--direct-grant') &&
     flags.every(f=>[...scriptLoads,'--direct-grant','--check-position'].includes(f)),
     'Use a single isolated script workload with --direct-grant');
+}
+const trustCycles = process.argv.slice(6).filter(f=>f.startsWith('--cycle-trust='));
+if (trustCycles.length) {
+  assert(trustCycles.length===1 && Number(trustCycles[0].split('=')[1])<=48 &&
+    process.argv.slice(6).every(f=>[...trustCycles,'--signed','--manage','--ru','--check-shell','--check-trust'].includes(f)),
+    'Use a single separate site trust series with at most 48 cycles');
 }
 const cycleFlags = process.argv.slice(6).filter(f=>f.startsWith('--cycle-access='));
 if (cycleFlags.length) {
@@ -634,6 +644,7 @@ async function tampermonkey(origin) {
   let id;
   const store = mode==='webstore-tm' ? require('./webstore-install160.cjs') : null;
   const interruptScript = process.argv.slice(6).includes('--interrupt-script-access');
+  const storageMode = storageProbes[0]?.split('=')[1];
   const env = ctx=>({ctx,mode,packages,data,out,waitFor,log});
   const local = mode.startsWith('tm-install-');
   const userScripts = manage && !controlTM ? require('./signed-install160.cjs').scriptMenu :
@@ -881,9 +892,29 @@ async function tampermonkey(origin) {
     });
   }
   await run(origin,async ctx => {
-    if (upgradeTM) await visit(ctx,'/check/reopened','4');
+    const observe = storageMode && storageMode!=='after';
+    const worker = observe ? await workerFor(ctx,id) : null;
+    const twoTabs = storageMode?.startsWith('tabs');
+    if (twoTabs) {
+      // Leave the manager ready in the first tab. In this case the user
+      // can revoke the permission without waiting for a new navigation.
+      await ctx.webui();
+      const url = origin+'/counter-ready';
+      await worker.evaluate('chrome.tabs.create({active:true,url:'+JSON.stringify(url)+'}).then(t=>t.id)');
+      const page = await ctx.target(t=>t.type==='page' && t.url===url,'second loopback tab');
+      const go = async dest=>{
+        await page.call('Page.navigate',{url:dest});
+        await waitFor(()=>page.evaluate('location.href==='+JSON.stringify(dest)+
+          ' && document.readyState==="complete"'),'second test document',30000);
+      };
+      await visit({...ctx,page,go},'/check/restart','2');
+    } else if (upgradeTM) await visit(ctx,'/check/reopened','4');
     else await visit(ctx,'/check/restart','2');
     const counterAt = performance.now();
+    if (observe) {
+      ctx.record.scriptStorage = await require('./extension-load160.cjs').scriptStorage(worker,storageMode==='tabs-wait'?'wait':storageMode);
+      ctx.record.scriptStorage.elapsedMs = Math.round(performance.now()-counterAt);
+    }
     if (manage) {
       const peer = origin.replace('127.0.0.1','127.0.0.2');
       const menu = require('./signed-install160.cjs');
@@ -900,7 +931,8 @@ async function tampermonkey(origin) {
         await visit(ctx,'/check/both','5',peer);
       });
     }
-    await ctx.webui();
+    if (twoTabs) await ctx.page.call('Page.bringToFront');
+    else await ctx.webui();
     if (interruptScript) {
       assert(store && id===results.runs[0].store.id);
       const start = performance.now();
@@ -931,6 +963,15 @@ async function tampermonkey(origin) {
       }
       await visit(ctx,'/check/revoked-restart',null);
       if (interruptScript) assert.equal(results.scriptAccessAfterInterruption,false);
+      if (storageMode) {
+        const worker = await workerFor(ctx,id);
+        const after = await require('./extension-load160.cjs').scriptStorage(worker,'after');
+        const before = results.runs[1].scriptStorage;
+        results.scriptStorage = {mode:storageMode,before,after};
+        log({scriptStorage:results.scriptStorage});
+        assert.equal(after.control,before?2:null);
+        if (before?.last===2) assert.equal(after.first,2,'Lost observed browser storage write');
+      }
       if (process.argv.slice(6).includes('--check-script-return')) await returnScriptGrant(ctx,'3');
       await store.restarted(env(ctx),results.runs[0].installed);
     });

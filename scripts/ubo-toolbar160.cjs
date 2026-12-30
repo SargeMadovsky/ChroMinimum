@@ -581,9 +581,10 @@ module.exports = async function toolbar({
         await visit(ctx,'toolbar-both-peer',true,peer);
         await visit(ctx,'toolbar-both-ip',true,origin);
       }
-      if (process.argv.slice(6).includes('--check-trust')) {
+      const cycleTrust = process.argv.slice(6).find(f=>f.startsWith('--cycle-trust='));
+      if (cycleTrust || process.argv.slice(6).includes('--check-trust')) {
         await visit(ctx,'trust-initial',true,origin);
-        await trustTransitions(ctx,bg);
+        await trustTransitions(ctx,bg,cycleTrust?Number(cycleTrust.split('=')[1]):0);
       }
       if (results.updateRecovery || process.argv.slice(6).some(f=>
           ['--write-fault=update','--write-fault=update-close','--write-fault=install'].includes(f))) {

@@ -30,32 +30,33 @@ def timings(values):
 
 def continuous(runs):
     groups = csv_groups('extension-load160.csv')
-    check(set(groups) == {'hourAb', 'hour13', 'hour19'}, 'hourly trials')
+    check(set(groups) == {'hourAb', 'hour13', 'hour19', 'longA', 'long19'}, 'load trials')
     for tag, rows in groups.items():
         data = runs[tag]
-        check(len(rows) == data['rounds'] == 3600 and data['pages'] == 120, tag)
-        check(data['seconds'] >= 3600 and data['exits'] == [0] * 4, tag)
+        duration = 14400 if tag.startswith('long') else 3600
+        check(len(rows) == data['rounds'] == duration and data['pages'] == duration // 30, tag)
+        check(data['seconds'] >= duration and data['exits'] == [0] * 4, tag)
         prefs = data['preferences']
         check(prefs['versions'] == ['1.78.2', '5.5.1'] and prefs['userScripts'], tag)
-        check(not prefs['developerMode'] and bool(prefs.get('localHashes')) == (tag != 'hourAb'), tag)
+        check(not prefs['developerMode'] and bool(prefs.get('localHashes')) == (tag not in ('hourAb', 'longA')), tag)
         elapsed = -1
-        for i, (n, site, when, duration, *counts) in enumerate(rows):
-            check(n == i and site == i // 30 % 2 and when > elapsed and 0 <= duration < 20000, (tag, i))
+        for i, (n, site, when, latency_ms, *counts) in enumerate(rows):
+            check(n == i and site == i // 30 % 2 and when > elapsed and 0 <= latency_ms < 20000, (tag, i))
             expected = 1 - site
             check(counts == [4, 4 * expected] * 3 + [1, expected, expected], (tag, i, counts))
             elapsed = when
-        check(data['allowed'] == sum(r[4] + r[5] for r in rows) == 21600, tag)
-        check(data['blocked'] == len(rows) * 8 - data['allowed'] == 7200, tag)
+        check(data['allowed'] == sum(r[4] + r[5] for r in rows) == 6 * duration, tag)
+        check(data['blocked'] == len(rows) * 8 - data['allowed'] == 2 * duration, tag)
         check(timings(r[3] for r in rows) == (data['p50'], data['p95'], data['maximum']), tag)
         samples = data['samples']
-        check([s['targetSeconds'] for s in samples] == [15, 30, *range(60, 3601, 60)], tag)
+        check([s['targetSeconds'] for s in samples] == [15, 30, *range(60, duration + 1, 60)], tag)
         for s in samples:
             roles = s['byType']
             check(abs(s['seconds'] - s['targetSeconds']) < 1, tag)
             check(roles['browser']['processes'] == 1 and roles['extension']['processes'] >= 1, tag)
             for key in ('processes', 'privateBytes'):
                 check(s[key] == sum(v[key] for v in roles.values()), (tag, key))
-        for role in ('all', 'browser', 'extension'):
+        for role in ('all', 'browser', 'extension', 'gpu'):
             readings = [(s if role == 'all' else s['byType'][role])['privateBytes'] for s in samples]
             stats = [readings[0], max(readings), median(readings[11:21]), median(readings[-10:]), readings[-1]]
             check(data['privateMiB'][role] == [round(v / 1048576, 2) for v in stats], (tag, role))
@@ -173,6 +174,107 @@ def writes(attempts):
     print(len(masks), 'write failure scenarios')
 
 
+def interruptions(attempts):
+    for version in ('13', '19'):
+        for mode in ('after', 'direct', 'wait', 'tabs', 'tabs-wait'):
+            retained = 0
+            for suffix in ('', 'b', 'c', 'd'):
+                tag = f'probe{mode}{version}{suffix}'
+                trial = attempts[tag]
+                probe = trial['storageProbe']
+                check(probe['mode'] == mode and trial['interrupted'] == 1 and trial['exits'] == 2, tag)
+                check(not trial['scriptAfterCrash']['allowed'] and trial['scriptAfterCrash']['confirmed'], tag)
+                checks = trial['scriptChecks']
+                check(checks[:5] == [None, None, '1', '2', None], tag)
+                after = probe['after']
+                check(int(checks[5]) == after['first'] + 1, tag)
+                if mode == 'after':
+                    check('before' not in probe and after['control'] is None, tag)
+                else:
+                    before = probe['before']
+                    check(before['control'] == after['control'] == 2, tag)
+                    check(1 <= before['first'] <= before['last'] <= after['first'] <= 2, tag)
+                    if mode.endswith('wait'):
+                        check(before['last'] == 2, tag)
+                check(trial['passed'] == (after['first'] == 2), tag)
+                retained += trial['passed']
+            print('r' + version, mode, 'counter retained', retained, '/4')
+
+
+def site_switches(attempts):
+    failures = {'site-allowed-modifiers', 'site-allowed-held-modifiers',
+                'from-trusted-modifiers', 'from-trusted-held-modifiers'}
+    control = attempts['trustAa']['trust']['policies']
+    for version in ('A', '13', '19'):
+        for name, count, switches in (('switch', 32, 64), ('cross', 24, 96)):
+            tag = name + version
+            trial = attempts[tag]
+            data = trial['trust']
+            check(data['switches'] == switches and len(data['pages']) == count * 3, tag)
+            check(trial['exits'] == 3 and trial['passed'] == (name == 'switch'), tag)
+            check(not any(data['lifecycle'][k] for k in ('timeouts', 'infoTimeouts', 'parserTimeouts')), tag)
+            for i, (phase, hits, initial, late, gated, retained, display) in enumerate(data['pages']):
+                protected = i % 3 != 0
+                check(hits == (2 if protected else 4) and initial == late == protected, (tag, phase))
+                check(gated == retained == (not protected) and (display == 'none') == protected, (tag, phase))
+            if name == 'cross':
+                check(len(data['policies']) == 240 and len(trial['failedChecks']) == 96, tag)
+                for i in range(count):
+                    prefix = 'switch-a' + chr(97 + i) + '-'
+                    check(data['policies'][i * 10:i * 10 + 10] ==
+                          [[prefix + phase, *row] for phase, *row in control], (tag, prefix))
+                    check({s.removeprefix(prefix) for s in trial['failedChecks'] if s.startswith(prefix)}
+                          == failures, (tag, prefix))
+    # Match the first navigation, its repeat and both held responses against
+    # alpha.18. The four CSP mismatches are negative controls, not passes.
+    check(len(control) == 10, 'trustAa')
+    for phase, csp, pixel, query in control:
+        expected = not phase.startswith('site-allowed')
+        mismatch = phase + '-modifiers' in failures
+        check(csp == (expected != mismatch) and pixel != csp and query, ('trustAa', phase))
+    for version, suffixes in (('A', 'abdefgh'), ('13', 'ab'), ('19', ['', *'bcdefgh'])):
+        for suffix in suffixes:
+            tag = 'trust' + version + suffix
+            trial = attempts[tag]
+            data = trial['trust']
+            missing = tag == 'trust19'
+            expected = failures | ({'site-restored'} if missing else set())
+            check(trial['exits'] == 3 and not trial['passed'] and data['switches'] == 4, tag)
+            check(len(trial['failedChecks']) == len(expected) and set(trial['failedChecks']) == expected, tag)
+            check(data['policies'] == control and data['lifecycle']['acks'] == 25, tag)
+            check(not any(data['lifecycle'][k] for k in ('timeouts', 'infoTimeouts', 'parserTimeouts')), tag)
+            check(data['pages'] == [
+                ['site-allowed', 4, False, False, True, True, 'block'],
+                ['site-restored', 2, not missing, not missing, missing, missing, 'none'],
+                ['both-restored', 2, True, True, False, False, 'none'],
+            ], tag)
+
+
+def regressions(report):
+    trials = report['attempts']
+    cases = ('tm core storeTm files missing legacy reject folder manage panel storeSession grantLocal '
+             'gone altered legacyLost legacyStall live choice storeCrash storeDirect storeBoth storeConfirmed')
+    for name in cases.split():
+        suffix = 'b' if name in ('storeSession', 'altered', 'storeBoth') else ''
+        tag = f'{name}R19{suffix}'
+        check(trials[tag]['passed'], tag)
+    for name in ('access', 'menu', 'contains', 'event'):
+        check(trials['coreR19'][name + 'AfterInterruption'] == 'ON_CLICK', name)
+    check(trials['coreR19']['update']['version'] == '1.78.2', 'registered update')
+    check(trials['filesR19']['update']['version'] == '1.78.0', 'unregistered update')
+    for name, passed in (('storeBoth', 4), ('storeConfirmed', 5)):
+        group = [trials[f'{name}R19{s}'] for s in ('', 'b', 'c', 'd', 'e', 'f')]
+        check(sum(t['passed'] for t in group) == passed, name)
+        for t in group:
+            check(not t['scriptAfterCrash']['allowed'] and t['scriptChecks'][4] is None, name)
+            check(t['scriptChecks'][5] == ('3' if t['passed'] else '2'), name)
+    runs = report['migration']
+    check([s['migration'] for s in runs] == ['alpha.18', 'recovery', 'recovery'], 'mixed profile')
+    prefs = runs[0]['preferences']
+    check(prefs['versions'] == ['1.78.2', '5.5.1'] and prefs['userScripts'] and not prefs['localHashes'], 'profile')
+    check(all(s['preferences'] == prefs and s['exit'] == 0 for s in runs), 'profile restarts')
+
+
 if __name__ == '__main__':
     report = json.loads((REPORT / 'extension-writes160.json').read_bytes())
     writes(report['attempts'])
@@ -180,3 +282,6 @@ if __name__ == '__main__':
     continuous(report['continuous'])
     permission_cycles(report['attempts'])
     userscripts(report['attempts'])
+    interruptions(report['attempts'])
+    site_switches(report['attempts'])
+    regressions(report)

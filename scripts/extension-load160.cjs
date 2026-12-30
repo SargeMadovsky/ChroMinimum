@@ -224,3 +224,53 @@ exports.exerciseScripts = async function exerciseScripts({
     await finish(ctx,String(counter+1));
   });
 };
+
+// Only for the runner's one disposable Tampermonkey 5.5.1 script. No script
+// source, extension storage keys, or other values leave the worker context.
+async function observeCounter(mode) {
+  if (chrome.runtime.id!=='dhdgffkkebhmkfjojejmpbldmpobfkfo' ||
+      chrome.runtime.getManifest().version!=='5.5.1') throw Error('Unexpected store fixture');
+  const local = chrome.storage.local;
+  const keys = (await local.getKeys()).filter(k=>k.startsWith('!extdb.@st#'));
+  if (keys.length!==1) throw Error('Expected one test script storage entry');
+  const [key] = keys;
+  const value = entry=>({n1:1,n2:2})[entry?.value?.data?.runs];
+  const read = async()=>value((await local.get(key))[key]);
+  const marker = 'cmLoadTestWrite';
+  const first = await read();
+  if (mode==='after') return {first,control:(await local.get(marker))[marker]??null};
+  // This control uses the extension storage API directly. It does not
+  // replace or write any of the extension's own keys.
+  if (Object.hasOwn(await local.get(marker),marker)) throw Error('Reused test profile');
+  await local.set({[marker]:2});
+  const control = (await local.get(marker))[marker];
+  if (mode==='wait') {
+    // Subscribe before the second read so that an intervening write is seen.
+    await new Promise((resolve,reject)=>{
+      const timeout = setTimeout(()=>finish(Error('Missing storage change')),4000);
+      function finish(error) {
+        clearTimeout(timeout);
+        local.onChanged.removeListener(changed);
+        if (error) reject(error);
+        else resolve();
+      }
+      function changed(changes) {
+        if (value(changes[key]?.newValue)===2) finish();
+      }
+      local.onChanged.addListener(changed);
+      read().then(v=>{if (v===2) finish();},finish);
+    });
+  }
+  return {first,control,last:await read()};
+}
+
+exports.scriptStorage = async function scriptStorage(worker,mode) {
+  const values = await worker.evaluate('('+observeCounter.toString()+')('+JSON.stringify(mode)+')',6000);
+  assert([1,2].includes(values.first),'Expected a fixture counter');
+  if (mode!=='after') {
+    assert.equal(values.control,2);
+    assert([1,2].includes(values.last));
+    if (mode==='wait') assert.equal(values.last,2);
+  }
+  return values;
+};
