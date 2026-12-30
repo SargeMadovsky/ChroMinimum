@@ -141,16 +141,13 @@ exports.prepare = async function prepare(out,minutes) {
   }
   return {
     url:url(0),close,
-    async verify(pid,start,record,observe) {
-      const targets = [15,30,...Array.from({length:minutes},(_,i)=>(i+1)*60)];
-      while (!finished || targets.length) {
+    async verify(start,record,sampler) {
+      while (!sampler.ready() || !finished) {
         if (error) throw error;
         const now = performance.now();
         assert(now-(last||start)<20000,'No progress at round '+rows.length);
         assert(now-start<(rounds+120)*1000,'Workload missed its deadline');
-        if (targets.length && now>=start+targets[0]*1000-100) {
-          await observe(pid,start,record,targets.shift());
-        } else await delay(100);
+        await delay(100);
       }
       if (error) throw error;
       assert.equal(rows.length,rounds);

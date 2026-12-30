@@ -47,7 +47,7 @@ def minute(pid):
     return readings
 
 
-def regular(pid, seconds):
+def regular(pid, seconds=None):
     # Only the regular test runner can sample its own disposable browser.
     # Do not accept a path to a browser or a pre-existing profile.
     runner = psutil.Process().parent()
@@ -64,7 +64,8 @@ def regular(pid, seconds):
     if active:
         targets = (15, 30, *range(60, 60 * load[0] + 1, 60))
     if (len(args) < 5 or (Path(runner.cwd()) / args[1]).resolve() != script
-            or sum((single, soak, active)) != 1 or '--integrated' not in args or seconds not in targets):
+            or sum((single, soak, active)) != 1 or '--integrated' not in args
+            or (not active if seconds is None else seconds not in targets)):
         raise RuntimeError('Unexpected regular runner')
     binary = Path(root.exe()).resolve()
     trials = (Path(runner.cwd()) / args[3]).resolve()
@@ -75,7 +76,16 @@ def regular(pid, seconds):
     if (binary.name.lower() != 'chrominimum.exe' or binary.parent.parent != trials
             or not binary.parent.name.startswith('regular-') or not expected):
         raise RuntimeError('Expected a regular launch from the test directory')
-    return totals(root, root.create_time(), seconds, breakdown=True, load=active)
+    start = root.create_time()
+    if seconds is not None:
+        return totals(root, start, seconds, breakdown=True, load=active)
+    # A single reader lives only for this test. Starting Python at each
+    # target can miss the sample window when the machine is busy.
+    for target in targets:
+        time.sleep(max(0.0, start + target - time.time()))
+        if not root.is_running() or not runner.is_running():
+            raise RuntimeError('Regular test ended before the last sample')
+        print(json.dumps(totals(root, start, target, breakdown=True, load=True)), flush=True)
 
 
 def role(proc, root):
@@ -129,6 +139,8 @@ def totals(root, start, target, breakdown=False, load=False):
 if __name__ == '__main__':
     if sys.argv[1] == '--minute':
         print(json.dumps(minute(int(sys.argv[2]))))
+    elif sys.argv[1] == '--regular-load':
+        regular(int(sys.argv[2]))
     elif sys.argv[1] == '--regular':
         print(json.dumps(regular(int(sys.argv[2]), int(sys.argv[3]))))
     else:

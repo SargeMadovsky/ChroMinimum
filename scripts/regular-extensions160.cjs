@@ -198,10 +198,42 @@ async function observe(pid,start,record,target) {
   const {stdout} = await require('node:util').promisify(execFile)('python',
     ['-B',path.join(__dirname,'sample-ubo160.py'),'--regular',String(pid),String(target)],
     {windowsHide:true,timeout:12000,encoding:'utf8'});
-  const sample = JSON.parse(stdout);
-  assert(sample.processes>0 && sample.targetSeconds===target && Math.abs(sample.seconds-target)<1);
+  recordSample(record,target,JSON.parse(stdout));
+}
+
+function recordSample(record,target,sample) {
   (record.samples ||= []).push(sample);
   console.log(JSON.stringify(sample));
+  assert(sample.processes>0 && sample.targetSeconds===target && Math.abs(sample.seconds-target)<1,
+    'Invalid process sample at '+target+'s, measured '+sample.seconds+'s');
+}
+
+function loadSampler(pid,record) {
+  const targets = [15,30,...Array.from({length:minutes},(_,i)=>(i+1)*60)];
+  const reader = spawn('python',
+    ['-B',path.join(__dirname,'sample-ubo160.py'),'--regular-load',String(pid)],
+    {windowsHide:true,stdio:['ignore','pipe','inherit']});
+  let error,done=false;
+  reader.on('error',failure=>{error=failure;});
+  const lines = require('node:readline').createInterface({input:reader.stdout});
+  lines.on('line',line=>{
+    try { recordSample(record,targets.shift(),JSON.parse(line)); }
+    catch (failure) { error ||= failure; }
+  });
+  reader.once('close',code=>{
+    if (code!==0 || targets.length) error ||= Error('Incomplete process samples, exit '+code);
+    done = true;
+  });
+  return {
+    ready() {
+      if (error) throw error;
+      return done;
+    },
+    stop() {
+      lines.close();
+      if (!done) reader.kill();
+    },
+  };
 }
 
 async function launch(phase,args,steps,outDir=out) {
@@ -212,7 +244,9 @@ async function launch(phase,args,steps,outDir=out) {
   const child = spawn(exe,args,{cwd:outDir,env,stdio:'ignore'});
   const exit = once(child,'exit');
   const start = performance.now();
+  let sampler;
   try {
+    if (phase==='load') sampler=loadSampler(child.pid,record);
     if(uboOnly && !args.length) await observe(child.pid,start,record,4);
     await delay(Math.max(0,8000-(performance.now()-start)));
     assert.equal(child.exitCode,null,'Early exit');
@@ -227,7 +261,7 @@ async function launch(phase,args,steps,outDir=out) {
       }
       assert.equal(state.extensions.length,1,'Expected a native menu');
       record.locale = state.extensions[0].name==='Расширения'?'ru':'en';
-      await steps({ctx,waitFor},native,record,start);
+      await steps({ctx,waitFor},native,record,start,sampler);
     });
     await delay(1700);
   } catch(error) {
@@ -235,6 +269,7 @@ async function launch(phase,args,steps,outDir=out) {
     console.error(error);
     throw error;
   } finally {
+    sampler?.stop();
     record.seconds = Math.round((performance.now()-start)/100)/10;
     if(child.exitCode===null) {
       await require('node:util').promisify(execFile)('pwsh',['-NoProfile','-NonInteractive','-Command',`
@@ -387,8 +422,8 @@ async function main() {
     const workload = await require('./extension-load160.cjs').prepare(out,minutes);
     redirect = workload.url;
     try {
-      await launch('load',url,async(context,native,record,start)=>{
-        await workload.verify(context.ctx.pid,start,record,observe);
+      await launch('load',url,async(context,native,record,start,sampler)=>{
+        await workload.verify(start,record,sampler);
         const site = '127.0.0.2';
         const labels = await popup(native,ubo,'loaded-ubo',site);
         assert(labels.includes(site));
