@@ -29,7 +29,7 @@ ChroMinimum opens websites and PDFs in a simple shell. **Windows alpha.18** incl
 
 *List updates require separate consent. Extensions manage their own filter downloads; this switch does not control extension network requests.*
 
-[Alpha.17 contents and acceptance](docs/research/release18.md) · [Tested extension workflows](docs/research/integrated160.md) · [Privacy](docs/PRIVACY.md)
+[Alpha.18 contents and acceptance](docs/research/release18.md) · [Tested extension workflows](docs/research/integrated160.md) · [Privacy](docs/PRIVACY.md)
 
 ## Why another browser?
 
@@ -47,7 +47,7 @@ Chromium is still a substantial engine. **An overall memory or speed advantage h
 - PDFs, local HTML/HTM, Chromium download UI and fullscreen. H.264/AAC use Windows system decoders; availability depends on OS and GPU. DRM support is not claimed.
 - Alpha.15 improved tab-strip scrolling and switching between visible tabs, and preserved muting after background navigation. [D069 and limitations](docs/DECISIONS.md).
 
-**Extensions on Windows.** Tests on alpha.18 covered full **uBlock Origin 1.78.2** from the [author’s signed package](https://github.com/gorhill/uBlock/releases/tag/1.78.2) and **Tampermonkey 5.5.1** from the store. Manifest V2 support is limited to signed uBlock Origin with its original ID. Extensions are not preinstalled. Check the source and requested permissions. uBO 1.78.2 has a [known limitation when switching sites](docs/research/ubo-trust160.md). [Crash recovery](docs/research/extension-integrity160.md) is available only on the experimental branch. [Compatibility matrix](docs/EXTENSIONS_POLICY.md).
+**Extensions on Windows.** Tests on alpha.18 covered full **uBlock Origin 1.78.2** from the [author’s signed package](https://github.com/gorhill/uBlock/releases/tag/1.78.2) and **Tampermonkey 5.5.1** from the store. Manifest V2 support is limited to signed uBlock Origin with its original ID. Extensions are not preinstalled. Check the source and requested permissions. uBO 1.78.2 has a [known limitation when switching sites](docs/research/ubo-trust160.md). The Windows development build has been tested for [crash recovery](docs/research/extension-integrity160.md) and [write failures](docs/research/extension-writes160.md). The alpha.18 installer predates these changes. [Compatibility matrix](docs/EXTENSIONS_POLICY.md).
 
 ## Download and update
 
