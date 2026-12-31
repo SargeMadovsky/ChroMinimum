@@ -2,6 +2,8 @@
 
 ## Windows x64 alpha.19
 
+[Установщик Windows x64, 172 МБ](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.19/ChroMinimum-0.0.1-alpha.19-setup-x64.exe) · [Контрольные суммы](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.19/SHA256SUMS.txt) · [Проверка выпуска](research/release19.md)
+
 Для обновления закройте ChroMinimum и запустите полный установщик поверх предыдущей версии. Установщик не подписан. Не удаляйте профиль. В alpha.19 изменились ядро и оболочка. Для установки и восстановления uBO нужен отдельный подписанный CRX.
 
 Для сборки используйте [рецепт CEF 160](../patches/chromium/cef160/README.md) и 35 основных патчей, затем 20 патчей расширений в [порядке манифеста](../scripts/integrated160.json). Здесь 0035 для настроек и 0035 для расширений — разные патчи. Патч тестирования экрана 0044 не используется. Ресурсы настроек остались от alpha.18, для них сохранён ключ `--alpha18` скрипта `prepare-redesign-resources160.py`. Соберите оболочку версии 0.0.1-alpha.19 с `windows-platform-codecs`. Проверьте чистый комплект через `python -B scripts/verify-integrated160.py --runtime <dir>` и сверьте [контрольные суммы](research/release19.json). Дальше следуйте [порядку сборки установщика](#воспроизводимая-сборка).

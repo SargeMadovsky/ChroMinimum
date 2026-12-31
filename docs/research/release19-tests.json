@@ -1,0 +1,8578 @@
+{
+  "commit": "b7e3979e3090343bd9cba19fc9a3e908777b1afa",
+  "actions": 52927758350,
+  "setup": "d2be2e17a219f62c2ffcce578d2a9bfb6ef0d01aa8d08cbfd43971f3c740ebdd",
+  "testInstall": "d318678750e669c1a7e12089fb99da0526222194cec6cf0e24c58e346d9d9cdd",
+  "higher_floor_refused_before_copy": true,
+  "install": {
+    "en-US": {
+      "installed": true,
+      "registered_commands": true,
+      "installed_media_checked": true,
+      "payload_hashes_checked": true,
+      "installed_bytes": 407700882,
+      "browser": {
+        "HTML": {
+          "exit_code": 0,
+          "seconds": 31.779,
+          "relaunch_checked": true,
+          "network_sandbox_checked": true
+        }
+      },
+      "defaults_unchanged": true,
+      "uninstalled": true,
+      "user_data_preserved": true,
+      "owner_application_registration_unchanged": true,
+      "isolated_profile_checked": true,
+      "previous": "0.0.1-alpha.18"
+    },
+    "ru": {
+      "installed": true,
+      "registered_commands": true,
+      "installed_media_checked": true,
+      "payload_hashes_checked": true,
+      "installed_bytes": 408894513,
+      "browser": {
+        "PDF": {
+          "exit_code": 0,
+          "seconds": 30.794,
+          "relaunch_checked": false,
+          "network_sandbox_checked": true
+        }
+      },
+      "defaults_unchanged": true,
+      "uninstalled": true,
+      "user_data_preserved": true,
+      "owner_application_registration_unchanged": true,
+      "isolated_profile_checked": true,
+      "previous": null
+    }
+  },
+  "ui": [
+    {
+      "check": "tabs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "no-browser-ai",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "settings-section",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "tab-management",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "new-tab-position",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "startup-session",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "search-engine",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "about-updates",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "ui-language",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "shell-reset",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "default-browser",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "popups",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "menu",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "indicators",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "address-input",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "native-security-panel",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "fullscreen",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "check": "cookie-persistence",
+      "exitCode": 0,
+      "status": "PASS"
+    }
+  ],
+  "migration": [
+    {
+      "phase": "install",
+      "menuCount": 1,
+      "uboAfter": "uBlock Origin (off)",
+      "exit": 0,
+      "preferences": {
+        "pins": [
+          "fkgkibajhfbepljeaefdnfnegdcjomkh",
+          "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+        ],
+        "userScripts": true,
+        "versions": [
+          "1.78.2",
+          "5.5.1"
+        ],
+        "developerMode": false,
+        "localHashes": false
+      }
+    },
+    {
+      "phase": "restart",
+      "menuCount": 1,
+      "uboAfter": "uBlock Origin (off)",
+      "exit": 0,
+      "preferences": {
+        "pins": [
+          "fkgkibajhfbepljeaefdnfnegdcjomkh",
+          "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+        ],
+        "userScripts": true,
+        "versions": [
+          "1.78.2",
+          "5.5.1"
+        ],
+        "developerMode": false,
+        "localHashes": false
+      }
+    },
+    {
+      "phase": "plain",
+      "menuCount": 1,
+      "exit": 0,
+      "preferences": {
+        "pins": [
+          "fkgkibajhfbepljeaefdnfnegdcjomkh",
+          "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+        ],
+        "userScripts": true,
+        "versions": [
+          "1.78.2",
+          "5.5.1"
+        ],
+        "developerMode": false,
+        "localHashes": false
+      }
+    }
+  ],
+  "extensions": {
+    "lostBackground": {
+      "mode": "ubo-toolbar-install-crx",
+      "runs": 7,
+      "exits": 6,
+      "interrupted": 1,
+      "failedChecks": [],
+      "passed": true,
+      "integrity": {
+        "kind": "background",
+        "computed": true,
+        "marked": true,
+        "files": 669,
+        "bytes": 269,
+        "restored": {
+          "files": 669,
+          "transformed": 76,
+          "sha256": "f56a141acbbe6ccda01a2979282ddb077505022ae4b0cd2f33b4dda8916a46ed",
+          "metadata": {
+            "files": 669,
+            "bytes": 245814,
+            "sha256": "83e664c1938d29c37ea113497c7856991cc0fb8c007a2e93a11aeaa738bd5a69"
+          }
+        },
+        "afterUpdate": true
+      },
+      "rules": 16,
+      "update": {
+        "boundary": "registered",
+        "version": "1.78.2",
+        "active": "1.78.2_1",
+        "cleaned": true
+      },
+      "warningMs": [
+        460,
+        399
+      ],
+      "visits": [
+        [
+          "withheld-before-update",
+          4
+        ],
+        [
+          "withheld-before-kill",
+          4
+        ],
+        [
+          "withheld-after-kill",
+          4
+        ],
+        [
+          "withheld-after-update",
+          4
+        ]
+      ],
+      "duringWarning": [
+        {
+          "state": "corrupt",
+          "requests": 0
+        },
+        {
+          "state": "corrupt",
+          "requests": 0
+        }
+      ],
+      "lifecycle": [
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 1,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 11,
+          "sent": 3,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 0,
+          "parserTimeouts": 0,
+          "rendererHints": 5,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 0,
+          "blockedDeferred": 1,
+          "timeouts": 0,
+          "acks": 0,
+          "parserTimeouts": 0,
+          "rendererHints": 5,
+          "sent": 0,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 0,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 0,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 9,
+          "sent": 4,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 2,
+          "infoTimeouts": 0
+        }
+      ]
+    },
+    "lostFile": {
+      "mode": "ubo-toolbar-install-crx",
+      "runs": 7,
+      "exits": 6,
+      "interrupted": 1,
+      "failedChecks": [],
+      "passed": true,
+      "integrity": {
+        "kind": "missing",
+        "computed": true,
+        "marked": true,
+        "files": 669,
+        "bytes": 269,
+        "restored": {
+          "files": 669,
+          "transformed": 76,
+          "sha256": "f56a141acbbe6ccda01a2979282ddb077505022ae4b0cd2f33b4dda8916a46ed",
+          "metadata": {
+            "files": 669,
+            "bytes": 245814,
+            "sha256": "83e664c1938d29c37ea113497c7856991cc0fb8c007a2e93a11aeaa738bd5a69"
+          }
+        },
+        "afterUpdate": true
+      },
+      "rules": 16,
+      "update": {
+        "boundary": "registered",
+        "version": "1.78.2",
+        "active": "1.78.2_1",
+        "cleaned": true
+      },
+      "warningMs": [
+        494,
+        410
+      ],
+      "visits": [
+        [
+          "withheld-before-update",
+          4
+        ],
+        [
+          "withheld-before-kill",
+          4
+        ],
+        [
+          "withheld-after-kill",
+          4
+        ],
+        [
+          "withheld-after-update",
+          4
+        ]
+      ],
+      "duringWarning": [
+        {
+          "state": "corrupt",
+          "requests": 0
+        },
+        {
+          "state": "corrupt",
+          "requests": 0
+        }
+      ],
+      "lifecycle": [
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 1,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 5,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 2,
+          "resumed": 2,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 10,
+          "sent": 4,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 0,
+          "blockedDeferred": 1,
+          "timeouts": 0,
+          "acks": 0,
+          "parserTimeouts": 0,
+          "rendererHints": 5,
+          "sent": 0,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 0,
+          "parserTimeouts": 0,
+          "rendererHints": 5,
+          "sent": 0,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 9,
+          "sent": 4,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 2,
+          "infoTimeouts": 0
+        }
+      ]
+    },
+    "lostMetadata": {
+      "mode": "ubo-toolbar-install-crx",
+      "runs": 7,
+      "exits": 6,
+      "interrupted": 1,
+      "failedChecks": [],
+      "passed": true,
+      "integrity": {
+        "kind": "metadata",
+        "computed": true,
+        "marked": true,
+        "files": 669,
+        "bytes": 245814,
+        "restored": {
+          "files": 669,
+          "transformed": 76,
+          "sha256": "f56a141acbbe6ccda01a2979282ddb077505022ae4b0cd2f33b4dda8916a46ed",
+          "metadata": {
+            "files": 669,
+            "bytes": 245814,
+            "sha256": "83e664c1938d29c37ea113497c7856991cc0fb8c007a2e93a11aeaa738bd5a69"
+          }
+        },
+        "afterUpdate": true
+      },
+      "rules": 16,
+      "update": {
+        "boundary": "registered",
+        "version": "1.78.2",
+        "active": "1.78.2_1",
+        "cleaned": true
+      },
+      "warningMs": [
+        454,
+        377
+      ],
+      "visits": [
+        [
+          "withheld-before-update",
+          4
+        ],
+        [
+          "withheld-before-kill",
+          4
+        ],
+        [
+          "withheld-after-kill",
+          4
+        ],
+        [
+          "withheld-after-update",
+          4
+        ]
+      ],
+      "duringWarning": [
+        {
+          "state": "corrupt",
+          "requests": 0
+        },
+        {
+          "state": "corrupt",
+          "requests": 0
+        }
+      ],
+      "lifecycle": [
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 8,
+          "sent": 1,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 5,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 0,
+          "parserTimeouts": 0,
+          "rendererHints": 5,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 0,
+          "blockedDeferred": 1,
+          "timeouts": 0,
+          "acks": 0,
+          "parserTimeouts": 0,
+          "rendererHints": 5,
+          "sent": 0,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 0,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 0,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 9,
+          "sent": 4,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 2,
+          "infoTimeouts": 0
+        }
+      ]
+    },
+    "menuBoth": {
+      "mode": "ubo-toolbar-install-crx",
+      "runs": 6,
+      "exits": 5,
+      "interrupted": 1,
+      "failedChecks": [],
+      "passed": true,
+      "rules": 16,
+      "writeFault": {
+        "kind": "menu-both",
+        "before": {
+          "version": "1.78.2",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "warning": "failed",
+        "choice": "Отмена",
+        "reloaded": false,
+        "live": {
+          "version": "1.78.2",
+          "state": "ENABLED",
+          "hosts": "ON_CLICK",
+          "scripts": false,
+          "files": false,
+          "incognito": false
+        },
+        "elapsedMs": 8885,
+        "disk": {
+          "version": "1.78.2",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "backup": 0,
+        "unchanged": true
+      },
+      "restart": {
+        "version": "1.78.2",
+        "state": "ENABLED",
+        "hosts": "ON_ALL_SITES",
+        "scripts": false,
+        "files": false,
+        "incognito": false
+      },
+      "retry": {
+        "version": "1.78.2",
+        "state": "ENABLED",
+        "hosts": "ON_CLICK",
+        "scripts": false,
+        "files": false,
+        "incognito": false
+      },
+      "lifecycle": [
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 1,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 8,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 4,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 7,
+          "sent": 3,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 7,
+          "sent": 3,
+          "infoTimeouts": 0
+        }
+      ]
+    },
+    "panel": {
+      "mode": "signed-mv3",
+      "runs": 2,
+      "exits": 2,
+      "interrupted": 0,
+      "failedChecks": [],
+      "passed": true,
+      "panel": [
+        {
+          "views": 7,
+          "removed": false
+        },
+        {
+          "views": 0,
+          "removed": false
+        }
+      ]
+    },
+    "persistent": {
+      "mode": "ubo-toolbar-install-crx",
+      "runs": 1,
+      "exits": 1,
+      "interrupted": 0,
+      "failedChecks": [],
+      "passed": false,
+      "rules": 16,
+      "standFailure": "EBUSY renaming the CEF log after exit"
+    },
+    "persistentB": {
+      "mode": "ubo-toolbar-install-crx",
+      "runs": 8,
+      "exits": 6,
+      "interrupted": 2,
+      "failedChecks": [],
+      "passed": true,
+      "rules": 16,
+      "writeFault": {
+        "kind": "persistent",
+        "before": {
+          "version": "1.78.2",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "initial": {
+          "version": "1.78.2",
+          "state": "ENABLED",
+          "hosts": "ON_ALL_SITES",
+          "scripts": false,
+          "files": true,
+          "incognito": true
+        },
+        "replyMs": 606,
+        "live": {
+          "version": "1.78.2",
+          "state": "ENABLED",
+          "hosts": "ON_CLICK",
+          "scripts": false,
+          "files": true,
+          "incognito": true
+        },
+        "warning": "restricted",
+        "elapsedMs": 3335,
+        "disk": {
+          "version": "1.78.2",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "backup": 1,
+        "unchanged": true,
+        "accepted": false
+      },
+      "second": {
+        "kind": "persistent",
+        "before": {
+          "version": "1.78.2",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "initial": {
+          "version": "1.78.2",
+          "state": "ENABLED",
+          "hosts": "ON_CLICK",
+          "scripts": false,
+          "files": true,
+          "incognito": true
+        },
+        "replyMs": 643,
+        "live": {
+          "version": "1.78.2",
+          "state": "ENABLED",
+          "hosts": "ON_CLICK",
+          "scripts": false,
+          "files": false,
+          "incognito": false
+        },
+        "warning": "restricted",
+        "elapsedMs": 3330,
+        "disk": {
+          "version": "1.78.2",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "backup": 13,
+        "unchanged": true,
+        "accepted": false
+      },
+      "restart": {
+        "version": "1.78.2",
+        "state": "ENABLED",
+        "hosts": "ON_CLICK",
+        "scripts": false,
+        "files": false,
+        "incognito": false
+      },
+      "retry": {
+        "version": "1.78.2",
+        "state": "ENABLED",
+        "hosts": "ON_CLICK",
+        "scripts": false,
+        "files": false,
+        "incognito": false
+      },
+      "lockedRestarts": 2,
+      "lifecycle": [
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 9,
+          "sent": 1,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 8,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 8,
+          "sent": 1,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 4,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 0,
+          "parserTimeouts": 0,
+          "rendererHints": 8,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 0,
+          "parserTimeouts": 0,
+          "rendererHints": 5,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 7,
+          "sent": 3,
+          "infoTimeouts": 0
+        }
+      ]
+    },
+    "store": {
+      "mode": "webstore-install",
+      "runs": 2,
+      "exits": 2,
+      "interrupted": 0,
+      "failedChecks": [],
+      "passed": true,
+      "store": [
+        {
+          "version": "7.4.0",
+          "location": "FROM_STORE",
+          "state": "ENABLED"
+        },
+        {
+          "version": "7.4.0",
+          "location": "FROM_STORE",
+          "state": "ENABLED"
+        }
+      ],
+      "restartNetwork": [
+        {
+          "loopback": 3,
+          "signatureFetches": 0,
+          "packageUpdates": 0,
+          "unknownUpdates": 0,
+          "updateJobs": 0
+        }
+      ]
+    },
+    "storeFailure": {
+      "mode": "webstore-tm",
+      "runs": 2,
+      "exits": 2,
+      "interrupted": 0,
+      "failedChecks": [],
+      "passed": true,
+      "writeFault": {
+        "kind": "store",
+        "before": null,
+        "status": "error",
+        "visible": true,
+        "elapsedMs": 6680,
+        "disk": null,
+        "backup": 0,
+        "unchanged": true
+      },
+      "cleaned": true,
+      "store": [
+        {
+          "version": "5.5.1",
+          "location": "FROM_STORE",
+          "state": "ENABLED"
+        },
+        {
+          "version": "5.5.1",
+          "location": "FROM_STORE",
+          "state": "ENABLED"
+        }
+      ],
+      "restartNetwork": [
+        {
+          "loopback": 3,
+          "signatureFetches": 0,
+          "packageUpdates": 0,
+          "unknownUpdates": 0,
+          "updateJobs": 0
+        }
+      ],
+      "externalJobs": {
+        "www.tampermonkey.net": 15,
+        "a.tampermonkey.net": 2,
+        "pagead2.googlesyndication.com": 1
+      }
+    },
+    "storeScripts": {
+      "mode": "webstore-tm",
+      "runs": 3,
+      "exits": 2,
+      "interrupted": 1,
+      "failedChecks": [],
+      "passed": true,
+      "writeFault": {
+        "kind": "scripts",
+        "before": {
+          "version": "5.5.1",
+          "hosts": false,
+          "scripts": true,
+          "disabled": false
+        },
+        "initial": {
+          "version": "5.5.1",
+          "state": "ENABLED",
+          "hosts": "ON_ALL_SITES",
+          "scripts": true,
+          "files": false,
+          "incognito": false
+        },
+        "replyMs": 609,
+        "live": {
+          "version": "5.5.1",
+          "state": "ENABLED",
+          "hosts": "ON_ALL_SITES",
+          "scripts": false,
+          "files": false,
+          "incognito": false
+        },
+        "warning": "restricted",
+        "elapsedMs": 2794,
+        "disk": {
+          "version": "5.5.1",
+          "hosts": false,
+          "scripts": true,
+          "disabled": false
+        },
+        "backup": 34,
+        "unchanged": true,
+        "accepted": false
+      },
+      "restart": {
+        "version": "5.5.1",
+        "state": "ENABLED",
+        "hosts": "ON_ALL_SITES",
+        "scripts": false,
+        "files": false,
+        "incognito": false
+      },
+      "store": [
+        {
+          "version": "5.5.1",
+          "location": "FROM_STORE",
+          "state": "ENABLED"
+        },
+        {
+          "version": "5.5.1",
+          "location": "FROM_STORE",
+          "state": "ENABLED"
+        }
+      ],
+      "scriptChecks": [
+        null,
+        null,
+        "1",
+        "2",
+        null,
+        "3",
+        null
+      ],
+      "grantPageMs": [
+        174
+      ],
+      "restartNetwork": [
+        {
+          "loopback": 9,
+          "signatureFetches": 0,
+          "packageUpdates": 0,
+          "unknownUpdates": 0,
+          "updateJobs": 0
+        }
+      ]
+    },
+    "storeTm": {
+      "mode": "webstore-tm",
+      "runs": 6,
+      "exits": 6,
+      "interrupted": 0,
+      "failedChecks": [],
+      "passed": true,
+      "store": [
+        {
+          "version": "5.5.1",
+          "location": "FROM_STORE",
+          "state": "ENABLED"
+        },
+        {
+          "version": "5.5.1",
+          "location": "FROM_STORE",
+          "state": "ENABLED"
+        }
+      ],
+      "scriptChecks": [
+        null,
+        null,
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23",
+        "24",
+        "25",
+        "26",
+        "27",
+        "28",
+        "29",
+        "30",
+        "31",
+        "32",
+        "33",
+        "34",
+        "35",
+        "36",
+        "37",
+        "38",
+        "39",
+        "40",
+        "41",
+        "42",
+        "43",
+        "44",
+        "45",
+        "46",
+        "47",
+        "48",
+        "49",
+        "50",
+        "51",
+        "52",
+        "53",
+        "54",
+        "55",
+        "56",
+        "57",
+        "58",
+        "59",
+        "60",
+        "61",
+        null,
+        null,
+        "62",
+        "63",
+        "64",
+        "65",
+        "66",
+        "67",
+        "68",
+        "69",
+        "70",
+        "71",
+        "72",
+        "73",
+        "74",
+        "75",
+        "76",
+        "77",
+        "78",
+        "79",
+        "80",
+        "81",
+        "82",
+        "83",
+        "84",
+        "85",
+        "86",
+        "87",
+        "88",
+        "89",
+        "90",
+        "91",
+        "92",
+        "93",
+        "94",
+        "95",
+        "96",
+        "97",
+        "98",
+        "99",
+        "100",
+        "101",
+        "102",
+        "103",
+        "104",
+        "105",
+        "106",
+        "107",
+        "108",
+        "109",
+        "110",
+        "111",
+        "112",
+        "113",
+        "114",
+        "115",
+        "116",
+        "117",
+        "118",
+        "119",
+        "120",
+        "121",
+        null,
+        null,
+        "122",
+        "123",
+        "124",
+        "125",
+        "126",
+        "127",
+        "128",
+        "129",
+        "130",
+        "131",
+        "132",
+        "133",
+        "134",
+        "135",
+        "136",
+        "137",
+        "138",
+        "139",
+        "140",
+        "141",
+        "142",
+        "143",
+        "144",
+        "145",
+        "146",
+        "147",
+        "148",
+        "149",
+        "150",
+        "151",
+        "152",
+        "153",
+        "154",
+        "155",
+        "156",
+        "157",
+        "158",
+        "159",
+        "160",
+        "161",
+        "162",
+        "163",
+        "164",
+        "165",
+        "166",
+        "167",
+        "168",
+        "169",
+        "170",
+        "171",
+        "172",
+        "173",
+        "174",
+        "175",
+        "176",
+        "177",
+        "178",
+        "179",
+        "180",
+        "181",
+        null,
+        null,
+        "182",
+        "183",
+        "184",
+        "185",
+        "186",
+        "187",
+        "188",
+        "189",
+        "190",
+        "191",
+        "192",
+        "193",
+        "194",
+        "195",
+        "196",
+        "197",
+        "198",
+        "199",
+        "200",
+        "201",
+        "202",
+        "203",
+        "204",
+        "205",
+        "206",
+        "207",
+        "208",
+        "209",
+        "210",
+        "211",
+        "212",
+        "213",
+        "214",
+        "215",
+        "216",
+        "217",
+        "218",
+        "219",
+        "220",
+        "221",
+        "222",
+        "223",
+        "224",
+        "225",
+        "226",
+        "227",
+        "228",
+        "229",
+        "230",
+        "231",
+        "232",
+        "233",
+        "234",
+        "235",
+        "236",
+        "237",
+        "238",
+        "239",
+        "240",
+        "241",
+        null,
+        null,
+        "242",
+        null
+      ],
+      "scriptLoad": [
+        {
+          "first": 2,
+          "ms": [
+            199,
+            144,
+            140,
+            157,
+            156,
+            158,
+            156,
+            157,
+            140,
+            141,
+            140,
+            143,
+            142,
+            144,
+            143,
+            156,
+            140,
+            144,
+            143,
+            143,
+            144,
+            140,
+            154,
+            158,
+            141,
+            159,
+            159,
+            143,
+            145,
+            141,
+            171,
+            156,
+            158,
+            159,
+            159,
+            157,
+            157,
+            159,
+            159,
+            158,
+            156,
+            157,
+            157,
+            157,
+            158,
+            158,
+            159,
+            156,
+            143,
+            142,
+            142,
+            143,
+            145,
+            141,
+            141,
+            141,
+            142,
+            142,
+            157,
+            141
+          ],
+          "workerPresent": true,
+          "pauseMs": 45160,
+          "seconds": 60,
+          "last": 61
+        },
+        {
+          "first": 62,
+          "ms": [
+            171,
+            143,
+            142,
+            140,
+            142,
+            139,
+            140,
+            141,
+            157,
+            141,
+            139,
+            158,
+            157,
+            140,
+            155,
+            141,
+            140,
+            140,
+            141,
+            143,
+            157,
+            141,
+            141,
+            141,
+            142,
+            142,
+            143,
+            142,
+            157,
+            140,
+            155,
+            155,
+            156,
+            156,
+            157,
+            144,
+            143,
+            142,
+            142,
+            142,
+            156,
+            141,
+            144,
+            155,
+            157,
+            141,
+            157,
+            172,
+            159,
+            158,
+            142,
+            145,
+            141,
+            157,
+            157,
+            141,
+            141,
+            141,
+            143,
+            156
+          ],
+          "workerPresent": true,
+          "pauseMs": 45150,
+          "seconds": 60,
+          "last": 121
+        },
+        {
+          "first": 122,
+          "ms": [
+            187,
+            142,
+            159,
+            159,
+            142,
+            157,
+            142,
+            142,
+            141,
+            140,
+            157,
+            156,
+            157,
+            141,
+            157,
+            143,
+            143,
+            155,
+            142,
+            158,
+            157,
+            143,
+            142,
+            140,
+            145,
+            144,
+            157,
+            140,
+            141,
+            156,
+            140,
+            141,
+            140,
+            142,
+            143,
+            142,
+            141,
+            142,
+            142,
+            142,
+            157,
+            156,
+            142,
+            158,
+            158,
+            141,
+            143,
+            156,
+            160,
+            159,
+            158,
+            159,
+            159,
+            158,
+            140,
+            157,
+            160,
+            156,
+            157,
+            160
+          ],
+          "workerPresent": true,
+          "pauseMs": 45147,
+          "seconds": 60,
+          "last": 181
+        },
+        {
+          "first": 182,
+          "ms": [
+            171,
+            143,
+            142,
+            156,
+            142,
+            157,
+            141,
+            143,
+            142,
+            142,
+            143,
+            141,
+            140,
+            141,
+            155,
+            157,
+            142,
+            155,
+            141,
+            157,
+            156,
+            140,
+            141,
+            158,
+            141,
+            156,
+            143,
+            141,
+            140,
+            157,
+            156,
+            142,
+            157,
+            140,
+            157,
+            157,
+            141,
+            141,
+            155,
+            142,
+            160,
+            172,
+            160,
+            157,
+            157,
+            158,
+            159,
+            157,
+            141,
+            156,
+            158,
+            158,
+            144,
+            157,
+            157,
+            142,
+            158,
+            142,
+            143,
+            159
+          ],
+          "workerPresent": true,
+          "pauseMs": 45152,
+          "seconds": 60,
+          "last": 241
+        }
+      ],
+      "panel": {
+        "states": 7,
+        "removed": true,
+        "widths": {
+          "panel-initial": 804,
+          "panel-disabled": 840,
+          "panel-enabled": 804,
+          "panel-pin-changed": 840,
+          "panel-disabled-again": 840,
+          "panel-enabled-again": 840,
+          "panel-restored": 804
+        }
+      },
+      "loadRequests": 240,
+      "postStoreUpdates": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "grantPageMs": [
+        171
+      ],
+      "restartNetwork": [
+        {
+          "loopback": 127,
+          "signatureFetches": 0,
+          "packageUpdates": 0,
+          "unknownUpdates": 0,
+          "updateJobs": 1
+        },
+        {
+          "loopback": 129,
+          "signatureFetches": 0,
+          "packageUpdates": 0,
+          "unknownUpdates": 0,
+          "updateJobs": 1
+        },
+        {
+          "loopback": 129,
+          "signatureFetches": 0,
+          "packageUpdates": 0,
+          "unknownUpdates": 0,
+          "updateJobs": 1
+        },
+        {
+          "loopback": 129,
+          "signatureFetches": 0,
+          "packageUpdates": 0,
+          "unknownUpdates": 0,
+          "updateJobs": 1
+        },
+        {
+          "loopback": 9,
+          "signatureFetches": 0,
+          "packageUpdates": 0,
+          "unknownUpdates": 0,
+          "updateJobs": 0
+        }
+      ]
+    },
+    "toggle": {
+      "mode": "ubo-toolbar-install-crx",
+      "runs": 5,
+      "exits": 4,
+      "interrupted": 1,
+      "failedChecks": [],
+      "passed": false,
+      "rules": 16,
+      "writeFault": {
+        "kind": "toggle",
+        "before": {
+          "version": "1.78.2",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "live": {
+          "version": "1.78.2",
+          "state": "DISABLED",
+          "hosts": "ON_ALL_SITES",
+          "scripts": false,
+          "files": false,
+          "incognito": false
+        },
+        "warning": "restricted",
+        "elapsedMs": 3460,
+        "disk": {
+          "version": "1.78.2",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "backup": 16,
+        "unchanged": true
+      },
+      "restart": {
+        "version": "1.78.2",
+        "state": "DISABLED",
+        "hosts": "ON_ALL_SITES",
+        "scripts": false,
+        "files": false,
+        "incognito": false
+      },
+      "lifecycle": [
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 9,
+          "sent": 1,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 8,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 4,
+          "sent": 1,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 0,
+          "parserTimeouts": 0,
+          "rendererHints": 4,
+          "sent": 0,
+          "infoTimeouts": 0
+        }
+      ],
+      "standFailure": "Browser window lost foreground before re-enabling"
+    },
+    "toggleB": {
+      "mode": "ubo-toolbar-install-crx",
+      "runs": 6,
+      "exits": 5,
+      "interrupted": 1,
+      "failedChecks": [],
+      "passed": true,
+      "rules": 16,
+      "writeFault": {
+        "kind": "toggle",
+        "before": {
+          "version": "1.78.2",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "live": {
+          "version": "1.78.2",
+          "state": "DISABLED",
+          "hosts": "ON_ALL_SITES",
+          "scripts": false,
+          "files": false,
+          "incognito": false
+        },
+        "warning": "restricted",
+        "elapsedMs": 2880,
+        "disk": {
+          "version": "1.78.2",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "backup": 16,
+        "unchanged": true
+      },
+      "restart": {
+        "version": "1.78.2",
+        "state": "DISABLED",
+        "hosts": "ON_ALL_SITES",
+        "scripts": false,
+        "files": false,
+        "incognito": false
+      },
+      "retry": {
+        "version": "1.78.2",
+        "state": "ENABLED",
+        "hosts": "ON_ALL_SITES",
+        "scripts": false,
+        "files": false,
+        "incognito": false
+      },
+      "lifecycle": [
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 9,
+          "sent": 1,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 8,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 4,
+          "sent": 1,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 0,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 0,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 5,
+          "sent": 2,
+          "infoTimeouts": 0
+        }
+      ]
+    },
+    "updateClose": {
+      "mode": "ubo-toolbar-install-crx",
+      "runs": 4,
+      "exits": 4,
+      "interrupted": 0,
+      "failedChecks": [
+        "lifecycle-1",
+        "lifecycle-2"
+      ],
+      "passed": false,
+      "rules": 16,
+      "writeFault": {
+        "kind": "update-close",
+        "before": {
+          "version": "1.78.0",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "status": "error",
+        "warned": true,
+        "live": {
+          "version": "1.78.0",
+          "state": "ENABLED",
+          "hosts": "ON_ALL_SITES",
+          "scripts": false,
+          "files": false,
+          "incognito": false
+        },
+        "elapsedMs": 27841,
+        "disk": {
+          "version": "1.78.0",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "backup": 0,
+        "unchanged": true
+      },
+      "restart": {
+        "version": "1.78.0",
+        "state": "ENABLED",
+        "hosts": "ON_ALL_SITES",
+        "scripts": false,
+        "files": false,
+        "incognito": false
+      },
+      "cleanup": {
+        "active": "1.78.2_1",
+        "cleaned": true
+      },
+      "lifecycle": [
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 0,
+          "parserTimeouts": 1,
+          "rendererHints": 7,
+          "sent": 1,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 3,
+          "parserTimeouts": 1,
+          "rendererHints": 12,
+          "sent": 4,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 3,
+          "parserTimeouts": 0,
+          "rendererHints": 10,
+          "sent": 3,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 2,
+          "infoTimeouts": 0
+        }
+      ],
+      "deduplicated": [
+        {
+          "total": 3201,
+          "new": 3201,
+          "parserTimeouts": 1,
+          "acks": 0
+        },
+        {
+          "total": 8728,
+          "new": 5527,
+          "parserTimeouts": 0,
+          "acks": 3
+        },
+        {
+          "total": 5783,
+          "new": 5783,
+          "parserTimeouts": 0,
+          "acks": 3
+        },
+        {
+          "total": 3692,
+          "new": 3692,
+          "parserTimeouts": 0,
+          "acks": 2
+        }
+      ],
+      "server": [
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data"
+      ]
+    },
+    "updateCloseB": {
+      "mode": "ubo-toolbar-install-crx",
+      "runs": 4,
+      "exits": 4,
+      "interrupted": 0,
+      "failedChecks": [],
+      "passed": true,
+      "rules": 16,
+      "writeFault": {
+        "kind": "update-close",
+        "before": {
+          "version": "1.78.0",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "status": "error",
+        "warned": true,
+        "live": {
+          "version": "1.78.0",
+          "state": "ENABLED",
+          "hosts": "ON_ALL_SITES",
+          "scripts": false,
+          "files": false,
+          "incognito": false
+        },
+        "elapsedMs": 14506,
+        "disk": {
+          "version": "1.78.0",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "backup": 0,
+        "unchanged": true
+      },
+      "restart": {
+        "version": "1.78.0",
+        "state": "ENABLED",
+        "hosts": "ON_ALL_SITES",
+        "scripts": false,
+        "files": false,
+        "incognito": false
+      },
+      "cleanup": {
+        "active": "1.78.2_1",
+        "cleaned": true
+      },
+      "lifecycle": [
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 9,
+          "sent": 1,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 3,
+          "parserTimeouts": 0,
+          "rendererHints": 5,
+          "sent": 3,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 3,
+          "parserTimeouts": 0,
+          "rendererHints": 10,
+          "sent": 3,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 2,
+          "infoTimeouts": 0
+        }
+      ],
+      "server": [
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data"
+      ]
+    },
+    "updateCloseC": {
+      "mode": "ubo-toolbar-install-crx",
+      "runs": 4,
+      "exits": 4,
+      "interrupted": 0,
+      "failedChecks": [],
+      "passed": true,
+      "rules": 16,
+      "writeFault": {
+        "kind": "update-close",
+        "before": {
+          "version": "1.78.0",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "status": "error",
+        "warned": true,
+        "live": {
+          "version": "1.78.0",
+          "state": "ENABLED",
+          "hosts": "ON_ALL_SITES",
+          "scripts": false,
+          "files": false,
+          "incognito": false
+        },
+        "elapsedMs": 13924,
+        "disk": {
+          "version": "1.78.0",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "backup": 0,
+        "unchanged": true
+      },
+      "restart": {
+        "version": "1.78.0",
+        "state": "ENABLED",
+        "hosts": "ON_ALL_SITES",
+        "scripts": false,
+        "files": false,
+        "incognito": false
+      },
+      "cleanup": {
+        "active": "1.78.2_1",
+        "cleaned": true
+      },
+      "lifecycle": [
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 9,
+          "sent": 1,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 3,
+          "parserTimeouts": 0,
+          "rendererHints": 5,
+          "sent": 3,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 3,
+          "parserTimeouts": 0,
+          "rendererHints": 10,
+          "sent": 3,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 2,
+          "infoTimeouts": 0
+        }
+      ],
+      "server": [
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data"
+      ]
+    },
+    "updateCloseD": {
+      "mode": "ubo-toolbar-install-crx",
+      "runs": 4,
+      "exits": 4,
+      "interrupted": 0,
+      "failedChecks": [],
+      "passed": true,
+      "rules": 16,
+      "writeFault": {
+        "kind": "update-close",
+        "before": {
+          "version": "1.78.0",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "status": "error",
+        "warned": true,
+        "live": {
+          "version": "1.78.0",
+          "state": "ENABLED",
+          "hosts": "ON_ALL_SITES",
+          "scripts": false,
+          "files": false,
+          "incognito": false
+        },
+        "elapsedMs": 12308,
+        "disk": {
+          "version": "1.78.0",
+          "hosts": false,
+          "scripts": false,
+          "disabled": false
+        },
+        "backup": 0,
+        "unchanged": true
+      },
+      "restart": {
+        "version": "1.78.0",
+        "state": "ENABLED",
+        "hosts": "ON_ALL_SITES",
+        "scripts": false,
+        "files": false,
+        "incognito": false
+      },
+      "cleanup": {
+        "active": "1.78.2_1",
+        "cleaned": true
+      },
+      "lifecycle": [
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 9,
+          "sent": 1,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 3,
+          "parserTimeouts": 0,
+          "rendererHints": 5,
+          "sent": 3,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 3,
+          "parserTimeouts": 0,
+          "rendererHints": 10,
+          "sent": 3,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 2,
+          "infoTimeouts": 0
+        }
+      ],
+      "server": [
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data",
+        "allow.js",
+        "allow-data"
+      ]
+    },
+    "workers": {
+      "mode": "ubo-toolbar-install-crx",
+      "runs": 5,
+      "exits": 5,
+      "interrupted": 0,
+      "failedChecks": [],
+      "passed": true,
+      "rules": 16,
+      "crash": {
+        "windows": 2,
+        "documents": 0,
+        "phases": [
+          "before",
+          "stopped",
+          "resumed",
+          "again",
+          "disabled",
+          "enabled"
+        ],
+        "received": {
+          "live": [
+            2,
+            0,
+            2,
+            0,
+            4,
+            2
+          ],
+          "peer": [
+            2,
+            0,
+            2,
+            0,
+            4,
+            2
+          ],
+          "worker": [
+            1,
+            0,
+            1,
+            0,
+            2,
+            1
+          ],
+          "peerWorker": [
+            1,
+            0,
+            1,
+            0,
+            2,
+            1
+          ],
+          "shared": [
+            1,
+            0,
+            1,
+            0,
+            2,
+            1
+          ],
+          "peerShared": [
+            1,
+            0,
+            1,
+            0,
+            2,
+            1
+          ],
+          "service": [
+            1,
+            0,
+            1,
+            0,
+            2,
+            1
+          ],
+          "peerService": [
+            1,
+            0,
+            1,
+            0,
+            2,
+            1
+          ],
+          "fresh": [
+            1,
+            0,
+            1,
+            0,
+            1,
+            1
+          ],
+          "peerFresh": [
+            1,
+            0,
+            1,
+            0,
+            1,
+            1
+          ],
+          "freshShared": [
+            1,
+            0,
+            1,
+            0,
+            1,
+            1
+          ],
+          "peerFreshShared": [
+            1,
+            0,
+            1,
+            0,
+            1,
+            1
+          ],
+          "freshService": [
+            1,
+            0,
+            1,
+            0,
+            1,
+            1
+          ],
+          "peerFreshService": [
+            1,
+            0,
+            1,
+            0,
+            1,
+            1
+          ]
+        }
+      },
+      "lifecycle": [
+        {
+          "deferred": 0,
+          "resumed": 0,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 1,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 1,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 6,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 4,
+          "sent": 2,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 2,
+          "resumed": 2,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 5,
+          "parserTimeouts": 0,
+          "rendererHints": 15,
+          "sent": 5,
+          "infoTimeouts": 0
+        },
+        {
+          "deferred": 1,
+          "resumed": 1,
+          "blockedDeferred": 0,
+          "timeouts": 0,
+          "acks": 2,
+          "parserTimeouts": 0,
+          "rendererHints": 4,
+          "sent": 2,
+          "infoTimeouts": 0
+        }
+      ]
+    }
+  },
+  "artifacts": [
+    {
+      "id": 18313969865,
+      "name": "ChroMinimum-linux-x64",
+      "size_in_bytes": 383699416,
+      "digest": "sha256:1382ed5125a165b771b88bc27c848cec061205c5c3ce93f87173af7a4640ed48"
+    },
+    {
+      "id": 18313224630,
+      "name": "ChroMinimum-macos-arm64",
+      "size_in_bytes": 161840800,
+      "digest": "sha256:5cae6109f478393716b09fc0936beab3b185b4759f394d98c9fcda5586b2aec1"
+    }
+  ],
+  "migrationNotes": [
+    "First invocation failed before launch with ENOENT because the output directory did not exist. Repeated with a new parent directory."
+  ],
+  "firstLoad": {
+    "passed": false,
+    "samples": [
+      {
+        "targetSeconds": 15,
+        "seconds": 15.013,
+        "processes": 8,
+        "privateBytes": 329244672,
+        "liveCpuSeconds": 5.0312,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 57782272,
+            "handles": 1544,
+            "workingSetBytes": 140349440,
+            "liveCpuSeconds": 2.6406
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 106393600,
+            "handles": 789,
+            "workingSetBytes": 99528704,
+            "liveCpuSeconds": 0.5312
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19611648,
+            "handles": 590,
+            "workingSetBytes": 47030272,
+            "liveCpuSeconds": 0.2813
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 49844224,
+            "handles": 542,
+            "workingSetBytes": 103038976,
+            "liveCpuSeconds": 0.4687
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 95612928,
+            "handles": 617,
+            "workingSetBytes": 153702400,
+            "liveCpuSeconds": 1.1094
+          }
+        }
+      },
+      {
+        "targetSeconds": 30,
+        "seconds": 30.016,
+        "processes": 8,
+        "privateBytes": 334168064,
+        "liveCpuSeconds": 5.7188,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 57769984,
+            "handles": 1546,
+            "workingSetBytes": 140726272,
+            "liveCpuSeconds": 2.9375
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 107978752,
+            "handles": 789,
+            "workingSetBytes": 100556800,
+            "liveCpuSeconds": 0.6719
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19574784,
+            "handles": 590,
+            "workingSetBytes": 47136768,
+            "liveCpuSeconds": 0.375
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 51720192,
+            "handles": 542,
+            "workingSetBytes": 105140224,
+            "liveCpuSeconds": 0.5781
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 97124352,
+            "handles": 617,
+            "workingSetBytes": 155549696,
+            "liveCpuSeconds": 1.1563
+          }
+        }
+      },
+      {
+        "targetSeconds": 60,
+        "seconds": 60.018,
+        "processes": 8,
+        "privateBytes": 349630464,
+        "liveCpuSeconds": 9.0312,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 66125824,
+            "handles": 1549,
+            "workingSetBytes": 150597632,
+            "liveCpuSeconds": 3.6719
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 109314048,
+            "handles": 794,
+            "workingSetBytes": 99721216,
+            "liveCpuSeconds": 1.3281
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19861504,
+            "handles": 589,
+            "workingSetBytes": 48869376,
+            "liveCpuSeconds": 0.5313
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 53387264,
+            "handles": 542,
+            "workingSetBytes": 109113344,
+            "liveCpuSeconds": 0.4375
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 100941824,
+            "handles": 620,
+            "workingSetBytes": 161779712,
+            "liveCpuSeconds": 3.0625
+          }
+        }
+      },
+      {
+        "targetSeconds": 120,
+        "seconds": 120.015,
+        "processes": 8,
+        "privateBytes": 350785536,
+        "liveCpuSeconds": 13.4688,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 55078912,
+            "handles": 1551,
+            "workingSetBytes": 141111296,
+            "liveCpuSeconds": 5.4062
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 123318272,
+            "handles": 795,
+            "workingSetBytes": 99319808,
+            "liveCpuSeconds": 2.375
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19677184,
+            "handles": 597,
+            "workingSetBytes": 49049600,
+            "liveCpuSeconds": 0.9063
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 105267200,
+            "handles": 636,
+            "workingSetBytes": 175140864,
+            "liveCpuSeconds": 4.375
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 47443968,
+            "handles": 542,
+            "workingSetBytes": 106024960,
+            "liveCpuSeconds": 0.4062
+          }
+        }
+      },
+      {
+        "targetSeconds": 180,
+        "seconds": 180.016,
+        "processes": 8,
+        "privateBytes": 372404224,
+        "liveCpuSeconds": 16.6094,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 56176640,
+            "handles": 1552,
+            "workingSetBytes": 142270464,
+            "liveCpuSeconds": 6.7969
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 133353472,
+            "handles": 798,
+            "workingSetBytes": 99639296,
+            "liveCpuSeconds": 3.1719
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19689472,
+            "handles": 589,
+            "workingSetBytes": 49156096,
+            "liveCpuSeconds": 1.2969
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 104181760,
+            "handles": 629,
+            "workingSetBytes": 176119808,
+            "liveCpuSeconds": 4.9063
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 59002880,
+            "handles": 546,
+            "workingSetBytes": 112078848,
+            "liveCpuSeconds": 0.4375
+          }
+        }
+      },
+      {
+        "targetSeconds": 240,
+        "seconds": 240.027,
+        "processes": 8,
+        "privateBytes": 402018304,
+        "liveCpuSeconds": 20.625,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 77873152,
+            "handles": 1552,
+            "workingSetBytes": 164102144,
+            "liveCpuSeconds": 8.875
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 143917056,
+            "handles": 800,
+            "workingSetBytes": 100089856,
+            "liveCpuSeconds": 4.2656
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19984384,
+            "handles": 579,
+            "workingSetBytes": 49422336,
+            "liveCpuSeconds": 1.6563
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 107331584,
+            "handles": 629,
+            "workingSetBytes": 178552832,
+            "liveCpuSeconds": 5.3282
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 52912128,
+            "handles": 546,
+            "workingSetBytes": 108756992,
+            "liveCpuSeconds": 0.5
+          }
+        }
+      },
+      {
+        "targetSeconds": 300,
+        "seconds": 300.019,
+        "processes": 8,
+        "privateBytes": 413421568,
+        "liveCpuSeconds": 23.9688,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 79663104,
+            "handles": 1548,
+            "workingSetBytes": 164995072,
+            "liveCpuSeconds": 10.1719
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 144752640,
+            "handles": 800,
+            "workingSetBytes": 100388864,
+            "liveCpuSeconds": 5.25
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19906560,
+            "handles": 573,
+            "workingSetBytes": 49373184,
+            "liveCpuSeconds": 2.1875
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 110108672,
+            "handles": 629,
+            "workingSetBytes": 181997568,
+            "liveCpuSeconds": 5.7031
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 58990592,
+            "handles": 546,
+            "workingSetBytes": 112013312,
+            "liveCpuSeconds": 0.6563
+          }
+        }
+      }
+    ],
+    "phases": [
+      {
+        "phase": "install",
+        "uboAfter": "uBlock Origin (off)",
+        "exit": 0,
+        "preferences": {
+          "pins": [
+            "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+          ],
+          "userScripts": true,
+          "versions": [
+            "1.78.2",
+            "5.5.1"
+          ],
+          "developerMode": false,
+          "localHashes": true
+        }
+      },
+      {
+        "phase": "restart",
+        "uboAfter": "uBlock Origin (off)",
+        "tmEnabled": "Включён",
+        "exit": 0,
+        "preferences": {
+          "pins": [
+            "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+          ],
+          "userScripts": true,
+          "versions": [
+            "1.78.2",
+            "5.5.1"
+          ],
+          "developerMode": false,
+          "localHashes": true
+        }
+      },
+      {
+        "phase": "load",
+        "tmEnabled": "Включён",
+        "exit": 0,
+        "preferences": {
+          "pins": [
+            "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+          ],
+          "userScripts": true,
+          "versions": [
+            "1.78.2",
+            "5.5.1"
+          ],
+          "developerMode": false,
+          "localHashes": true
+        }
+      },
+      {
+        "phase": "after-load",
+        "uboAfter": "uBlock Origin (off)",
+        "failedStep": "Timed out waiting for popup",
+        "exit": 0
+      }
+    ],
+    "summary": {
+      "minutes": 5,
+      "rounds": 300,
+      "pages": 10,
+      "seconds": 300,
+      "allowed": 1800,
+      "blocked": 600,
+      "p50": 8.7,
+      "p95": 14.4,
+      "maximum": 85.4
+    },
+    "rounds_path": "release19-load-first.csv",
+    "rounds_sha256": "bd8ea3ac2d7c3b55ac21cc0cab77efe178b7227579867e7cf06832eb9fd5d717"
+  },
+  "secondLoad": {
+    "passed": false,
+    "samples": [
+      {
+        "targetSeconds": 15,
+        "seconds": 15.014,
+        "processes": 8,
+        "privateBytes": 320061440,
+        "liveCpuSeconds": 5.6406,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 58499072,
+            "handles": 1527,
+            "workingSetBytes": 140886016,
+            "liveCpuSeconds": 2.9844
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 103747584,
+            "handles": 792,
+            "workingSetBytes": 96935936,
+            "liveCpuSeconds": 0.5938
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19378176,
+            "handles": 581,
+            "workingSetBytes": 46891008,
+            "liveCpuSeconds": 0.3125
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 49602560,
+            "handles": 546,
+            "workingSetBytes": 102887424,
+            "liveCpuSeconds": 0.375
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 88834048,
+            "handles": 624,
+            "workingSetBytes": 149553152,
+            "liveCpuSeconds": 1.375
+          }
+        }
+      },
+      {
+        "targetSeconds": 30,
+        "seconds": 30.021,
+        "processes": 8,
+        "privateBytes": 322732032,
+        "liveCpuSeconds": 6.2969,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 58589184,
+            "handles": 1523,
+            "workingSetBytes": 141234176,
+            "liveCpuSeconds": 3.2031
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 102477824,
+            "handles": 792,
+            "workingSetBytes": 97816576,
+            "liveCpuSeconds": 0.6562
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19480576,
+            "handles": 581,
+            "workingSetBytes": 47095808,
+            "liveCpuSeconds": 0.4375
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 51482624,
+            "handles": 546,
+            "workingSetBytes": 104992768,
+            "liveCpuSeconds": 0.5469
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 90701824,
+            "handles": 624,
+            "workingSetBytes": 151367680,
+            "liveCpuSeconds": 1.4531
+          }
+        }
+      },
+      {
+        "targetSeconds": 60,
+        "seconds": 60.054,
+        "processes": 8,
+        "privateBytes": 339042304,
+        "liveCpuSeconds": 10.4844,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 61517824,
+            "handles": 1527,
+            "workingSetBytes": 144809984,
+            "liveCpuSeconds": 4.2188
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 113860608,
+            "handles": 797,
+            "workingSetBytes": 98037760,
+            "liveCpuSeconds": 0.9062
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19697664,
+            "handles": 583,
+            "workingSetBytes": 49958912,
+            "liveCpuSeconds": 0.6563
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 47648768,
+            "handles": 546,
+            "workingSetBytes": 106184704,
+            "liveCpuSeconds": 0.6719
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 96317440,
+            "handles": 627,
+            "workingSetBytes": 158064640,
+            "liveCpuSeconds": 4.0312
+          }
+        }
+      },
+      {
+        "targetSeconds": 120,
+        "seconds": 120.021,
+        "processes": 9,
+        "privateBytes": 368431104,
+        "liveCpuSeconds": 16.4844,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 73490432,
+            "handles": 1574,
+            "workingSetBytes": 158420992,
+            "liveCpuSeconds": 7.0156
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 120078336,
+            "handles": 798,
+            "workingSetBytes": 97816576,
+            "liveCpuSeconds": 2.375
+          },
+          "utility": {
+            "processes": 3,
+            "privateBytes": 20635648,
+            "handles": 617,
+            "workingSetBytes": 53854208,
+            "liveCpuSeconds": 1.1563
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 100925440,
+            "handles": 643,
+            "workingSetBytes": 171352064,
+            "liveCpuSeconds": 5.4219
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 53301248,
+            "handles": 546,
+            "workingSetBytes": 110596096,
+            "liveCpuSeconds": 0.5156
+          }
+        }
+      },
+      {
+        "targetSeconds": 180,
+        "seconds": 180.033,
+        "processes": 8,
+        "privateBytes": 373497856,
+        "liveCpuSeconds": 20.1562,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 75833344,
+            "handles": 1529,
+            "workingSetBytes": 160714752,
+            "liveCpuSeconds": 8.6719
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 130064384,
+            "handles": 801,
+            "workingSetBytes": 98123776,
+            "liveCpuSeconds": 3.5625
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19562496,
+            "handles": 573,
+            "workingSetBytes": 50515968,
+            "liveCpuSeconds": 1.7813
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 100634624,
+            "handles": 629,
+            "workingSetBytes": 173117440,
+            "liveCpuSeconds": 5.75
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 47403008,
+            "handles": 546,
+            "workingSetBytes": 106049536,
+            "liveCpuSeconds": 0.3906
+          }
+        }
+      },
+      {
+        "targetSeconds": 240,
+        "seconds": 240.021,
+        "processes": 8,
+        "privateBytes": 382529536,
+        "liveCpuSeconds": 24.0625,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 76423168,
+            "handles": 1529,
+            "workingSetBytes": 161759232,
+            "liveCpuSeconds": 10.5156
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 130871296,
+            "handles": 805,
+            "workingSetBytes": 98439168,
+            "liveCpuSeconds": 4.9219
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19853312,
+            "handles": 574,
+            "workingSetBytes": 50855936,
+            "liveCpuSeconds": 2.3125
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 102072320,
+            "handles": 629,
+            "workingSetBytes": 174428160,
+            "liveCpuSeconds": 6
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 53309440,
+            "handles": 546,
+            "workingSetBytes": 109162496,
+            "liveCpuSeconds": 0.3125
+          }
+        }
+      },
+      {
+        "targetSeconds": 300,
+        "seconds": 300.096,
+        "processes": 8,
+        "privateBytes": 407019520,
+        "liveCpuSeconds": 28.2812,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 77963264,
+            "handles": 1527,
+            "workingSetBytes": 162410496,
+            "liveCpuSeconds": 12.1094
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 145625088,
+            "handles": 803,
+            "workingSetBytes": 99774464,
+            "liveCpuSeconds": 6.1719
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19869696,
+            "handles": 565,
+            "workingSetBytes": 50892800,
+            "liveCpuSeconds": 2.8125
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 104235008,
+            "handles": 629,
+            "workingSetBytes": 176930816,
+            "liveCpuSeconds": 6.5157
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 59326464,
+            "handles": 546,
+            "workingSetBytes": 111865856,
+            "liveCpuSeconds": 0.6719
+          }
+        }
+      }
+    ],
+    "phases": [
+      {
+        "phase": "install",
+        "uboAfter": "uBlock Origin (off)",
+        "exit": 0,
+        "preferences": {
+          "pins": [
+            "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+          ],
+          "userScripts": true,
+          "versions": [
+            "1.78.2",
+            "5.5.1"
+          ],
+          "developerMode": false,
+          "localHashes": true
+        }
+      },
+      {
+        "phase": "restart",
+        "uboAfter": "uBlock Origin (off)",
+        "tmEnabled": "Включён",
+        "exit": 0,
+        "preferences": {
+          "pins": [
+            "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+          ],
+          "userScripts": true,
+          "versions": [
+            "1.78.2",
+            "5.5.1"
+          ],
+          "developerMode": false,
+          "localHashes": true
+        }
+      },
+      {
+        "phase": "load",
+        "failedStep": "Timed out waiting for popup",
+        "exit": 0
+      }
+    ],
+    "summary": {
+      "minutes": 5,
+      "rounds": 300,
+      "pages": 10,
+      "seconds": 300,
+      "allowed": 1800,
+      "blocked": 600,
+      "p50": 13.6,
+      "p95": 64.5,
+      "maximum": 971.2
+    },
+    "rounds_path": "release19-load-second.csv",
+    "rounds_sha256": "48acaf50bbe2f62f908073a85d7cd094c1302a23daba39d263fd51d1804347fd"
+  },
+  "load": {
+    "passed": true,
+    "samples": [
+      {
+        "targetSeconds": 15,
+        "seconds": 15.023,
+        "processes": 8,
+        "privateBytes": 339492864,
+        "liveCpuSeconds": 6.4844,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 63901696,
+            "handles": 1533,
+            "workingSetBytes": 145678336,
+            "liveCpuSeconds": 3.25
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 105771008,
+            "handles": 788,
+            "workingSetBytes": 95715328,
+            "liveCpuSeconds": 0.9062
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19509248,
+            "handles": 601,
+            "workingSetBytes": 47054848,
+            "liveCpuSeconds": 0.3281
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 56041472,
+            "handles": 542,
+            "workingSetBytes": 106721280,
+            "liveCpuSeconds": 0.4219
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 94269440,
+            "handles": 622,
+            "workingSetBytes": 152391680,
+            "liveCpuSeconds": 1.5782
+          }
+        }
+      },
+      {
+        "targetSeconds": 30,
+        "seconds": 30.015,
+        "processes": 8,
+        "privateBytes": 342650880,
+        "liveCpuSeconds": 7.4375,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 63975424,
+            "handles": 1533,
+            "workingSetBytes": 146075648,
+            "liveCpuSeconds": 3.5
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 105762816,
+            "handles": 788,
+            "workingSetBytes": 96288768,
+            "liveCpuSeconds": 1.1406
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19419136,
+            "handles": 600,
+            "workingSetBytes": 47099904,
+            "liveCpuSeconds": 0.4687
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 57835520,
+            "handles": 542,
+            "workingSetBytes": 108675072,
+            "liveCpuSeconds": 0.6562
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 95657984,
+            "handles": 622,
+            "workingSetBytes": 154140672,
+            "liveCpuSeconds": 1.6719
+          }
+        }
+      },
+      {
+        "targetSeconds": 60,
+        "seconds": 60.024,
+        "processes": 8,
+        "privateBytes": 352591872,
+        "liveCpuSeconds": 12.0156,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 63729664,
+            "handles": 1539,
+            "workingSetBytes": 146882560,
+            "liveCpuSeconds": 4.6719
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 108789760,
+            "handles": 793,
+            "workingSetBytes": 99471360,
+            "liveCpuSeconds": 1.7812
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19623936,
+            "handles": 599,
+            "workingSetBytes": 49659904,
+            "liveCpuSeconds": 0.6875
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 53092352,
+            "handles": 542,
+            "workingSetBytes": 108765184,
+            "liveCpuSeconds": 0.875
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 107356160,
+            "handles": 624,
+            "workingSetBytes": 167276544,
+            "liveCpuSeconds": 4
+          }
+        }
+      },
+      {
+        "targetSeconds": 120,
+        "seconds": 120.019,
+        "processes": 8,
+        "privateBytes": 394616832,
+        "liveCpuSeconds": 16.8594,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 79826944,
+            "handles": 1552,
+            "workingSetBytes": 164872192,
+            "liveCpuSeconds": 6.7188
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 128364544,
+            "handles": 796,
+            "workingSetBytes": 99291136,
+            "liveCpuSeconds": 3.0938
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19759104,
+            "handles": 594,
+            "workingSetBytes": 50638848,
+            "liveCpuSeconds": 1.1875
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 107253760,
+            "handles": 642,
+            "workingSetBytes": 174530560,
+            "liveCpuSeconds": 5.3906
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 59412480,
+            "handles": 546,
+            "workingSetBytes": 113852416,
+            "liveCpuSeconds": 0.4688
+          }
+        }
+      },
+      {
+        "targetSeconds": 180,
+        "seconds": 180.048,
+        "processes": 8,
+        "privateBytes": 407126016,
+        "liveCpuSeconds": 20.5156,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 82132992,
+            "handles": 1546,
+            "workingSetBytes": 167223296,
+            "liveCpuSeconds": 8.2031
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 141393920,
+            "handles": 793,
+            "workingSetBytes": 98926592,
+            "liveCpuSeconds": 4.2031
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19570688,
+            "handles": 586,
+            "workingSetBytes": 50552832,
+            "liveCpuSeconds": 1.8437
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 105398272,
+            "handles": 628,
+            "workingSetBytes": 175300608,
+            "liveCpuSeconds": 5.8437
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 58630144,
+            "handles": 546,
+            "workingSetBytes": 111820800,
+            "liveCpuSeconds": 0.4219
+          }
+        }
+      },
+      {
+        "targetSeconds": 240,
+        "seconds": 240.032,
+        "processes": 8,
+        "privateBytes": 422363136,
+        "liveCpuSeconds": 24.4062,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 82567168,
+            "handles": 1542,
+            "workingSetBytes": 167981056,
+            "liveCpuSeconds": 9.9531
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 164139008,
+            "handles": 797,
+            "workingSetBytes": 99262464,
+            "liveCpuSeconds": 5.4375
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19783680,
+            "handles": 584,
+            "workingSetBytes": 50745344,
+            "liveCpuSeconds": 2.1875
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 108367872,
+            "handles": 628,
+            "workingSetBytes": 178171904,
+            "liveCpuSeconds": 6.3125
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 47505408,
+            "handles": 546,
+            "workingSetBytes": 106254336,
+            "liveCpuSeconds": 0.5156
+          }
+        }
+      },
+      {
+        "targetSeconds": 300,
+        "seconds": 300.087,
+        "processes": 8,
+        "privateBytes": 439545856,
+        "liveCpuSeconds": 27.6406,
+        "byType": {
+          "browser": {
+            "processes": 1,
+            "privateBytes": 78675968,
+            "handles": 1544,
+            "workingSetBytes": 163332096,
+            "liveCpuSeconds": 11.0625
+          },
+          "gpu": {
+            "processes": 1,
+            "privateBytes": 173371392,
+            "handles": 795,
+            "workingSetBytes": 99794944,
+            "liveCpuSeconds": 6.6094
+          },
+          "utility": {
+            "processes": 2,
+            "privateBytes": 19804160,
+            "handles": 582,
+            "workingSetBytes": 50921472,
+            "liveCpuSeconds": 2.7656
+          },
+          "extension": {
+            "processes": 2,
+            "privateBytes": 111759360,
+            "handles": 628,
+            "workingSetBytes": 181256192,
+            "liveCpuSeconds": 6.6719
+          },
+          "renderer": {
+            "processes": 2,
+            "privateBytes": 55934976,
+            "handles": 546,
+            "workingSetBytes": 112975872,
+            "liveCpuSeconds": 0.5313
+          }
+        }
+      }
+    ],
+    "phases": [
+      {
+        "phase": "install",
+        "popupTimings": [
+          {
+            "phase": "install-ubo",
+            "anchor": "click",
+            "foreground": true,
+            "visibleMs": 445,
+            "popupForeground": true,
+            "readyMs": 567,
+            "dismissal": "escape"
+          },
+          {
+            "phase": "install-tm",
+            "anchor": "tm-pinned",
+            "foreground": true,
+            "visibleMs": 152,
+            "popupForeground": true,
+            "readyMs": 349,
+            "dismissal": "escape"
+          },
+          {
+            "phase": "tm-changed",
+            "anchor": "tm-pinned",
+            "foreground": true,
+            "visibleMs": 218,
+            "popupForeground": true,
+            "readyMs": 372,
+            "dismissal": "escape"
+          }
+        ],
+        "uboAfter": "uBlock Origin (off)",
+        "exit": 0,
+        "preferences": {
+          "pins": [
+            "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+          ],
+          "userScripts": true,
+          "versions": [
+            "1.78.2",
+            "5.5.1"
+          ],
+          "developerMode": false,
+          "localHashes": true
+        }
+      },
+      {
+        "phase": "restart",
+        "popupTimings": [
+          {
+            "phase": "restart-ubo",
+            "anchor": "click",
+            "foreground": false,
+            "visibleMs": 284,
+            "popupForeground": false,
+            "readyMs": 604,
+            "dismissal": "click"
+          },
+          {
+            "phase": "restart-tm",
+            "anchor": "tm-pinned",
+            "foreground": false,
+            "visibleMs": 578,
+            "popupForeground": false,
+            "readyMs": 762,
+            "dismissal": "tm-pinned"
+          },
+          {
+            "phase": "restart-enable-tm",
+            "anchor": "tm-pinned",
+            "foreground": false,
+            "visibleMs": 194,
+            "popupForeground": false,
+            "readyMs": 476,
+            "dismissal": "tm-pinned"
+          },
+          {
+            "phase": "restart-enabled-tm",
+            "anchor": "tm-pinned",
+            "foreground": false,
+            "visibleMs": 205,
+            "popupForeground": false,
+            "readyMs": 422,
+            "dismissal": "tm-pinned"
+          }
+        ],
+        "uboAfter": "uBlock Origin (off)",
+        "tmEnabled": "Включён",
+        "exit": 0,
+        "preferences": {
+          "pins": [
+            "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+          ],
+          "userScripts": true,
+          "versions": [
+            "1.78.2",
+            "5.5.1"
+          ],
+          "developerMode": false,
+          "localHashes": true
+        }
+      },
+      {
+        "phase": "load",
+        "popupTimings": [
+          {
+            "phase": "loaded-ubo",
+            "anchor": "click",
+            "foreground": false,
+            "visibleMs": 791,
+            "popupForeground": false,
+            "readyMs": 953,
+            "dismissal": "click"
+          },
+          {
+            "phase": "load-enabled-tm",
+            "anchor": "tm-pinned",
+            "foreground": false,
+            "visibleMs": 8725,
+            "popupForeground": false,
+            "readyMs": 8883,
+            "dismissal": "tm-pinned"
+          }
+        ],
+        "tmEnabled": "Включён",
+        "exit": 0,
+        "preferences": {
+          "pins": [
+            "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+          ],
+          "userScripts": true,
+          "versions": [
+            "1.78.2",
+            "5.5.1"
+          ],
+          "developerMode": false,
+          "localHashes": true
+        }
+      },
+      {
+        "phase": "after-load",
+        "popupTimings": [
+          {
+            "phase": "after-load-ubo",
+            "anchor": "click",
+            "foreground": true,
+            "visibleMs": 242,
+            "popupForeground": true,
+            "readyMs": 473,
+            "dismissal": "escape"
+          },
+          {
+            "phase": "after-load-enabled-tm",
+            "anchor": "tm-pinned",
+            "foreground": true,
+            "visibleMs": 538,
+            "popupForeground": true,
+            "readyMs": 701,
+            "dismissal": "escape"
+          }
+        ],
+        "uboAfter": "uBlock Origin (off)",
+        "tmEnabled": "Включён",
+        "exit": 0,
+        "preferences": {
+          "pins": [
+            "fkgkibajhfbepljeaefdnfnegdcjomkh",
+            "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+          ],
+          "userScripts": true,
+          "versions": [
+            "1.78.2",
+            "5.5.1"
+          ],
+          "developerMode": false,
+          "localHashes": true
+        }
+      }
+    ],
+    "summary": {
+      "minutes": 5,
+      "rounds": 300,
+      "pages": 10,
+      "seconds": 300,
+      "allowed": 1800,
+      "blocked": 600,
+      "p50": 12.4,
+      "p95": 61.1,
+      "maximum": 199.4
+    },
+    "rounds_path": "release19-load.csv",
+    "rounds_sha256": "913c3f43bc4d9c62a6eb5119fb5fc6d9720b2cb0ca1927208bfe85965052a0ec"
+  },
+  "nativeChecks": {
+    "shortA": {
+      "platform": "alpha.18",
+      "passed": false,
+      "phases": [
+        {
+          "phase": "install",
+          "seconds": 70,
+          "exit": 0,
+          "popupTimings": [
+            {
+              "phase": "install-ubo",
+              "foreground": false,
+              "visibleMs": 476,
+              "popupForeground": false,
+              "readyMs": 607
+            },
+            {
+              "phase": "install-tm",
+              "foreground": false,
+              "visibleMs": 494,
+              "popupForeground": false,
+              "readyMs": 679
+            },
+            {
+              "phase": "tm-changed",
+              "foreground": false,
+              "visibleMs": 260,
+              "popupForeground": false,
+              "readyMs": 528
+            }
+          ],
+          "uboAfter": "uBlock Origin (off)",
+          "activeAtEscape": [
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "phase": "restart",
+          "seconds": 29.2,
+          "exit": 0,
+          "popupTimings": [
+            {
+              "phase": "restart-ubo",
+              "foreground": false,
+              "visibleMs": 263,
+              "popupForeground": true,
+              "readyMs": 471
+            }
+          ],
+          "failedStep": "Timed out waiting for popup closed",
+          "activeAtEscape": [
+            false
+          ]
+        }
+      ]
+    },
+    "shortA2": {
+      "platform": "alpha.18",
+      "passed": false,
+      "phases": [
+        {
+          "phase": "install",
+          "seconds": 73.9,
+          "exit": 0,
+          "popupTimings": [
+            {
+              "phase": "install-ubo",
+              "foreground": false,
+              "visibleMs": 472,
+              "popupForeground": false,
+              "readyMs": 651
+            },
+            {
+              "phase": "install-tm",
+              "foreground": false,
+              "visibleMs": 517,
+              "popupForeground": false,
+              "readyMs": 720
+            },
+            {
+              "phase": "tm-changed",
+              "foreground": false,
+              "visibleMs": 487,
+              "popupForeground": false,
+              "readyMs": 643
+            }
+          ],
+          "uboAfter": "uBlock Origin (off)",
+          "activeAtEscape": [
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "phase": "restart",
+          "seconds": 32.1,
+          "exit": 0,
+          "popupTimings": [
+            {
+              "phase": "restart-ubo",
+              "foreground": false,
+              "visibleMs": 503,
+              "popupForeground": false,
+              "readyMs": 721
+            },
+            {
+              "phase": "restart-tm",
+              "foreground": true,
+              "visibleMs": 806,
+              "popupForeground": true,
+              "readyMs": 941
+            }
+          ],
+          "failedStep": "Timed out waiting for popup closed",
+          "uboAfter": "uBlock Origin (off)",
+          "activeAtEscape": [
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    "shortA3": {
+      "platform": "alpha.18",
+      "passed": false,
+      "phases": [
+        {
+          "phase": "install",
+          "seconds": 34.3,
+          "exit": 0,
+          "popupTimings": [
+            {
+              "phase": "install-ubo",
+              "foreground": false,
+              "visibleMs": 460,
+              "popupForeground": false,
+              "readyMs": 593
+            }
+          ],
+          "failedStep": "{\"error\":\"Expected only the native popup\",\"line\":646}",
+          "activeAtEscape": [
+            null
+          ]
+        }
+      ]
+    },
+    "shortA4": {
+      "platform": "alpha.18",
+      "passed": false,
+      "phases": [
+        {
+          "phase": "install",
+          "seconds": 66.4,
+          "exit": 0,
+          "popupTimings": [
+            {
+              "phase": "install-ubo",
+              "foreground": false,
+              "visibleMs": 171,
+              "popupForeground": false,
+              "readyMs": 345
+            },
+            {
+              "phase": "install-tm",
+              "foreground": true,
+              "visibleMs": 494,
+              "popupForeground": true,
+              "readyMs": 660
+            },
+            {
+              "phase": "tm-changed",
+              "foreground": false,
+              "visibleMs": 184,
+              "popupForeground": false,
+              "readyMs": 337
+            }
+          ],
+          "uboAfter": "uBlock Origin (off)",
+          "activeAtEscape": [
+            false,
+            true,
+            false
+          ]
+        },
+        {
+          "phase": "restart",
+          "seconds": 30,
+          "exit": 0,
+          "popupTimings": [
+            {
+              "phase": "restart-ubo",
+              "foreground": true,
+              "visibleMs": 165,
+              "popupForeground": true,
+              "readyMs": 322
+            },
+            {
+              "phase": "restart-tm",
+              "foreground": true,
+              "visibleMs": 148,
+              "popupForeground": true,
+              "readyMs": 659
+            }
+          ],
+          "failedStep": "Timed out waiting for popup closed",
+          "uboAfter": "uBlock Origin (off)",
+          "activeAtEscape": [
+            true,
+            false
+          ]
+        }
+      ]
+    },
+    "shortA5": {
+      "platform": "alpha.18",
+      "passed": false,
+      "phases": [
+        {
+          "phase": "install",
+          "seconds": 116.3,
+          "forcedExit": true,
+          "popupTimings": [
+            {
+              "phase": "install-ubo",
+              "anchor": "click",
+              "foreground": false,
+              "visibleMs": 498,
+              "popupForeground": false,
+              "readyMs": 661,
+              "dismissal": "click"
+            },
+            {
+              "phase": "install-tm",
+              "anchor": "tm-pinned",
+              "foreground": false,
+              "visibleMs": 14120,
+              "popupForeground": false,
+              "readyMs": 14424,
+              "dismissal": "tm-pinned"
+            },
+            {
+              "phase": "tm-changed",
+              "anchor": "tm-pinned",
+              "foreground": false,
+              "timedOut": true,
+              "visibleMs": 16307,
+              "popupForeground": false
+            }
+          ],
+          "failedStep": "Timed out waiting for popup",
+          "uboAfter": "uBlock Origin (off)",
+          "activeAtEscape": []
+        }
+      ]
+    },
+    "shortA6": {
+      "platform": "alpha.18",
+      "passed": false,
+      "phases": [
+        {
+          "phase": "install",
+          "seconds": 40.9,
+          "forcedExit": true,
+          "failedStep": "Timed out waiting for native dialog ubo",
+          "activeAtEscape": []
+        }
+      ]
+    },
+    "shortA7": {
+      "platform": "alpha.18",
+      "passed": true,
+      "phases": [
+        {
+          "phase": "install",
+          "seconds": 79.3,
+          "exit": 0,
+          "popupTimings": [
+            {
+              "phase": "install-ubo",
+              "anchor": "click",
+              "foreground": false,
+              "visibleMs": 1103,
+              "popupForeground": false,
+              "readyMs": 1252,
+              "dismissal": "click"
+            },
+            {
+              "phase": "install-tm",
+              "anchor": "tm-pinned",
+              "foreground": false,
+              "visibleMs": 514,
+              "popupForeground": false,
+              "readyMs": 710,
+              "dismissal": "tm-pinned"
+            },
+            {
+              "phase": "tm-changed",
+              "anchor": "tm-pinned",
+              "foreground": false,
+              "visibleMs": 475,
+              "popupForeground": false,
+              "readyMs": 708,
+              "dismissal": "tm-pinned"
+            }
+          ],
+          "uboAfter": "uBlock Origin (off)",
+          "activeAtEscape": []
+        },
+        {
+          "phase": "restart",
+          "seconds": 23.3,
+          "exit": 0,
+          "popupTimings": [
+            {
+              "phase": "restart-ubo",
+              "anchor": "click",
+              "foreground": false,
+              "visibleMs": 167,
+              "popupForeground": true,
+              "readyMs": 334,
+              "dismissal": "escape"
+            },
+            {
+              "phase": "restart-tm",
+              "anchor": "tm-pinned",
+              "foreground": true,
+              "visibleMs": 458,
+              "popupForeground": true,
+              "readyMs": 597,
+              "dismissal": "escape"
+            },
+            {
+              "phase": "restart-enable-tm",
+              "anchor": "tm-pinned",
+              "foreground": true,
+              "visibleMs": 432,
+              "popupForeground": true,
+              "readyMs": 559,
+              "dismissal": "escape"
+            },
+            {
+              "phase": "restart-enabled-tm",
+              "anchor": "tm-pinned",
+              "foreground": true,
+              "visibleMs": 148,
+              "popupForeground": true,
+              "readyMs": 646,
+              "dismissal": "escape"
+            }
+          ],
+          "uboAfter": "uBlock Origin (off)",
+          "tmEnabled": "Включён",
+          "activeAtEscape": []
+        },
+        {
+          "phase": "load",
+          "seconds": 69.7,
+          "exit": 0,
+          "popupTimings": [
+            {
+              "phase": "loaded-ubo",
+              "anchor": "click",
+              "foreground": false,
+              "visibleMs": 202,
+              "popupForeground": true,
+              "readyMs": 366,
+              "dismissal": "escape"
+            },
+            {
+              "phase": "load-enabled-tm",
+              "anchor": "tm-pinned",
+              "foreground": true,
+              "visibleMs": 2296,
+              "popupForeground": false,
+              "readyMs": 2430,
+              "dismissal": "tm-pinned"
+            }
+          ],
+          "load": {
+            "minutes": 1,
+            "rounds": 60,
+            "pages": 2,
+            "seconds": 60,
+            "allowed": 360,
+            "blocked": 120,
+            "p50": 9.8,
+            "p95": 452.8,
+            "maximum": 1030.1
+          },
+          "tmEnabled": "Включён",
+          "activeAtEscape": []
+        },
+        {
+          "phase": "after-load",
+          "seconds": 16.1,
+          "exit": 0,
+          "popupTimings": [
+            {
+              "phase": "after-load-ubo",
+              "anchor": "click",
+              "foreground": false,
+              "visibleMs": 114,
+              "popupForeground": false,
+              "readyMs": 234,
+              "dismissal": "click"
+            },
+            {
+              "phase": "after-load-enabled-tm",
+              "anchor": "tm-pinned",
+              "foreground": false,
+              "visibleMs": 124,
+              "popupForeground": false,
+              "readyMs": 618,
+              "dismissal": "tm-pinned"
+            }
+          ],
+          "uboAfter": "uBlock Origin (off)",
+          "tmEnabled": "Включён",
+          "activeAtEscape": []
+        }
+      ],
+      "roundsAsInCsv": [
+        [
+          0,
+          0,
+          679,
+          16.9,
+          4,
+          4,
+          0,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          0,
+          1110,
+          11,
+          4,
+          4,
+          1,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          2,
+          0,
+          2122,
+          13.3,
+          4,
+          4,
+          2,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          3,
+          0,
+          3299,
+          199.9,
+          4,
+          4,
+          3,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          4,
+          0,
+          4433,
+          331.2,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          5,
+          0,
+          5664,
+          563.2,
+          4,
+          4,
+          5,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          6,
+          0,
+          6114,
+          12.3,
+          4,
+          4,
+          6,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          7,
+          0,
+          8133,
+          1030.1,
+          4,
+          4,
+          7,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          8,
+          0,
+          8737,
+          387.3,
+          4,
+          4,
+          8,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          9,
+          0,
+          9139,
+          36.5,
+          4,
+          4,
+          9,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          10,
+          0,
+          10237,
+          143.8,
+          4,
+          4,
+          10,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          11,
+          0,
+          11557,
+          452.8,
+          4,
+          4,
+          11,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          12,
+          0,
+          12859,
+          765.4,
+          4,
+          4,
+          12,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          13,
+          0,
+          13138,
+          29.7,
+          4,
+          4,
+          13,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          14,
+          0,
+          14111,
+          16,
+          4,
+          4,
+          14,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          15,
+          0,
+          15098,
+          10.2,
+          4,
+          4,
+          15,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          16,
+          0,
+          16107,
+          10.6,
+          4,
+          4,
+          16,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          17,
+          0,
+          17098,
+          10.1,
+          4,
+          4,
+          17,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          18,
+          0,
+          18106,
+          9.7,
+          4,
+          4,
+          18,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          19,
+          0,
+          19097,
+          8.6,
+          4,
+          4,
+          19,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          20,
+          0,
+          20109,
+          8.6,
+          4,
+          4,
+          20,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          21,
+          0,
+          21100,
+          9.1,
+          4,
+          4,
+          21,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          22,
+          0,
+          22096,
+          8.4,
+          4,
+          4,
+          22,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          23,
+          0,
+          23106,
+          8.5,
+          4,
+          4,
+          23,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          24,
+          0,
+          24120,
+          11.2,
+          4,
+          4,
+          24,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          25,
+          0,
+          25137,
+          13.7,
+          4,
+          4,
+          25,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          26,
+          0,
+          26099,
+          8.7,
+          4,
+          4,
+          26,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          27,
+          0,
+          27132,
+          26.7,
+          4,
+          4,
+          27,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          28,
+          0,
+          28128,
+          11.3,
+          4,
+          4,
+          28,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          29,
+          0,
+          29124,
+          12.5,
+          4,
+          4,
+          29,
+          4,
+          4,
+          4,
+          4,
+          1,
+          1,
+          1
+        ],
+        [
+          30,
+          1,
+          30922,
+          45.5,
+          4,
+          0,
+          30,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          31,
+          1,
+          31109,
+          8.6,
+          4,
+          0,
+          31,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          32,
+          1,
+          32153,
+          29.9,
+          4,
+          0,
+          32,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          33,
+          1,
+          33098,
+          8.2,
+          4,
+          0,
+          33,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          34,
+          1,
+          34181,
+          47,
+          4,
+          0,
+          34,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          35,
+          1,
+          35125,
+          9.1,
+          4,
+          0,
+          35,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          36,
+          1,
+          36137,
+          23.8,
+          4,
+          0,
+          36,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          37,
+          1,
+          37132,
+          8.4,
+          4,
+          0,
+          37,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          38,
+          1,
+          38430,
+          178.7,
+          4,
+          0,
+          38,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          39,
+          1,
+          39115,
+          13.2,
+          4,
+          0,
+          39,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          40,
+          1,
+          40099,
+          7.7,
+          4,
+          0,
+          40,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          41,
+          1,
+          41105,
+          8.1,
+          4,
+          0,
+          41,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          42,
+          1,
+          42108,
+          7.3,
+          4,
+          0,
+          42,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          43,
+          1,
+          43097,
+          6.4,
+          4,
+          0,
+          43,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          44,
+          1,
+          44110,
+          5.5,
+          4,
+          0,
+          44,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          45,
+          1,
+          45095,
+          5.5,
+          4,
+          0,
+          45,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          46,
+          1,
+          46094,
+          5.5,
+          4,
+          0,
+          46,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          47,
+          1,
+          47101,
+          5.8,
+          4,
+          0,
+          47,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          48,
+          1,
+          48110,
+          6,
+          4,
+          0,
+          48,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          49,
+          1,
+          49100,
+          6.5,
+          4,
+          0,
+          49,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          50,
+          1,
+          50110,
+          6.4,
+          4,
+          0,
+          50,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          51,
+          1,
+          51104,
+          5.5,
+          4,
+          0,
+          51,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          52,
+          1,
+          52097,
+          5.4,
+          4,
+          0,
+          52,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          53,
+          1,
+          53096,
+          7.2,
+          4,
+          0,
+          53,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          54,
+          1,
+          54104,
+          7.2,
+          4,
+          0,
+          54,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          55,
+          1,
+          55097,
+          6,
+          4,
+          0,
+          55,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          56,
+          1,
+          56104,
+          5.6,
+          4,
+          0,
+          56,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          57,
+          1,
+          57137,
+          10.5,
+          4,
+          0,
+          57,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          58,
+          1,
+          58124,
+          9.1,
+          4,
+          0,
+          58,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          59,
+          1,
+          59138,
+          9.8,
+          4,
+          0,
+          59,
+          4,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0
+        ]
+      ]
+    },
+    "shortB": {
+      "platform": "alpha.19",
+      "passed": false,
+      "phases": [
+        {
+          "phase": "install",
+          "seconds": 61,
+          "exit": 0,
+          "popupTimings": [
+            {
+              "phase": "install-ubo",
+              "foreground": false,
+              "visibleMs": 482,
+              "popupForeground": false,
+              "readyMs": 640
+            }
+          ],
+          "failedStep": "{\"line\":541,\"error\":\"Wrong test window for tab inspection\"}",
+          "uboAfter": "uBlock Origin (off)",
+          "activeAtEscape": [
+            false
+          ]
+        }
+      ]
+    },
+    "loadC": {
+      "platform": "alpha.19",
+      "passed": false,
+      "phases": [
+        {
+          "phase": "install",
+          "seconds": 13.4,
+          "exit": 0,
+          "failedStep": "{\"line\":347,\"error\":\"Exception calling \\\"Bounds\\\" with \\\"1\\\" argument(s): \\\"Window bounds missing\\\"\"}",
+          "activeAtEscape": []
+        }
+      ]
+    },
+    "loadD": {
+      "platform": "alpha.19",
+      "passed": false,
+      "phases": [
+        {
+          "phase": "install",
+          "seconds": 83.8,
+          "exit": 0,
+          "popupTimings": [
+            {
+              "phase": "install-ubo",
+              "foreground": false,
+              "visibleMs": 471,
+              "popupForeground": false,
+              "readyMs": 619
+            },
+            {
+              "phase": "install-tm",
+              "foreground": true,
+              "visibleMs": 524,
+              "popupForeground": true,
+              "readyMs": 725
+            },
+            {
+              "phase": "tm-changed",
+              "foreground": true,
+              "visibleMs": 154,
+              "popupForeground": true,
+              "readyMs": 652
+            }
+          ],
+          "failedStep": "Timed out waiting for popup closed",
+          "uboAfter": "uBlock Origin (off)",
+          "activeAtEscape": [
+            false,
+            true,
+            false
+          ]
+        }
+      ]
+    }
+  },
+  "host": {
+    "fields": [
+      "cpu_percent",
+      "available_MiB"
+    ],
+    "periodSeconds": 5,
+    "samples": {
+      "calmA": [
+        [
+          100,
+          1166
+        ],
+        [
+          95.1,
+          1942
+        ],
+        [
+          97.9,
+          2398
+        ],
+        [
+          99.2,
+          2121
+        ],
+        [
+          90.9,
+          2417
+        ],
+        [
+          85.4,
+          4191
+        ],
+        [
+          79.2,
+          3707
+        ],
+        [
+          80,
+          3570
+        ]
+      ],
+      "calmAfter": [
+        [
+          99.9,
+          4020
+        ],
+        [
+          100,
+          3503
+        ],
+        [
+          99.9,
+          3395
+        ],
+        [
+          99.2,
+          3009
+        ],
+        [
+          99.7,
+          2702
+        ],
+        [
+          83.7,
+          2253
+        ],
+        [
+          99.8,
+          2115
+        ],
+        [
+          100,
+          1714
+        ],
+        [
+          95.9,
+          1481
+        ],
+        [
+          100,
+          1134
+        ],
+        [
+          99.7,
+          1034
+        ],
+        [
+          100,
+          1010
+        ],
+        [
+          100,
+          1075
+        ],
+        [
+          100,
+          1082
+        ],
+        [
+          100,
+          389
+        ],
+        [
+          100,
+          440
+        ],
+        [
+          100,
+          705
+        ],
+        [
+          100,
+          612
+        ],
+        [
+          100,
+          462
+        ],
+        [
+          99.7,
+          628
+        ],
+        [
+          100,
+          1367
+        ],
+        [
+          100,
+          1396
+        ]
+      ],
+      "calmB": [
+        [
+          96,
+          1041
+        ],
+        [
+          95.6,
+          722
+        ],
+        [
+          82.7,
+          873
+        ],
+        [
+          91.1,
+          909
+        ],
+        [
+          90.7,
+          908
+        ],
+        [
+          95.6,
+          1833
+        ],
+        [
+          91.1,
+          2480
+        ],
+        [
+          78.9,
+          3428
+        ],
+        [
+          93.5,
+          4250
+        ],
+        [
+          65.4,
+          6635
+        ],
+        [
+          90.5,
+          5871
+        ],
+        [
+          100,
+          5720
+        ],
+        [
+          89.5,
+          5877
+        ],
+        [
+          99.6,
+          6044
+        ],
+        [
+          97.5,
+          5570
+        ],
+        [
+          99.1,
+          5308
+        ],
+        [
+          99.3,
+          6694
+        ],
+        [
+          100,
+          6442
+        ],
+        [
+          100,
+          6331
+        ],
+        [
+          100,
+          6465
+        ],
+        [
+          100,
+          4954
+        ],
+        [
+          99.2,
+          6245
+        ],
+        [
+          90.6,
+          6528
+        ],
+        [
+          76.3,
+          6795
+        ],
+        [
+          88.5,
+          5337
+        ],
+        [
+          70.1,
+          3084
+        ],
+        [
+          89.1,
+          1742
+        ],
+        [
+          85.5,
+          3733
+        ],
+        [
+          52.6,
+          5152
+        ],
+        [
+          44.8,
+          5243
+        ],
+        [
+          81.8,
+          5148
+        ],
+        [
+          70.9,
+          5122
+        ],
+        [
+          76.2,
+          4575
+        ],
+        [
+          62.5,
+          4557
+        ],
+        [
+          64.4,
+          4164
+        ],
+        [
+          64.8,
+          4296
+        ],
+        [
+          70.6,
+          5056
+        ],
+        [
+          77.5,
+          4631
+        ],
+        [
+          56.5,
+          4726
+        ],
+        [
+          51.5,
+          4657
+        ],
+        [
+          47.6,
+          5195
+        ],
+        [
+          56.6,
+          4949
+        ],
+        [
+          69.4,
+          6180
+        ],
+        [
+          60,
+          5773
+        ]
+      ],
+      "calmLast": [
+        [
+          88.4,
+          7644
+        ],
+        [
+          99.9,
+          7104
+        ],
+        [
+          100,
+          6342
+        ],
+        [
+          100,
+          6366
+        ],
+        [
+          100,
+          6534
+        ],
+        [
+          100,
+          5253
+        ],
+        [
+          100,
+          4024
+        ],
+        [
+          97.5,
+          3287
+        ],
+        [
+          96,
+          3020
+        ],
+        [
+          99.5,
+          2083
+        ],
+        [
+          91.4,
+          3899
+        ],
+        [
+          63.3,
+          5701
+        ],
+        [
+          86.7,
+          8088
+        ],
+        [
+          91.8,
+          9034
+        ],
+        [
+          94.3,
+          8804
+        ],
+        [
+          95.5,
+          7992
+        ],
+        [
+          99.8,
+          7464
+        ],
+        [
+          99.7,
+          6982
+        ],
+        [
+          97.4,
+          6991
+        ],
+        [
+          77.5,
+          6928
+        ],
+        [
+          65.3,
+          7325
+        ],
+        [
+          69.2,
+          7061
+        ],
+        [
+          71.5,
+          6729
+        ],
+        [
+          81.9,
+          6522
+        ],
+        [
+          70.4,
+          6674
+        ],
+        [
+          55.9,
+          7027
+        ],
+        [
+          48.1,
+          7328
+        ],
+        [
+          68.5,
+          7416
+        ],
+        [
+          62.5,
+          7247
+        ]
+      ],
+      "calmNow": [
+        [
+          100,
+          3553
+        ],
+        [
+          100,
+          3564
+        ],
+        [
+          100,
+          3755
+        ],
+        [
+          100,
+          4092
+        ],
+        [
+          100,
+          4173
+        ],
+        [
+          100,
+          4040
+        ],
+        [
+          100,
+          5013
+        ],
+        [
+          100,
+          5127
+        ],
+        [
+          100,
+          5402
+        ],
+        [
+          100,
+          4618
+        ],
+        [
+          100,
+          5597
+        ],
+        [
+          100,
+          6024
+        ],
+        [
+          100,
+          5324
+        ],
+        [
+          100,
+          5142
+        ],
+        [
+          100,
+          3929
+        ],
+        [
+          100,
+          3587
+        ],
+        [
+          96.4,
+          5258
+        ],
+        [
+          99,
+          6848
+        ],
+        [
+          98.5,
+          6697
+        ],
+        [
+          98.1,
+          7623
+        ],
+        [
+          99.7,
+          7345
+        ],
+        [
+          98.8,
+          7095
+        ],
+        [
+          98.7,
+          6849
+        ],
+        [
+          97.9,
+          9531
+        ],
+        [
+          76,
+          9389
+        ],
+        [
+          91.6,
+          8291
+        ],
+        [
+          85.7,
+          7186
+        ],
+        [
+          84.3,
+          7680
+        ],
+        [
+          83.7,
+          6812
+        ],
+        [
+          85.1,
+          5761
+        ],
+        [
+          89,
+          5200
+        ],
+        [
+          95.9,
+          4852
+        ],
+        [
+          83.5,
+          5077
+        ],
+        [
+          56.5,
+          5315
+        ],
+        [
+          46.3,
+          4548
+        ],
+        [
+          75.1,
+          5365
+        ],
+        [
+          53.3,
+          5725
+        ],
+        [
+          98.6,
+          6091
+        ],
+        [
+          97.4,
+          7147
+        ],
+        [
+          97.2,
+          9563
+        ],
+        [
+          95.1,
+          8877
+        ],
+        [
+          98.2,
+          8924
+        ],
+        [
+          99.4,
+          7510
+        ],
+        [
+          100,
+          6900
+        ],
+        [
+          100,
+          6238
+        ],
+        [
+          99.5,
+          5636
+        ],
+        [
+          98.4,
+          4833
+        ],
+        [
+          100,
+          5126
+        ],
+        [
+          99.9,
+          5494
+        ],
+        [
+          99.9,
+          5992
+        ],
+        [
+          99.8,
+          5687
+        ],
+        [
+          100,
+          5353
+        ],
+        [
+          97.8,
+          5820
+        ],
+        [
+          89.3,
+          8508
+        ],
+        [
+          73.2,
+          7668
+        ],
+        [
+          72.7,
+          6982
+        ]
+      ],
+      "loadC": [
+        [
+          93.6,
+          3402
+        ],
+        [
+          91.3,
+          4545
+        ],
+        [
+          96.3,
+          4572
+        ],
+        [
+          100,
+          3973
+        ],
+        [
+          100,
+          2834
+        ],
+        [
+          100,
+          2184
+        ],
+        [
+          100,
+          2109
+        ],
+        [
+          100,
+          1768
+        ],
+        [
+          100,
+          1581
+        ],
+        [
+          100,
+          1542
+        ],
+        [
+          100,
+          2870
+        ],
+        [
+          100,
+          3254
+        ],
+        [
+          100,
+          3176
+        ],
+        [
+          100,
+          2851
+        ],
+        [
+          99.8,
+          2305
+        ],
+        [
+          100,
+          2833
+        ],
+        [
+          100,
+          1935
+        ],
+        [
+          100,
+          1895
+        ],
+        [
+          100,
+          949
+        ],
+        [
+          100,
+          1474
+        ],
+        [
+          99.9,
+          1233
+        ],
+        [
+          100,
+          1235
+        ],
+        [
+          100,
+          618
+        ],
+        [
+          100,
+          584
+        ],
+        [
+          100,
+          1355
+        ],
+        [
+          99.8,
+          548
+        ],
+        [
+          98.9,
+          231
+        ],
+        [
+          98.5,
+          139
+        ],
+        [
+          99.8,
+          942
+        ],
+        [
+          97.7,
+          1247
+        ],
+        [
+          97.3,
+          1976
+        ],
+        [
+          78.8,
+          1344
+        ],
+        [
+          97.9,
+          941
+        ],
+        [
+          99.6,
+          438
+        ],
+        [
+          96,
+          792
+        ],
+        [
+          96.6,
+          548
+        ],
+        [
+          85.5,
+          552
+        ],
+        [
+          91.2,
+          1164
+        ],
+        [
+          88.2,
+          781
+        ],
+        [
+          94.3,
+          1848
+        ],
+        [
+          94.9,
+          1958
+        ],
+        [
+          79.1,
+          3379
+        ],
+        [
+          90,
+          3200
+        ],
+        [
+          73.8,
+          6986
+        ],
+        [
+          82.4,
+          5761
+        ],
+        [
+          100,
+          5894
+        ],
+        [
+          93.3,
+          5986
+        ],
+        [
+          95.9,
+          6584
+        ],
+        [
+          98.2,
+          5875
+        ],
+        [
+          99,
+          4931
+        ],
+        [
+          98.7,
+          6801
+        ],
+        [
+          100,
+          6595
+        ],
+        [
+          100,
+          6550
+        ],
+        [
+          100,
+          6390
+        ],
+        [
+          100,
+          4717
+        ],
+        [
+          99.9,
+          6169
+        ],
+        [
+          92.4,
+          6671
+        ],
+        [
+          78.2,
+          6304
+        ],
+        [
+          86.1,
+          6038
+        ],
+        [
+          77.8,
+          3544
+        ],
+        [
+          80,
+          2139
+        ],
+        [
+          90.3,
+          2600
+        ],
+        [
+          62.6,
+          5204
+        ],
+        [
+          35.9,
+          4870
+        ],
+        [
+          78.9,
+          5280
+        ],
+        [
+          75.5,
+          5052
+        ],
+        [
+          71.6,
+          4758
+        ],
+        [
+          65.1,
+          4488
+        ],
+        [
+          68.9,
+          4226
+        ],
+        [
+          61.6,
+          4385
+        ],
+        [
+          75.5,
+          4577
+        ],
+        [
+          72.9,
+          4669
+        ],
+        [
+          55.9,
+          4569
+        ],
+        [
+          56.2,
+          4502
+        ],
+        [
+          46,
+          5320
+        ],
+        [
+          57.9,
+          4930
+        ],
+        [
+          66.2,
+          6206
+        ],
+        [
+          60.3,
+          5808
+        ],
+        [
+          70.8,
+          6506
+        ],
+        [
+          63.1,
+          6079
+        ],
+        [
+          78.4,
+          5490
+        ],
+        [
+          91.5,
+          5442
+        ],
+        [
+          85.4,
+          5764
+        ],
+        [
+          85.2,
+          5667
+        ],
+        [
+          90.1,
+          5235
+        ],
+        [
+          85.9,
+          5463
+        ],
+        [
+          91,
+          5548
+        ],
+        [
+          79.7,
+          5149
+        ],
+        [
+          78.9,
+          5321
+        ],
+        [
+          56.7,
+          5286
+        ],
+        [
+          72.8,
+          5271
+        ],
+        [
+          72.5,
+          5586
+        ],
+        [
+          78.5,
+          5295
+        ]
+      ],
+      "loadD": [
+        [
+          59.6,
+          5771
+        ],
+        [
+          70.5,
+          6495
+        ],
+        [
+          62.8,
+          6015
+        ],
+        [
+          80.8,
+          5465
+        ],
+        [
+          90,
+          5439
+        ],
+        [
+          87.4,
+          5541
+        ],
+        [
+          85,
+          5723
+        ],
+        [
+          90.3,
+          5045
+        ],
+        [
+          86.5,
+          5373
+        ],
+        [
+          88.9,
+          5496
+        ],
+        [
+          79.5,
+          5127
+        ],
+        [
+          77.5,
+          5355
+        ],
+        [
+          59.7,
+          5201
+        ],
+        [
+          73.4,
+          5271
+        ],
+        [
+          70.6,
+          5430
+        ],
+        [
+          80.3,
+          5345
+        ],
+        [
+          79.3,
+          5013
+        ],
+        [
+          59.5,
+          5406
+        ],
+        [
+          70.3,
+          5622
+        ],
+        [
+          59.5,
+          5654
+        ],
+        [
+          55.9,
+          6257
+        ],
+        [
+          51.5,
+          5312
+        ],
+        [
+          76,
+          4924
+        ],
+        [
+          57.5,
+          4812
+        ],
+        [
+          47.7,
+          5745
+        ],
+        [
+          45.8,
+          5706
+        ],
+        [
+          54.2,
+          5441
+        ],
+        [
+          47.8,
+          4860
+        ],
+        [
+          51.5,
+          5906
+        ],
+        [
+          53.5,
+          5415
+        ],
+        [
+          84.2,
+          5116
+        ],
+        [
+          89.6,
+          5862
+        ],
+        [
+          95.5,
+          5560
+        ],
+        [
+          98,
+          4686
+        ],
+        [
+          85.8,
+          5353
+        ],
+        [
+          88.9,
+          5834
+        ],
+        [
+          97.5,
+          5128
+        ],
+        [
+          96.2,
+          4575
+        ],
+        [
+          74,
+          4552
+        ],
+        [
+          78.4,
+          4585
+        ],
+        [
+          90,
+          5454
+        ],
+        [
+          71.4,
+          5212
+        ],
+        [
+          81.1,
+          5157
+        ],
+        [
+          63.3,
+          5524
+        ],
+        [
+          74.7,
+          5281
+        ],
+        [
+          62,
+          5058
+        ],
+        [
+          68.8,
+          4960
+        ],
+        [
+          81,
+          5496
+        ],
+        [
+          71.4,
+          5461
+        ],
+        [
+          93.6,
+          5292
+        ],
+        [
+          90.7,
+          4758
+        ],
+        [
+          92.1,
+          4658
+        ],
+        [
+          93.8,
+          5428
+        ],
+        [
+          94.1,
+          4829
+        ],
+        [
+          75.9,
+          4844
+        ],
+        [
+          64.6,
+          4861
+        ],
+        [
+          84.3,
+          5144
+        ],
+        [
+          85.5,
+          4361
+        ],
+        [
+          75.9,
+          4197
+        ],
+        [
+          66.7,
+          3796
+        ],
+        [
+          88.1,
+          4772
+        ],
+        [
+          95.1,
+          8005
+        ],
+        [
+          70.6,
+          7314
+        ],
+        [
+          65,
+          7351
+        ],
+        [
+          74.7,
+          7760
+        ],
+        [
+          70.6,
+          7155
+        ],
+        [
+          76.9,
+          7080
+        ],
+        [
+          54.1,
+          7048
+        ],
+        [
+          42.9,
+          7302
+        ],
+        [
+          76.8,
+          7258
+        ],
+        [
+          49.8,
+          7042
+        ],
+        [
+          57.9,
+          6970
+        ],
+        [
+          49.1,
+          7059
+        ],
+        [
+          52.6,
+          7495
+        ],
+        [
+          33.3,
+          7421
+        ],
+        [
+          45.3,
+          8581
+        ],
+        [
+          58.3,
+          13249
+        ],
+        [
+          53.3,
+          12514
+        ],
+        [
+          53.1,
+          11819
+        ],
+        [
+          63,
+          12365
+        ],
+        [
+          85.5,
+          11705
+        ],
+        [
+          80,
+          11343
+        ],
+        [
+          94.4,
+          11067
+        ],
+        [
+          73.9,
+          11161
+        ],
+        [
+          66.3,
+          10982
+        ],
+        [
+          81.5,
+          12094
+        ],
+        [
+          67.3,
+          11355
+        ],
+        [
+          62.7,
+          10706
+        ],
+        [
+          75,
+          10812
+        ],
+        [
+          75.1,
+          10772
+        ]
+      ],
+      "loadE": [
+        [
+          83.4,
+          9844
+        ],
+        [
+          99.6,
+          9534
+        ],
+        [
+          100,
+          9313
+        ],
+        [
+          100,
+          8429
+        ],
+        [
+          100,
+          8597
+        ],
+        [
+          100,
+          8402
+        ],
+        [
+          100,
+          8582
+        ],
+        [
+          100,
+          8987
+        ],
+        [
+          96.2,
+          9283
+        ],
+        [
+          82.3,
+          9447
+        ],
+        [
+          88.1,
+          9171
+        ],
+        [
+          93.5,
+          8457
+        ],
+        [
+          100,
+          8816
+        ],
+        [
+          100,
+          8973
+        ],
+        [
+          100,
+          8864
+        ],
+        [
+          100,
+          8738
+        ],
+        [
+          100,
+          8642
+        ],
+        [
+          96.8,
+          8583
+        ],
+        [
+          72.4,
+          9411
+        ],
+        [
+          57,
+          9128
+        ],
+        [
+          84.1,
+          8851
+        ],
+        [
+          74.3,
+          8966
+        ],
+        [
+          75.7,
+          8245
+        ],
+        [
+          93.5,
+          7477
+        ],
+        [
+          94.8,
+          6993
+        ],
+        [
+          97.3,
+          7323
+        ],
+        [
+          98.1,
+          6659
+        ],
+        [
+          92.6,
+          5907
+        ],
+        [
+          91,
+          5793
+        ],
+        [
+          58.7,
+          6403
+        ],
+        [
+          57.6,
+          8062
+        ],
+        [
+          63.9,
+          9433
+        ],
+        [
+          59.8,
+          9169
+        ],
+        [
+          50.3,
+          10459
+        ],
+        [
+          78.5,
+          9744
+        ],
+        [
+          66.5,
+          8764
+        ],
+        [
+          67.3,
+          8449
+        ],
+        [
+          77.3,
+          8786
+        ],
+        [
+          88.7,
+          8560
+        ],
+        [
+          84.3,
+          8172
+        ],
+        [
+          90.7,
+          8120
+        ],
+        [
+          94.4,
+          8690
+        ],
+        [
+          98.5,
+          8062
+        ],
+        [
+          97.4,
+          7900
+        ],
+        [
+          88.1,
+          7583
+        ],
+        [
+          70.8,
+          7300
+        ],
+        [
+          84.7,
+          8203
+        ],
+        [
+          99.6,
+          8009
+        ],
+        [
+          100,
+          7787
+        ],
+        [
+          91,
+          7118
+        ],
+        [
+          72.6,
+          6558
+        ],
+        [
+          96.2,
+          6257
+        ],
+        [
+          100,
+          6383
+        ],
+        [
+          100,
+          6571
+        ],
+        [
+          100,
+          6280
+        ],
+        [
+          100,
+          5539
+        ],
+        [
+          97.7,
+          5655
+        ],
+        [
+          80.6,
+          5895
+        ],
+        [
+          72.7,
+          5462
+        ],
+        [
+          68.3,
+          5145
+        ],
+        [
+          96,
+          5246
+        ],
+        [
+          99.9,
+          5099
+        ],
+        [
+          84.5,
+          4605
+        ],
+        [
+          85.4,
+          4242
+        ],
+        [
+          65.6,
+          3626
+        ],
+        [
+          72.7,
+          3647
+        ],
+        [
+          70,
+          3971
+        ],
+        [
+          91.3,
+          3416
+        ],
+        [
+          100,
+          3539
+        ],
+        [
+          100,
+          3511
+        ],
+        [
+          86.6,
+          4205
+        ],
+        [
+          57.8,
+          3787
+        ],
+        [
+          76,
+          3134
+        ],
+        [
+          88.4,
+          3081
+        ],
+        [
+          93.3,
+          3181
+        ],
+        [
+          100,
+          2819
+        ],
+        [
+          100,
+          2813
+        ],
+        [
+          100,
+          3015
+        ],
+        [
+          100,
+          3004
+        ],
+        [
+          93,
+          3298
+        ],
+        [
+          92.3,
+          2370
+        ],
+        [
+          100,
+          1550
+        ],
+        [
+          100,
+          1287
+        ],
+        [
+          100,
+          1379
+        ],
+        [
+          100,
+          1302
+        ],
+        [
+          100,
+          1212
+        ],
+        [
+          100,
+          862
+        ],
+        [
+          100,
+          1139
+        ],
+        [
+          99.9,
+          1599
+        ],
+        [
+          95.4,
+          2177
+        ],
+        [
+          99.9,
+          2101
+        ]
+      ],
+      "shortA": [
+        [
+          97.6,
+          7175
+        ],
+        [
+          97.2,
+          7421
+        ],
+        [
+          100,
+          7267
+        ],
+        [
+          97.9,
+          6157
+        ],
+        [
+          92.4,
+          5798
+        ],
+        [
+          77,
+          4405
+        ],
+        [
+          93.9,
+          3234
+        ],
+        [
+          93,
+          3012
+        ],
+        [
+          94.9,
+          3291
+        ],
+        [
+          95.8,
+          2321
+        ],
+        [
+          100,
+          1603
+        ],
+        [
+          100,
+          3169
+        ],
+        [
+          99.8,
+          4543
+        ],
+        [
+          96,
+          4578
+        ],
+        [
+          99.5,
+          4575
+        ],
+        [
+          98.1,
+          3548
+        ],
+        [
+          99.6,
+          2795
+        ],
+        [
+          99.7,
+          2654
+        ],
+        [
+          88.5,
+          2481
+        ],
+        [
+          84.4,
+          2109
+        ],
+        [
+          99.8,
+          1463
+        ],
+        [
+          99.2,
+          1722
+        ],
+        [
+          98.9,
+          1326
+        ],
+        [
+          98.5,
+          1024
+        ],
+        [
+          99.1,
+          593
+        ],
+        [
+          100,
+          794
+        ],
+        [
+          100,
+          464
+        ],
+        [
+          100,
+          714
+        ],
+        [
+          100,
+          956
+        ],
+        [
+          100,
+          857
+        ],
+        [
+          100,
+          848
+        ],
+        [
+          100,
+          452
+        ],
+        [
+          99.9,
+          688
+        ],
+        [
+          100,
+          714
+        ],
+        [
+          100,
+          1808
+        ],
+        [
+          100,
+          2011
+        ]
+      ],
+      "shortA2": [
+        [
+          99.9,
+          2482
+        ],
+        [
+          99.4,
+          3051
+        ],
+        [
+          97.7,
+          2426
+        ],
+        [
+          96.5,
+          2257
+        ],
+        [
+          93.2,
+          2255
+        ],
+        [
+          96.8,
+          2143
+        ],
+        [
+          93.1,
+          2149
+        ],
+        [
+          81.5,
+          2403
+        ],
+        [
+          99,
+          1554
+        ],
+        [
+          98.8,
+          1815
+        ],
+        [
+          98.1,
+          1996
+        ],
+        [
+          99.8,
+          1862
+        ],
+        [
+          99.5,
+          1282
+        ],
+        [
+          100,
+          1473
+        ],
+        [
+          99.9,
+          1341
+        ],
+        [
+          96,
+          1974
+        ],
+        [
+          99.4,
+          2013
+        ],
+        [
+          95.7,
+          1793
+        ],
+        [
+          93.5,
+          1553
+        ],
+        [
+          96.5,
+          1904
+        ],
+        [
+          99.8,
+          1824
+        ],
+        [
+          98.9,
+          1186
+        ],
+        [
+          98,
+          1736
+        ],
+        [
+          99.2,
+          2042
+        ],
+        [
+          99.3,
+          2440
+        ],
+        [
+          99.8,
+          2163
+        ],
+        [
+          99.8,
+          2232
+        ],
+        [
+          92.8,
+          2168
+        ],
+        [
+          95.5,
+          2378
+        ],
+        [
+          98.6,
+          2185
+        ],
+        [
+          98.2,
+          1881
+        ],
+        [
+          96.7,
+          1811
+        ],
+        [
+          100,
+          2013
+        ],
+        [
+          99.9,
+          1179
+        ],
+        [
+          99.7,
+          858
+        ],
+        [
+          100,
+          761
+        ],
+        [
+          99.6,
+          1263
+        ],
+        [
+          98.4,
+          592
+        ],
+        [
+          100,
+          989
+        ],
+        [
+          100,
+          1211
+        ],
+        [
+          100,
+          1193
+        ],
+        [
+          95.1,
+          1776
+        ]
+      ],
+      "shortA3": [
+        [
+          90.7,
+          5666
+        ],
+        [
+          96.9,
+          5345
+        ],
+        [
+          97.7,
+          5059
+        ],
+        [
+          82.6,
+          5204
+        ],
+        [
+          93.1,
+          5789
+        ],
+        [
+          96.5,
+          5091
+        ],
+        [
+          91.4,
+          4483
+        ],
+        [
+          76.7,
+          4427
+        ],
+        [
+          75.5,
+          5297
+        ],
+        [
+          86.7,
+          5561
+        ],
+        [
+          76.7,
+          4976
+        ],
+        [
+          74.2,
+          5050
+        ],
+        [
+          64.4,
+          5435
+        ],
+        [
+          72.3,
+          5211
+        ],
+        [
+          62,
+          4932
+        ],
+        [
+          74.6,
+          4900
+        ],
+        [
+          77.6,
+          5503
+        ],
+        [
+          76.9,
+          5127
+        ],
+        [
+          98,
+          5166
+        ],
+        [
+          88.4,
+          4752
+        ],
+        [
+          90.9,
+          4617
+        ],
+        [
+          92.1,
+          5149
+        ],
+        [
+          95,
+          5020
+        ],
+        [
+          67.8,
+          4976
+        ],
+        [
+          70.1,
+          4842
+        ],
+        [
+          82.7,
+          4835
+        ],
+        [
+          90.1,
+          4203
+        ],
+        [
+          67.5,
+          4039
+        ],
+        [
+          72.1,
+          3766
+        ],
+        [
+          94.7,
+          6576
+        ],
+        [
+          89.7,
+          7943
+        ],
+        [
+          59.8,
+          7358
+        ],
+        [
+          75.9,
+          7100
+        ],
+        [
+          66.6,
+          7375
+        ],
+        [
+          79,
+          7001
+        ],
+        [
+          70.5,
+          7319
+        ],
+        [
+          47.3,
+          7032
+        ],
+        [
+          53,
+          7346
+        ],
+        [
+          70.8,
+          7043
+        ],
+        [
+          47.3,
+          7008
+        ],
+        [
+          55.8,
+          7582
+        ],
+        [
+          53.7,
+          7338
+        ]
+      ],
+      "shortA4": [
+        [
+          92.2,
+          5159
+        ],
+        [
+          95.1,
+          5018
+        ],
+        [
+          68.1,
+          4944
+        ],
+        [
+          70,
+          4861
+        ],
+        [
+          83.3,
+          4869
+        ],
+        [
+          89.8,
+          4203
+        ],
+        [
+          67.2,
+          4042
+        ],
+        [
+          71.5,
+          3741
+        ],
+        [
+          94.8,
+          6576
+        ],
+        [
+          90.2,
+          7970
+        ],
+        [
+          59.7,
+          7375
+        ],
+        [
+          75.7,
+          7133
+        ],
+        [
+          66.9,
+          7402
+        ],
+        [
+          78.6,
+          6947
+        ],
+        [
+          70.7,
+          7309
+        ],
+        [
+          48.5,
+          7027
+        ],
+        [
+          51.4,
+          7366
+        ],
+        [
+          72,
+          7041
+        ],
+        [
+          47.5,
+          7020
+        ],
+        [
+          55.5,
+          7577
+        ],
+        [
+          53.6,
+          7350
+        ],
+        [
+          44.4,
+          7427
+        ],
+        [
+          34,
+          7327
+        ],
+        [
+          52.3,
+          11931
+        ],
+        [
+          58.1,
+          13013
+        ],
+        [
+          51.7,
+          12335
+        ],
+        [
+          49.5,
+          11769
+        ],
+        [
+          82.7,
+          11964
+        ],
+        [
+          79.5,
+          11526
+        ],
+        [
+          85.6,
+          11207
+        ],
+        [
+          89.6,
+          11001
+        ],
+        [
+          71,
+          11123
+        ],
+        [
+          64.4,
+          11476
+        ],
+        [
+          84.8,
+          11898
+        ],
+        [
+          62.4,
+          11174
+        ],
+        [
+          66.1,
+          11112
+        ],
+        [
+          72.8,
+          10738
+        ],
+        [
+          82.8,
+          10574
+        ],
+        [
+          83.3,
+          10574
+        ],
+        [
+          89.1,
+          10945
+        ],
+        [
+          89.8,
+          10753
+        ],
+        [
+          88.9,
+          10462
+        ],
+        [
+          86.5,
+          9852
+        ]
+      ],
+      "shortA5": [
+        [
+          100,
+          607
+        ],
+        [
+          98.5,
+          997
+        ],
+        [
+          100,
+          735
+        ],
+        [
+          100,
+          809
+        ],
+        [
+          100,
+          622
+        ],
+        [
+          100,
+          592
+        ],
+        [
+          100,
+          496
+        ],
+        [
+          99.1,
+          753
+        ],
+        [
+          100,
+          548
+        ],
+        [
+          98.5,
+          611
+        ],
+        [
+          99.8,
+          1842
+        ],
+        [
+          99.1,
+          5248
+        ],
+        [
+          97.3,
+          5315
+        ],
+        [
+          99.3,
+          5000
+        ],
+        [
+          100,
+          5083
+        ],
+        [
+          99.7,
+          5096
+        ],
+        [
+          100,
+          4926
+        ],
+        [
+          100,
+          4680
+        ],
+        [
+          100,
+          4585
+        ],
+        [
+          100,
+          4513
+        ],
+        [
+          100,
+          4230
+        ],
+        [
+          100,
+          3901
+        ],
+        [
+          100,
+          3670
+        ],
+        [
+          100,
+          3679
+        ],
+        [
+          100,
+          3852
+        ],
+        [
+          100,
+          3991
+        ],
+        [
+          100,
+          4680
+        ],
+        [
+          100,
+          4769
+        ],
+        [
+          100,
+          4946
+        ],
+        [
+          100,
+          4390
+        ],
+        [
+          100,
+          4323
+        ],
+        [
+          100,
+          3865
+        ],
+        [
+          100,
+          3416
+        ],
+        [
+          100,
+          3181
+        ],
+        [
+          99.7,
+          3277
+        ],
+        [
+          96.3,
+          3754
+        ],
+        [
+          86.9,
+          3412
+        ],
+        [
+          91.1,
+          2977
+        ],
+        [
+          98.1,
+          2029
+        ],
+        [
+          100,
+          1614
+        ],
+        [
+          100,
+          1225
+        ],
+        [
+          100,
+          995
+        ],
+        [
+          100,
+          931
+        ]
+      ],
+      "shortA6": [
+        [
+          51.3,
+          4778
+        ],
+        [
+          65.9,
+          5191
+        ],
+        [
+          77.9,
+          5649
+        ],
+        [
+          97.7,
+          5970
+        ],
+        [
+          98.5,
+          9043
+        ],
+        [
+          94.4,
+          9513
+        ],
+        [
+          97.7,
+          8612
+        ],
+        [
+          98.9,
+          7988
+        ],
+        [
+          99.7,
+          7347
+        ],
+        [
+          100,
+          6754
+        ],
+        [
+          100,
+          5879
+        ],
+        [
+          98.1,
+          5387
+        ],
+        [
+          99.8,
+          5171
+        ],
+        [
+          100,
+          5123
+        ],
+        [
+          99.9,
+          5349
+        ],
+        [
+          99.9,
+          6080
+        ],
+        [
+          99.8,
+          5614
+        ],
+        [
+          99.5,
+          6197
+        ],
+        [
+          94.7,
+          8497
+        ],
+        [
+          84.5,
+          8254
+        ],
+        [
+          64.7,
+          7325
+        ],
+        [
+          89.7,
+          7074
+        ],
+        [
+          100,
+          7826
+        ],
+        [
+          100,
+          8137
+        ],
+        [
+          99.5,
+          6948
+        ],
+        [
+          99.2,
+          5983
+        ],
+        [
+          84.7,
+          7795
+        ],
+        [
+          100,
+          7931
+        ],
+        [
+          100,
+          8098
+        ],
+        [
+          88.1,
+          7939
+        ],
+        [
+          99.8,
+          6962
+        ],
+        [
+          100,
+          6437
+        ],
+        [
+          100,
+          6445
+        ],
+        [
+          100,
+          6438
+        ],
+        [
+          100,
+          5288
+        ],
+        [
+          100,
+          4245
+        ],
+        [
+          98,
+          3445
+        ],
+        [
+          96.4,
+          3036
+        ],
+        [
+          98.6,
+          2254
+        ]
+      ],
+      "shortA7": [
+        [
+          52.6,
+          6313
+        ],
+        [
+          35.1,
+          5930
+        ],
+        [
+          43.7,
+          5629
+        ],
+        [
+          78.3,
+          5339
+        ],
+        [
+          88.3,
+          4518
+        ],
+        [
+          99.6,
+          3830
+        ],
+        [
+          95.7,
+          6130
+        ],
+        [
+          99.4,
+          5598
+        ],
+        [
+          100,
+          5500
+        ],
+        [
+          100,
+          5342
+        ],
+        [
+          100,
+          4810
+        ],
+        [
+          100,
+          4372
+        ],
+        [
+          100,
+          3687
+        ],
+        [
+          92.3,
+          5792
+        ],
+        [
+          63.5,
+          5559
+        ],
+        [
+          68.6,
+          5651
+        ],
+        [
+          75.1,
+          4652
+        ],
+        [
+          93.2,
+          4572
+        ],
+        [
+          82.9,
+          3864
+        ],
+        [
+          99.7,
+          2929
+        ],
+        [
+          97.8,
+          2540
+        ],
+        [
+          99.9,
+          1883
+        ],
+        [
+          96.6,
+          1835
+        ],
+        [
+          96.3,
+          5127
+        ],
+        [
+          55,
+          5011
+        ],
+        [
+          35.3,
+          5584
+        ],
+        [
+          48.9,
+          6608
+        ],
+        [
+          41.7,
+          7022
+        ],
+        [
+          59.6,
+          6820
+        ],
+        [
+          93.1,
+          6243
+        ],
+        [
+          87.6,
+          6652
+        ],
+        [
+          66.7,
+          6524
+        ],
+        [
+          28.3,
+          11956
+        ],
+        [
+          22.7,
+          11550
+        ],
+        [
+          52.8,
+          11315
+        ],
+        [
+          100,
+          11002
+        ]
+      ],
+      "shortB": [
+        [
+          99.9,
+          263
+        ],
+        [
+          100,
+          1546
+        ],
+        [
+          100,
+          2077
+        ],
+        [
+          99.3,
+          2097
+        ],
+        [
+          100,
+          2442
+        ],
+        [
+          100,
+          3427
+        ],
+        [
+          99.4,
+          3009
+        ],
+        [
+          98,
+          3185
+        ],
+        [
+          98.1,
+          3245
+        ],
+        [
+          94.8,
+          3258
+        ],
+        [
+          97.6,
+          2835
+        ],
+        [
+          99.5,
+          2816
+        ],
+        [
+          100,
+          2207
+        ],
+        [
+          100,
+          1799
+        ],
+        [
+          100,
+          3444
+        ],
+        [
+          100,
+          2940
+        ],
+        [
+          100,
+          2147
+        ],
+        [
+          100,
+          2013
+        ],
+        [
+          100,
+          742
+        ],
+        [
+          100,
+          854
+        ],
+        [
+          98.5,
+          3760
+        ],
+        [
+          99.9,
+          3173
+        ],
+        [
+          100,
+          2992
+        ],
+        [
+          100,
+          3394
+        ],
+        [
+          100,
+          2753
+        ],
+        [
+          100,
+          2136
+        ],
+        [
+          100,
+          1290
+        ],
+        [
+          100,
+          2198
+        ],
+        [
+          99.8,
+          2149
+        ],
+        [
+          98.4,
+          1753
+        ],
+        [
+          98.6,
+          1118
+        ],
+        [
+          97.7,
+          1179
+        ],
+        [
+          98,
+          689
+        ],
+        [
+          97.2,
+          727
+        ],
+        [
+          91.6,
+          514
+        ],
+        [
+          75.7,
+          446
+        ],
+        [
+          79.5,
+          2118
+        ],
+        [
+          58.1,
+          4445
+        ],
+        [
+          68.6,
+          4394
+        ],
+        [
+          62.2,
+          4556
+        ]
+      ]
+    }
+  },
+  "release": {
+    "id": 505165718,
+    "apiBytes": 230434,
+    "page": 200,
+    "published": "2026-12-31T09:41:43Z",
+    "checks": {
+      "SHA256SUMS.txt": {
+        "size": 1126,
+        "sha256": "cccb96a66f6b6c1c83c01dd2bd76a54743e0061c5863227abe37ac65d0da12c6"
+      },
+      "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz.sha256": {
+        "size": 110,
+        "sha256": "32a250e421ca563cdd46cab45a5769181e1511c24c7e58ca4c8f9666790f0a7a"
+      },
+      "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz.sha256": {
+        "size": 112,
+        "sha256": "550798b2ad605567d84bcc02abdcd6f69b0df77c05d47d4074e03c1dc181ce06"
+      },
+      "LICENSE": {
+        "size": 1070,
+        "sha256": "120cb3af52cf849444e405e467cd05f5bbca44fce4073f124e8d0a5fc599776d"
+      },
+      "THIRD_PARTY.md": {
+        "size": 3566,
+        "sha256": "086765e4bda6bc2f0d3beb2e2ec50afa7cbf26a94da0543593a3ae6830a774a0"
+      },
+      "LICENSES-UPDATER.html": {
+        "size": 84458,
+        "sha256": "5b2c3489d2e6bfe325ce6e0b26da0454d42ad85f75c74976517df20f898e57b2"
+      },
+      "LICENSES-RUST.html": {
+        "size": 133429,
+        "sha256": "f89c90250b2b8bb5a5fcfba90ae8b37d586e5893b29826b85fb44a3ea6d137ea"
+      },
+      "cef-2ac1e63c992fa2987abb5eb247cd9a2c794cd526.zip": {
+        "size": 5368382,
+        "sha256": "d2ae74efb14cb31e8f2fb5c01ff45c647ee2b87a18408bc313b3a491e74231a3"
+      },
+      "ffmpeg-69fcec9338cdd9f1c48ee80851c2edbb337328b7.zip": {
+        "size": 25749181,
+        "sha256": "d1a5cb6a8e4b5c2370dd572ecf27a96cac659d8b2e94a06d84a404f43c6d837d"
+      },
+      "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz": {
+        "size": 161981585,
+        "sha256": "033cb7acd56aa5ae5bd9c55b0ade8addfe028b0e4b0acd93829eeed3fd96057d"
+      },
+      "ChroMinimum-0.0.1-alpha.19-setup-x64.exe": {
+        "size": 172436527,
+        "sha256": "d2be2e17a219f62c2ffcce578d2a9bfb6ef0d01aa8d08cbfd43971f3c740ebdd"
+      },
+      "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz": {
+        "size": 385474688,
+        "sha256": "941ba6220df63636af1802df4b791cf3cb578609d718f26c0459a5231a23b0bf"
+      }
+    }
+  },
+  "about": {
+    "live-18b": {
+      "from": "18",
+      "shutdown": true,
+      "result": "available",
+      "expected": true
+    },
+    "live-19": {
+      "from": "19",
+      "shutdown": true,
+      "result": "up_to_date",
+      "expected": true
+    }
+  },
+  "setupComparison": {
+    "offsets": [
+      [
+        884736,
+        171186897
+      ],
+      [
+        884736,
+        171186897
+      ]
+    ],
+    "sha256": "250358c8f62d5fb66c55c40cc94453abe1311cb56af6be78dae15b594434d025"
+  },
+  "siteStatic": {
+    "ru": {
+      "bytes": 60662,
+      "sha256": "d51e6f7cd5c2ae33c34a45e5b9e73ebc6edae13e5dd1741d8257ec321431a75f",
+      "downloads": [
+        "v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-linux-x64.tar.gz",
+        "v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-macos-arm64.tar.gz",
+        "v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-setup-x64.exe"
+      ],
+      "releaseScript": true
+    },
+    "en": {
+      "bytes": 52756,
+      "sha256": "6613253b75994d759bfce60624f2ead5830a69c9b84059afaceacda34b48f9f3",
+      "downloads": [
+        "v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-linux-x64.tar.gz",
+        "v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-macos-arm64.tar.gz",
+        "v0.0.1-alpha.16/ChroMinimum-0.0.1-alpha.16-setup-x64.exe"
+      ],
+      "releaseScript": true
+    }
+  },
+  "sites": {
+    "site-en": {
+      "lang": "en",
+      "passed": false,
+      "shutdownTimeout": true,
+      "linksMatched": true,
+      "shutdown": true,
+      "http200": true,
+      "platforms": 3,
+      "setup": 3,
+      "api": 1
+    },
+    "site-enb": {
+      "lang": "en",
+      "passed": true,
+      "shutdownTimeout": false,
+      "linksMatched": true,
+      "shutdown": true,
+      "http200": true,
+      "platforms": 3,
+      "setup": 3,
+      "api": 1
+    },
+    "site-ru": {
+      "lang": "ru",
+      "passed": true,
+      "shutdownTimeout": false,
+      "linksMatched": true,
+      "shutdown": true,
+      "http200": true,
+      "platforms": 3,
+      "setup": 3,
+      "api": 1
+    }
+  }
+}

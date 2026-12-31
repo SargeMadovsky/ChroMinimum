@@ -6,7 +6,7 @@
 
 ChroMinimum открывает сайты и PDF в простой оболочке. В **Windows alpha.19** есть вкладки, поиск, ленивое восстановление сессии, установка расширений и локальная защита от опасных сайтов. Оболочка написана преимущественно на Rust. Все три сборки alpha.19 используют **CEF 160.1.0 beta / Chromium 160.0.8195.19**. В Windows применены патчи проекта.
 
-[Скачать и проверить сборку](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Сборка из исходников](#собрать)
+[Скачать alpha.19 для Windows, Linux и macOS](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.19) · [Все релизы и контрольные суммы](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Сборка из исходников](#собрать)
 
 ![Новый интерфейс ChroMinimum с полным uBlock Origin](docs/research/extensions-redesign160-ubo.png)
 
@@ -22,7 +22,7 @@ ChroMinimum открывает сайты и PDF в простой оболоч�
 
 ## Ещё в Windows
 
-- **Установка из Chrome Web Store.** Нажмите «Установить» рядом с названием расширения MV3 и проверьте права. Проверены [Tab Session Manager 7.4.0](docs/research/release18.md) и [Tampermonkey 5.5.1](docs/research/extension-integrity160.md). Для [Tampermonkey из магазина](https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo?hl=ru) отдельно разрешите пользовательские скрипты в карточке расширения. Автообновлений расширений из магазина пока нет.
+- **Установка из Chrome Web Store.** Нажмите «Установить» рядом с названием расширения MV3 и проверьте права. Проверены [Tab Session Manager 7.4.0](docs/research/release19.md#chrome-web-store) и [Tampermonkey 5.5.1](docs/research/release19.md#chrome-web-store). Для [Tampermonkey из магазина](https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo?hl=ru) отдельно разрешите пользовательские скрипты в карточке расширения. Автообновлений расширений из магазина пока нет.
 - **Полный uBlock Origin.** Выберите подписанный CRX3 автора в меню расширений. Доступны также установка из проверенной папки, кнопки на панели, управление доступом к сайтам, отключение и удаление. Обновление подписанного пакета выполняется вручную с сохранением ID и подтверждением разрешений.
 - **Локальная защита от опасных сайтов.** Два встроенных списка CERT Polska и URLhaus работают с первого запуска. Проверка адреса выполняется на устройстве; этот компонент не отправляет посещённые URL или их хеши. Обновления выключены до согласия пользователя. После включения загружаются пять списков, далее — раз в 12 часов работы браузера. Списки могут устаревать и ошибаться; сканирование файлов и облачная репутация загрузок не предоставляются.
 - **Обновлённые настройки.** Защита находится в «Конфиденциальность и безопасность», необязательный прогрев первого запуска после входа в Windows — в «Производительности». Прогрев требует установленного загрузчика; влияние зависит от системы, гарантированного ускорения не обещаем.
@@ -55,9 +55,9 @@ Chromium остаётся полноценным тяжёлым движком. 
 
 | Платформа | Опубликованная сборка |
 |---|---|
-| Windows x64 | [Установщик Windows x64](https://github.com/SargeMadovsky/ChroMinimum/releases) |
-| Linux x64 | [Архив Linux x64](https://github.com/SargeMadovsky/ChroMinimum/releases) |
-| macOS Apple Silicon (ARM64) | [Архив macOS Apple Silicon](https://github.com/SargeMadovsky/ChroMinimum/releases) |
+| Windows x64 | [Установщик alpha.19 (EXE)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.19/ChroMinimum-0.0.1-alpha.19-setup-x64.exe) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.19/SHA256SUMS.txt) · [Лицензии](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.19) |
+| Linux x64 | [alpha.19 для Linux (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.19/ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.19/ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz.sha256) |
+| macOS Apple Silicon (ARM64) | [alpha.19 для macOS (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.19/ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.19/ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz.sha256) |
 
 Windows: установка для текущего пользователя, отдельный профиль в LocalAppData, выбор языка и регистрация HTML/PDF. Установщик **без подписи Authenticode**. [Состав и ограничения](docs/WINDOWS_INSTALLER.md).
 

@@ -6,7 +6,7 @@
 
 ChroMinimum opens websites and PDFs in a simple shell. **Windows alpha.19** includes tabs, search, lazy session restore, extension installation and local protection against unsafe sites. Most of the shell is written in Rust. All three alpha.19 builds use **CEF 160.1.0 beta / Chromium 160.0.8195.19**. The Windows build includes project patches.
 
-[Downloads and checksums](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Build from source](#build)
+[Download alpha.19 for Windows, Linux and macOS](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.19) · [All releases and checksums](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Build from source](#build)
 
 ![ChroMinimum interface with full uBlock Origin](docs/research/extensions-redesign160-ubo.png)
 
@@ -22,7 +22,7 @@ ChroMinimum opens websites and PDFs in a simple shell. **Windows alpha.19** incl
 
 ## Also on Windows
 
-- **Chrome Web Store installs.** Select Install next to an MV3 extension and review the permissions. Tested with [Tab Session Manager 7.4.0](docs/research/release18.md) and [Tampermonkey 5.5.1](docs/research/extension-integrity160.md). For [Tampermonkey from the store](https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo), enable user scripts separately on the extension’s details page. Store extensions do not receive automatic updates yet.
+- **Chrome Web Store installs.** Select Install next to an MV3 extension and review the permissions. Tested with [Tab Session Manager 7.4.0](docs/research/release19.md#chrome-web-store) and [Tampermonkey 5.5.1](docs/research/release19.md#chrome-web-store). For [Tampermonkey from the store](https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo), enable user scripts separately on the extension’s details page. Store extensions do not receive automatic updates yet.
 - **Full uBlock Origin.** Select the author’s signed CRX3 file in the extensions menu. You can also install from a verified folder, pin toolbar buttons, manage site access, disable or remove the extension. Signed-package updates are manual, preserve the extension ID and require permission confirmation.
 - **Local protection against unsafe sites.** Bundled CERT Polska and URLhaus lists work from the first launch. Addresses are checked on the device; this component does not send visited URLs or their hashes. List updates are off until you opt in. Enabling them downloads five lists, then refreshes them every 12 hours while the browser runs. Lists can be outdated or incorrect; file scanning and cloud download reputation are not provided.
 - **Redesigned settings.** Protection is under Privacy and security. Optional first-launch prewarming after Windows sign-in is under Performance and requires the installed launcher. Its effect depends on the system; a speedup is not guaranteed.
@@ -55,9 +55,9 @@ Chromium is still a substantial engine. **An overall memory or speed advantage h
 
 | Platform | Published build |
 |---|---|
-| Windows x64 | [Windows x64 installer](https://github.com/SargeMadovsky/ChroMinimum/releases) |
-| Linux x64 | [Linux x64 archive](https://github.com/SargeMadovsky/ChroMinimum/releases) |
-| macOS Apple Silicon (ARM64) | [macOS Apple Silicon archive](https://github.com/SargeMadovsky/ChroMinimum/releases) |
+| Windows x64 | [alpha.19 installer (EXE)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.19/ChroMinimum-0.0.1-alpha.19-setup-x64.exe) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.19/SHA256SUMS.txt) · [Licences](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.19) |
+| Linux x64 | [alpha.19 for Linux (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.19/ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.19/ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz.sha256) |
+| macOS Apple Silicon (ARM64) | [alpha.19 for macOS (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.19/ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.19/ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz.sha256) |
 
 Windows installs per user, stores its profile separately in LocalAppData, offers language selection and registers HTML/PDF file support. The installer is **not Authenticode-signed**. [Packaging and limitations](docs/WINDOWS_INSTALLER.md).
 
