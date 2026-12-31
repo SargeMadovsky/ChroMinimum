@@ -138,10 +138,11 @@ def main():
             'ChroMinimum-0.0.1-alpha.15-test-setup-x64.exe',
             'ChroMinimum-0.0.1-alpha.16-test-setup-x64.exe',
             'ChroMinimum-0.0.1-alpha.17-test-setup-x64.exe',
+            'ChroMinimum-0.0.1-alpha.18-test-setup-x64.exe',
         }
     assert a.installer.name in (
-        'ChroMinimum-0.0.1-alpha.18-test-setup-x64.exe',
-        'ChroMinimum-0.0.1-alpha.18-extensions-test-setup-x64.exe',
+        'ChroMinimum-0.0.1-alpha.19-test-setup-x64.exe',
+        'ChroMinimum-0.0.1-alpha.19-extensions-test-setup-x64.exe',
     ), 'Only the current TestInstall builds are accepted'
     lab = '-extensions-test-' in a.installer.name
     baseline = 'seed-baseline-alpha15.json' if lab else 'seed-baseline.json'

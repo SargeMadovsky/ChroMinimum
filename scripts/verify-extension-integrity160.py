@@ -70,10 +70,11 @@ def main():
     parser.add_argument('--runtime', type=Path)
     parser.add_argument('--source', type=Path, help='Chromium src before the extension series')
     args = parser.parse_args()
-    recipe, report = BASE['integrated_recipe']()
-    baseline = json.loads((HERE / 'integrated160.json').read_bytes())
+    recipe, report = BASE['integrated_recipe'](alpha18=True)
+    baseline = json.loads((HERE.parent / 'docs/research/release18.json').read_bytes())
     pins = baseline
-    names = [row['patch'] for row in baseline['extension_patches_in_order']]
+    steps = json.loads((HERE / 'integrated160.json').read_bytes())['extension_patches_in_order']
+    names = [row['patch'] for row in steps[:report['extension_patches']]]
     series = [RECOVERY, WRITES, GUARD, UI]
     for manifest, patch in series[:series.index(args.last) + 1]:
         parent = pins

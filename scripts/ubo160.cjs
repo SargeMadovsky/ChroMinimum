@@ -1031,6 +1031,14 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     const root = path.join(data,'profile-smoke','Default','Extensions',id);
     recovery.folders = fs.readdirSync(root);
     log(recovery);
+    const loss = process.argv.slice(6).find(f=>f.startsWith('--lost-update-file='))?.split('=')[1];
+    if (loss) {
+      // Simulate a missing write *before* the first restart. Only the
+      // disposable test package is touched. The interrupted run had
+      // already recorded ON_CLICK before publishing the new version.
+      assert.equal(boundary,'registered');
+      await checkIntegrity(loss,true);
+    }
     return async ctx=>{
       await visit(ctx,'withheld-after-kill',false);
       await ctx.webui();
@@ -1040,7 +1048,10 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       assert(['1.78.0','1.78.2'].includes(version) && found[0].state==='ENABLED');
       const folder = recovery.folders.filter(name=>name.startsWith(version+'_'));
       assert.equal(folder.length,1);
-      recovery.snapshot = JSON.parse(prepare('--snapshot-installed-ubo',path.join(root,folder[0])));
+      const active = loss ? require('./extension-integrity160.cjs').installed(data,api.nativeUI.ubo).folder :
+        path.join(root,folder[0]);
+      recovery.snapshot = JSON.parse(prepare('--snapshot-installed-ubo',active));
+      if (loss) assert.deepEqual(recovery.snapshot,results.integrity.restored);
       if (boundary==='registered') {
         checkAfterAll('registered-update',()=>assert.equal(version,'1.78.2'));
       }
@@ -1053,21 +1064,26 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
     };
   }
 
-  async function checkIntegrity(kind) {
+  async function checkIntegrity(kind,afterUpdate=false) {
     const signedInstall = require('./signed-install160.cjs');
     const fixture = require('./extension-integrity160.cjs');
     const item = signedInstall.nativeUI.ubo;
     assert.equal(id,item.id);
     const snapshot = ()=>JSON.parse(prepare('--snapshot-installed-ubo',fixture.installed(data,item).folder));
-    await launch(true,async ctx=>{
-      await changeHostAccess(ctx,'ON_ALL_SITES','ON_CLICK');
-      await visit(ctx,'withheld-before-damage',false);
-    });
-    assert.equal(results.runs.at(-1).shutdown,true);
+    if (afterUpdate) {
+      assert(results.runs.at(-1).interrupted && results.updateRecovery.boundary==='registered');
+    } else {
+      await launch(true,async ctx=>{
+        await changeHostAccess(ctx,'ON_ALL_SITES','ON_CLICK');
+        await visit(ctx,'withheld-before-damage',false);
+      });
+      assert.equal(results.runs.at(-1).shutdown,true);
+    }
     const legacy = kind==='legacy';
     const damage = process.argv.slice(6).find(f=>f.startsWith('--legacy-damage='))?.split('=')[1] || 'empty';
     const target = legacy ? (damage==='empty' ? 'background' : damage) : kind;
     const info = results.integrity = {snapshot:snapshot(),...fixture.damage(data,item,target)};
+    if (afterUpdate) info.afterUpdate = true;
     if (legacy) info.legacyDamage = damage;
     info.kind = kind;
     log(info);
@@ -1113,6 +1129,9 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       assert.deepEqual(payload,info.snapshot);
     } else assert.deepEqual(info.restored,info.snapshot);
     assert(fixture.installed(data,item).marked);
+    // The normal update restart checks the withheld site, signed package,
+    // saved rules, explicit regrant and cleanup after the repair.
+    if (afterUpdate) return;
     await launch(true,async ctx=>{
       await visit(ctx,'withheld-after-repair',false);
       await signedInstall.checkUbo(ctx);

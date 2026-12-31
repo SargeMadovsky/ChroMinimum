@@ -1,10 +1,16 @@
 # Windows-инсталлятор
 
+## Windows x64 alpha.19
+
+Для обновления закройте ChroMinimum и запустите полный установщик поверх предыдущей версии. Установщик не подписан. Не удаляйте профиль. В alpha.19 изменились ядро и оболочка. Для установки и восстановления uBO нужен отдельный подписанный CRX.
+
+Для сборки используйте [рецепт CEF 160](../patches/chromium/cef160/README.md) и 35 основных патчей, затем 20 патчей расширений в [порядке манифеста](../scripts/integrated160.json). Здесь 0035 для настроек и 0035 для расширений — разные патчи. Патч тестирования экрана 0044 не используется. Ресурсы настроек остались от alpha.18, для них сохранён ключ `--alpha18` скрипта `prepare-redesign-resources160.py`. Соберите оболочку версии 0.0.1-alpha.19 с `windows-platform-codecs`. Проверьте чистый комплект через `python -B scripts/verify-integrated160.py --runtime <dir>` и сверьте [контрольные суммы](research/release19.json). Дальше следуйте [порядку сборки установщика](#воспроизводимая-сборка).
+
 ## Windows x64 alpha.18
 
 [Предварительный выпуск](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.18) объединяет установку MV3 из интернет-магазина Chrome и обновлённое оформление. Закройте браузер и запустите полный установщик поверх предыдущей версии. Подписи издателя нет. Автообновления расширений из магазина не включены.
 
-Для повторения используйте [исходники тега](https://github.com/SargeMadovsky/ChroMinimum/tree/v0.0.1-alpha.18). После 35 основных патчей примените 16 патчей расширений из [манифеста](../scripts/integrated160.json). Патч 0044 в этот комплект не входит. Для настроек используйте `scripts/prepare-redesign-resources160.py` с параметром `--alpha18`. [Сборка и проверка Windows](research/release18.md).
+Для повторения используйте [исходники тега](https://github.com/SargeMadovsky/ChroMinimum/tree/v0.0.1-alpha.18). После 35 основных патчей примените 16 патчей расширений из [манифеста alpha.18](https://github.com/SargeMadovsky/ChroMinimum/blob/v0.0.1-alpha.18/scripts/integrated160.json). Патч 0044 в этот комплект не входит. Для настроек используйте `scripts/prepare-redesign-resources160.py` с параметром `--alpha18`. [Сборка и проверка Windows](research/release18.md).
 
 Для повтора alpha.17 используйте [её тег](https://github.com/SargeMadovsky/ChroMinimum/tree/v0.0.1-alpha.17).
 

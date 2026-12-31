@@ -1,6 +1,6 @@
 # Полный uBlock Origin на CEF 160 для Windows x64
 
-Для сборки разработки Windows поверх alpha.18 последовательно примените [0052](#восстановление-локальных-расширений-d096), [0053 и 0054](#проверка-записи-и-загрузки-из-workers-d097-и-d098), затем [0055](#диалоги-при-отказе-записи-d099). Проверяйте весь комплект с `--development`. [Результаты на Windows](../../../../docs/research/extension-writes160.md) относятся к этой сборке. Состав опубликованной alpha.18 остаётся прежним.
+Для сборки ядра Windows alpha.19 поверх alpha.18 последовательно примените [0052](#восстановление-локальных-расширений-d096), [0053 и 0054](#проверка-записи-и-загрузки-из-workers-d097-и-d098), затем [0055](#диалоги-при-отказе-записи-d099). Сборка r19 с оболочкой alpha.18 проверена с `--development`. [Результаты испытаний](../../../../docs/research/extension-writes160.md) относятся к ней. В [alpha.19](../../../../docs/WINDOWS_INSTALLER.md#windows-x64-alpha19) то же ядро и новая оболочка. Проверяйте комплект скриптом `verify-integrated160.py` и запускайте `regular-extensions160.cjs` с `--integrated` без `--development`. Для запуска с переносом профиля добавьте `--migrate-from=<путь к chrominimum.exe из alpha.18>`.
 
 ## Условия раннего эксперимента
 
@@ -328,7 +328,7 @@ node scripts/regular-extensions160.cjs "$runtime/chrominimum.exe" $trials $packa
 
 ## Диалоги при отказе записи D099
 
-Для текущего варианта разработки Windows после [D097 и D098](#проверка-записи-и-загрузки-из-workers-d097-и-d098) примените [0055](0055-report-extension-save-errors.patch). Пересоберите движок вместе с зависимостями заголовков. [Хеши сборки](../../../../scripts/extension-ui160.json) проверяются ключом `--development`. Для контрольного варианта после 0054 замените его в обеих командах на `--check-guards`.
+Для сборки r19 после [D097 и D098](#проверка-записи-и-загрузки-из-workers-d097-и-d098) примените [0055](0055-report-extension-save-errors.patch). Пересоберите движок вместе с зависимостями заголовков. [Хеши сборки](../../../../scripts/extension-ui160.json) проверяются ключом `--development`. Для контрольного варианта после 0054 замените его в обеих командах на `--check-guards`.
 
 ## Проверка записи и загрузки из workers D097 и D098
 
@@ -339,7 +339,7 @@ python -B scripts/verify-extension-integrity160.py --development --source $src -
 node scripts/regular-extensions160.cjs "$runtime/chrominimum.exe" $trials $packages --integrated --development --load-minutes=60
 ```
 
-Для проверки применения патчей нужен каталог `$src` с CEF и базовой серией до патчей расширений. Каталог `$runtime` должен содержать чистую сборку. [Состав проверки и результаты](../../../../docs/research/extension-writes160.md). [Сборка после 0053](../../../../scripts/extension-writes160.json) проверяется с `--check-writes`. Для [версии после 0054](../../../../scripts/extension-guards160.json) используется `--check-guards`. Проверка исторического выпуска alpha.18 по-прежнему выполняется через `verify-integrated160.py`.
+Для проверки применения патчей нужен каталог `$src` с CEF и базовой серией до патчей расширений. Каталог `$runtime` должен содержать чистую сборку. [Состав проверки и результаты](../../../../docs/research/extension-writes160.md). [Сборка после 0053](../../../../scripts/extension-writes160.json) проверяется с `--check-writes`. Для [версии после 0054](../../../../scripts/extension-guards160.json) используется `--check-guards`. При проверке исторического выпуска alpha.18 в текущей версии `verify-integrated160.py` и `regular-extensions160.cjs` укажите `--alpha18`. На исходниках тега alpha.18 этот ключ не требуется.
 
 ## Восстановление локальных расширений D096
 

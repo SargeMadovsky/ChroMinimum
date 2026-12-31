@@ -4,23 +4,25 @@
 
 [Русский](README.md) · English · [Project website](https://chrominimum.download/en/) · [Author — Sarge Madovsky](https://madovsky.com/)
 
-ChroMinimum opens websites and PDFs in a simple shell. **Windows alpha.18** includes tabs, search, lazy session restore, extension installation and local protection against unsafe sites. Most of the shell is written in Rust. All three alpha.18 builds use **CEF 160.1.0 beta / Chromium 160.0.8195.19**. The Windows build includes project patches.
+ChroMinimum opens websites and PDFs in a simple shell. **Windows alpha.19** includes tabs, search, lazy session restore, extension installation and local protection against unsafe sites. Most of the shell is written in Rust. All three alpha.19 builds use **CEF 160.1.0 beta / Chromium 160.0.8195.19**. The Windows build includes project patches.
 
-[Download alpha.18 for Windows, Linux and macOS](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.18) · [All releases and checksums](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Build from source](#build)
+[Downloads and checksums](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Build from source](#build)
 
 ![ChroMinimum interface with full uBlock Origin](docs/research/extensions-redesign160-ubo.png)
 
 *Full uBlock Origin on a local ChroMinimum test page. Windows acceptance-test screenshot; the extension is installed separately. The screenshot UI is in Russian.*
 
-## New in Windows alpha.18
+## New in Windows alpha.19
 
-- **Chrome Web Store installs.** Select Install next to an MV3 extension and review the permissions. Fixed a hang after confirmation. Tested with [Tab Session Manager 7.4.0](docs/research/release18.md) and [Tampermonkey 5.5.1](docs/research/extension-integrity160.md). For [Tampermonkey from the store](https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo), enable user scripts separately on the extension’s details page. Store extensions do not receive automatic updates yet.
-- **Browser controls and settings.** Updated tab colors, rounded address bar corners, spacing and form controls in Settings. Use the toggle and pin in the extensions menu to manage store extensions too.
+- **Restore a damaged extension.** Open the puzzle menu, select the extension and choose “Repair from CRX…”. Select a signed package from the same publisher, at the same version or newer, and review the permissions.
+- **Save errors.** If the browser cannot save an installation or update, it reports the failure. Revoking access takes effect immediately. If both settings files are unwritable, permissions can return after a restart. Repeat the revocation once the browser can save again.
+- **uBlock Origin crashes.** While the background page is down, the browser blocks new page loads and new HTTP(S) requests from web workers. You can restore uBO or explicitly disable it.
 
-![Tab Session Manager in the ChroMinimum menu, shown in Russian](docs/research/webstore160-panel-initial-1.png)
+![Repair command in the Windows extensions menu, shown in Russian](docs/research/release19-repair.png)
 
 ## Also on Windows
 
+- **Chrome Web Store installs.** Select Install next to an MV3 extension and review the permissions. Tested with [Tab Session Manager 7.4.0](docs/research/release18.md) and [Tampermonkey 5.5.1](docs/research/extension-integrity160.md). For [Tampermonkey from the store](https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo), enable user scripts separately on the extension’s details page. Store extensions do not receive automatic updates yet.
 - **Full uBlock Origin.** Select the author’s signed CRX3 file in the extensions menu. You can also install from a verified folder, pin toolbar buttons, manage site access, disable or remove the extension. Signed-package updates are manual, preserve the extension ID and require permission confirmation.
 - **Local protection against unsafe sites.** Bundled CERT Polska and URLhaus lists work from the first launch. Addresses are checked on the device; this component does not send visited URLs or their hashes. List updates are off until you opt in. Enabling them downloads five lists, then refreshes them every 12 hours while the browser runs. Lists can be outdated or incorrect; file scanning and cloud download reputation are not provided.
 - **Redesigned settings.** Protection is under Privacy and security. Optional first-launch prewarming after Windows sign-in is under Performance and requires the installed launcher. Its effect depends on the system; a speedup is not guaranteed.
@@ -29,7 +31,7 @@ ChroMinimum opens websites and PDFs in a simple shell. **Windows alpha.18** incl
 
 *List updates require separate consent. Extensions manage their own filter downloads; this switch does not control extension network requests.*
 
-[Alpha.18 contents and acceptance](docs/research/release18.md) · [Tested extension workflows](docs/research/integrated160.md) · [Privacy](docs/PRIVACY.md)
+[Alpha.19 build and tests](docs/research/release19.md) · [Crash recovery tests](docs/research/extension-integrity160.md) · [Write failures and load tests](docs/research/extension-writes160.md) · [Privacy](docs/PRIVACY.md)
 
 ## Why another browser?
 
@@ -39,7 +41,7 @@ This is a free hobby project by [Sarge Madovsky](https://madovsky.com/). The she
 
 Chromium is still a substantial engine. **An overall memory or speed advantage has not been demonstrated**, and suitability for old computers remains untested. Security protections are not disabled to improve benchmark numbers.
 
-## Windows alpha.18 features
+## Windows alpha.19 features
 
 - Tabs with pinning, reordering, muting and lazy session restore. The 64-tab restore cap has been removed; available resources still impose limits.
 - Per-tab address drafts, custom search templates and a choice of search engine on the first query. Typing does not request online suggestions.
@@ -47,15 +49,15 @@ Chromium is still a substantial engine. **An overall memory or speed advantage h
 - PDFs, local HTML/HTM, Chromium download UI and fullscreen. H.264/AAC use Windows system decoders; availability depends on OS and GPU. DRM support is not claimed.
 - Alpha.15 improved tab-strip scrolling and switching between visible tabs, and preserved muting after background navigation. [D069 and limitations](docs/DECISIONS.md).
 
-**Extensions on Windows.** Tests on alpha.18 covered full **uBlock Origin 1.78.2** from the [author’s signed package](https://github.com/gorhill/uBlock/releases/tag/1.78.2) and **Tampermonkey 5.5.1** from the store. Manifest V2 support is limited to signed uBlock Origin with its original ID. Extensions are not preinstalled. Check the source and requested permissions. uBO 1.78.2 has a [known limitation when switching sites](docs/research/ubo-trust160.md). The Windows development build has been tested for [crash recovery](docs/research/extension-integrity160.md) and [write failures](docs/research/extension-writes160.md). The alpha.18 installer predates these changes. [Compatibility matrix](docs/EXTENSIONS_POLICY.md).
+**Extensions on Windows.** Tests covered full **uBlock Origin 1.78.2** from the [author’s signed package](https://github.com/gorhill/uBlock/releases/tag/1.78.2) and **Tampermonkey 5.5.1** from the store. Manifest V2 support is limited to signed uBlock Origin with its original ID. Extensions are not preinstalled. Check the source and requested permissions. uBO 1.78.2 has a [known limitation when switching sites](docs/research/ubo-trust160.md). [Compatibility matrix](docs/EXTENSIONS_POLICY.md).
 
 ## Download and update
 
 | Platform | Published build |
 |---|---|
-| Windows x64 | [alpha.18 installer, licences and SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.18) |
-| Linux x64 | [alpha.18 for Linux (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.18/ChroMinimum-0.0.1-alpha.18-linux-x64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.18/ChroMinimum-0.0.1-alpha.18-linux-x64.tar.gz.sha256) |
-| macOS Apple Silicon (ARM64) | [alpha.18 for macOS (tar.gz)](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.18/ChroMinimum-0.0.1-alpha.18-macos-arm64.tar.gz) · [SHA-256](https://github.com/SargeMadovsky/ChroMinimum/releases/download/v0.0.1-alpha.18/ChroMinimum-0.0.1-alpha.18-macos-arm64.tar.gz.sha256) |
+| Windows x64 | [Windows x64 installer](https://github.com/SargeMadovsky/ChroMinimum/releases) |
+| Linux x64 | [Linux x64 archive](https://github.com/SargeMadovsky/ChroMinimum/releases) |
+| macOS Apple Silicon (ARM64) | [macOS Apple Silicon archive](https://github.com/SargeMadovsky/ChroMinimum/releases) |
 
 Windows installs per user, stores its profile separately in LocalAppData, offers language selection and registers HTML/PDF file support. The installer is **not Authenticode-signed**. [Packaging and limitations](docs/WINDOWS_INSTALLER.md).
 
@@ -76,11 +78,11 @@ The **24 October 2026** comparison used early alpha.8 on Chromium 154, before ta
 
 </details>
 
-**These are not current alpha.18 figures.** The 312 ms result measured the test core directly, without the installed launcher. Engine versions differed, the OS cache was warm, and private bytes do not represent total physical RAM. Real websites and old hardware were not included. [Results and method](docs/RESOURCE_RESULTS_20261024.md). The [additional-page cost study](docs/TABS_PERFORMANCE.md) preceded tab implementation. [Startup research](docs/STARTUP.md) also includes experiments that have not all shipped. Most technical documents are in Russian.
+**These are not current alpha.19 figures.** The 312 ms result measured the test core directly, without the installed launcher. Engine versions differed, the OS cache was warm, and private bytes do not represent total physical RAM. Real websites and old hardware were not included. [Results and method](docs/RESOURCE_RESULTS_20261024.md). The [additional-page cost study](docs/TABS_PERFORMANCE.md) preceded tab implementation. [Startup research](docs/STARTUP.md) also includes experiments that have not all shipped. Most technical documents are in Russian.
 
 ## Build
 
-Requires Rust **1.99.1**, CMake and Ninja. The Windows script and its CI job build a prototype with prebuilt CEF 154. Reproducing Windows alpha.18 requires the [tagged CEF 160 recipe and patches](https://github.com/SargeMadovsky/ChroMinimum/blob/v0.0.1-alpha.18/patches/chromium/cef160/README.md), matching resources and `windows-platform-codecs`. See [build differences](docs/DEVELOPMENT.md) and [changes since alpha.15](docs/CEF160_AFTER_ALPHA15.md).
+Requires Rust **1.99.1**, CMake and Ninja. The Windows script and its CI job build a prototype with prebuilt CEF 154. Reproducing Windows alpha.19 requires the [Windows CEF 160 recipe and patches](docs/WINDOWS_INSTALLER.md#windows-x64-alpha19), matching resources and `windows-platform-codecs`. See [build differences](docs/DEVELOPMENT.md) and [changes since alpha.15](docs/CEF160_AFTER_ALPHA15.md).
 
 Windows: install MSVC and Windows SDK using the [setup guide](docs/SETUP_WINDOWS.md), then:
 

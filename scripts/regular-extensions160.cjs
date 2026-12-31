@@ -23,6 +23,7 @@ const shellTabs = process.argv.includes('--shell-tabs');
 const shellWindows = process.argv.includes('--shell-windows');
 const oldTabs = process.argv.includes('--old-tabs');
 const builds = {
+  '--alpha18':'../docs/research/release18.json',
   '--check-integrity':'./extension-integrity160.json',
   '--check-writes':'./extension-writes160.json',
   '--check-guards':'./extension-guards160.json',
@@ -30,8 +31,8 @@ const builds = {
 };
 const revisions = process.argv.slice(5).filter(f=>Object.hasOwn(builds,f));
 assert(revisions.length<=1,'Choose one extension build');
-const integrity = revisions.length===1;
 const integrated = process.argv.includes('--integrated');
+const integrity = integrated && revisions[0]!=='--alpha18';
 assert(migration.length<=1 && (!migrate || (integrity && integrated)),
   'Migration requires --integrated, verification of the extension build and one alpha.18 executable');
 const measureSoak = process.argv.includes('--measure-soak');
@@ -41,7 +42,7 @@ assert(!uboOnly || (integrated && !migrate && !process.argv.includes('--soak') &
 const expected = uboOnly ? [ubo] : [ubo,tm];
 assert(!measureSoak || (integrated && process.argv.includes('--soak')),
   '--measure-soak requires --integrated --soak');
-assert(!integrity || integrated,'Extension build verification requires --integrated');
+assert(!revisions.length || integrated,'Extension build verification requires --integrated');
 assert([control,shellTabs,shellWindows,oldTabs,integrated].filter(Boolean).length<=1);
 const load = process.argv.slice(5).filter(a=>a.startsWith('--load-minutes='));
 const minutes = load.length?Number(load[0].slice('--load-minutes='.length)):0;
@@ -345,7 +346,7 @@ async function main() {
   // lab variables or duplicating files from a previously used installation.
   assert.equal(path.basename(source),'chrominimum.exe');
   const runtime = path.dirname(source);
-  const pins = require(integrity?builds[revisions[0]]:
+  const pins = require(revisions.length?builds[revisions[0]]:
     integrated?'./integrated160.json':control?'./redesign-install160.json':
     shellWindows?'./extension-windows160.json':
     shellTabs?'./extension-tabs160.json':'./regular-install160.json');
@@ -372,7 +373,7 @@ async function main() {
     const original = path.resolve(migration[0].slice('--migrate-from='.length));
     assert.equal(path.basename(original),'chrominimum.exe');
     assert.notEqual(original,source);
-    stage(path.dirname(original),initialDir,require('./integrated160.json'));
+    stage(path.dirname(original),initialDir,require(builds['--alpha18']));
   }
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
