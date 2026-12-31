@@ -1,5 +1,9 @@
 # Полный uBlock Origin на CEF 160 для Windows x64
 
+## Новые права при автообновлении (D105)
+
+После 0056 примените [0057](0057-store-review.patch) из корня Chromium. Пересоберите chrome_browser_host_impl.cc, crx_installer.cc и libcef.dll. [Проверка с двумя подписанными версиями uBlock Origin Lite](../../../../docs/research/store-rights160.md) включает перезапуски после обнаружения новых прав, отказа и подтверждения. Изменения относятся к сборке разработки Windows x64.
+
 ## Ручные и автоматические обновления магазина (D104)
 
 Для Windows x64 к исходникам CEF 160 с патчами alpha.19 через 0055 примените [0056](0056-store-updates.patch) из корня Chromium. Пересоберите chrome_browser_host_impl.cc, crx_installer.cc и extension_prefs.cc, затем libcef.dll. Используйте отдельный комплект разработки с обычной оболочкой. Эталон alpha.19 оставьте без изменений. [Стенд и команды](../../../../docs/research/store-update160.md).

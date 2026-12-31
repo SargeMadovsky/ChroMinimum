@@ -1,0 +1,1537 @@
+{
+  "platform": "Windows x64",
+  "chromium": "160.0.8195.19",
+  "cef": "160.1.0",
+  "test": "webstore-rights",
+  "inputs": {
+    "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+    "packages": {
+      "2025.831.1814": {
+        "version": "2025.831.1814",
+        "sha256": "ce9357ee4f3dac6b176b8d3603e40b3372f48df19365d88c809d857201a585de",
+        "bytes": 12051707,
+        "keys": [
+          "33a980749b75205133c68072f742cf57e67cce4c95d4f72c4b18ed5baa5adafe",
+          "61f7f2a6bfcf74cd0bc1fe2497cc9b04254c658f79f2145392867ea8366367cf",
+          "b5e4096227b83f82101fc2aa49f2a251accde3d98471464dd17d1819b43786b0"
+        ],
+        "permissions": [
+          "activeTab",
+          "declarativeNetRequest",
+          "scripting",
+          "storage"
+        ],
+        "hosts": [
+          "<all_urls>"
+        ]
+      },
+      "2026.1228.1533": {
+        "version": "2026.1228.1533",
+        "sha256": "20dfbe5ed712c41d0894a559b67fd03bd19afb004100f2f596c5d2e7a37b2ee0",
+        "bytes": 9451270,
+        "keys": [
+          "33a980749b75205133c68072f742cf57e67cce4c95d4f72c4b18ed5baa5adafe",
+          "61f7f2a6bfcf74cd0bc1fe2497cc9b04254c658f79f2145392867ea8366367cf",
+          "b5e4096227b83f82101fc2aa49f2a251accde3d98471464dd17d1819b43786b0"
+        ],
+        "permissions": [
+          "activeTab",
+          "alarms",
+          "declarativeNetRequest",
+          "offscreen",
+          "scripting",
+          "storage",
+          "unlimitedStorage",
+          "userScripts"
+        ],
+        "hosts": [
+          "<all_urls>"
+        ]
+      }
+    },
+    "added": [
+      "alarms",
+      "offscreen",
+      "unlimitedStorage",
+      "userScripts"
+    ]
+  },
+  "patch": "a03478351c37342e67f51fd26d9ca8192c4d630461e439d01982982f749ababc",
+  "builds": {
+    "v2": {
+      "input": {
+        "cef/libcef/browser/chrome/chrome_browser_host_impl.cc": "16f45e5dbb1754bcc9f987341e2d6cfb3163504e5b7c1f6e5c055c4f14b56e4e",
+        "extensions/browser/crx_installer.cc": "73ce2d003904af387c99f24de75ef91ed418dc7ea2fdf50ee780c89e3bc76b63",
+        "extensions/browser/extension_prefs.cc": "31f0a9e9876380ef65b8d3d7bf796f4cd936bc6a7a1b9d4f1ed909ce3d4478c0"
+      },
+      "dll": {
+        "seconds": 2971.658,
+        "size": 309197824,
+        "sha": "0a980a647205cc8c20a91d17ea2754623a0b0c7d2d4c1dac4d5dfa9476c76381"
+      }
+    },
+    "v4": {
+      "input": {
+        "cef/libcef/browser/chrome/chrome_browser_host_impl.cc": "45e78217cf082f2da8be2f2a2f06c3eab2ba0f5a980895c0e42aa37f7a244bb2",
+        "extensions/browser/crx_installer.cc": "4e64d3b806a1556f44f4d80e820c042f03e809d1921d39534cad2a93a0b73a3e",
+        "extensions/browser/extension_prefs.cc": "31f0a9e9876380ef65b8d3d7bf796f4cd936bc6a7a1b9d4f1ed909ce3d4478c0"
+      },
+      "dll": {
+        "seconds": 2058.087,
+        "size": 309202944,
+        "sha": "c64158605753104cecbc6b9cc859b01a5118623a4138b06461d93fdac4a4ef78"
+      }
+    }
+  },
+  "control": {
+    "trial": "control4",
+    "unpackResidue": [
+      {
+        "files": 947,
+        "bytes": 49591764,
+        "crx": "20dfbe5ed712c41d0894a559b67fd03bd19afb004100f2f596c5d2e7a37b2ee0"
+      },
+      {
+        "files": 947,
+        "bytes": 49591764,
+        "crx": "20dfbe5ed712c41d0894a559b67fd03bd19afb004100f2f596c5d2e7a37b2ee0"
+      }
+    ],
+    "initialInstall": "loopback fixture from pinned archive",
+    "runs": [
+      {
+        "phase": "rights-limit",
+        "exit": 0,
+        "storageMarker": true,
+        "leftoverPackages": 0,
+        "requests": [],
+        "automatic": [],
+        "observations": [
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "granted": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "withheld": false,
+              "scripts": false,
+              "pending": null
+            },
+            "api": {
+              "version": "2025.831.1814",
+              "state": "ENABLED",
+              "hosts": "ON_ALL_SITES",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": false
+            }
+          },
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "granted": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": null
+            },
+            "api": {
+              "version": "2025.831.1814",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": false
+            }
+          }
+        ]
+      },
+      {
+        "phase": "rights-auto",
+        "exit": 0,
+        "storageMarker": true,
+        "leftoverPackages": 1,
+        "reminders": [
+          {
+            "frame": "rights-auto",
+            "ready": false,
+            "visible": false,
+            "notice": false,
+            "elapsedMs": 3410
+          },
+          {
+            "frame": "rights-auto",
+            "ready": true,
+            "visible": true,
+            "notice": false,
+            "elapsedMs": 9641
+          }
+        ],
+        "failedChecks": [
+          "rights-auto main menu notice true",
+          "stored review marker true",
+          "unpacked packages after exit"
+        ],
+        "requests": [
+          {
+            "method": "GET",
+            "fields": [
+              "acceptformat",
+              "prodversion",
+              "response",
+              "x"
+            ],
+            "keys": [
+              "id",
+              "uc",
+              "v"
+            ],
+            "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+            "version": "2025.831.1814"
+          }
+        ],
+        "automatic": [
+          {
+            "before": false,
+            "after": true
+          }
+        ],
+        "observations": [
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "granted": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": null
+            },
+            "api": {
+              "version": "2025.831.1814",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": false
+            }
+          }
+        ]
+      },
+      {
+        "phase": "rights-restart",
+        "exit": 0,
+        "storageMarker": true,
+        "leftoverPackages": 0,
+        "reminders": [
+          {
+            "frame": "rights-restart",
+            "ready": true,
+            "visible": false,
+            "notice": false,
+            "elapsedMs": 4507
+          }
+        ],
+        "failedChecks": [
+          "rights-restart main menu notice true",
+          "rights-restart reminder true",
+          "stored review marker true"
+        ],
+        "requests": [],
+        "automatic": [
+          {
+            "before": true,
+            "after": true
+          }
+        ],
+        "observations": [
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "granted": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": null
+            },
+            "api": {
+              "version": "2025.831.1814",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": false
+            }
+          }
+        ]
+      },
+      {
+        "phase": "rights-refuse",
+        "exit": 0,
+        "newPermissions": [],
+        "reviewedDigest": "20dfbe5ed712c41d0894a559b67fd03bd19afb004100f2f596c5d2e7a37b2ee0",
+        "leftoverPackages": 1,
+        "reminders": [
+          {
+            "frame": "rights-refuse",
+            "ready": true,
+            "visible": false,
+            "notice": false,
+            "elapsedMs": 2917
+          }
+        ],
+        "failedChecks": [
+          "required permission delta",
+          "rights-refuse main menu notice true",
+          "rights-refuse reminder true",
+          "stored review marker true",
+          "unpacked packages after exit"
+        ],
+        "requests": [
+          {
+            "method": "GET",
+            "fields": [
+              "acceptformat",
+              "prodversion",
+              "response",
+              "x"
+            ],
+            "keys": [
+              "id",
+              "uc",
+              "v"
+            ],
+            "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+            "version": "2025.831.1814"
+          }
+        ],
+        "automatic": [],
+        "observations": [
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "granted": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": null
+            },
+            "api": {
+              "version": "2025.831.1814",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": false
+            }
+          }
+        ]
+      },
+      {
+        "phase": "rights-refuse-restart",
+        "exit": 0,
+        "storageMarker": true,
+        "leftoverPackages": 0,
+        "reminders": [
+          {
+            "frame": "rights-refuse-restart",
+            "ready": true,
+            "visible": false,
+            "notice": false,
+            "elapsedMs": 4375
+          }
+        ],
+        "failedChecks": [
+          "rights-refuse-restart main menu notice true",
+          "rights-refuse-restart reminder true",
+          "stored review marker true"
+        ],
+        "requests": [],
+        "automatic": [
+          {
+            "before": true,
+            "after": true
+          }
+        ],
+        "observations": [
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "granted": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": null
+            },
+            "api": {
+              "version": "2025.831.1814",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": false
+            }
+          }
+        ]
+      },
+      {
+        "phase": "rights-accept",
+        "exit": 0,
+        "newPermissions": [],
+        "reviewedDigest": "20dfbe5ed712c41d0894a559b67fd03bd19afb004100f2f596c5d2e7a37b2ee0",
+        "leftoverPackages": 0,
+        "reminders": [
+          {
+            "frame": "rights-accept",
+            "ready": true,
+            "visible": false,
+            "notice": false,
+            "elapsedMs": 3344
+          }
+        ],
+        "failedChecks": [
+          "required permission delta",
+          "stored review marker true"
+        ],
+        "requests": [
+          {
+            "method": "GET",
+            "fields": [
+              "acceptformat",
+              "prodversion",
+              "response",
+              "x"
+            ],
+            "keys": [
+              "id",
+              "uc",
+              "v"
+            ],
+            "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+            "version": "2025.831.1814"
+          }
+        ],
+        "automatic": [],
+        "observations": [
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "granted": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": null
+            },
+            "api": {
+              "version": "2025.831.1814",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": false
+            }
+          },
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "alarms",
+                "declarativeNetRequest",
+                "offscreen",
+                "scripting",
+                "storage",
+                "unlimitedStorage",
+                "userScripts"
+              ],
+              "granted": [
+                "activeTab",
+                "alarms",
+                "declarativeNetRequest",
+                "offscreen",
+                "scripting",
+                "storage",
+                "unlimitedStorage",
+                "userScripts"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": null
+            },
+            "api": {
+              "version": "2026.1228.1533",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": true
+            }
+          }
+        ]
+      },
+      {
+        "phase": "rights-accept-restart",
+        "exit": 0,
+        "storageMarker": true,
+        "leftoverPackages": 0,
+        "reminders": [
+          {
+            "frame": "rights-accept-restart",
+            "ready": true,
+            "visible": false,
+            "notice": false,
+            "elapsedMs": 5419
+          }
+        ],
+        "requests": [],
+        "automatic": [
+          {
+            "before": true,
+            "after": false
+          }
+        ],
+        "observations": [
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "alarms",
+                "declarativeNetRequest",
+                "offscreen",
+                "scripting",
+                "storage",
+                "unlimitedStorage",
+                "userScripts"
+              ],
+              "granted": [
+                "activeTab",
+                "alarms",
+                "declarativeNetRequest",
+                "offscreen",
+                "scripting",
+                "storage",
+                "unlimitedStorage",
+                "userScripts"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": null
+            },
+            "api": {
+              "version": "2026.1228.1533",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": true
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "candidate": {
+    "trial": "candidate2",
+    "unpackResidue": [],
+    "initialInstall": "loopback fixture from pinned archive",
+    "runs": [
+      {
+        "phase": "rights-limit",
+        "exit": 0,
+        "storageMarker": true,
+        "leftoverPackages": 0,
+        "requests": [],
+        "automatic": [],
+        "observations": [
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "granted": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "withheld": false,
+              "scripts": false,
+              "pending": null
+            },
+            "api": {
+              "version": "2025.831.1814",
+              "state": "ENABLED",
+              "hosts": "ON_ALL_SITES",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": false
+            }
+          },
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "granted": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": null
+            },
+            "api": {
+              "version": "2025.831.1814",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": false
+            }
+          }
+        ]
+      },
+      {
+        "phase": "rights-auto",
+        "exit": 0,
+        "storageMarker": true,
+        "leftoverPackages": 0,
+        "reminders": [
+          {
+            "frame": "rights-auto",
+            "ready": true,
+            "visible": true,
+            "notice": true,
+            "elapsedMs": 3521
+          }
+        ],
+        "requests": [
+          {
+            "method": "GET",
+            "fields": [
+              "acceptformat",
+              "prodversion",
+              "response",
+              "x"
+            ],
+            "keys": [
+              "id",
+              "uc",
+              "v"
+            ],
+            "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+            "version": "2025.831.1814"
+          }
+        ],
+        "automatic": [
+          {
+            "before": false,
+            "after": true
+          }
+        ],
+        "observations": [
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "granted": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": null
+            },
+            "api": {
+              "version": "2025.831.1814",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": false
+            }
+          },
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "granted": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": "2025.831.1814"
+            },
+            "api": {
+              "version": "2025.831.1814",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": false
+            }
+          }
+        ]
+      },
+      {
+        "phase": "rights-restart",
+        "exit": 0,
+        "storageMarker": true,
+        "leftoverPackages": 0,
+        "reminders": [
+          {
+            "frame": "rights-restart",
+            "ready": true,
+            "visible": true,
+            "notice": true,
+            "elapsedMs": 4805
+          }
+        ],
+        "requests": [],
+        "automatic": [
+          {
+            "before": true,
+            "after": true
+          }
+        ],
+        "observations": [
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "granted": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": "2025.831.1814"
+            },
+            "api": {
+              "version": "2025.831.1814",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": false
+            }
+          }
+        ]
+      },
+      {
+        "phase": "rights-refuse",
+        "exit": 0,
+        "newPermissions": [
+          "alarms",
+          "offscreen",
+          "unlimitedStorage",
+          "userScripts"
+        ],
+        "reviewedDigest": "20dfbe5ed712c41d0894a559b67fd03bd19afb004100f2f596c5d2e7a37b2ee0",
+        "leftoverPackages": 0,
+        "reminders": [
+          {
+            "frame": "rights-refuse",
+            "ready": true,
+            "visible": true,
+            "notice": true,
+            "elapsedMs": 3589
+          }
+        ],
+        "requests": [
+          {
+            "method": "GET",
+            "fields": [
+              "acceptformat",
+              "prodversion",
+              "response",
+              "x"
+            ],
+            "keys": [
+              "id",
+              "uc",
+              "v"
+            ],
+            "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+            "version": "2025.831.1814"
+          }
+        ],
+        "automatic": [],
+        "observations": [
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "granted": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": "2025.831.1814"
+            },
+            "api": {
+              "version": "2025.831.1814",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": false
+            }
+          }
+        ]
+      },
+      {
+        "phase": "rights-refuse-restart",
+        "exit": 0,
+        "storageMarker": true,
+        "leftoverPackages": 0,
+        "reminders": [
+          {
+            "frame": "rights-refuse-restart",
+            "ready": true,
+            "visible": true,
+            "notice": true,
+            "elapsedMs": 5244
+          }
+        ],
+        "requests": [],
+        "automatic": [
+          {
+            "before": true,
+            "after": true
+          }
+        ],
+        "observations": [
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "granted": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": "2025.831.1814"
+            },
+            "api": {
+              "version": "2025.831.1814",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": false
+            }
+          }
+        ]
+      },
+      {
+        "phase": "rights-accept",
+        "exit": 0,
+        "newPermissions": [
+          "alarms",
+          "offscreen",
+          "unlimitedStorage",
+          "userScripts"
+        ],
+        "reviewedDigest": "20dfbe5ed712c41d0894a559b67fd03bd19afb004100f2f596c5d2e7a37b2ee0",
+        "leftoverPackages": 0,
+        "reminders": [
+          {
+            "frame": "rights-accept",
+            "ready": true,
+            "visible": false,
+            "notice": false,
+            "elapsedMs": 4413
+          }
+        ],
+        "requests": [
+          {
+            "method": "GET",
+            "fields": [
+              "acceptformat",
+              "prodversion",
+              "response",
+              "x"
+            ],
+            "keys": [
+              "id",
+              "uc",
+              "v"
+            ],
+            "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+            "version": "2025.831.1814"
+          }
+        ],
+        "automatic": [],
+        "observations": [
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "granted": [
+                "activeTab",
+                "declarativeNetRequest",
+                "scripting",
+                "storage"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": "2025.831.1814"
+            },
+            "api": {
+              "version": "2025.831.1814",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": false
+            }
+          },
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "alarms",
+                "declarativeNetRequest",
+                "offscreen",
+                "scripting",
+                "storage",
+                "unlimitedStorage",
+                "userScripts"
+              ],
+              "granted": [
+                "activeTab",
+                "alarms",
+                "declarativeNetRequest",
+                "offscreen",
+                "scripting",
+                "storage",
+                "unlimitedStorage",
+                "userScripts"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": null
+            },
+            "api": {
+              "version": "2026.1228.1533",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": true
+            }
+          }
+        ]
+      },
+      {
+        "phase": "rights-accept-restart",
+        "exit": 0,
+        "storageMarker": true,
+        "leftoverPackages": 0,
+        "reminders": [
+          {
+            "frame": "rights-accept-restart",
+            "ready": true,
+            "visible": false,
+            "notice": false,
+            "elapsedMs": 4498
+          }
+        ],
+        "requests": [],
+        "automatic": [
+          {
+            "before": true,
+            "after": false
+          }
+        ],
+        "observations": [
+          {
+            "disk": {
+              "active": [
+                "activeTab",
+                "alarms",
+                "declarativeNetRequest",
+                "offscreen",
+                "scripting",
+                "storage",
+                "unlimitedStorage",
+                "userScripts"
+              ],
+              "granted": [
+                "activeTab",
+                "alarms",
+                "declarativeNetRequest",
+                "offscreen",
+                "scripting",
+                "storage",
+                "unlimitedStorage",
+                "userScripts"
+              ],
+              "withheld": true,
+              "scripts": false,
+              "pending": null
+            },
+            "api": {
+              "version": "2026.1228.1533",
+              "state": "ENABLED",
+              "hosts": "ON_CLICK",
+              "scripts": false,
+              "files": false,
+              "incognito": false
+            },
+            "scripts": {
+              "isActive": false,
+              "isEnabled": true
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "regression": {
+    "webstore-auto": {
+      "trial": "same2",
+      "runs": [
+        {
+          "phase": "restrict",
+          "queries": [],
+          "exit": 0,
+          "saved": {
+            "version": "5.4.1",
+            "hosts": true,
+            "scripts": false,
+            "disabled": true
+          },
+          "snapshot": {
+            "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+            "name": "Tampermonkey",
+            "version": "5.4.1",
+            "state": "DISABLED",
+            "location": "FROM_STORE"
+          },
+          "storageMarker": true
+        },
+        {
+          "phase": "auto-cancel",
+          "queries": [],
+          "exit": 0,
+          "saved": {
+            "version": "5.4.1",
+            "hosts": true,
+            "scripts": false,
+            "disabled": true
+          },
+          "snapshot": {
+            "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+            "name": "Tampermonkey",
+            "version": "5.4.1",
+            "state": "DISABLED",
+            "location": "FROM_STORE"
+          }
+        },
+        {
+          "phase": "auto-update",
+          "queries": [
+            {
+              "method": "GET",
+              "fields": [
+                "acceptformat",
+                "prodversion",
+                "response",
+                "x"
+              ],
+              "keys": [
+                "id",
+                "uc",
+                "v"
+              ],
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "version": "5.4.1"
+            }
+          ],
+          "exit": 0,
+          "saved": {
+            "version": "5.5.1",
+            "hosts": true,
+            "scripts": false,
+            "disabled": true
+          },
+          "snapshot": {
+            "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+            "name": "Tampermonkey",
+            "version": "5.5.1",
+            "state": "DISABLED",
+            "location": "FROM_STORE"
+          }
+        },
+        {
+          "phase": "auto-restart",
+          "queries": [],
+          "exit": 0,
+          "saved": {
+            "version": "5.5.1",
+            "hosts": true,
+            "scripts": false,
+            "disabled": true
+          },
+          "snapshot": {
+            "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+            "name": "Tampermonkey",
+            "version": "5.5.1",
+            "state": "DISABLED",
+            "location": "FROM_STORE"
+          }
+        },
+        {
+          "phase": "auto-due",
+          "queries": [
+            {
+              "method": "GET",
+              "fields": [
+                "acceptformat",
+                "prodversion",
+                "response",
+                "x"
+              ],
+              "keys": [
+                "id",
+                "uc",
+                "v"
+              ],
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "version": "5.5.1"
+            }
+          ],
+          "exit": 0,
+          "saved": {
+            "version": "5.5.1",
+            "hosts": true,
+            "scripts": false,
+            "disabled": true
+          },
+          "snapshot": {
+            "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+            "name": "Tampermonkey",
+            "version": "5.5.1",
+            "state": "DISABLED",
+            "location": "FROM_STORE"
+          }
+        },
+        {
+          "phase": "auto-revoked",
+          "queries": [],
+          "exit": 0,
+          "saved": {
+            "version": "5.5.1",
+            "hosts": true,
+            "scripts": false,
+            "disabled": true
+          },
+          "snapshot": {
+            "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+            "name": "Tampermonkey",
+            "version": "5.5.1",
+            "state": "DISABLED",
+            "location": "FROM_STORE"
+          }
+        },
+        {
+          "phase": "restore",
+          "queries": [],
+          "exit": 0,
+          "saved": {
+            "version": "5.5.1",
+            "hosts": true,
+            "scripts": false,
+            "disabled": true
+          },
+          "snapshot": {
+            "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+            "name": "Tampermonkey",
+            "version": "5.5.1",
+            "state": "ENABLED",
+            "location": "FROM_STORE"
+          },
+          "storageMarker": true
+        }
+      ]
+    },
+    "webstore-update": {
+      "trial": "manual4",
+      "runs": [
+        {
+          "phase": "cancel",
+          "queries": [],
+          "exit": 0,
+          "snapshot": {
+            "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+            "name": "Tampermonkey",
+            "version": "5.4.1",
+            "state": "ENABLED",
+            "location": "FROM_STORE"
+          }
+        },
+        {
+          "phase": "restrict",
+          "queries": [],
+          "exit": 0,
+          "saved": {
+            "version": "5.4.1",
+            "hosts": true,
+            "scripts": false,
+            "disabled": true
+          },
+          "snapshot": {
+            "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+            "name": "Tampermonkey",
+            "version": "5.4.1",
+            "state": "DISABLED",
+            "location": "FROM_STORE"
+          },
+          "storageMarker": true
+        },
+        {
+          "phase": "decline",
+          "queries": [
+            {
+              "method": "GET",
+              "fields": [
+                "acceptformat",
+                "prodversion",
+                "response",
+                "x"
+              ],
+              "keys": [
+                "id",
+                "uc",
+                "v"
+              ],
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "version": "5.4.1"
+            }
+          ],
+          "exit": 0,
+          "saved": {
+            "version": "5.4.1",
+            "hosts": true,
+            "scripts": false,
+            "disabled": true
+          },
+          "snapshot": {
+            "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+            "name": "Tampermonkey",
+            "version": "5.4.1",
+            "state": "DISABLED",
+            "location": "FROM_STORE"
+          }
+        },
+        {
+          "phase": "write-error",
+          "queries": [
+            {
+              "method": "GET",
+              "fields": [
+                "acceptformat",
+                "prodversion",
+                "response",
+                "x"
+              ],
+              "keys": [
+                "id",
+                "uc",
+                "v"
+              ],
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "version": "5.4.1"
+            }
+          ],
+          "exit": 0,
+          "saved": {
+            "version": "5.4.1",
+            "hosts": true,
+            "scripts": false,
+            "disabled": true
+          },
+          "snapshot": {
+            "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+            "name": "Tampermonkey",
+            "version": "5.4.1",
+            "state": "DISABLED",
+            "location": "FROM_STORE"
+          },
+          "writeFailure": {
+            "kind": "store-update",
+            "elapsedMs": 2806,
+            "unchanged": true
+          }
+        },
+        {
+          "phase": "accept",
+          "queries": [
+            {
+              "method": "GET",
+              "fields": [
+                "acceptformat",
+                "prodversion",
+                "response",
+                "x"
+              ],
+              "keys": [
+                "id",
+                "uc",
+                "v"
+              ],
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "version": "5.4.1"
+            }
+          ],
+          "exit": 0,
+          "saved": {
+            "version": "5.5.1",
+            "hosts": true,
+            "scripts": false,
+            "disabled": true
+          },
+          "snapshot": {
+            "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+            "name": "Tampermonkey",
+            "version": "5.5.1",
+            "state": "DISABLED",
+            "location": "FROM_STORE"
+          }
+        },
+        {
+          "phase": "restore",
+          "queries": [],
+          "exit": 0,
+          "saved": {
+            "version": "5.5.1",
+            "hosts": true,
+            "scripts": false,
+            "disabled": true
+          },
+          "snapshot": {
+            "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+            "name": "Tampermonkey",
+            "version": "5.5.1",
+            "state": "ENABLED",
+            "location": "FROM_STORE"
+          },
+          "storageMarker": true
+        },
+        {
+          "phase": "current",
+          "queries": [
+            {
+              "method": "GET",
+              "fields": [
+                "acceptformat",
+                "prodversion",
+                "response",
+                "x"
+              ],
+              "keys": [
+                "id",
+                "uc",
+                "v"
+              ],
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "version": "5.5.1"
+            }
+          ],
+          "exit": 0,
+          "snapshot": {
+            "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+            "name": "Tampermonkey",
+            "version": "5.5.1",
+            "state": "ENABLED",
+            "location": "FROM_STORE"
+          }
+        },
+        {
+          "phase": "restart",
+          "queries": [],
+          "exit": 0
+        }
+      ]
+    }
+  }
+}
