@@ -15,6 +15,8 @@ mod default_browser;
 mod dll_warmup;
 mod external_protocol;
 mod i18n;
+#[cfg(any(windows, test))]
+mod installation;
 mod local_protection;
 mod nav_history;
 mod page_indicators;

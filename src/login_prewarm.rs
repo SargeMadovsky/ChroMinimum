@@ -1,10 +1,12 @@
 //! Opt-in login prewarm (D045). An HKCU Run value starts the launcher with
 //! `--prewarm`, which reads the runtime into the OS file cache and exits. The
 //! Run value is the setting itself: no other settings store, no service.
+use crate::installation::Installation;
 use std::path::Path;
 use windows_sys::Win32::{Foundation::ERROR_SUCCESS, System::Registry::*};
 
 const VALUE: &str = "ChroMinimum Prewarm";
+const INSTALLER_TEST_VALUE: &str = "ChroMinimumInstallerTest Prewarm";
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 // Smoke runs use their own keys and never touch the user's autostart.
@@ -15,12 +17,15 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(Some(0)).collect()
 }
 
-fn keys(test: bool) -> (&'static str, &'static str) {
+fn keys(launcher: &Path, test: bool) -> (&'static str, &'static str, &'static str) {
     if test {
-        (TEST_RUN, TEST_APPROVED)
-    } else {
-        (RUN, APPROVED)
+        return (TEST_RUN, TEST_APPROVED, VALUE);
     }
+    let value = match Installation::from_launcher(launcher) {
+        Installation::Regular => VALUE,
+        Installation::Test => INSTALLER_TEST_VALUE,
+    };
+    (RUN, APPROVED, value)
 }
 
 fn command(launcher: &Path) -> String {
@@ -28,8 +33,8 @@ fn command(launcher: &Path) -> String {
 }
 
 /// Our Run value, if present.
-fn read_run(key: &str) -> Option<String> {
-    let (key, value) = (wide(key), wide(VALUE));
+fn read_run(key: &str, value: &str) -> Option<String> {
+    let (key, value) = (wide(key), wide(value));
     let mut buffer = [0u16; 1024];
     let mut size = size_of_val(&buffer) as u32;
     let status = unsafe {
@@ -50,8 +55,8 @@ fn read_run(key: &str) -> Option<String> {
 }
 
 /// Task Manager's Startup tab records "disabled" as an odd first byte.
-fn disabled_by_user(key: &str) -> bool {
-    let (key, value) = (wide(key), wide(VALUE));
+fn disabled_by_user(key: &str, value: &str) -> bool {
+    let (key, value) = (wide(key), wide(value));
     let mut data = [0u8; 12];
     let mut size = data.len() as u32;
     let status = unsafe {
@@ -70,15 +75,15 @@ fn disabled_by_user(key: &str) -> bool {
 
 /// On only if Windows will start this launcher with `--prewarm` at login.
 pub fn enabled(launcher: &Path, test: bool) -> bool {
-    let (run, approved) = keys(test);
-    read_run(run).is_some_and(|value| value.eq_ignore_ascii_case(&command(launcher)))
-        && !disabled_by_user(approved)
+    let (run, approved, value) = keys(launcher, test);
+    read_run(run, value).is_some_and(|data| data.eq_ignore_ascii_case(&command(launcher)))
+        && !disabled_by_user(approved, value)
 }
 
 /// Turning it on also clears a Task Manager "disabled" mark for our value.
 pub fn set(launcher: &Path, on: bool, test: bool) -> bool {
-    let (run, approved) = keys(test);
-    let (run, approved, value) = (wide(run), wide(approved), wide(VALUE));
+    let (run, approved, value) = keys(launcher, test);
+    let (run, approved, value) = (wide(run), wide(approved), wide(value));
     unsafe {
         RegDeleteKeyValueW(HKEY_CURRENT_USER, approved.as_ptr(), value.as_ptr());
         if !on {
@@ -96,5 +101,24 @@ pub fn set(launcher: &Path, on: bool, test: bool) -> bool {
             (data.len() * 2) as u32,
         );
         status == ERROR_SUCCESS
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_install_has_its_own_autostart_and_smoke_keeps_private_keys() {
+        let regular = Path::new("chrominimum.exe");
+        let test = Path::new("chrominimum-installer-test.exe");
+        assert_eq!(keys(regular, false), (RUN, APPROVED, "ChroMinimum Prewarm"));
+        assert_eq!(
+            keys(test, false),
+            (RUN, APPROVED, "ChroMinimumInstallerTest Prewarm")
+        );
+        for launcher in [regular, test] {
+            assert_eq!(keys(launcher, true), (TEST_RUN, TEST_APPROVED, VALUE));
+        }
     }
 }

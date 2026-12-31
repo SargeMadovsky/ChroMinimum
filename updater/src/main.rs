@@ -1,4 +1,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
+#[path = "../../src/installation.rs"]
+mod installation;
+
 use cm_update::*;
 use std::{
     fs,
@@ -226,7 +229,7 @@ fn run() -> Result<()> {
         std::env::var_os("LOCALAPPDATA")
             .map(std::path::PathBuf::from)
             .ok_or("LOCALAPPDATA is required for an installed browser")?
-            .join("ChroMinimum")
+            .join(installation::Installation::from_launcher(&exe).product_key())
     } else {
         root.to_owned()
     };

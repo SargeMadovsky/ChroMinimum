@@ -1,4 +1,7 @@
 """Real install/uninstall test for the separate TestInstall identity only."""
+if not __debug__:
+    raise SystemExit('TestInstall requires assertions. Disable Python optimization (-O or PYTHONOPTIMIZE).')
+
 import argparse
 import hashlib
 import json
@@ -12,6 +15,11 @@ import winreg
 ROOT = Path(__file__).resolve().parents[1]
 KEY = 'ChroMinimumInstallerTest'
 LAUNCHER = 'chrominimum-installer-test.exe'
+
+
+def sha256(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
 def read_values(path):
@@ -58,11 +66,12 @@ def run_browser(command, target, work, local_appdata, locale, relaunch=None, req
     env = os.environ.copy()
     env.pop('CHROMINIMUM_DATA_DIR', None)
     env['LOCALAPPDATA'] = str(local_appdata)
+    data = local_appdata / KEY
+    log = data / 'smoke.log'
     start = time.monotonic()
     process = subprocess.Popen(command.replace('%1', str(target)) + ' --smoke-test', env=env)
     if relaunch:
         deadline = time.monotonic() + 20
-        log = local_appdata / 'ChroMinimum/smoke.log'
         while time.monotonic() < deadline:
             if log.exists() and 'fixture_javascript_ok' in log.read_text(encoding='utf-8'):
                 break
@@ -72,7 +81,6 @@ def run_browser(command, target, work, local_appdata, locale, relaunch=None, req
         second = subprocess.run(command.replace('%1', str(relaunch)) + ' --smoke-test', env=env, timeout=15)
         assert second.returncode == 0
     if require_network:
-        log = local_appdata / 'ChroMinimum/smoke.log'
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
             if log.exists() and 'main_frame_loaded;' in log.read_text(encoding='utf-8'):
@@ -89,8 +97,8 @@ def run_browser(command, target, work, local_appdata, locale, relaunch=None, req
         assert network and all(t['Error'] == 0 and t['SandboxType'] == 'network'
                               and t['AppContainer'] == 1 and t['IntegrityRid'] <= 4096 for t in network)
     process.wait(timeout=75)
-    data = local_appdata / 'ChroMinimum'
-    evidence = (data / 'smoke.log').read_text(encoding='utf-8')
+    assert not (local_appdata / 'ChroMinimum').exists(), 'TestInstall used the regular data directory'
+    evidence = log.read_text(encoding='utf-8')
     (work / f'{target.suffix[1:]}-smoke.log').write_text(evidence, encoding='utf-8')
     assert process.returncode == 0
     assert not (data / 'profile-smoke/DevToolsActivePort').exists(), 'Unexpected debugging listener'
@@ -181,12 +189,12 @@ def main():
         if locale == 'en-US' and a.previous_installer:
             subprocess.run([str(a.previous_installer.resolve()), '/VERYSILENT', '/SUPPRESSMSGBOXES',
                 '/NORESTART', '/SP-', f'/DIR={app}', '/TYPE=custom', '/COMPONENTS=core,english',
-                f'/LOG={work / "alpha7-install.log"}'], check=True, timeout=180)
+                f'/LOG={work / "previous-install.log"}'], check=True, timeout=180)
             previous_runtime = (
-                hashlib.sha256((app / 'core/seed/libcef.dll').read_bytes()).hexdigest(),
-                hashlib.sha256((app / 'core/seed/chrominimum.dll').read_bytes()).hexdigest(),
+                sha256(app / 'core/seed/libcef.dll'),
+                sha256(app / 'core/seed/chrominimum.dll'),
             )
-            (app / 'upgrade-sentinel.txt').write_text('preserve alpha7 test data')
+            (app / 'upgrade-sentinel.txt').write_text('preserve previous test data')
         elif locale == 'en-US':
             legacy = app / 'core/v1'
             legacy.mkdir(parents=True)
@@ -205,8 +213,7 @@ def main():
                     if locale == 'en-US' and relative.startswith('core/seed/locales/ru'):
                         continue
                     installed = app / (LAUNCHER if relative == 'chrominimum.exe' else relative)
-                    with installed.open('rb') as stream:
-                        assert hashlib.file_digest(stream, 'sha256').hexdigest() == expected['sha256'], relative
+                    assert sha256(installed) == expected['sha256'], relative
                 assert (app / 'core/seed/CREDITS.html').stat().st_size > 100_000
             migrated = json.loads((app / 'core-state.json').read_text(encoding='utf-8'))
             assert migrated['active'] == 0 and migrated['pending'] is None
@@ -217,15 +224,15 @@ def main():
             if lab or a.payload_inspection:
                 assert seed['files'] == expected_seed
                 for name, digest in expected_seed.items():
-                    assert hashlib.sha256((app / 'core/seed' / name).read_bytes()).hexdigest() == digest
+                    assert sha256(app / 'core/seed' / name) == digest
             assert migrated['media_codecs_required'] is True
             if previous_runtime:
                 current_runtime = (
-                    hashlib.sha256((app / 'core/seed/libcef.dll').read_bytes()).hexdigest(),
-                    hashlib.sha256((app / 'core/seed/chrominimum.dll').read_bytes()).hexdigest(),
+                    sha256(app / 'core/seed/libcef.dll'),
+                    sha256(app / 'core/seed/chrominimum.dll'),
                 )
                 assert all(old != new for old, new in zip(previous_runtime, current_runtime, strict=True))
-                assert (app / 'upgrade-sentinel.txt').read_text() == 'preserve alpha7 test data'
+                assert (app / 'upgrade-sentinel.txt').read_text() == 'preserve previous test data'
             elif locale == 'en-US':
                 assert (legacy / 'chrominimum.dll').read_bytes() == b'legacy adapter sentinel'
             config = json.loads((app / 'installation.json').read_text(encoding='utf-8'))
@@ -278,11 +285,14 @@ def main():
                 subprocess.run([shutil.which('python'), str(ROOT / 'scripts' / checker),
                     str(work / 'media')], check=True, timeout=15)
             assert not (app / 'profile').exists() and not (app / 'profile-smoke').exists()
-            sentinel = local / 'ChroMinimum/keep-user-data.txt'
+            sentinel = local / KEY / 'keep-user-data.txt'
             sentinel.write_text('preserve', encoding='utf-8')
             results[locale] = dict(installed=True, locale_paks=packs, registered_commands=True,
                                    installer_seed_migration=migrated,
+                                   # Retained for the historical package-media-candidate reader.
                                    alpha7_upgrade_checked=bool(previous_runtime),
+                                   previous_installer=a.previous_installer.name if previous_runtime else None,
+                                   previous_installer_sha256=sha256(a.previous_installer) if previous_runtime else None,
                                    legacy_core_preserved=locale == 'en-US' and not a.previous_installer,
                                    installed_media_checked=bool(a.media_fixtures),
                                    payload_hashes_checked=bool(a.payload_inspection),
@@ -312,8 +322,7 @@ def main():
         assert application_registration() == previous_application
         assert sentinel.read_text(encoding='utf-8') == 'preserve'
         results[locale].update(uninstalled=True, user_data_preserved=True, owner_application_registration_unchanged=True)
-    with a.installer.open('rb') as stream:
-        results['installer_sha256'] = hashlib.file_digest(stream, 'sha256').hexdigest()
+    results['installer_sha256'] = sha256(a.installer)
     (output / 'result.json').write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps(results, ensure_ascii=False, indent=2))
 

@@ -1,8 +1,11 @@
-//! Non-intrusive Windows default-browser status check and Default Apps opener (D060).
+//! Non-intrusive Windows default-browser status check and Default Apps opener (D061).
 //!
 //! Never writes `UserChoice`, never prompts or nags at startup, and reads HKCU
 //! lazily only when the settings page requests shell state or the user clicks
 //! the button to open Windows Default Apps.
+
+#[cfg(any(windows, test))]
+use crate::installation::Installation;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
@@ -22,18 +25,25 @@ pub struct ViewState {
     pub can_open_settings: bool,
 }
 
-fn is_our_prog_id(value: &str) -> bool {
-    let trimmed = value.trim();
-    trimmed.eq_ignore_ascii_case("ChroMinimum.URL")
-        || trimmed.eq_ignore_ascii_case("ChroMinimum.HTML")
+#[cfg(windows)]
+fn current_installation() -> Installation {
+    crate::core_updates::launcher().map_or(Installation::Regular, Installation::from_launcher)
 }
 
-pub fn classify(
+#[cfg(any(windows, test))]
+fn classify(
+    installation: Installation,
     registered_http: Option<&str>,
     registered_https: Option<&str>,
     http_choice: Option<&str>,
     https_choice: Option<&str>,
 ) -> Status {
+    let is_our_prog_id = |value: &str| {
+        value.trim().rsplit_once('.').is_some_and(|(name, kind)| {
+            name.eq_ignore_ascii_case(installation.product_key())
+                && (kind.eq_ignore_ascii_case("URL") || kind.eq_ignore_ascii_case("HTML"))
+        })
+    };
     let registered =
         registered_http.is_some_and(is_our_prog_id) && registered_https.is_some_and(is_our_prog_id);
     let http_ok = http_choice.is_some_and(is_our_prog_id);
@@ -111,11 +121,14 @@ pub fn view_state(status: Status) -> ViewState {
     }
 }
 
-pub fn settings_uri(status: Status) -> &'static str {
-    if status == Status::NotRegistered {
-        "ms-settings:defaultapps"
-    } else {
-        "ms-settings:defaultapps?registeredAppUser=ChroMinimum"
+#[cfg(any(windows, test))]
+fn settings_uri(installation: Installation, status: Status) -> &'static str {
+    match (installation, status) {
+        (_, Status::NotRegistered) => "ms-settings:defaultapps",
+        (Installation::Regular, _) => "ms-settings:defaultapps?registeredAppUser=ChroMinimum",
+        (Installation::Test, _) => {
+            "ms-settings:defaultapps?registeredAppUser=ChroMinimumInstallerTest"
+        }
     }
 }
 
@@ -154,15 +167,16 @@ fn read_hkcu_string(subkey: &str, value_name: &str) -> Option<String> {
 pub fn current_status() -> Status {
     #[cfg(target_os = "windows")]
     {
-        let registered = read_hkcu_string(r"Software\RegisteredApplications", "ChroMinimum")
-            .is_some_and(|v| v.eq_ignore_ascii_case(r"Software\ChroMinimum\Capabilities"));
+        let installation = current_installation();
+        let key = installation.product_key();
+        let capabilities = format!(r"Software\{key}\Capabilities");
+        let registered = read_hkcu_string(r"Software\RegisteredApplications", key)
+            .is_some_and(|v| v.eq_ignore_ascii_case(&capabilities));
         let (reg_http, reg_https) = if registered {
+            let associations = format!(r"{capabilities}\URLAssociations");
             (
-                read_hkcu_string(r"Software\ChroMinimum\Capabilities\URLAssociations", "http"),
-                read_hkcu_string(
-                    r"Software\ChroMinimum\Capabilities\URLAssociations",
-                    "https",
-                ),
+                read_hkcu_string(&associations, "http"),
+                read_hkcu_string(&associations, "https"),
             )
         } else {
             (None, None)
@@ -176,6 +190,7 @@ pub fn current_status() -> Status {
             "ProgId",
         );
         classify(
+            installation,
             reg_http.as_deref(),
             reg_https.as_deref(),
             http_choice.as_deref(),
@@ -195,7 +210,7 @@ pub fn current_view() -> ViewState {
 pub fn open_system_settings(smoke: bool) -> (bool, &'static str) {
     #[cfg(target_os = "windows")]
     {
-        let uri = settings_uri(current_status());
+        let uri = settings_uri(current_installation(), current_status());
         if smoke {
             return (true, uri);
         }
@@ -229,6 +244,7 @@ mod tests {
     fn classify_covers_default_partial_not_default_and_unregistered() {
         assert_eq!(
             classify(
+                Installation::Regular,
                 Some("ChroMinimum.URL"),
                 Some("ChroMinimum.URL"),
                 Some("chrominimum.url"),
@@ -237,11 +253,18 @@ mod tests {
             Status::Default
         );
         assert_eq!(
-            classify(None, None, Some("ChroMinimum.URL"), Some("ChroMinimum.URL"),),
+            classify(
+                Installation::Regular,
+                None,
+                None,
+                Some("ChroMinimum.URL"),
+                Some("ChroMinimum.URL"),
+            ),
             Status::Default
         );
         assert_eq!(
             classify(
+                Installation::Regular,
                 Some("ChroMinimum.URL"),
                 Some("ChroMinimum.URL"),
                 Some("ChroMinimum.URL"),
@@ -251,6 +274,7 @@ mod tests {
         );
         assert_eq!(
             classify(
+                Installation::Regular,
                 Some("ChroMinimum.URL"),
                 Some("ChroMinimum.URL"),
                 Some("MSEdgeHTM"),
@@ -260,6 +284,7 @@ mod tests {
         );
         assert_eq!(
             classify(
+                Installation::Regular,
                 Some("ChroMinimum.URL"),
                 None,
                 Some("MSEdgeHTM"),
@@ -267,21 +292,56 @@ mod tests {
             ),
             Status::NotRegistered
         );
-        assert_eq!(classify(None, None, None, None), Status::NotRegistered);
+        assert_eq!(
+            classify(Installation::Regular, None, None, None, None),
+            Status::NotRegistered
+        );
+    }
+
+    #[test]
+    fn test_install_uses_its_own_registration_and_default_apps_page() {
+        let test = Some("ChroMinimumInstallerTest.URL");
+        let regular = Some("ChroMinimum.URL");
+        for (installation, own, other) in [
+            (Installation::Test, test, regular),
+            (Installation::Regular, regular, test),
+        ] {
+            assert_eq!(classify(installation, own, own, own, own), Status::Default);
+            assert_eq!(
+                classify(installation, own, own, own, other),
+                Status::Partial
+            );
+            assert_eq!(
+                classify(installation, own, own, other, other),
+                Status::NotDefault
+            );
+            assert_eq!(
+                classify(installation, other, other, other, other),
+                Status::NotRegistered
+            );
+        }
+        assert_eq!(
+            settings_uri(Installation::Test, Status::NotDefault),
+            "ms-settings:defaultapps?registeredAppUser=ChroMinimumInstallerTest"
+        );
+        assert_eq!(
+            settings_uri(Installation::Test, Status::NotRegistered),
+            "ms-settings:defaultapps"
+        );
     }
 
     #[test]
     fn settings_uri_targets_app_page_when_registered() {
         assert_eq!(
-            settings_uri(Status::NotRegistered),
+            settings_uri(Installation::Regular, Status::NotRegistered),
             "ms-settings:defaultapps"
         );
         assert_eq!(
-            settings_uri(Status::NotDefault),
+            settings_uri(Installation::Regular, Status::NotDefault),
             "ms-settings:defaultapps?registeredAppUser=ChroMinimum"
         );
         assert_eq!(
-            settings_uri(Status::Default),
+            settings_uri(Installation::Regular, Status::Default),
             "ms-settings:defaultapps?registeredAppUser=ChroMinimum"
         );
     }
