@@ -18,11 +18,13 @@ const {tm} = nativeUI;
 async function installPrevious(env) {
   // A test-only --apps-gallery-download-url provides the original, signed
   // older package. Use the real CWS listing, permission dialog and installer.
-  const archive = fs.readFileSync(previousTampermonkey(env));
+  const {archive,id,version} = env.mode==='webstore-rights'
+    ? require('./webstore-rights160.cjs').fixture(env)
+    : {archive:fs.readFileSync(previousTampermonkey(env)),id:tm.id,version:'5.4.1'};
   const record = env.ctx.record;
   record.fixtureDownloads = 0;
   const server = http.createServer((req,res)=>{
-    if (req.method!=='GET' || !['/'+tm.id+'.crx','/'+tm.id+'.crx?authuser=0'].includes(req.url) ||
+    if (req.method!=='GET' || !['/'+id+'.crx','/'+id+'.crx?authuser=0'].includes(req.url) ||
         req.headers.host!=='127.0.0.1:29167' || record.fixtureDownloads) {
       res.writeHead(404);
       return res.end();
@@ -37,8 +39,8 @@ async function installPrevious(env) {
   try {
     const item = await store.install(env);
     assert.equal(record.fixtureDownloads,1);
-    assert.equal(item.id,tm.id);
-    assert.equal(item.version,'5.4.1');
+    assert.equal(item.id,id);
+    assert.equal(item.version,version);
     return item;
   } finally {
     server.close();
@@ -99,14 +101,14 @@ async function inspect(env,item,disabled=false) {
   return view;
 }
 
-async function check(env,native,item,label,accept) {
+async function check(env,native,item,label,accept,timeout) {
   await nativeUI.command(env,native,item,'storeCheck',label+'-menu');
   const prompt = await nativeUI.dialog(env,native,label+'-check');
   for (const word of [item.name,item.id,item.version,'Chrome']) assert(prompt.text.includes(word),prompt.text);
   assert.match(prompt.text,/Проверить обновление|Check for update/i);
   assert(prompt.buttons.some(b=>['Проверить','Check'].includes(b)));
   await prompt.click(accept?'check':'cancel');
-  if (accept) return nativeUI.dialog(env,native,label+'-result');
+  if (accept) return nativeUI.dialog(env,native,label+'-result',false,timeout);
 }
 
 async function storageMarker(ctx,set) {
@@ -410,5 +412,7 @@ module.exports = async function checkStore(launch,mode) {
   if (mode==='webstore-fixture') return;
   if (mode==='webstore-auto') return automatic(launch,installed);
   if (mode==='webstore-selected') return selected(launch,installed);
+  if (mode==='webstore-rights') return require('./webstore-rights160.cjs').exercise(
+    launch,installed,{phase,inspect,check,automaticSetting,closed});
   await manual(launch,installed,current);
 };

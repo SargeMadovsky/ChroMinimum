@@ -110,6 +110,7 @@ exports.waitForCleanup = async folder=>{
 // total and count unrelated jobs only when every reported ID is explicit.
 const observedIds = new Set([
   'fkgkibajhfbepljeaefdnfnegdcjomkh', // uBlock Origin
+  'ddkjiahejlhfcafbddmgiahcphecmpfh', // uBlock Origin Lite
   'dhdgffkkebhmkfjojejmpbldmpobfkfo', // Tampermonkey
   'iaiomicjabeggjcfkbimgmglanimpnae', // Tab Session Manager
 ]);

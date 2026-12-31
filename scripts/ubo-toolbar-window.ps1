@@ -403,7 +403,9 @@ function Invoke-TestAction($request) {
                 $request.point.command -in 'Отключить','Disable'
             $store = !$Regular -and !$Preview -and $request.point.name -ceq 'Tab Session Manager' -and
                 $request.point.command -in 'Удалить…','Remove…'
-            if (!$Regular -and !$Preview -and $request.point.name -cin 'Tab Session Manager','Tampermonkey' -and
+            if (!$Regular -and !$Preview -and $request.point.name -ceq 'uBlock Origin Lite' -and
+                $request.point.command -cin 'On click','По нажатию') { $store = $true }
+            if (!$Regular -and !$Preview -and $request.point.name -cin 'Tab Session Manager','Tampermonkey','uBlock Origin Lite' -and
                 $request.point.command -cin 'Проверить обновление…','Check for update…') {
                 $store = $true
                 $allowed += $request.point.command
@@ -475,7 +477,7 @@ function Invoke-TestAction($request) {
         }
         'confirm-install' {
             $labels = if ($request.point -eq 'accept') { @('Install','Установить') }
-                      elseif ($request.point -cin 'webstore','webstore-tm' -and !$Regular -and !$Preview) {
+                      elseif ($request.point -cin 'webstore','webstore-tm','webstore-lite' -and !$Regular -and !$Preview) {
                           @('Add extension','Установить расширение')
                       }
                       elseif ($request.point -eq 'risk') { @('I accept the risk','Я принимаю риск') }
@@ -493,8 +495,10 @@ function Invoke-TestAction($request) {
             # Match the owner, not a fixed pixel width (924 px at 200%).
             foreach ($dialog in $owned) {
                 $top = [Windows.Automation.AutomationElement]::FromHandle($dialog)
-                if ($request.point -cin 'webstore','webstore-tm') {
-                    $storeName = if ($request.point -ceq 'webstore-tm') { 'Tampermonkey' } else { 'Tab Session Manager' }
+                if ($request.point -cin 'webstore','webstore-tm','webstore-lite') {
+                    $storeName = if ($request.point -ceq 'webstore-tm') { 'Tampermonkey' }
+                                 elseif ($request.point -ceq 'webstore-lite') { 'uBlock Origin Lite' }
+                                 else { 'Tab Session Manager' }
                     $expectedTitles = @('Установить "' + $storeName + '"?'; 'Add "' + $storeName + '"?')
                     $titles = @($top.FindAll([Windows.Automation.TreeScope]::Descendants,
                         [Windows.Automation.Condition]::TrueCondition) | Where-Object {
@@ -582,7 +586,8 @@ function Invoke-TestAction($request) {
             }
             if ($request.action -in 'select-test-tab','select-manager-tab','select-store-tab') {
                 $pattern = if ($request.action -eq 'select-store-tab') {
-                    '^Tampermonkey - (Интернет-магазин Chrome|Chrome Web Store)$'
+                    if ($request.point -ceq 'lite') { '^uBlock Origin Lite - (Интернет-магазин Chrome|Chrome Web Store)$' }
+                    else { '^Tampermonkey - (Интернет-магазин Chrome|Chrome Web Store)$' }
                 } elseif ($managerProbe) {
                     '^(Extensions|Расширения)$'
                 } else {

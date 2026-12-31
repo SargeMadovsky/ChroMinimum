@@ -6,6 +6,7 @@ const {withWindow} = require('./ubo-toolbar160.cjs');
 const {exercisePanel,nativeUI} = require('./signed-install160.cjs');
 
 function listing(peer) {
+  if (process.argv[5]==='webstore-rights') return require('./webstore-rights160.cjs').listing;
   const tm = ['webstore-tm','webstore-update','webstore-auto','webstore-fixture'].includes(process.argv[5]) ||
     (process.argv[5]==='webstore-selected' && !peer);
   const {id,name} = tm ? nativeUI.tm :
@@ -16,7 +17,7 @@ function listing(peer) {
 }
 
 async function request({ctx,waitFor,peer},native,accept) {
-  const {tm,name,url} = listing(peer);
+  const {tm,name,url,lite} = listing(peer);
   const {page} = ctx;
   const point = await waitFor(()=>page.evaluate(`(()=>{
     if (location.href!==${JSON.stringify(url)} || !document.title.includes(${JSON.stringify(name)})) return;
@@ -36,7 +37,8 @@ async function request({ctx,waitFor,peer},native,accept) {
   assert(prompt?.items.some(i=>i.type==='ControlType.Button' && i.enabled &&
     ['Установить расширение','Add extension'].includes(i.name)));
   assert.equal(await page.evaluate('location.href'),url);
-  const {choice} = await native('confirm-install',undefined,accept?(tm?'webstore-tm':'webstore'):'cancel');
+  const action = tm?'webstore-tm':lite?'webstore-lite':'webstore';
+  const {choice} = await native('confirm-install',undefined,accept?action:'cancel');
   (ctx.record.choices ||= []).push(choice);
   await waitFor(async()=>!dialog(await native('menus')),'prompt dismissed');
 }
@@ -61,7 +63,7 @@ async function inspect(ctx,version,peer) {
 
 exports.install = async function install(env) {
   const {ctx,out,waitFor,peer} = env;
-  const {id,name,tm,url} = listing(peer);
+  const {id,name,tm,url,lite} = listing(peer);
   const before = peer ? [{id:peer.id,name:peer.name,version:peer.version,enabled:true}] : [];
   await ctx.go(url);
   const list = ()=>ctx.page.evaluate('chrome.management.getAll().then(a=>a.map(({id,name,version,enabled})=>({id,name,version,enabled})))');
@@ -124,10 +126,10 @@ exports.install = async function install(env) {
     // Inspect the process before bringing the listing back to the foreground.
     ctx.record.extraWindows = result.menus.map(m=>m.title);
     assert.deepEqual(ctx.record.extraWindows,[],'Unexpected post-install window');
-    if (tm) {
+    if (tm || (lite && await ctx.page.evaluate('document.hidden'))) {
       // The store package opens its own welcome tab. Return to the
       // original CM tab before checking its visible listing and consent.
-      await native('select-store-tab');
+      await native('select-store-tab',undefined,lite?'lite':undefined);
     }
     await ctx.page.call('Page.bringToFront');
     await waitFor(()=>ctx.page.evaluate(`!document.hidden && [...document.querySelectorAll('button')]

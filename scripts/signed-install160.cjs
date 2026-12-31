@@ -179,13 +179,13 @@ async function open(env,native,options,retries=2) {
   return dialog(env,native,label);
 }
 
-async function dialog({ctx,waitFor},native,label,skipRisk=false) {
+async function dialog({ctx,waitFor},native,label,skipRisk=false,timeout=25000) {
   const read = result=>result.menus.find(m=>
     result.children.some(rect=>rect.every((v,i)=>v===m.bounds[i])) &&
     m.items.some(i=>i.type==='ControlType.Button' && i.enabled &&
       ['OK','ОК','Отмена','Cancel','Install','Установить','Update','Обновить','Repair','Восстановить',...RISK].includes(i.name)) &&
     (!skipRisk || !m.items.some(i=>RISK.includes(i.name))));
-  await waitFor(async()=>read(await native('menus')),'native dialog '+label,25000);
+  await waitFor(async()=>read(await native('menus')),'native dialog '+label,timeout);
   await delay(550);
   const state = await native('menus',label);
   const view = read(state);
@@ -799,7 +799,8 @@ async function command(env,native,item,key,frame,confirm) {
   const {ctx,waitFor} = env;
   const press = async code=>{await native('key',undefined,code);await delay(100);};
   const name = item.name;
-  const command = labels[key][Number(ctx.record.locale==='ru')];
+  const preview = key==='storeStatus';
+  const command = labels[preview?'storeCheck':key][Number(ctx.record.locale==='ru')];
   let selected;
   for (let attempt=0;attempt<3;attempt++) {
     if (!ctx.regular) await ctx.page.call('Page.bringToFront');
@@ -807,7 +808,7 @@ async function command(env,native,item,key,frame,confirm) {
     await native('extensions');
     await delay(250);
     const top = await native('menus');
-    const root = top.menus.find(m=>commands(m).some(i=>CRX.test(i.name)));
+    const root = top.menus.find(m=>(preview?m.items:commands(m)).some(i=>CRX.test(i.name)));
     if (!root && !top.foreground && !top.menus.some(m=>commands(m).length)) continue;
     assert(root,'Extensions menu '+frame);
     const index = commands(root).findIndex(i=>i.name===name);
@@ -832,6 +833,19 @@ async function command(env,native,item,key,frame,confirm) {
     const state = await native('menus',frame);
     if (!state.foreground && !state.menus.some(m=>commands(m).length)) continue;
     selected = state.menus.find(m=>m.items.some(i=>i.type==='ControlType.Menu' && i.name===name));
+    if (preview) {
+      // Read the update reminder without activating the command. While the
+      // automatic check is running the same item can still be disabled.
+      assert(selected?.items.some(i=>i.name===command),frame+' missing '+command);
+      if (checkPosition) inside(state.work,selected.bounds,frame);
+      // UIA can expose the root as a list of MenuItems with no Menu node.
+      // Dismiss both windows before opening a fresh snapshot.
+      const open = async()=>(await native('menus')).children.length>0;
+      await press(27);
+      if (await open()) await press(27);
+      await waitFor(async()=>!(await open()),'store submenu dismissed');
+      return {rows:selected.items,root:root.items};
+    }
     assert(selected?.items.some(i=>i.enabled && i.name===command),frame+' missing '+command);
     if (key==='storeCheck') assert(!selected.items.some(i=>UPDATE.test(i.name) || REPAIR.test(i.name)));
     if (checkPosition) inside(state.work,selected.bounds,frame);
