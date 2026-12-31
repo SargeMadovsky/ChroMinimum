@@ -1,0 +1,314 @@
+{
+  "files": {
+    "index.html": {
+      "url": "/",
+      "status": 200,
+      "bytes": 60478,
+      "sha256": "d9d809cdc5cd650b1307707990ee0c47cd327d303825fa0d794303bcf8ba07fd",
+      "matched": true,
+      "age": "0",
+      "targets": [
+        "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+        "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+        "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+        "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+        "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+      ]
+    },
+    "en/index.html": {
+      "url": "/en/",
+      "status": 200,
+      "bytes": 52680,
+      "sha256": "2ae541e96b04273869b6eb92c0ad374b8004fbb1fa4ac1ca69e4d98e82cb5c9a",
+      "matched": true,
+      "age": "0",
+      "targets": [
+        "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+        "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+        "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+        "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+        "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+      ]
+    },
+    "release-info.js": {
+      "url": "/release-info.js?v=alpha19",
+      "status": 200,
+      "bytes": 6577,
+      "sha256": "ff9cc0199022024e0f2ea3ec93f1fd0959f613b792c813db4b045017bd2ca4d6",
+      "matched": true,
+      "age": "0"
+    }
+  },
+  "assets": {
+    "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz": {
+      "total": 161981585,
+      "status": 206,
+      "header": "1f8b",
+      "first4096Sha256": "a7f948bb01f283db3867dc652bc21aae90c0ab4f806f5754108e7d11969feeec"
+    },
+    "ChroMinimum-0.0.1-alpha.19-setup-x64.exe": {
+      "total": 172436527,
+      "status": 206,
+      "header": "4d5a",
+      "first4096Sha256": "3270173e72571543b8206b9c0a54ec12928cceaf21272bae82884f2a1ca97ce7"
+    },
+    "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz": {
+      "total": 385474688,
+      "status": 206,
+      "header": "1f8b",
+      "first4096Sha256": "2e1e9c388703575e9c0aa181c434943626cb46e831d86fa6a41838e0742e87ae"
+    }
+  },
+  "commit": "24d80e31ca37011103d68acf310479d0f3e1e8e2",
+  "tests": {
+    "before": {
+      "tests": 26,
+      "passed": 26,
+      "failed": 0
+    },
+    "regression": {
+      "tests": 26,
+      "passed": 10,
+      "failed": 16
+    },
+    "after": {
+      "tests": 26,
+      "passed": 26,
+      "failed": 0
+    }
+  },
+  "browser": [
+    {
+      "stage": "local",
+      "cases": [
+        {
+          "lang": "ru",
+          "mode": "no-js",
+          "width": 1280,
+          "urls": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "hits": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "passed": true,
+          "apiCalls": 0,
+          "widthContent": 1265
+        },
+        {
+          "lang": "en",
+          "mode": "no-js",
+          "width": 390,
+          "urls": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "hits": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "passed": true,
+          "apiCalls": 0,
+          "widthContent": 390
+        },
+        {
+          "lang": "ru",
+          "mode": "no-api",
+          "width": 1280,
+          "urls": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "hits": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "passed": true,
+          "apiCalls": 1,
+          "widthContent": 1265
+        },
+        {
+          "lang": "en",
+          "mode": "no-api",
+          "width": 390,
+          "urls": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "hits": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "passed": true,
+          "apiCalls": 1,
+          "widthContent": 390
+        }
+      ],
+      "shutdown": true
+    },
+    {
+      "stage": "live",
+      "cases": [
+        {
+          "lang": "ru",
+          "mode": "no-js",
+          "width": 390,
+          "urls": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "hits": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "passed": true,
+          "apiCalls": 0,
+          "widthContent": 390
+        },
+        {
+          "lang": "en",
+          "mode": "no-js",
+          "width": 1280,
+          "urls": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "hits": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "passed": true,
+          "apiCalls": 0,
+          "widthContent": 1265
+        },
+        {
+          "lang": "ru",
+          "mode": "no-api",
+          "width": 390,
+          "urls": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "hits": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "passed": true,
+          "apiCalls": 1,
+          "widthContent": 390
+        },
+        {
+          "lang": "en",
+          "mode": "no-api",
+          "width": 1280,
+          "urls": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "hits": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "passed": true,
+          "apiCalls": 1,
+          "widthContent": 1265
+        },
+        {
+          "lang": "ru",
+          "mode": "live-api",
+          "width": 390,
+          "urls": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "hits": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "passed": true,
+          "apiCalls": 1,
+          "widthContent": 390
+        },
+        {
+          "lang": "en",
+          "mode": "live-api",
+          "width": 1280,
+          "urls": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "hits": [
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe",
+            "ChroMinimum-0.0.1-alpha.19-linux-x64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-macos-arm64.tar.gz",
+            "ChroMinimum-0.0.1-alpha.19-setup-x64.exe"
+          ],
+          "passed": true,
+          "apiCalls": 1,
+          "widthContent": 1265
+        }
+      ],
+      "shutdown": true
+    }
+  ]
+}
