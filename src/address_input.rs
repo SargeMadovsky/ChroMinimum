@@ -224,11 +224,14 @@ fn looks_like_url(text: &str) -> bool {
     is_localhost || has_valid_port || has_slash || has_dot
 }
 
-// New HTTP(S) settings require a host. Do not reinterpret invalid web
-// addresses as search queries or change how old settings files are read.
+// Check the literal authority first: a URL parser can repair missing slashes
+// and treat a path as a host. Also reject invalid ports and malformed IPv6.
+// Keep the user's spelling and the parser for existing settings unchanged.
 pub(crate) fn has_web_host(url: &str) -> bool {
     url.split_once("://")
         .is_some_and(|(_, rest)| !host_of(rest).is_empty())
+        && url::Url::parse(url)
+            .is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.has_host())
 }
 
 fn host_of(text: &str) -> &str {

@@ -4,45 +4,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const http = require('node:http');
+const {connect, finishWindow, listenSafe} = require('./tab-test.cjs');
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
-const {observeChild, requireRunning, waitForExit, waitForTestPort} = require('./diagnose-media.cjs');
+const {observeChild, requireRunning, waitForTestPort} = require('./diagnose-media.cjs');
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const DEEP = `const deep=(sel,root=document)=>{const f=root.querySelector(sel);if(f)return f;for(const e of root.querySelectorAll('*'))if(e.shadowRoot){const r=deep(sel,e.shadowRoot);if(r)return r}return null};`;
-
-async function connect(url) {
-  const socket = new WebSocket(url);
-  await new Promise((r, j) => { socket.onopen = r; socket.onerror = j; });
-  let serial = 0;
-  const pending = new Map();
-  socket.onmessage = e => {
-    const m = JSON.parse(e.data);
-    const p = pending.get(m.id);
-    if (p) {
-      pending.delete(m.id);
-      m.error ? p.reject(Error(JSON.stringify(m.error))) : p.resolve(m.result);
-    }
-  };
-  const call = (method, params = {}) => new Promise((resolve, reject) => {
-    const id = ++serial;
-    const t = setTimeout(() => { pending.delete(id); reject(Error(`timeout ${method}`)); }, 15000);
-    pending.set(id, {
-      resolve: v => { clearTimeout(t); resolve(v); },
-      reject: e => { clearTimeout(t); reject(e); },
-    });
-    socket.send(JSON.stringify({id, method, params}));
-  });
-  const evaluate = async expression => {
-    const r = await call('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true});
-    if (r.exceptionDetails) {
-      throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-    }
-    return r.result.value;
-  };
-  return {call, evaluate, close: () => socket.close()};
-}
 
 async function launchPhase(exe, data, output, phaseName) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('CHROMINIMUM_')));
@@ -123,9 +91,7 @@ async function launchPhase(exe, data, output, phaseName) {
   };
   const finish = async activePage => {
     try {
-      await probe(activePage, 'close_window');
-      assert.equal(await waitForExit(state, 20000), 0);
-      assert(log().includes('shutdown_complete'), `${phaseName}: missing shutdown_complete`);
+      await finishWindow(activePage, ++seq, state, log, phaseName);
     } finally {
       dispose();
     }
@@ -190,7 +156,7 @@ async function main() {
   fs.mkdirSync(output);
 
   let requests = {};
-  const server = http.createServer((req, res) => {
+  const server = await listenSafe((req, res) => {
     requests[req.url] = (requests[req.url] || 0) + 1;
     res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
     if (req.url === '/a') {
@@ -199,7 +165,6 @@ async function main() {
       res.end(`<!doctype html><title>Page ${req.url}</title><h1>${req.url}</h1>`);
     }
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ChroMinimum-startup-'));
   const results = {};
@@ -315,7 +280,8 @@ async function main() {
       const check = await settings.evaluate(`(async () => {
         const api = 'chrominimum://settings/api/';
         const save = body => fetch(api + 'startup-urls', {method: 'POST', body});
-        const mixed = await (await save(['https://', 'http://:8080/', ${JSON.stringify(base)}].join('\\n'))).json();
+        const mixed = await (await save(['https://', 'http://:8080/', 'https://localhost:65536/',
+          'http://[::1/', ${JSON.stringify(base)}].join('\\n'))).json();
         const urls = Array.from({length: 32}, (_, i) =>
           ${JSON.stringify(base)} + '/long-' + i + '?' + 'x'.repeat(1000));
         const saved = await (await save(urls.join('\\n'))).json();

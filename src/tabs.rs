@@ -427,10 +427,8 @@ pub fn activate(nav: &Nav, browser: &Browser) {
 fn select_tab(nav: &Nav, browser: &Browser, focus_browser: bool) {
     let old = nav.borrow().browser.as_ref().map(|b| b.identifier());
     let target = browser.identifier();
-    let switching = old.is_some_and(|id| id != target);
-    if switching {
-        crate::save_active_tab_draft(nav);
-    }
+    // Even a click on the current tab can follow edits to a restored draft.
+    crate::save_active_tab_draft(nav);
     {
         let mut state = nav.borrow_mut();
         state.browser = Some(browser.clone());
@@ -440,7 +438,11 @@ fn select_tab(nav: &Nav, browser: &Browser, focus_browser: bool) {
     if focus_browser && let Some(host) = browser.host() {
         host.set_focus(1);
     }
-    crate::show_active_tab(nav);
+    // Reselecting the same tab should reveal and focus it without resetting
+    // the address field or the current navigation's pending state.
+    if old != Some(target) {
+        crate::show_active_tab(nav);
+    }
     if !old.is_some_and(|id| switch_visible(nav, id, target).is_some()) {
         rebuild(nav);
     }
@@ -2058,7 +2060,7 @@ pub(crate) fn fit_strip(
     let pinned_active = active.filter(|&a| a < pinned_count);
     let normal_active = active.and_then(|a| a.checked_sub(pinned_count));
     let pinned_overflow = pinned_count.saturating_sub(pinned_shown);
-    let pinned_first = clamp_scroll_window(
+    let mut pinned_first = clamp_scroll_window(
         pinned_count,
         pinned_shown,
         scroll,
@@ -2070,13 +2072,23 @@ pub(crate) fn fit_strip(
     } else {
         scroll
     };
-    let normal_first = clamp_scroll_window(
+    let mut normal_first = clamp_scroll_window(
         normal_count,
         normal_shown,
         normal_scroll,
         normal_active,
         reveal && normal_active.is_some(),
     );
+    // The strip stores one offset: all pinned steps precede the normal
+    // steps. Revealing a tab can move one group across that boundary.
+    // Keep both windows representable by their sum on the next rebuild.
+    if pinned_first < pinned_overflow && normal_first > 0 {
+        if pinned_active.is_some() {
+            normal_first = 0;
+        } else {
+            pinned_first = pinned_overflow;
+        }
+    }
     StripFit {
         pinned_first,
         pinned_shown,
@@ -3293,6 +3305,19 @@ mod fit_tests {
             pinned_only.pinned_first <= 7
                 && 7 < pinned_only.pinned_first + pinned_only.pinned_shown
         );
+    }
+
+    #[test]
+    fn revealing_either_group_survives_rebuilding_an_overflowing_strip() {
+        // Eleven pinned tabs and one normal tab fit. Jump from the left
+        // edge to the last normal tab, then back to the first pinned tab.
+        let mut scroll = 0;
+        for active in [43, 0, 42, 10, 40, 39] {
+            let fit = fit_strip(40, 4, 600, scroll, Some(active), true);
+            assert!(fit.visible_indices(40).any(|index| index == active));
+            scroll = fit.pinned_first + fit.normal_first;
+            assert_eq!(fit_strip(40, 4, 600, scroll, Some(active), false), fit);
+        }
     }
 
     #[test]

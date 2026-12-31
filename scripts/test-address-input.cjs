@@ -68,8 +68,9 @@ async function launch(exe, dir, args) {
     try { await waitForExit(state, 15000); } catch { child.kill(); }
     state.detach();
     for (const f of ['smoke.log', 'cef.log']) if (fs.existsSync(path.join(data, f))) fs.copyFileSync(path.join(data, f), path.join(dir, f));
-    const clean = log().includes('shutdown_complete');
-    if (clean) fs.rmSync(data, {recursive: true, force: true, maxRetries: 3});
+    const clean = state.code === 0 && log().includes('shutdown_complete');
+    // Windows can keep handles open briefly after the browser process exits.
+    if (clean) await fs.promises.rm(data, {recursive: true, force: true, maxRetries: 10, retryDelay: 200});
     return clean;
   };
   return {data, call, evaluate, log, count, until, command, at, finish};

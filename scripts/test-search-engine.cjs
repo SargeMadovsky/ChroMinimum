@@ -5,66 +5,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const http = require('node:http');
+const {connect, finishWindow, listenSafe} = require('./tab-test.cjs');
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
-const {observeChild, requireRunning, waitForExit, waitForTestPort} = require('./diagnose-media.cjs');
+const {observeChild, requireRunning, waitForTestPort} = require('./diagnose-media.cjs');
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const DEEP = `const deep=(sel,root=document)=>{const f=root.querySelector(sel);if(f)return f;for(const e of root.querySelectorAll('*'))if(e.shadowRoot){const r=deep(sel,e.shadowRoot);if(r)return r}return null};`;
-const UNSAFE_PORTS = new Set([1719, 1720, 1723, 2049, 3659, 4045, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080]);
-const transient = /Inspected target navigated or closed|Execution context was destroyed|Cannot find context/;
-
-async function listenSafe(handler) {
-  for (let i = 0; i < 10; i++) {
-    const server = http.createServer(handler);
-    await new Promise(r => server.listen(0, '127.0.0.1', r));
-    const port = server.address().port;
-    if (!UNSAFE_PORTS.has(port)) return server;
-    await new Promise(r => server.close(r));
-  }
-  throw Error('could not acquire safe ephemeral port');
-}
-
-async function connect(url) {
-  const socket = new WebSocket(url);
-  await new Promise((r, j) => { socket.onopen = r; socket.onerror = j; });
-  let serial = 0;
-  const pending = new Map();
-  socket.onmessage = e => {
-    const m = JSON.parse(e.data);
-    const p = pending.get(m.id);
-    if (p) {
-      pending.delete(m.id);
-      m.error ? p.reject(Error(JSON.stringify(m.error))) : p.resolve(m.result);
-    }
-  };
-  const call = (method, params = {}) => new Promise((resolve, reject) => {
-    const id = ++serial;
-    const t = setTimeout(() => { pending.delete(id); reject(Error(`timeout ${method}`)); }, 15000);
-    pending.set(id, {
-      resolve: v => { clearTimeout(t); resolve(v); },
-      reject: e => { clearTimeout(t); reject(e); },
-    });
-    socket.send(JSON.stringify({id, method, params}));
-  });
-  const evaluate = async expression => {
-    for (let i = 0; ; i++) {
-      try {
-        const r = await call('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true});
-        if (r.exceptionDetails) {
-          throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-        }
-        return r.result.value;
-      } catch (err) {
-        if (!transient.test(err.message) || i > 40) throw err;
-        await delay(100);
-      }
-    }
-  };
-  return {call, evaluate, close: () => socket.close()};
-}
-
 async function launchPhase(exe, data, output, phaseName, url) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('CHROMINIMUM_')));
   env.CHROMINIMUM_DATA_DIR = data;
@@ -100,7 +47,7 @@ async function launchPhase(exe, data, output, phaseName, url) {
   };
   const open = async targetUrl => {
     const target = await until(`page ${targetUrl}`, async () => (await pages()).find(p => p.url === targetUrl || p.url.startsWith(targetUrl)));
-    const s = await connect(target.webSocketDebuggerUrl);
+    const s = await connect(target.webSocketDebuggerUrl, true);
     sockets.push(s);
     return s;
   };
@@ -148,9 +95,7 @@ async function launchPhase(exe, data, output, phaseName, url) {
   };
   const finish = async activePage => {
     try {
-      await probe(activePage, 'close_window');
-      assert.equal(await waitForExit(state, 20000), 0);
-      assert(log().includes('shutdown_complete'), `${phaseName}: missing shutdown_complete`);
+      await finishWindow(activePage, ++seq, state, log, phaseName);
     } finally {
       dispose();
     }
@@ -223,6 +168,16 @@ async function main() {
       queryTypedSwitcher.includes('visible=1;') && queryTypedSwitcher.includes('lock=0'),
       `expected switcher visible and lock hidden on search text: ${queryTypedSwitcher}`,
     );
+    // Clicking the selected tab must preserve both a new edit and an edit
+    // made after a previous draft has been restored.
+    const reselectWithDraft = async expected => {
+      const before = p1.count('tab_activated;');
+      await p1.probe(main, 'activate:0');
+      await p1.until('current tab reselected', () => p1.count('tab_activated;') > before);
+      const report = await p1.reportAddress(main);
+      assert(report.includes(`text=${expected};`), `draft changed on tab reselect: ${report}`);
+    };
+    await reselectWithDraft('погода');
     await p1.addressCmd(main, 'escape');
     const escRestoredSwitcher = await p1.reportSwitcher(main);
     assert(
@@ -286,10 +241,12 @@ async function main() {
     assert.match(await p1.probe(main, 'list'), /active=Some\(0\)/);
     const draftAfterSwitch = await p1.reportAddress(main);
     assert(draftAfterSwitch.includes('text=погода'), `expected draft restored on tab 0: ${draftAfterSwitch}`);
+    await p1.addressCmd(main, 'type:погода завтра');
+    await reselectWithDraft('погода завтра');
     await p1.probe(main, 'activate:1');
     assert.match(await p1.probe(settings, 'list'), /active=Some\(1\)/);
 
-    results.phase1 = {searchUi, pickerMenu, draftPreserved: true, leakedQueries: hits.search.length};
+    results.phase1 = {searchUi, pickerMenu, draftPreserved: true, draftPreservedOnReselect: true, leakedQueries: hits.search.length};
 
     const fillAndAdd = async (name, keyword, template) => {
       const before = p1.count('settings_api; call=search_add');
@@ -310,6 +267,8 @@ async function main() {
     assert(badScheme.includes('ok=false') && badScheme.includes('reason=invalid_url'), badScheme);
     const noHost = await fillAndAdd('BadHost', 'bh', 'https://:8080/?q={query}');
     assert(noHost.includes('ok=false') && noHost.includes('reason=invalid_url'), noHost);
+    const badPort = await fillAndAdd('BadPort', 'bp', 'https://localhost:65536/?q={query}');
+    assert(badPort.includes('ok=false') && badPort.includes('reason=invalid_url'), badPort);
     const dupAlias = await fillAndAdd('DupG', 'g', `${base}/dup?q={query}`);
     assert(dupAlias.includes('ok=false') && dupAlias.includes('reason=duplicate_keyword'), dupAlias);
 

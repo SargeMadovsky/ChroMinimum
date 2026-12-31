@@ -470,7 +470,13 @@ mod tests {
     #[test]
     fn new_templates_require_a_host_without_discarding_existing_settings() {
         let mut cfg = SearchConfig::default();
-        for url in ["https://:8080/?q={query}", "https://user@/?q={query}"] {
+        for url in [
+            "https://:8080/?q={query}",
+            "https://user@/?q={query}",
+            "https://localhost:65536/?q={query}",
+            "http://[::1/?q={query}",
+            "https://localhost:abc/?q={query}",
+        ] {
             assert_eq!(
                 cfg.add_custom("Test", "test", url),
                 Err(AddError::InvalidUrl)

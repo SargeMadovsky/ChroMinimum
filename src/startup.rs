@@ -771,6 +771,9 @@ mod tests {
             "http://?q=x",
             "https://:8080/",
             "https://user@/",
+            "https://localhost:65536/",
+            "http://[::1/",
+            "https://localhost:abc/",
         ] {
             assert_eq!(normalize_startup_url(invalid), None);
         }

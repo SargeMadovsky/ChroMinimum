@@ -5,66 +5,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const http = require('node:http');
+const {connect, finishWindow, listenSafe} = require('./tab-test.cjs');
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
-const {observeChild, requireRunning, waitForExit, waitForTestPort} = require('./diagnose-media.cjs');
+const {observeChild, requireRunning, waitForTestPort} = require('./diagnose-media.cjs');
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const DEEP = `const deep=(sel,root=document)=>{const f=root.querySelector(sel);if(f)return f;for(const e of root.querySelectorAll('*'))if(e.shadowRoot){const r=deep(sel,e.shadowRoot);if(r)return r}return null};`;
-const UNSAFE_PORTS = new Set([1719, 1720, 1723, 2049, 3659, 4045, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080]);
-const transient = /Inspected target navigated or closed|Execution context was destroyed|Cannot find context/;
-
-async function listenSafe(handler) {
-  for (let i = 0; i < 10; i++) {
-    const server = http.createServer(handler);
-    await new Promise(r => server.listen(0, '127.0.0.1', r));
-    const port = server.address().port;
-    if (!UNSAFE_PORTS.has(port)) return server;
-    await new Promise(r => server.close(r));
-  }
-  throw Error('could not acquire safe ephemeral port');
-}
-
-async function connect(url) {
-  const socket = new WebSocket(url);
-  await new Promise((r, j) => { socket.onopen = r; socket.onerror = j; });
-  let serial = 0;
-  const pending = new Map();
-  socket.onmessage = e => {
-    const m = JSON.parse(e.data);
-    const p = pending.get(m.id);
-    if (p) {
-      pending.delete(m.id);
-      m.error ? p.reject(Error(JSON.stringify(m.error))) : p.resolve(m.result);
-    }
-  };
-  const call = (method, params = {}) => new Promise((resolve, reject) => {
-    const id = ++serial;
-    const t = setTimeout(() => { pending.delete(id); reject(Error(`timeout ${method}`)); }, 15000);
-    pending.set(id, {
-      resolve: v => { clearTimeout(t); resolve(v); },
-      reject: e => { clearTimeout(t); reject(e); },
-    });
-    socket.send(JSON.stringify({id, method, params}));
-  });
-  const evaluate = async expression => {
-    for (let i = 0; ; i++) {
-      try {
-        const r = await call('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true});
-        if (r.exceptionDetails) {
-          throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-        }
-        return r.result.value;
-      } catch (err) {
-        if (!transient.test(err.message) || i > 40) throw err;
-        await delay(100);
-      }
-    }
-  };
-  return {call, evaluate, isOpen: () => socket.readyState === WebSocket.OPEN, close: () => socket.close()};
-}
-
 async function launch(exe, data, output, name, url) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('CHROMINIMUM_')));
   env.CHROMINIMUM_DATA_DIR = data;
@@ -98,7 +45,7 @@ async function launch(exe, data, output, name, url) {
   const connectPage = async target => {
     const existing = sockets.get(target.id);
     if (existing && existing.isOpen()) return existing;
-    const s = await connect(target.webSocketDebuggerUrl);
+    const s = await connect(target.webSocketDebuggerUrl, true);
     sockets.set(target.id, s);
     return s;
   };
@@ -167,9 +114,7 @@ async function launch(exe, data, output, name, url) {
   };
   const finish = async activePage => {
     try {
-      await probe(activePage, 'close_window');
-      assert.equal(await waitForExit(state, 20000), 0);
-      assert(log().includes('shutdown_complete'), `${name}: missing shutdown_complete`);
+      await finishWindow(await visiblePage(activePage), ++seq, state, log, name);
     } finally {
       cleanup();
     }
@@ -307,7 +252,11 @@ async function main() {
         beforeCreated = p.count('tab_created');
         await p.middleClick(p1, 'bg');
         await p.until('/bg created', async () => p.count('tab_created') > beforeCreated);
-        await p.open(`${base}/bg`);
+        // The DevTools target can report the requested URL while the tab
+        // model still holds the initial about:blank document.
+        const bg = await p.open(`${base}/bg`);
+        await p.until('/bg loaded in background', () => bg.evaluate(
+          `location.href===${JSON.stringify(`${base}/bg`)} && document.readyState==='complete' && document.hidden`));
         const orderMiddleClick = await p.probe(p1, 'list');
         assert.match(orderMiddleClick, /count=4; active=Some\(0\);.*order=N:.*\/p1,N:.*\/bg,N:.*\/p2,N:.*\/p3/);
 
