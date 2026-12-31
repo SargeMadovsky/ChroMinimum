@@ -15,11 +15,14 @@ def main():
     parser.add_argument('--cases', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
+    cases = args.cases.resolve(strict=True)
+    inputs = json.loads((cases / 'cases.json').read_text(encoding='utf-8'))
+    if not isinstance(inputs, list) or not inputs:
+        parser.error('cases.json must contain a non-empty array of test cases')
     if sys.platform != 'win32':
         raise RuntimeError('Windows pinned toolchain required')
     src = args.chromium_src.resolve(strict=True)
     build = src / 'out/Release_Platform_Codecs_Only_x64'
-    cases = args.cases.resolve(strict=True)
     target = args.output.resolve()
     target.mkdir(parents=True, exist_ok=False)
     config = src / 'third_party/ffmpeg/chromium/config/Chromium/win/x64'
@@ -62,7 +65,7 @@ def main():
     if compiled.returncode:
         raise RuntimeError('Probe compilation failed; see compile.log')
     results = []
-    for case in json.loads((cases / 'cases.json').read_text()):
+    for case in inputs:
         fixture = cases / 'fixtures' / case['file']
         executed = subprocess.run([str(probe), str(fixture)], env=environment,
                                   capture_output=True, text=True, timeout=30)

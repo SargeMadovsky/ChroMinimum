@@ -2,6 +2,9 @@
 
 Never extracts arbitrary archive paths or modifies installed/user runtime files.
 """
+if not __debug__:
+    raise SystemExit('CEF staging requires assertions. Disable Python optimization (-O or PYTHONOPTIMIZE).')
+
 import argparse
 import hashlib
 import json
