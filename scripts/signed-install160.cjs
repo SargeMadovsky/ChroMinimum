@@ -484,6 +484,7 @@ function previousTampermonkey(env) {
     'a124e3189ecc0981ce79ef182dd3897a75fe22fc7bf0828e9d293ad7122d3d4d');
   return file;
 }
+exports.previousTampermonkey = previousTampermonkey;
 
 exports.checkBeforeUpdate = async function checkBeforeUpdate(ctx) {
   await ctx.webui();
@@ -785,6 +786,7 @@ exports.restarted = async function restarted(env,expected) {
 
 // Exercise browser UI only. The privileged WebUI API is a read-only oracle here.
 const labels = {
+  storeCheck:['Check for update…','Проверить обновление…'],
   pin:['Pin to toolbar','Закрепить на панели'], scripts:['Allow user scripts','Пользовательские скрипты'],
   unpin:['Unpin from toolbar','Открепить от панели'], pinned:['Pinned','Закреплено'], unpinned:['Unpinned','Не закреплено'],
   click:['On click','По нажатию'], site:['On this site','На этом сайте'], all:['On all sites','На всех сайтах'],
@@ -829,6 +831,7 @@ async function command(env,native,item,key,frame,confirm) {
     if (!state.foreground && !state.menus.some(m=>commands(m).length)) continue;
     selected = state.menus.find(m=>m.items.some(i=>i.type==='ControlType.Menu' && i.name===name));
     assert(selected?.items.some(i=>i.enabled && i.name===command),frame+' missing '+command);
+    if (key==='storeCheck') assert(!selected.items.some(i=>UPDATE.test(i.name) || REPAIR.test(i.name)));
     if (checkPosition) inside(state.work,selected.bounds,frame);
     if (['click','site','all'].includes(key)) {
       const origin = await ctx.page.evaluate('location.origin');
@@ -1048,6 +1051,8 @@ exports.manage = async function manage(env) {
       // Older builds expose the first row as a disabled title.
       const manage = ctx.record.locale==='ru'?'Управление расширениями':'Manage extensions';
       if (items[0]===manage) items.shift();
+      const automatic = ctx.record.locale==='ru'?'Автоматически обновлять расширения':'Update extensions automatically';
+      if (items.at(-1)===automatic) items.pop();
       assert.equal(items.length,2);
       assert.match(items[0],CRX);
       assert.match(items[1],FOLDER);

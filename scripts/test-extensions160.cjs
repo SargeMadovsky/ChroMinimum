@@ -14,7 +14,9 @@ const signed = process.argv.slice(6).includes('--signed');
 const checkLocalProtection = process.argv.slice(6).includes('--check-local-protection');
 const controlTM = process.argv.slice(6).includes('--manage-control');
 const manage = process.argv.slice(6).includes('--manage') || controlTM;
-const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage','webstore-install','webstore-tm'];
+const storeUpgrades = ['webstore-update','webstore-auto','webstore-selected'];
+const storeChecks = ['webstore-current','webstore-fixture',...storeUpgrades];
+const signedModes = ['signed-reject','signed-pair','signed-mv3','signed-manage','webstore-install','webstore-tm',...storeChecks];
 const localModes = [...signedModes,'tm-install-update','tm-install-crx','tm-install-folder','install-reject','install-both'];
 const toolbarModes = ['ubo-toolbar','ubo-toolbar-control','ubo-toolbar-demo','ubo-toolbar-startup','ubo-toolbar-menu','ubo-toolbar-empty','ubo-toolbar-cost','ubo-toolbar-install-crx','ubo-toolbar-install-folder'];
 assert(exe && out && packages, 'Usage: node scripts/test-extensions160.cjs <exe> <new-dir> <packages> [support-control|matrix|tm|ubo|ubo-control|ubo-off|ubo-other-profile|ubo-demo|'+[...localModes,...toolbarModes].join('|')+'] [--ru] [--inspect] [--measure [--measure-minute]] [--wait-cache] [--extended] [--trace] [--access] [--navigation] [--diagnostic-csp] [--check-shell] [--late] [--lab] [--disable-extensions] [--signed] [--check-trust] [--cycle-trust=1..48] [--check-recovery] [--interrupt-access] [--interrupt-menu] [--interrupt-contains] [--interrupt-event] [--write-fault=hosts|menu|menu-reload|menu-next|menu-both|site|grant|add-site|both|persistent|disable|api-disable|api-enable|toggle|private|install|update|update-close|scripts|store] [--check-background-crash [--check-open-page [--check-worker [--check-extra-workers]] [--check-peer-page [--check-peer-window]] [--check-disable-after-crash]]] [--cycle-access=odd-seconds] [--measure-commit] [--migrate-from=<alpha.18 exe> [--migrate-current [--legacy-damage=empty|missing|stalled]]] [--check-integrity|--check-missing-hashes|--check-missing-background|--check-altered-background] [--interrupt-update=files|registered [--lost-update-file=background|metadata|missing]] [--manage|--manage-control] [--check-tm-popup] [--check-script-return] [--interrupt-script-access [--confirm-script-write [--script-storage=after|direct|wait|tabs|tabs-wait]]] [--direct-grant [--script-load=4|8|12|16|20|24]] [--check-extensions-link] [--check-extensions-panel] [--check-position] [--test-ui-scale=125|150|200] [--center-browser] [--check-extension-tabs [--check-local-protection [--check-covered-warning]]|--check-extension-windows|--window-control]');
@@ -37,6 +39,7 @@ for (const flag of process.argv.slice(6)) {
     (uboFaults.includes(flag) && signed && !stock && process.argv[5]==='ubo-toolbar-install-crx') ||
     (['--check-trust','--check-recovery','--interrupt-access','--interrupt-menu','--interrupt-contains','--interrupt-event','--check-background-crash','--measure-commit',...damageFlags,'--interrupt-update=files','--interrupt-update=registered'].includes(flag) && signed && !stock &&
       process.argv[5]==='ubo-toolbar-install-crx') ||
+    (flag.startsWith('--migrate-from=') && !stock && storeUpgrades.includes(process.argv[5])) ||
     ((flag.startsWith('--migrate-from=') || flag==='--migrate-current') && signed && !stock && process.argv[5]==='ubo-toolbar-install-crx') ||
     (/^--legacy-damage=(empty|missing|stalled)$/.test(flag) && process.argv.slice(6).includes('--migrate-current')) ||
     (flag==='--check-extra-workers' && process.argv.slice(6).includes('--check-worker')) ||
@@ -109,6 +112,7 @@ assert(interruption.length<=1,'Specify only one update boundary');
 const migrate = process.argv.slice(6).filter(s=>s.startsWith('--migrate-from='));
 assert(migrate.length<=1);
 const previousExe = migrate.length && path.resolve(migrate[0].slice('--migrate-from='.length));
+if (storeUpgrades.includes(process.argv[5])) assert(previousExe,'Specify --migrate-from=<fixture launcher> for the initial store package');
 const migrateCurrent = process.argv.slice(6).includes('--migrate-current');
 const minute = process.argv.slice(6).includes('--measure-minute');
 if (minute) assert(process.argv.slice(6).every(flag=>
@@ -1080,6 +1084,9 @@ async function main() {
       const test = require('./signed-install160.cjs');
       const env = ctx=>({ctx,mode,packages,data,out,waitFor,log});
       const storeWrite = writeFaults.includes('--write-fault=store');
+      if (storeChecks.includes(mode)) {
+        await require('./webstore-update160.cjs')((step,options)=>run(origin,ctx=>step(env(ctx)),options),mode);
+      }
       if (mode==='webstore-tm' && !storeWrite) await tampermonkey(origin);
       if (mode==='webstore-install' || storeWrite) {
         const store = require('./webstore-install160.cjs');

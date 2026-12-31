@@ -300,6 +300,12 @@ function Invoke-TestAction($request) {
                     $v.BoundingRectangle.Top -lt $root.Current.BoundingRectangle.Top + 90*$dpi/96
                 if (!$v.BoundingRectangle.IsEmpty -and ($v.Name -or $addressField)) {
                     $item = @{name=$v.Name;type=$v.ControlType.ProgrammaticName;enabled=$v.IsEnabled}
+                    if ($v.ProcessId -eq $BrowserId -and $v.Name -cin 'Автоматически обновлять расширения','Update extensions automatically') {
+                        $pattern = $null
+                        if ($e.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$pattern)) {
+                            $item.toggle = $pattern.Current.ToggleState.ToString()
+                        }
+                    }
                     if ($request.action -eq 'open-manager' -and $v.ProcessId -eq $BrowserId -and
                         $item.type -eq 'ControlType.MenuItem' -and $item.enabled -and !$v.IsOffscreen -and
                         $item.name -in 'Управление расширениями','Manage extensions') {
@@ -397,6 +403,11 @@ function Invoke-TestAction($request) {
                 $request.point.command -in 'Отключить','Disable'
             $store = !$Regular -and !$Preview -and $request.point.name -ceq 'Tab Session Manager' -and
                 $request.point.command -in 'Удалить…','Remove…'
+            if (!$Regular -and !$Preview -and $request.point.name -cin 'Tab Session Manager','Tampermonkey' -and
+                $request.point.command -cin 'Проверить обновление…','Check for update…') {
+                $store = $true
+                $allowed += $request.point.command
+            }
             if ((!$reader -and !$store -and $request.point.name -notin 'Tampermonkey','uBlock Origin','CM permission check') -or
                 $request.point.command -notin $allowed) { throw 'Unexpected extension command' }
             $hits = @()
@@ -469,6 +480,8 @@ function Invoke-TestAction($request) {
                       }
                       elseif ($request.point -eq 'risk') { @('I accept the risk','Я принимаю риск') }
                       elseif ($request.point -eq 'update') { @('Update','Обновить') }
+                      elseif ($request.point -eq 'check' -and !$Regular -and !$Preview) { @('Check','Проверить') }
+                      elseif ($request.point -eq 'store-auto' -and !$Regular -and !$Preview) { @('Enable','Включить') }
                       elseif ($request.point -eq 'repair') { @('Repair','Восстановить') }
                       elseif ($request.point -eq 'allow') { @('Allow','Разрешить') }
                       elseif ($request.point -eq 'remove') { @('Remove','Удалить') }
@@ -507,8 +520,14 @@ function Invoke-TestAction($request) {
         }
         'place' { [CmTestWindow]::Place($main,$BrowserId,$request.point,$dpi) }
         'narrow' { [CmTestWindow]::Narrow($main,$BrowserId) }
-        'picker-item' {
+        { $_ -in 'picker-item','store-auto' } {
             $allowed = @('Install from CRX…','Установить из CRX…','Choose folder and CRX…','Выбрать папку и CRX…')
+            $types = @('ControlType.MenuItem')
+            if ($request.action -eq 'store-auto') {
+                if ($Regular -or $Preview) { throw 'Expected isolated store test' }
+                $allowed = @('Автоматически обновлять расширения','Update extensions automatically')
+                $types += 'ControlType.CheckBox'
+            }
             if ($request.point -cnotin $allowed) { throw 'Unexpected extension input command' }
             $popup = [CmTestWindow]::Owned($main,$BrowserId)
             if (!$popup.Length) {
@@ -520,12 +539,18 @@ function Invoke-TestAction($request) {
             $hits = @($root.FindAll([Windows.Automation.TreeScope]::Descendants,
                 [Windows.Automation.Condition]::TrueCondition) | Where-Object {
                 $_.Current.ProcessId -eq $BrowserId -and
-                $_.Current.ControlType -eq [Windows.Automation.ControlType]::MenuItem -and
+                $_.Current.ControlType.ProgrammaticName -in $types -and
                 $_.Current.IsEnabled -and !$_.Current.IsOffscreen -and
                 $_.Current.Name -ceq $request.point
             })
             if ($hits.Count -ne 1) { throw 'Expected one extension input command' }
-            $hits[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+            $invoke = $null
+            if ($hits[0].TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)) {
+                $invoke.Invoke()
+            } elseif ($request.action -eq 'store-auto') {
+                $b = $hits[0].Current.BoundingRectangle
+                [CmTestWindow]::Click($popup[0],$BrowserId,($b.X+$b.Width/2),($b.Y+$b.Height/2),$false)
+            } else { throw 'Missing picker command pattern' }
         }
         'key' { [CmTestWindow]::MenuKey($main,$BrowserId,[int]$request.point) }
         { $_ -in 'extensions','mv3' } {

@@ -5,13 +5,18 @@ const {setTimeout:delay} = require('node:timers/promises');
 const {withWindow} = require('./ubo-toolbar160.cjs');
 const {exercisePanel,nativeUI} = require('./signed-install160.cjs');
 
-const tm = process.argv[5]==='webstore-tm';
-const {id,name} = tm ? nativeUI.tm :
-  {id:'iaiomicjabeggjcfkbimgmglanimpnae',name:'Tab Session Manager'};
-const url = 'https://chromewebstore.google.com/detail/'+
-  (tm ? 'tampermonkey/'+id+'?hl=ru' : 'tab-session-manager/'+id+'?hl=ru&utm_source=ext_sidebar');
+function listing(peer) {
+  const tm = ['webstore-tm','webstore-update','webstore-auto','webstore-fixture'].includes(process.argv[5]) ||
+    (process.argv[5]==='webstore-selected' && !peer);
+  const {id,name} = tm ? nativeUI.tm :
+    {id:'iaiomicjabeggjcfkbimgmglanimpnae',name:'Tab Session Manager'};
+  const url = 'https://chromewebstore.google.com/detail/'+
+    (tm ? 'tampermonkey/'+id+'?hl=ru' : 'tab-session-manager/'+id+'?hl=ru&utm_source=ext_sidebar');
+  return {id,name,tm,url};
+}
 
-async function request({ctx,waitFor},native,accept) {
+async function request({ctx,waitFor,peer},native,accept) {
+  const {tm,name,url} = listing(peer);
   const {page} = ctx;
   const point = await waitFor(()=>page.evaluate(`(()=>{
     if (location.href!==${JSON.stringify(url)} || !document.title.includes(${JSON.stringify(name)})) return;
@@ -36,12 +41,18 @@ async function request({ctx,waitFor},native,accept) {
   await waitFor(async()=>!dialog(await native('menus')),'prompt dismissed');
 }
 
-async function inspect(ctx,version) {
+async function inspect(ctx,version,peer) {
+  const {id,name} = listing(peer);
   await ctx.webui();
   assert.equal(await ctx.api('getProfileConfiguration().then(p=>p.inDeveloperMode)'),false);
   const items = await ctx.items();
-  assert.equal(items.length,1);
-  const [item] = items;
+  assert.equal(items.length,peer?2:1);
+  const item = items.find(i=>i.id===id);
+  assert(item);
+  if (peer) {
+    const previous = items.find(i=>i.id===peer.id);
+    for (const key of ['name','version','state','location']) assert.equal(previous?.[key],peer[key]);
+  }
   const {state,location} = item;
   assert.deepEqual({id:item.id,name:item.name,version:item.version,state,location},
     {id,name,version,state:'ENABLED',location:'FROM_STORE'});
@@ -49,14 +60,16 @@ async function inspect(ctx,version) {
 }
 
 exports.install = async function install(env) {
-  const {ctx,out,waitFor} = env;
+  const {ctx,out,waitFor,peer} = env;
+  const {id,name,tm,url} = listing(peer);
+  const before = peer ? [{id:peer.id,name:peer.name,version:peer.version,enabled:true}] : [];
   await ctx.go(url);
   const list = ()=>ctx.page.evaluate('chrome.management.getAll().then(a=>a.map(({id,name,version,enabled})=>({id,name,version,enabled})))');
   await withWindow(ctx,out,async native=>{
-    assert.deepEqual(await list(),[]);
+    assert.deepEqual(await list(),before);
     await request(env,native,false);
     await delay(1200);
-    assert.deepEqual(ctx.record.afterCancel=await list(),[]);
+    assert.deepEqual(ctx.record.afterCancel=await list(),before);
     if (tm && process.argv.includes('--write-fault=store')) {
       const fault = require('./extension-writes160.cjs');
       const check = await fault.deny(env,'store',{id},async state=>{
@@ -124,12 +137,13 @@ exports.install = async function install(env) {
     const final = await native('menus','store-finished');
     assert.equal(final.menus.length,0);
   });
-  return inspect(ctx,ctx.record.installed.version);
+  return inspect(ctx,ctx.record.installed.version,peer);
 };
 
 exports.restarted = async function restarted(env,installed) {
   const {ctx,out} = env;
   const item = await inspect(ctx,installed.version);
+  const {name} = item;
   await withWindow(ctx,out,async native=>{
     await exercisePanel(env,native,item);
     if (process.argv.includes('--write-fault=store')) {
