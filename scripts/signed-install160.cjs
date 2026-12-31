@@ -832,7 +832,15 @@ async function command(env,native,item,key,frame,confirm) {
     if(attempt<2 && !(await native('menus')).menus.length) continue;
     const state = await native('menus',frame);
     if (!state.foreground && !state.menus.some(m=>commands(m).length)) continue;
-    selected = state.menus.find(m=>m.items.some(i=>i.type==='ControlType.Menu' && i.name===name));
+    selected = state.menus.find(hasSub);
+    // The submenu can collapse between the last poll and the screenshot.
+    // No command has been sent. Close only the known root and reopen it.
+    if (!selected && attempt<2 && state.menus.length===1 &&
+        state.menus[0].items.some(i=>CRX.test(i.name))) {
+      await press(27);
+      await waitFor(async()=>(await native('menus')).children.length===0,'extensions menu dismissed');
+      continue;
+    }
     if (preview) {
       // Read the update reminder without activating the command. While the
       // automatic check is running the same item can still be disabled.
@@ -886,14 +894,19 @@ async function command(env,native,item,key,frame,confirm) {
     await prompt.click(confirm);
   } else if (['click','site','all'].includes(key)) {
     const after = await native('menus');
-    if (after.menus.some(m=>m.items.some(i=>['Отмена','Cancel'].includes(i.name)))) {
-      await native('escape');
+    const cancel = after.menus.find(m=>m.items.some(i=>['Отмена','Cancel'].includes(i.name)));
+    if (cancel) {
+      // A posted Escape can be ignored by a background modal. Only cancel
+      // the identified reload choice, never another permission or error dialog.
+      assert(cancel.items.some(i=>i.enabled && ['Перезагрузить','Reload'].includes(i.name)));
+      const {choice} = await native('confirm-install',undefined,'cancel');
+      assert(['Отмена','Cancel'].includes(choice));
       await waitFor(async()=>(await native()).children.length===0,'reload prompt closed');
     }
   }
 }
 
-exports.nativeUI = {open,dialog,command,ubo,tm};
+exports.nativeUI = {open,dialog,command,selectManager,ubo,tm};
 exports.site = (env,native,pkg,key,frame)=>command(env,native,pkg==='ubo'?ubo:tm,key,frame);
 exports.scriptMenu = async (ctx,id,yes,waitFor,out)=>{
   assert.equal(id,tm.id);

@@ -134,8 +134,10 @@ async function restrict(launch,old) {
     await inspect(env,old);
     await storageMarker(ctx,true);
     await withWindow(ctx,out,async native=>{
-      const scripts = yes=>waitFor(async()=>(await ctx.items())[0]?.userScripts?.isActive===yes,
-        'user scripts '+yes);
+      await nativeUI.selectManager(ctx,native,waitFor);
+      const scripts = yes=>waitFor(async()=>
+        (await ctx.items())[0]?.userScripts?.isActive===yes &&
+        writes.saved(env.data,old.id)?.scripts===yes,'user scripts in memory and on disk '+yes);
       await nativeUI.command(env,native,old,'scripts','grant-scripts','allow');
       await scripts(true);
       await nativeUI.command(env,native,old,'scripts','revoke-scripts');
@@ -229,6 +231,8 @@ async function manual(launch,item,current) {
     const {ctx,out} = env;
     await inspect(env,item);
     await withWindow(ctx,out,async native=>{
+      // Tampermonkey may open a changelog tab in the shell on restart.
+      await nativeUI.selectManager(env.ctx,native,env.waitFor);
       const result = await check(env,native,item,'current',true);
       assert.match(result.text,/Обновлений нет|No updates/i);
       await result.click('dismiss');
