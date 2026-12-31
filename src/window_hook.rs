@@ -120,12 +120,9 @@ mod imp {
         lparam: LPARAM,
     ) -> LRESULT {
         let key = hwnd as isize;
-        let (prev_proc, nav) = WINDOWS.with_borrow(|map| {
-            map.get(&key)
-                .map(|h| (h.prev_proc, h.nav.clone()))
-                .unwrap_or((None, Nav::default()))
-        });
-        let Some(prev) = prev_proc else {
+        let Some((Some(prev), nav)) =
+            WINDOWS.with_borrow(|map| map.get(&key).map(|h| (h.prev_proc, h.nav.clone())))
+        else {
             return 0;
         };
 
