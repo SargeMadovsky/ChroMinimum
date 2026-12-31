@@ -15,11 +15,41 @@ import winreg
 ROOT = Path(__file__).resolve().parents[1]
 KEY = 'ChroMinimumInstallerTest'
 LAUNCHER = 'chrominimum-installer-test.exe'
+DLLS = ('libcef.dll', 'chrominimum.dll')
 
 
 def sha256(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def verify_runtime(seed_dir, expected, previous=None):
+    """Check the actual files, including an unchanged CEF during a shell update."""
+    seed = json.loads((seed_dir / 'installer-seed.json').read_bytes())
+    assert seed['media_codecs'] is True
+    assert seed['files'] == expected
+    assert all(name in expected for name in DLLS)
+    installed = {name: sha256(seed_dir / name) for name in expected}
+    for name, digest in expected.items():
+        assert installed[name] == digest, name
+    if previous is None:
+        return []
+    changed = [name for name in DLLS if previous[name] != installed[name]]
+    assert changed, 'Upgrade left both DLLs unchanged'
+    return changed
+
+
+def prewarm_registration(product):
+    # Compare only the two named values, without enumerating autostart data.
+    result = []
+    for subkey in ('Run', r'Explorer\StartupApproved\Run'):
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                                fr'Software\Microsoft\Windows\CurrentVersion\{subkey}') as key:
+                result.append(winreg.QueryValueEx(key, f'{product} Prewarm'))
+        except FileNotFoundError:
+            result.append(None)
+    return result
 
 
 def read_values(path):
@@ -161,6 +191,8 @@ def main():
     assert read_values(fr'Software\{KEY}\Capabilities') is None, 'Existing test registration must not be overwritten'
     assert read_values(fr'Software\Classes\{KEY}.HTML') is None
     assert read_values(r'Software\Classes\Applications\chrominimum-installer-test.exe') is None
+    assert prewarm_registration(KEY) == [None, None], 'Existing test prewarm must not be overwritten'
+    previous_prewarm = prewarm_registration('ChroMinimum')
     output = a.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     previous_defaults = defaults()
@@ -179,6 +211,7 @@ def main():
     assert json.loads((refused / 'core-state.json').read_text()) == old_state
     assert not (refused / 'core/seed').exists()
     assert application_registration() == previous_application and defaults() == previous_defaults
+    assert prewarm_registration('ChroMinimum') == previous_prewarm
     assert read_values(fr'Software\{KEY}\Capabilities') is None
     results['higher_floor_refused_before_copy'] = True
     for locale in ('en-US', 'ru'):
@@ -187,13 +220,11 @@ def main():
         app = work / 'Installed Browser'
         previous_runtime = None
         if locale == 'en-US' and a.previous_installer:
+            previous_digest = sha256(a.previous_installer)
             subprocess.run([str(a.previous_installer.resolve()), '/VERYSILENT', '/SUPPRESSMSGBOXES',
                 '/NORESTART', '/SP-', f'/DIR={app}', '/TYPE=custom', '/COMPONENTS=core,english',
                 f'/LOG={work / "previous-install.log"}'], check=True, timeout=180)
-            previous_runtime = (
-                sha256(app / 'core/seed/libcef.dll'),
-                sha256(app / 'core/seed/chrominimum.dll'),
-            )
+            previous_runtime = {name: sha256(app / 'core/seed' / name) for name in DLLS}
             (app / 'upgrade-sentinel.txt').write_text('preserve previous test data')
         elif locale == 'en-US':
             legacy = app / 'core/v1'
@@ -207,6 +238,7 @@ def main():
             f'/LOG={work / "install.log"}'], timeout=180)
         assert install.returncode == 0
         try:
+            assert prewarm_registration('ChroMinimum') == previous_prewarm
             if a.payload_inspection:
                 inspected = json.loads(a.payload_inspection.read_text())
                 for relative, expected in inspected.items():
@@ -219,19 +251,9 @@ def main():
             assert migrated['active'] == 0 and migrated['pending'] is None
             assert migrated['highest'] == migrated['min_safe'] == 1
             assert len(migrated['seed_policy_sha256']) == 64
-            seed = json.loads((app / 'core/seed/installer-seed.json').read_text())
-            assert seed['media_codecs'] is True
-            if lab or a.payload_inspection:
-                assert seed['files'] == expected_seed
-                for name, digest in expected_seed.items():
-                    assert sha256(app / 'core/seed' / name) == digest
+            changed = verify_runtime(app / 'core/seed', expected_seed, previous_runtime)
             assert migrated['media_codecs_required'] is True
             if previous_runtime:
-                current_runtime = (
-                    sha256(app / 'core/seed/libcef.dll'),
-                    sha256(app / 'core/seed/chrominimum.dll'),
-                )
-                assert all(old != new for old, new in zip(previous_runtime, current_runtime, strict=True))
                 assert (app / 'upgrade-sentinel.txt').read_text() == 'preserve previous test data'
             elif locale == 'en-US':
                 assert (legacy / 'chrominimum.dll').read_bytes() == b'legacy adapter sentinel'
@@ -289,10 +311,9 @@ def main():
             sentinel.write_text('preserve', encoding='utf-8')
             results[locale] = dict(installed=True, locale_paks=packs, registered_commands=True,
                                    installer_seed_migration=migrated,
-                                   # Retained for the historical package-media-candidate reader.
-                                   alpha7_upgrade_checked=bool(previous_runtime),
+                                   upgrade_checked=bool(previous_runtime), changed_dlls=changed,
                                    previous_installer=a.previous_installer.name if previous_runtime else None,
-                                   previous_installer_sha256=sha256(a.previous_installer) if previous_runtime else None,
+                                   previous_installer_sha256=previous_digest if previous_runtime else None,
                                    legacy_core_preserved=locale == 'en-US' and not a.previous_installer,
                                    installed_media_checked=bool(a.media_fixtures),
                                    payload_hashes_checked=bool(a.payload_inspection),
@@ -320,8 +341,11 @@ def main():
             assert not any(v[0] == f'{KEY}.{kind}' for v in read_values(fr'Software\Classes\{ext}\OpenWithProgids') or [])
         assert defaults() == previous_defaults
         assert application_registration() == previous_application
+        assert prewarm_registration('ChroMinimum') == previous_prewarm
+        assert prewarm_registration(KEY) == [None, None]
         assert sentinel.read_text(encoding='utf-8') == 'preserve'
-        results[locale].update(uninstalled=True, user_data_preserved=True, owner_application_registration_unchanged=True)
+        results[locale].update(uninstalled=True, user_data_preserved=True, owner_application_registration_unchanged=True,
+                               owner_prewarm_unchanged=True)
     results['installer_sha256'] = sha256(a.installer)
     (output / 'result.json').write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps(results, ensure_ascii=False, indent=2))

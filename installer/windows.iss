@@ -54,6 +54,11 @@ OutputDir={#OutputDir}
 OutputBaseFilename={#OutputName}
 SetupIconFile=..\assets\chrominimum.ico
 UninstallDisplayIcon={app}\{#ApplicationKey}
+#ifdef TestInstall
+; A legacy test log deletes the regular prewarm values. Do not replay it.
+; Test-only: files specific to an older build may remain after uninstall.
+UninstallLogMode=overwrite
+#endif
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern
