@@ -162,11 +162,17 @@ pub fn refresh_all_search_switchers(change: &SearchChange) {
     }
 }
 
+// Extension-created windows also register a strip, but belong to the
+// extension's workflow. A shell relaunch should use a regular window.
+fn is_regular_tab_window(state: &crate::Navigation) -> bool {
+    state.tabs_enabled && !state.extension_window && !state.settings
+}
+
 pub fn open_in_existing_window(url: &str) -> bool {
     let candidate = TABBED_WINDOWS.with_borrow(|windows| {
         windows.iter().rev().find_map(|nav| {
             let state = nav.borrow();
-            if !state.tabs_enabled || state.tabs.is_empty() {
+            if !is_regular_tab_window(&state) || state.tabs.is_empty() {
                 return None;
             }
             let window = state
@@ -1179,33 +1185,50 @@ pub fn move_tab(nav: &Nav, id: i32, target_index: usize) -> bool {
     true
 }
 
+// The scroll timer can hide the source before the next mouse move, especially
+// when only one unpinned tab fits. Anchor it to the closest visible slot of
+// its own group, then apply the same midpoint rules as a normal drag.
+fn drag_target(
+    first: usize,
+    ranges: &[(i32, i32)],
+    source: usize,
+    cursor_x: i32,
+    grab_offset: i32,
+) -> Option<usize> {
+    let slot = source
+        .saturating_sub(first)
+        .min(ranges.len().checked_sub(1)?);
+    let center = cursor_x - grab_offset + ranges[slot].1 / 2;
+    let target = first + compute_drop_slot(ranges, slot, center);
+    (target != source).then_some(target)
+}
+
 pub fn move_tab_by_cursor(nav: &Nav, id: i32, cursor_x_dip: i32, grab_offset_x: i32) -> bool {
     let target_index = {
         let state = nav.borrow();
-        let Some(dragged) = state.tabs.iter().find(|t| t.id == id) else {
+        let Some(source) = state.tabs.iter().position(|t| t.id == id) else {
             return false;
         };
-        let group_slots: Vec<(i32, (i32, i32))> = state
+        let group = state
             .tab_slots
             .iter()
-            .filter(|s| s.pinned == dragged.pinned)
-            .map(|s| {
-                let b = s.tab_view.bounds_in_screen();
-                (s.id, (b.x, b.width))
-            })
-            .collect();
-        let Some(cur_slot) = group_slots.iter().position(|(sid, _)| *sid == id) else {
+            .filter(|s| s.pinned == state.tabs[source].pinned);
+        let Some(first) = group.clone().next() else {
             return false;
         };
-        let cur_width = group_slots[cur_slot].1.1;
-        let dragged_center_x = cursor_x_dip - grab_offset_x + cur_width / 2;
-        let ranges: Vec<(i32, i32)> = group_slots.iter().map(|(_, r)| *r).collect();
-        let dest_slot = compute_drop_slot(&ranges, cur_slot, dragged_center_x);
-        if dest_slot == cur_slot {
-            return false;
-        }
-        let target_id = group_slots[dest_slot].0;
-        state.tabs.iter().position(|t| t.id == target_id)
+        let ranges: Vec<_> = group
+            .map(|s| {
+                let b = s.tab_view.bounds_in_screen();
+                (b.x, b.width)
+            })
+            .collect();
+        drag_target(
+            first.model_index,
+            &ranges,
+            source,
+            cursor_x_dip,
+            grab_offset_x,
+        )
     };
     let Some(target_index) = target_index else {
         return false;
@@ -3197,6 +3220,44 @@ pub fn probe(nav: &Nav, command: &str) {
 
 #[cfg(test)]
 mod fit_tests {
+    #[test]
+    fn shell_relaunch_skips_extension_and_settings_windows() {
+        let mut state = crate::Navigation {
+            tabs_enabled: true,
+            ..Default::default()
+        };
+        assert!(super::is_regular_tab_window(&state));
+        state.extension_window = true;
+        assert!(!super::is_regular_tab_window(&state));
+        state.extension_window = false;
+        state.settings = true;
+        assert!(!super::is_regular_tab_window(&state));
+    }
+
+    #[test]
+    fn edge_scroll_keeps_dragging_when_only_one_normal_tab_fits() {
+        let mut source = 40;
+        let mut order = [40, 41, 42, 43];
+        for next in [41, 42, 43, 42, 41, 40] {
+            let fit = fit_strip(40, 4, 600, 29 + next - 40, None, false);
+            assert_eq!(fit.normal_shown, 1);
+            let first = 40 + fit.normal_first;
+            let x = if next > source { 620 } else { 0 };
+            assert_eq!(first, next);
+            let target = super::drag_target(first, &[(480, 100)], source, x, 50).unwrap();
+            assert_eq!(target, next);
+            order.swap(source - 40, target - 40);
+            assert_eq!(order[target - 40], 40);
+            assert_eq!(
+                super::drag_target(first, &[(480, 100)], target, x, 50),
+                None
+            );
+            source = target;
+        }
+        assert_eq!(order, [40, 41, 42, 43]);
+        assert_eq!(super::drag_target(0, &[], 40, 620, 50), None);
+    }
+
     #[cfg(target_os = "windows")]
     #[test]
     fn only_new_background_web_tabs_use_the_site_hint() {

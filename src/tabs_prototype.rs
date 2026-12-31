@@ -1,6 +1,6 @@
 //! Measurement-only tab prototype (D047). Active only with
-//! `--smoke-test --test-tabs-prototype`; release behaviour stays one page per
-//! window (D044). No tab strip.
+//! `--smoke-test --test-tabs-prototype`. D044 used one page per window as
+//! the control. Current tabbed windows are implemented in tabs.rs.
 //!
 //! Several BrowserViews in one window are not possible in CEF 154 Chrome
 //! style: `CefBrowserViewImpl::AddedToWidget` refuses a second one ("Cannot
