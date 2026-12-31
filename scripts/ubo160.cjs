@@ -734,18 +734,20 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   }
   async function background(ctx,expectedHosts='all',version) {
     const bg = await ctx.target(t=>t.type==='background_page' && t.url===base()+'background.html','uBO background');
-    if (results.runs.length===1 && ctx.record.installed) {
-      // The target is listed before the first extension context is bound.
-      // Do not add a readiness delay to any restart or navigation probe.
-      await waitFor(()=>bg.evaluate('typeof globalThis.chrome?.runtime?.getManifest==="function"'),
-        'installed uBO extension context');
-    }
-    const state = ctx.record.background = await bg.evaluate(`new Promise(resolve=>{
+    // The target may change execution contexts between two CDP calls during
+    // installation. Check the binding and read the manifest in the same call.
+    const readState = () => bg.evaluate(`new Promise(resolve=>{
+      if (typeof globalThis.chrome?.runtime?.getManifest !== 'function') return resolve(null);
       const m=chrome.runtime.getManifest();
       chrome.permissions.getAll(p=>resolve({name:m.name,version:m.version,mv:m.manifest_version,
         id:chrome.runtime.id,permissions:p.permissions,origins:p.origins,
         blockingListener:chrome.webRequest.onBeforeRequest.hasListeners()}));
     })`);
+    // Only a fresh install may wait. A missing context on restart must fail.
+    const state = ctx.record.background = results.runs.length===1 && ctx.record.installed
+      ? await waitFor(readState, 'installed uBO extension context')
+      : await readState();
+    assert(state, 'Missing uBO background context');
     log(state);
     assert.equal(state.mv,2);
     const beforeUpdate = signed && mode.endsWith('-crx') && results.runs.length===1;
