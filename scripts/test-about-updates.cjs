@@ -174,7 +174,17 @@ async function main() {
         return;
       }
       res.writeHead(200, {'Content-Type': 'application/json; charset=utf-8'});
-      res.end(mode === 'empty_body' ? '' : JSON.stringify(responses[mode]));
+      if (mode.startsWith('bytes_')) {
+        // A valid release + unused metadata, exactly N bytes including the brackets.
+        const count = Number(mode.slice(6));
+        const sample = [{tag_name: 'v' + version, draft: false, body: ''}];
+        sample[0].body = 'x'.repeat(count - Buffer.byteLength(JSON.stringify(sample)));
+        const json = JSON.stringify(sample);
+        assert.equal(Buffer.byteLength(json), count);
+        res.end(json);
+      } else {
+        res.end(mode === 'empty_body' ? '' : JSON.stringify(responses[mode]));
+      }
       return;
     }
     res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
@@ -213,6 +223,10 @@ async function main() {
     }
 
     for (const [scenario, expected] of [
+      ['bytes_262144', 'up_to_date'],
+      ['bytes_262145', 'up_to_date'],
+      ['bytes_1048576', 'up_to_date'],
+      ['bytes_1048577', 'failed'],
       ['current', 'up_to_date'],
       ['error', 'failed'],
       ['empty_list', 'failed'],

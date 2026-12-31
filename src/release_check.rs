@@ -9,7 +9,9 @@ pub const RELEASES_API: &str =
     "https://api.github.com/repos/SargeMadovsky/ChroMinimum/releases?per_page=10";
 pub const RELEASES_PAGE: &str = "https://github.com/SargeMadovsky/ChroMinimum/releases";
 const ALLOWED_RELEASE_PREFIX: &str = "https://github.com/SargeMadovsky/ChroMinimum/releases/";
-const MAX_RESPONSE_BYTES: usize = 256 * 1024;
+// Ten releases can include extensive asset metadata. Only the explicit
+// About request allocates this buffer, and only for bytes actually received.
+const MAX_RESPONSE_BYTES: usize = 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Release {
@@ -409,6 +411,7 @@ wrap_urlrequest_client! {
             }
             let mut body = self.body.borrow_mut();
             if body.len().saturating_add(data_length) > MAX_RESPONSE_BYTES {
+                drop(body);
                 *self.overflow.borrow_mut() = true;
                 if let Some(req) = request {
                     req.cancel();
