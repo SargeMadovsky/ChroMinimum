@@ -53,4 +53,4 @@ Fullscreen2цикла и protocol popup/sandbox-denied прошли. Ранни�
 заменять существующую ручную TestInstall владельца до записи файлов/реестра.
 Она и основная установка не менялись. Новый manual kit подготовлен отдельно;
 визуальная приёмка кольца и нового setup ещё ожидается. Публикации нет.
-[Сводный отчёт](reports/download-ring-20261101/summary.json).
+Сводный отчёт (локально в `docs/reports/download-ring-20261101/summary.json`).

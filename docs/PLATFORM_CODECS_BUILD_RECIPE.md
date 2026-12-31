@@ -38,7 +38,7 @@ replay, и переносимый helper с проверками commit/SHA. Э�
 
 ## Аудит состава
 
-[Отчёт](reports/platform-codec-input-audit-20261031/summary.json):
+Отчёт (локально в `docs/reports/platform-codec-input-audit-20261031/summary.json`):
 
 - Выбран Chromium/win/x64 FFmpeg config, известные AAC/H.264 decoder/encoder
   macros выключены, соответствующих decoder entries нет в реестре.

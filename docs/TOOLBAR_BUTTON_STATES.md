@@ -36,7 +36,7 @@ ring/download/dropdown/Ctrl+J/resize прошли. Первый final download-�
 Оба финальных setup собраны из final-payload с новым trusted adapter seed.
 Повторная установка EN/RU не выполнялась, основная установка не менялась.
 Прямой Launch.cmd использует отдельный TestProfile, без smoke/CDP/codec env.
-[Отчёт и SHA256](reports/toolbar-states-20261101/summary.json).
+Отчёт и SHA256 (локально в `docs/reports/toolbar-states-20261101/summary.json`).
 
 ## Исправления по снимкам владельца
 

@@ -1,6 +1,6 @@
 # Внешние протоколы — штатный Chromium
 
-Автоматическая приёмка завершена 2026-10-31. [Отчёт](reports/native-external-protocol-20261030/summary.json).
+Автоматическая приёмка завершена 2026-10-31. Отчёт (локально в `docs/reports/native-external-protocol-20261030/summary.json`).
 
 ## Текущий вариант
 
@@ -200,7 +200,7 @@ bundle/installer, не отключение sandbox. Расходы первог
 Проверены25 runtime SHA256, ZIP CRC/состав без профилей, smoke прямого комплекта
 и первого запуска распакованного ZIP: локальная страница200, sandbox_requested,
 shutdown_complete. Отказ чужому acceptance и profile path проверен до записи
-выхода. [Отчёт интеграции](reports/native-external-protocol-20261030/integration.json).
+выхода. Отчёт интеграции (локально в `docs/reports/native-external-protocol-20261030/integration.json`).
 Установщик, основная установка и публичные пакеты не заменялись. Media0011
 по-прежнему экспериментален; его приёмка и включение в installer не следуют
 из приёмки внешних протоколов.

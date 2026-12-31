@@ -89,7 +89,7 @@ focus=true и visibility=visible; ошибок и событий потери ф
 из observation.json и совпал полностью. TEMP root в launch.json совпадает
 с исходным Chrome запуском тестовой Windows-учётки.
 
-[Сырые данные и аудит повтора](reports/comparison-suite-20261024/clean-account-chrome-repeat/).
+Сырые данные и аудит повтора (локально в `docs/reports/comparison-suite-20261024/clean-account-chrome-repeat/`).
 Это отдельный дополнительный результат: исходные 33 попытки и их
 31 accepted / 2 rejected сохранены без изменения. Повтор закрывает
 проверку локального WebRTC Chrome при пригодном фокусе; он не доказывает,
@@ -103,4 +103,4 @@ focus=true и visibility=visible; ошибок и событий потери ф
 задача — выяснить, почему UC не создаёт ICE candidates, без ослабления
 его защиты ради прохождения. CPU/RAM/startup этой серией не измерялись.
 
-[Итог, пересчёт и все сырые попытки](reports/comparison-suite-20261024/).
+Итог, пересчёт и все сырые попытки (локально в `docs/reports/comparison-suite-20261024/`).

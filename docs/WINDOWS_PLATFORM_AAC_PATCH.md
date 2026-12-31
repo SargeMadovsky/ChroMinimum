@@ -39,7 +39,7 @@ Windows N без Media Feature Pack. Патч не добавляет загру
   с исходными. Хеш рабочего libcef.dll остался
   `ef8d6219fb826b586ca25b60f6583ba0c1453cb9172051521a02f5fb8057e020`.
 
-Компактные доказательства: [reports/platform-aac-20261023](reports/platform-aac-20261023/).
+Компактные доказательства: `docs/reports/platform-aac-20261023/` (локально).
 Команда проверки защит патча:
 
 ```powershell
@@ -83,7 +83,7 @@ FFmpeg остаётся включённым и в DefaultDecoderFactory сто�
 `/WX`, из изолированных fixtures: живые исходники не изменялись. Пять проверок
 применения обновлённого патча прошли. Линковка не выполнялась. Предыдущие
 двухфайловые отчёты выше относятся к первому этапу; текущие метаданные
-и результаты находятся в [отчётах второго этапа](reports/platform-aac-selection-20261023/).
+и результаты находятся в отчётах второго этапа (локально в `docs/reports/platform-aac-selection-20261023/`).
 
 `diagnose-media.cjs` теперь включает CDP Media domain и сохраняет до 2000
 media events в `media-events.json`. Семь lifecycle-тестов и синтаксическая
@@ -152,7 +152,7 @@ AppContainer получает только штатный RX на его кат�
 локальные; для их восстановления нужны закреплённый GN output и компиляция
 трёх patched fixtures, описанные выше.
 
-[Компактные отчёты и все попытки](reports/platform-aac-runtime-20261023/).
+Компактные отчёты и все попытки (локально в `docs/reports/platform-aac-runtime-20261023/`).
 Прежний CEF с новой оболочкой также прошёл playback/shutdown — контроль
 отделяет оболочку от нового ядра. До успешных прогонов были timeout навигации,
 одна остановка playback и ошибка вызова Windows PowerShell. CDB не разрешил
@@ -193,7 +193,7 @@ SequenceManager/MessagePump, GPU main — в ожидании события; AA
 разрешённых стеках нет. Это одиночные снимки, не доказательство причины или
 отсутствия гонки. Вмешательство debugger исключает такой запуск из приёмки.
 
-[Доказательства, отрицательные попытки и разрешённые стеки](reports/platform-aac-startup-20261023/).
+Доказательства, отрицательные попытки и разрешённые стеки (локально в `docs/reports/platform-aac-startup-20261023/`).
 Проверяющий скрипт теперь выдаёт structured failure при неполном отчёте
 вместо traceback. Контроль: полный прогон принят, отсутствующие токены/медиа
 отклонены. Семь lifecycle-тестов и Node/Python syntax прошли.
@@ -236,7 +236,7 @@ runner завершает такой успешный контроль кодо�
 Перекрывающихся принятых запусков нет. Новых сборок и изменений защиты нет.
 
 [Скрипт сравнения](../scripts/compare-cef-startup.py),
-[все результаты, логи и хеши](reports/cef-startup-comparison-20261023/summary.json).
+все результаты, логи и хеши (локально в `docs/reports/cef-startup-comparison-20261023/summary.json`).
 Это малая диагностическая серия, не оценка частоты отказов и не бенчмарк.
 Вывод: сначала отдельно локализовать общий startup-сбой и остановку MP4
 на MF-пути; оснований объявлять кандидата стабильным или убирать FFmpeg нет.
@@ -272,7 +272,7 @@ test-pause-request → pause, paused=true, status=paused. Checker отклони
 отдельно. Повтор выполнялся после проверки отсутствия прежних тестовых
 процессов. Пересборок ядра/оболочки нет, 7 Node lifecycle-тестов и syntax прошли.
 
-[Исходная временная шкала и оба контроля](reports/aac-pause-diagnosis-20261023/).
+Исходная временная шкала и оба контроля (локально в `docs/reports/aac-pause-diagnosis-20261023/`).
 Следующий диагностический критерий: при новом отказе различать paused,
 background/focus transitions и stalled при paused=false; лишь для последнего
 проверять backpressure/PCM/timestamps в декодере. Источник прежних пауз ещё
@@ -288,7 +288,7 @@ MP4 выбрал D3D11VideoDecoder и MediaFoundationAudioDecoder, оба platfo
 Оба видео visible; sandbox-токены приняты штатным checker. Хеш DLL до/после
 совпал. Пересборок и изменений обычного приложения нет.
 
-[Компактный результат](reports/platform-aac-visible-20261025/summary.json).
+Компактный результат (локально в `docs/reports/platform-aac-visible-20261025/summary.json`).
 Полный локальный отчёт: `.local/platform-aac-visible-20261025`.
 Это подтверждение существующего системного пути, не проверка сайта и не
 поставка без встроенных кодеков: FFmpeg fallback и WebAudio AAC ещё остаются.
@@ -448,7 +448,7 @@ codec_delay=0, discard_decoder_delay=false. Оба дошли до EOF: 6.139466
 181 кадр, visible/focused, media error отсутствует, muted=true. Это не
 проверка физического звука. Оба runner exit=0/shutdown_complete.
 
-[Компактные данные](reports/mse-aac-20261025/summary.json).
+Компактные данные (локально в `docs/reports/mse-aac-20261025/summary.json`).
 Локальные скрипты и полные логи: `.local/mse-aac-20261025/`.
 Проверены Node syntax, EOF/frames, событие test-seek-request, видимость и
 точные имена decoder. Кандидат также записал platform selection=true.
@@ -486,7 +486,7 @@ HLS VOD с startPosition=0.1; hls.js сам выполняет TS→MSE пере
 muted=true; физический звук не проверялся. Оба exit=0/shutdown_complete,
 MF selection=true, 26 runtime SHA не изменились. Таким образом, общий
 HLS→MSE с этим сегментом тоже не воспроизводит отказ сайта.
-[Компактные доказательства](reports/hls-aac-20261025/summary.json).
+Компактные доказательства (локально в `docs/reports/hls-aac-20261025/summary.json`).
 Полные скрипты/данные: `.local/hls-aac-20261025/`.
 
 Подготовлен bounded capture точного MSE-входа PlayerJS:
@@ -525,7 +525,7 @@ MF selection=true. Оба процесса штатно закрылись, exit
 это не означает успешный playback кандидата. Все 26 runtime SHA неизменны.
 Внешние сайты/сеть в replay не использовались. Проверки критериев различия
 прогонов и decoder names прошли. Видео muted: физический звук не проверялся.
-[Компактные данные и SHA буферов](reports/mse-exact-20261025/summary.json).
+Компактные данные и SHA буферов (локально в `docs/reports/mse-exact-20261025/summary.json`).
 Полный локальный стенд: `.local/mse-exact-20261025/`.
 
 Таким образом, получен воспроизводимый на конкретном входе отказ MF без
@@ -557,7 +557,7 @@ VPN/внешнего CDN и без фоновой паузы. Первоприч
 
 MF selection и clean exit подтверждены во всех принятых MF-контролях.
 FFmpeg-нормализованный контроль также clean exit. Проверки критериев состояний
-и временной шкалы прошли. [Данные](reports/mse-controls-20261025/summary.json).
+и временной шкалы прошли. Данные (локально в `docs/reports/mse-controls-20261025/summary.json`).
 Локальные положительные и отрицательные отчёты сохранены в
 `.local/mse-exact-20261025/`.
 
@@ -597,7 +597,7 @@ ADTS: первый пакет 30 байт начинается ff f1 4c 80 03 df
 после снятия ADTS — 559 output samples до drain и ненулевой PCM; с сохранёнными
 ADTS при RAW-настройке — 0 output samples, после drain silent_or_empty_output.
 Это воспроизводит несоответствие форматов на входе MFT и объясняет наблюдаемое
-NEED_MORE_INPUT в Chromium. [Компактные данные](reports/mf-adapter-diagnosis-20261025/summary.json).
+NEED_MORE_INPUT в Chromium. Компактные данные (локально в `docs/reports/mf-adapter-diagnosis-20261025/summary.json`).
 Полные скрипты/трассы/попытки: `.local/mf-adapter-diagnosis-20261025/`.
 Все26 runtime SHA совпали, пользовательская установка не менялась.
 
@@ -654,7 +654,7 @@ currentTime1.003668с, readyState4, paused=false, visible/focused, без media/
 Регрессия RAW AAC/MP4 и VP9/Opus WebM: оба EOF по82кадра. WebAudio AAC дал
 ненулевой PCM старым FFmpeg-путём. Стандартный check-platform-aac-report
 passed=true, sandbox-токены приняты. Оба прогона exit0/shutdown_complete.
-[Компактный отчёт](reports/platform-aac-adts-20261026/summary.json).
+Компактный отчёт (локально в `docs/reports/platform-aac-adts-20261026/summary.json`).
 Полные логи: `.local/platform-aac-adts-20261026/`.
 
 Подготовлен отдельный ручной комплект

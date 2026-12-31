@@ -105,7 +105,7 @@ GPU crash, испорченные пакеты и изменение config ещ
 Число PCM frames нельзя прямо сравнивать с прежними123244 при44100Hz:
 здесь48000Hz и нет WebAudio trimming/resampling.
 
-[Машиночитаемый результат](reports/webaudio-platform-aac-probe-20261028/summary.json).
+Машиночитаемый результат (локально в `docs/reports/webaudio-platform-aac-probe-20261028/summary.json`).
 Страница стенда: scripts/probe-webcodecs-aac-page.js. Raw-журналы и два
 неудачных запуска сохранены в .local/adts-demux-20261027/.
 
@@ -118,7 +118,7 @@ frames/48kHz/stereo, peak0.1024593. MF selection, sandbox tokens и штатны
 exit0 сохранены. Принудительный IPC disconnect и midstream config change
 не проверены; close/reset не являются их эквивалентом.
 
-[Результат](reports/webaudio-platform-aac-negative-20261029/summary.json).
+Результат (локально в `docs/reports/webaudio-platform-aac-negative-20261029/summary.json`).
 
 ### Уточнённая граница реализации
 
@@ -164,7 +164,7 @@ peak0.1024593. Medium browser, restricted GPU/renderer, Low AppContainer network
 объекта. Следующий Decode видит отсутствие remote connection и возвращает
 kDisconnected. Новая интеграция не должна ждать отдельной idle-ошибки.
 
-[Отчёт](reports/webaudio-platform-aac-disconnect-20261029/summary.json).
+Отчёт (локально в `docs/reports/webaudio-platform-aac-disconnect-20261029/summary.json`).
 Рабочая DLL не изменена, production патч WebAudio ещё не создан.
 
 ## Реализация async reader начата 2026-10-29
@@ -196,7 +196,7 @@ Compile-результат patch0010: reader.obj и unittest.obj собраны 
 
 Одноразовый run-after-build.ps1 ждёт завершения native-build worker и затем запускает четыре lifecycle cases с тайм-аутом30с. Результат: .local/webaudio-async-reader-20261029/native-run-status.json. Это не периодическая автоматизация. Пока результата passed нет, тесты не считаются выполненными.
 
-Native результат patch0010: отдельный executable собран, четыре lifecycle cases прошли с exit0. SHA и исходники закреплены в [отчёте](reports/webaudio-async-reader-20261029/summary.json). Это настоящий C++ reader с delayed fake decoder; PCM этой проверкой не доказан. Chromium unit tests только скомпилированы.
+Native результат patch0010: отдельный executable собран, четыре lifecycle cases прошли с exit0. SHA и исходники закреплены в отчёте (локально в `docs/reports/webaudio-async-reader-20261029/summary.json`). Это настоящий C++ reader с delayed fake decoder; PCM этой проверкой не доказан. Chromium unit tests только скомпилированы.
 
 ## Patch0011: интеграция подготовлена и применена к E: checkout
 
@@ -235,7 +235,7 @@ reader и standalone probe скомпилированы. Native MF PCM run ещ�
 
 На прежней reference DLL проверены два случая decodeAudioData после закрытия:
 AudioContext.close() и завершённый OfflineAudioContext. Оба вернули123244
-кадра,44100Гц,2канала; [отчёт](reports/webaudio-closed-context-reference-20261029/summary.json).
+кадра,44100Гц,2канала; отчёт (локально в `docs/reports/webaudio-closed-context-reference-20261029/summary.json`).
 Поэтому новый cancellation gate проверяет наличие pending resolver, а не
 признак is_cleared_: закрытый, но живой context сохраняет возможность decode.
 На новой DLL эти случаи ещё предстоит повторить. Предыдущие неудачные попытки
@@ -263,7 +263,7 @@ PCM, неожиданном сухом графе (>1000 CXX/>1500 действ�
 
 Native0011 завершён: build/test exit0, шесть cases passed. ADTS и M4A каждый
 выдали134144кадра/48000Гц/2канала, peak0.102459319 через настоящий MF decoder.
-Четыре lifecycle cases используют fake decoder. [Отчёт и SHA](reports/webaudio-native-mf-20261029/summary.json).
+Четыре lifecycle cases используют fake decoder. Отчёт и SHA (локально в `docs/reports/webaudio-native-mf-20261029/summary.json`).
 Это не браузерный sandbox/Mojo результат; CEF dry-run выполняется перед
 настоящей сборкой. Browser decodeAudioData ещё не принят.
 
@@ -302,7 +302,7 @@ CEF0011 build exit0 завершён29октября20:25UTC (30октября01
 DLL307116544байта, SHA f41f1d3149f53bb54b53a5b16cfa1f1bba42751f82544fb2fa2eae7d13d5a30b.
 Восемь AAC/WAV случаев прошли, включая четыре браузерных WebAudio AAC decode
 по123244кадра/44100Гц/стерео с ненулевым PCM. Sandbox tokens и clean shutdown
-matrix прошли. Оба closed-context случая прошли. [Отчёт](reports/webaudio-platform-aac-runtime-20261030/summary.json).
+matrix прошли. Оба closed-context случая прошли. Отчёт (локально в `docs/reports/webaudio-platform-aac-runtime-20261030/summary.json`).
 Lifecycle прогон остановился с Diagnostic socket closed без результата сценария;
 в smoke.log есть browser_closed, но причины закрытия ещё не установлены.
 Нельзя считать lifecycle принятым или доказанным падением decoder. Требуется
@@ -318,7 +318,7 @@ Trace без fixtures локализовал8с decode timeout на parallel, д
 метки этапов. Неизменная DLL0011 прошла два новых clean-profile прогона:
 parallel offline/realtime, EncodingError malformed, recovery, recovery после
 удаления iframe; PCM123244/44100/2, sandbox tokens, shutdown_complete и exit0.
-[Отчёт](reports/webaudio-lifecycle-20261030/summary.json).
+Отчёт (локально в `docs/reports/webaudio-lifecycle-20261030/summary.json`).
 Это устраняет текущий lifecycle блокер без пересборки CEF, но не доказывает
 точную первопричину старого about:blank timeout или отсутствие утечки iframe.
 Reference retry завершился до старта сценария и не принимается как сравнение.
@@ -331,7 +331,7 @@ Reference retry завершился до старта сценария и не 
 WebAudio AAC PCM123244/44100/2, системный AAC selection, sandbox и exit0.
 Точный локальный MSE replay hdrezka прошёл:1.176552с/31кадр, D3D11VideoDecoder
 и MediaFoundationAudioDecoder, sandbox и shutdown_complete/exit0.
-[Отчёт](reports/webaudio-media-regression-20261031/summary.json).
+Отчёт (локально в `docs/reports/webaudio-media-regression-20261031/summary.json`).
 DLL выросла на22016байт относительно0009; это размер файла, не замер RAM/CPU.
 
 Сохранены отказы стенда: старый15с readiness, два MSE запуска с23–25с старта
@@ -361,7 +361,7 @@ RAM/CPU/startup не закрыты. Проверенные browser cases0011 п
 ## Аудит inputs и replay рецепта
 
 Следующий этап выполнен без новой компиляции: [отдельный рецепт](PLATFORM_CODECS_BUILD_RECIPE.md)
-и [отчёт](reports/platform-codec-input-audit-20261031/summary.json). Проверены
+и отчёт (локально в `docs/reports/platform-codec-input-audit-20261031/summary.json`). Проверены
 230 FFmpeg thin members, generated flags/registry/link edge, DLL/PDB identity
 и public symbols. Sparse replay27файлов/11патчей и переносимый helper прошли;
 выявлен и закреплён обязательный штатный CEF ANGLE preparation patch.

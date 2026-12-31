@@ -27,7 +27,7 @@ ADTS; размер, запуск, память и CPU браузера посл�
 На этапе native-проверки CEF runtime ещё не был проверен; последующий результат ниже. AAC WebAudio путь не изменён;
 HE-AAC/SBR и все многоканальные конфигурации не подтверждены.
 
-[Отчёт native-проверки](reports/adts-demux-20261027/summary.json) ·
+Отчёт native-проверки (локально в `docs/reports/adts-demux-20261027/summary.json`) ·
 [Исходная AAC-матрица](AAC_WEB_AUDIO_CHECK_20261027.md).
 
 ## Браузерная проверка 2026-10-28

@@ -33,7 +33,7 @@ ADTS media-element тест отказал с FFmpegDemuxer: open context failed
 Это обычные формы AAC-LC, не тест HE-AAC/DRM/всех частот и каналов.
 Работу AAC в hdrezka/MSE и MP4 не переносить автоматически на WebAudio.
 
-[Машиночитаемый результат и SHA фикстур](reports/aac-matrix-20261027/summary.json).
+Машиночитаемый результат и SHA фикстур (локально в `docs/reports/aac-matrix-20261027/summary.json`).
 Raw evidence: `.local/aac-matrix-20261027/platform-final/` и `reference-retry/`.
 
 Продолжение: [ADTS demux-only, 13 native-проверок](ADTS_DEMUX_20261027.md). Это следующий эксперимент; исходная матрица выше остаётся результатом прежней DLL.

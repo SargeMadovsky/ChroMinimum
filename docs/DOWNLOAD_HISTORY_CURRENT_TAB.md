@@ -42,4 +42,4 @@ Fullscreen2цикла (API/Escape), toolbar hide/restore и viewport возвр�
 
 Кандидат: `dist/ChroMinimum-download-fixed-test-20261101/Launch.cmd`, отдельный
 TestProfile. Основная установка не менялась, публикации нет.
-[Сводный отчёт и хеши setup](reports/download-current-tab-20261101/summary.json).
+Сводный отчёт и хеши setup (локально в `docs/reports/download-current-tab-20261101/summary.json`).

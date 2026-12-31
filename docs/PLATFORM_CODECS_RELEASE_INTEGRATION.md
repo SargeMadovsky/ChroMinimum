@@ -27,7 +27,7 @@
   по123244 frames,44100Hz,stereo,peak0.0991329625; clean shutdown.
   Звучание этих четырёх PCM-проб отдельно не проверялось.
 
-[Сводный отчёт](reports/platform-integrated-20261101/summary.json).
+Сводный отчёт (локально в `docs/reports/platform-integrated-20261101/summary.json`).
 
 Логи и точные результаты: `.local/platform-integrated-candidate-20261101`.
 Текущая установка пользователя не изменена, релиз не опубликован.
@@ -129,7 +129,7 @@ HTML→PDF relaunch, PDF RU, Low/AppContainer NetworkService, отказ higher 
 удаление и сохранение sentinel. UserChoice и регистрация основного приложения
 не изменились. Проверка upgrade с настоящего alpha.7 setup не выполнялась:
 использован синтетический legacy-core sentinel. TestInstall удалён.
-[Отчёт установщика](reports/platform-integrated-installer-20261101/summary.json).
+Отчёт установщика (локально в `docs/reports/platform-integrated-installer-20261101/summary.json`).
 
 ## Диагностика installed media, 2026-11-01
 
@@ -158,4 +158,4 @@ EN/RU media matrix не объявляется пройденным. Физич�
 `content/browser/renderer_host/render_widget_host_view_aura.cc` WasOccluded вызывает
 HideImpl/WasHidden; это прочитанный путь, не runtime-доказательство конкретной
 occlusion. Автоактивация/отключение occlusion в продукт не добавлялись.
-[Диагностический отчёт](reports/installed-visibility-20261101/summary.json).
+Диагностический отчёт (локально в `docs/reports/installed-visibility-20261101/summary.json`).

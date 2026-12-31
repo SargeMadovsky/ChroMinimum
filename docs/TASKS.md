@@ -509,13 +509,13 @@
   пяти URI, восемь native dialog cases, sandbox, закрытие и очистка регистрации
   подтверждены.26 runtime файлов проверены по SHA256. Основная установка не менялась.
   Ручные кнопки/реальные приложения остаются отдельной приёмкой ниже.
-  [Результат и ограничения](EXTERNAL_PROTOCOLS.md), [отчёт](reports/native-external-protocol-20261030/summary.json).
+  [Результат и ограничения](EXTERNAL_PROTOCOLS.md), отчёт (локально в `docs/reports/native-external-protocol-20261030/summary.json`).
 
 - [x] 2026-10-31: после проверки владельцем внешние протоколы включены в оба
   CEF build scripts как обязательные патчи0012/0013. Подготовлен локальный portable
   комплект и ZIP184.1МиБ без повторной перелинковки;25 SHA256, ZIP CRC/состав,
   smoke после распаковки и однократная подготовка AppContainer прошли.
-  [Отчёт интеграции](reports/native-external-protocol-20261030/integration.json).
+  Отчёт интеграции (локально в `docs/reports/native-external-protocol-20261030/integration.json`).
   Установщик/основная установка не менялись; media0011 остаётся экспериментальным.
 
 - [x] По запросу владельца добавлена Windows-обработка общих внешних схем через
@@ -565,9 +565,9 @@
 - [x] Проверены перечисленные владельцем вопросы приватности и подписок по исходникам оболочки и локальной копии сайта (коммит 4f64393): внешних шрифтов, кода session replay, форм рассылки и платной подписки не найдено; возрастного экрана и DMCA-агента нет. Google Analytics загружается без экрана согласия; это аналитика, не доказательство session replay. Сайт запрашивает GitHub Releases API. Публичную версию сверить не удалось из-за ошибки TLS; кабинеты, письма и поведение CEF не проверены. Возрастные и DMCA-требования зависят от деятельности и юрисдикции; данные агента и решения владельца неизвестны. Код не изменён, новых функций нет. Восемь тестов release-info прошли.
 
 - [x] WebAudio AAC: исследован pinned синхронный путь AudioFileReader и существующий Mojo/MF endpoint; описаны frame lifetime, async callbacks, trimming и ожидаемые IPC/PCM расходы. Реализации/пересборки нет. [План ограниченного прототипа](WEBAUDIO_PLATFORM_AAC_PLAN.md).
-- [x] Существующий WebCodecs Mojo/MF путь: AAC→PCM, два параллельных запроса, reset/close AbortError и удаление iframe прошли; sandbox/shutdown проверены. Это ещё не интеграция decodeAudioData. [Отчёт](reports/webaudio-platform-aac-probe-20261028/summary.json).
-- [x] WebCodecs AAC: malformed packet → EncodingError (без PCM), invalid config → TypeError, следующий запрос снова декодирует PCM; MF/sandbox/shutdown прошли. [Результат](reports/webaudio-platform-aac-negative-20261029/summary.json).
-- [x] Реальный GPU IPC disconnect в изолированном браузере: idle decoder не уведомляет немедленно, следующий decode/flush → EncodingError, новый decoder восстанавливает PCM; sandbox/shutdown прошли. [Отчёт](reports/webaudio-platform-aac-disconnect-20261029/summary.json).
+- [x] Существующий WebCodecs Mojo/MF путь: AAC→PCM, два параллельных запроса, reset/close AbortError и удаление iframe прошли; sandbox/shutdown проверены. Это ещё не интеграция decodeAudioData. Отчёт (локально в `docs/reports/webaudio-platform-aac-probe-20261028/summary.json`).
+- [x] WebCodecs AAC: malformed packet → EncodingError (без PCM), invalid config → TypeError, следующий запрос снова декодирует PCM; MF/sandbox/shutdown прошли. Результат (локально в `docs/reports/webaudio-platform-aac-negative-20261029/summary.json`).
+- [x] Реальный GPU IPC disconnect в изолированном браузере: idle decoder не уведомляет немедленно, следующий decode/flush → EncodingError, новый decoder восстанавливает PCM; sandbox/shutdown прошли. Отчёт (локально в `docs/reports/webaudio-platform-aac-disconnect-20261029/summary.json`).
 - [x] Patch0010: async AudioFileReader, reader.obj/unittest.obj compile exit0, отдельный native executable прошёл четыре lifecycle cases (fake decoder). Это не проверка PCM или WebAudio; DLL ещё не перелинкована. [Статус](WEBAUDIO_PLATFORM_AAC_PLAN.md).
 - [ ] Patch0011: Windows AAC fallback через Blink platform/media написан и применён к E:; staged C++ и DEPS checks проходят. CEF relink/runtime ещё не выполнены. Подготовлен native MF PCM ADTS/M4A тест. [Статус](WEBAUDIO_PLATFORM_AAC_PLAN.md).
 - [ ] Реализовать отдельный async decodeAudioData путь с сохранением demux/trimming/resampling. Синхронный Platform API не менять. Pending-decode IPC loss и midstream config change оставить отдельными тестами.
@@ -589,7 +589,7 @@
 
 - [x] Подготовлена отдельная stock alpha.7 копия AV1/VP9 (25 runtime файлов / 383465620 байт), без новых сборок CEF и без замены media alpha.8. Оба формата реально декодированы до EOF по 82 кадра при H.264/AAC canPlay пусто/MSE=false; exit=0. Негативный CLI-тест passed. На новом TEMP-профиле открыт hdrezka без CDP/NetLog; владелец затем подтвердил бесконечную загрузку (результат отдельно выше). [Данные, комплект и границы](OPEN_CODECS_TEST_20261025.md).
 
-- [x] По уточнению владельца зафиксированы хобби-статус, постоянная бесплатность браузера и добровольные донаты без ограничения функций (PRODUCT.md). Обращение в VIA отложено. В локальном website checkout подготовлены RU-уточнения, полная EN-страница /en/, переключатель RU/EN, canonical/hreflang, перевод download/fallback labels и английская диаграмма; 8 тестов ссылок/версий проходят, RU/EN проверены в Chrome на 1360/390 px без переполнения и JS ошибок. Изменения сайта опубликованы по поручению владельца: [коммит 4f64393](https://github.com/SargeMadovsky/chrominimum-website/commit/4f64393), Pages deployment прошёл; RU/EN, английская диаграмма и общий JS проверены на публичных URL (HTTP 200). Ссылка для реальных донатов не задана. [Снимки и результаты](reports/site-english-20261024/).
+- [x] По уточнению владельца зафиксированы хобби-статус, постоянная бесплатность браузера и добровольные донаты без ограничения функций (PRODUCT.md). Обращение в VIA отложено. В локальном website checkout подготовлены RU-уточнения, полная EN-страница /en/, переключатель RU/EN, canonical/hreflang, перевод download/fallback labels и английская диаграмма; 8 тестов ссылок/версий проходят, RU/EN проверены в Chrome на 1360/390 px без переполнения и JS ошибок. Изменения сайта опубликованы по поручению владельца: [коммит 4f64393](https://github.com/SargeMadovsky/chrominimum-website/commit/4f64393), Pages deployment прошёл; RU/EN, английская диаграмма и общий JS проверены на публичных URL (HTTP 200). Ссылка для реальных донатов не задана. Снимки и результаты (локально в `docs/reports/site-english-20261024/`).
 - [x] Полученный пользовательский MD об альтернативах кодеков проверен по Chromium/Cisco/Mozilla/Microsoft: системные декодеры — исследуемый вариант, два GN flags не дают автоматической замены; Cisco OpenH264 не предоставляет AAC и не является готовой интеграцией HTML media CEF. Новая сборка/смена ядра по MD не выполнялась. [Разбор и первичные источники](CODEC_ALTERNATIVES_REVIEW_20261024.md).
 
 - [x] Уточнён практический путь по условиям кодеков: проверены первичные тарифы AVC и FAQ AAC; порог нулевого per-unit сбора AVC не перенесён на AAC и не объявлен освобождением от соглашений. Подготовлен личный черновик запроса применимых PC Software/малотиражных условий в игнорируемом .local; личные сведения не записаны в публичные документы, письмо не отправлено. [Уточнение и открытые вопросы](MEDIA_DISTRIBUTION_REVIEW.md).
@@ -896,18 +896,18 @@
 
 - [x] Подготовлен эксперимент без встроенных H.264/AAC: pinned рецепт, аудит FFmpeg Chromium config/registry, отключение OpenH264/FFmpeg video, проверки ожидаемых потерь WebAudio AAC/WebRTC H.264. Полный GN без нового патча отказал на штатной несовместимости branding; подготовлено guarded исключение0006, 8 изолированных GN cases прошли. Ещё4+8 Python проверок прошли. Живые исходники/рабочий runtime не менялись, компиляция и Ninja dry-run не запускались. [Протокол и критерии](PLATFORM_CODECS_ONLY_CHECK.md).
 - [x] Перенести экспериментальный checkout на E:\cm-platform154 по просьбе владельца: 464 файла и семь Git worktree проверены; новые TEMP/TMP и output направлены на E:. Исходная сборка C:\cm-media154 сохранена; временный C:\cm-platform154 удалён.
-- [x] В отдельном pinned checkout на E: применены0004/0005/0006 и базовые патчи. Полный GN прошёл:35212 целей/264.721с. FFmpeg Chromium/win/x64,226sources без AAC/H264 decoder sources. Сухой Ninja остановился на manifest regeneration; ninja -t commands дал59574команды,48633clang-cl (полный граф, не incremental остаток). Компиляция не запущена. [Отчёт](reports/platform-codecs-full-graph-20261026/summary.json).
+- [x] В отдельном pinned checkout на E: применены0004/0005/0006 и базовые патчи. Полный GN прошёл:35212 целей/264.721с. FFmpeg Chromium/win/x64,226sources без AAC/H264 decoder sources. Сухой Ninja остановился на manifest regeneration; ninja -t commands дал59574команды,48633clang-cl (полный граф, не incremental остаток). Компиляция не запущена. Отчёт (локально в `docs/reports/platform-codecs-full-graph-20261026/summary.json`).
 - [x] Владелец разрешил полноценную сборку platform-only кандидата после оценки ~48.6тыс. compile-команд полного графа. Запущен отдельный worker на E: с Ninja -j6, TEMP/TMP и ThinLTO cache на E:, журнал .local/platform-codecs-build-20261026/build.log; результат пока не получен.
 - [x] 2026-11-22: бинарный аудит libcef.dll alpha.9 (c30ea9…) против контроля с встроенными кодеками (ef8d62…, alpha.8 official media): scripts/audit-binary-codec-signatures.py, отчёт docs/reports/binary-codec-audit-20261122/ (локально, каталог reports в .gitignore). FFmpeg long_name H.264/AAC остаются как описания в codec_desc, но указателей на них стало на один меньше: у H.264 1 вместо 2, у AAC 1 вместо 2 — структура декодера отсутствует; OpenH264: 0 строк против 20 в контроле; AAC LATM не менялся (1 указатель в обоих, декодер LATM не был собран и в контроле). Функционально alpha.8 и alpha.9 дают одинаковые canPlayType/MSE/MediaCapabilities H.264+AAC и список WebRTC; sender H.264 отсутствует (нет кодировщика), receiver H264 есть через платформенный декодер. WebAudio AAC PCM — в регрессии alpha.9. Это строковые и указательные признаки, не доказательство полного отсутствия кода и не юридическое заключение; ff_h264_decoder как символ не проверялся (нет PDB/символов для libcef).
 - [ ] (остаток) После завершения сборки platform-only доказать отсутствие встроенных реализаций по link/binary отдельно от успешного системного playback; проверить потери WebAudio AAC/WebRTC H264.
-- [x] Platform-only runtime20261027: отдельный комплект подготовлен, MP4 H264/WebM EOF, точный MSE hdrezka>1с с MF Audio+D3D11Video и sandbox прошёл. Обнаружена регрессия прямого MP4 AAC (unknown sample_format, дорожка отброшена), WebAudio AAC ожидаемо EncodingError; релиз не принят. Ручной hdrezka открыт. [Отчёт](reports/platform-only-runtime-20261027/summary.json).
-- [x] Исправлен прямой MP4 AAC в platform-only FFmpegDemuxer патчем0008. MP4 AAC/H264 и WebM/Opus visible unmuted EOF, точный MSE hdrezka>1с, системные decoder names, sandbox и clean shutdown прошли; checker passed=true. Bundled AAC не возвращался. [Итог](reports/platform-mp4-aac-fix-20261027/summary.json).
+- [x] Platform-only runtime20261027: отдельный комплект подготовлен, MP4 H264/WebM EOF, точный MSE hdrezka>1с с MF Audio+D3D11Video и sandbox прошёл. Обнаружена регрессия прямого MP4 AAC (unknown sample_format, дорожка отброшена), WebAudio AAC ожидаемо EncodingError; релиз не принят. Ручной hdrezka открыт. Отчёт (локально в `docs/reports/platform-only-runtime-20261027/summary.json`).
+- [x] Исправлен прямой MP4 AAC в platform-only FFmpegDemuxer патчем0008. MP4 AAC/H264 и WebM/Opus visible unmuted EOF, точный MSE hdrezka>1с, системные decoder names, sandbox и clean shutdown прошли; checker passed=true. Bundled AAC не возвращался. Итог (локально в `docs/reports/platform-mp4-aac-fix-20261027/summary.json`).
 - [x] Ручной hdrezka после patch0008 принят владельцем2026-10-27 («Всё работает»); скриншот19с воспроизведения, MediaFoundationAudioDecoder+D3D11VideoDecoder. Длительный просмотр/seek отдельно не подтверждены; WebAudio AAC, WebRTC и полный binary audit остаются ограничениями.
 - [x] Проверено AAC отдельно:8парных случаев platform-only/прежний bundled AAC. M4A media-element EOF/MF работает; ADTS media-element не открывает demuxer; оба AudioContext отклоняют ADTS/M4A EncodingError, WAV-контроли работают. Прежняя сборка проходит все8случаев с ненулевым PCM. Причины разделены на отсутствующие ADTS demux/parser и WebAudio decoder path; новых путей/пересборки не делалось. [Протокол](AAC_WEB_AUDIO_CHECK_20261027.md).
-- [x] Patch0008 скомпилирован и перелинкован(exit0,12:24UTC27октября); AAC дорожка прямого MP4 восстановлена, MF Audio+D3D11Video выбираются, sandbox/clean shutdown подтверждены. Два прогона hidden/pause не принимаются как EOF; нужны visible MP4/WebM и MSE regression. [Отчёт](reports/platform-mp4-aac-fix-20261027/summary.json).
+- [x] Patch0008 скомпилирован и перелинкован(exit0,12:24UTC27октября); AAC дорожка прямого MP4 восстановлена, MF Audio+D3D11Video выбираются, sandbox/clean shutdown подтверждены. Два прогона hidden/pause не принимаются как EOF; нужны visible MP4/WebM и MSE regression. Отчёт (локально в `docs/reports/platform-mp4-aac-fix-20261027/summary.json`).
 - [x] Подготовлен и SHA-применён только в E: patch0008: номинальный S16 для Windows AAC при неизвестном sample_format, как в MSE; известные форматы/прочие codecs сохранены. Запущена инкрементальная libcef сборка, журнал .local/platform-mp4-aac-fix-20261027. Compile/runtime результат ожидается, прежний рабочий комплект сохранён.
 - [x] Владелец подтвердил ручной hdrezka platform-only20261027: «Всё работает» после запроса проверить видео/звук/fullscreen; скриншот D3D11VideoDecoder+MediaFoundationAudioDecoder. Прямой MP4 AAC/WebAudio и прочие ограничения остаются, релиз пока не принят.
-- [x] Полная platform-only сборка завершилась2026-10-27 03:54UTC,exit0,23146/23146последнего запуска; libcef.dll307088896байт, bootstrap/bootstrapc созданы. SHA256 сохранены в [отчёте](reports/platform-codecs-build-20261027/summary.json). Runtime и отсутствие встроенных декодеров в DLL ещё не приняты.
+- [x] Полная platform-only сборка завершилась2026-10-27 03:54UTC,exit0,23146/23146последнего запуска; libcef.dll307088896байт, bootstrap/bootstrapc созданы. SHA256 сохранены в отчёте (локально в `docs/reports/platform-codecs-build-20261027/summary.json`). Runtime и отсутствие встроенных декодеров в DLL ещё не приняты.
 - [x] Завершено восьмичасовое наблюдение01:46UTC27октября:18927/23146действий последнего запуска, ошибок после последнего исправления нет,79.6GiB свободно. Сборка оставлена работать; автоматическое наблюдение прекращено по сроку. Полный build/runtime ещё не подтверждены.
 - [x] Heartbeat22:26UTC: после13549действий восстановлен GPU lists version header штатным hook, отказавшая gpu_internals_ui.obj проверена с кодом0; сборка возобновлена, status-attempt10.json сохранён. Применимые Windows version hooks DEPS выполнены.
 - [x] Heartbeat19:26UTC: после8129действий восстановлен Skia commit header штатным hook; точная отказавшая gpu_host_impl.obj успешно скомпилирована. Сборка возобновлена, status-attempt9.json сохранён.
@@ -920,15 +920,15 @@
 
 - [x] Подготовлена проверка PCM/EOF восьми AAC/WAV fixtures для WebAudio0011; сохранённый reference принят, прежний platform-only с EncodingError отвергнут. Это проверка отчётов, а не новый браузерный прогон. [План и ограничения](WEBAUDIO_PLATFORM_AAC_PLAN.md).
 
-- [x] Native0011: шесть cases passed, включая ADTS/M4A PCM через Windows Media Foundation,134144кадра/48кГц/стерео. CEF/WebAudio browser runtime ещё не проверен. [Отчёт](reports/webaudio-native-mf-20261029/summary.json).
+- [x] Native0011: шесть cases passed, включая ADTS/M4A PCM через Windows Media Foundation,134144кадра/48кГц/стерео. CEF/WebAudio browser runtime ещё не проверен. Отчёт (локально в `docs/reports/webaudio-native-mf-20261029/summary.json`).
 
 - [x] Завершить libcef0011: dry-run209действий/145CXX прошёл,18:12UTC29октября началась инкрементальная сборка на E: (-j6). Затем новая DLL/SHA, AAC WebAudio matrix/closed-context/lifecycle, sandbox и media regression. [План](WEBAUDIO_PLATFORM_AAC_PLAN.md).
 
-- [x] CEF0011 собран exit0; восемь AAC/WAV browser cases, sandbox tokens и два closed-context случая прошли. Lifecycle остановился на CDP socket closed без результата; обычные media regressions и полная приёмка остаются. [Отчёт](reports/webaudio-platform-aac-runtime-20261030/summary.json).
+- [x] CEF0011 собран exit0; восемь AAC/WAV browser cases, sandbox tokens и два closed-context случая прошли. Lifecycle остановился на CDP socket closed без результата; обычные media regressions и полная приёмка остаются. Отчёт (локально в `docs/reports/webaudio-platform-aac-runtime-20261030/summary.json`).
 
-- [x] Разобран lifecycle блокер0011: trace выявил отсутствие initial-document readiness в blank стенде; добавлен обязательный fixture/barrier и этапы. Неизменная DLL прошла два clean-profile lifecycle прогона, PCM/sandbox/exit0. Точная причина прежних blank timeout не доказана; обычные media regressions остаются. [Отчёт](reports/webaudio-lifecycle-20261030/summary.json).
+- [x] Разобран lifecycle блокер0011: trace выявил отсутствие initial-document readiness в blank стенде; добавлен обязательный fixture/barrier и этапы. Неизменная DLL прошла два clean-profile lifecycle прогона, PCM/sandbox/exit0. Точная причина прежних blank timeout не доказана; обычные media regressions остаются. Отчёт (локально в `docs/reports/webaudio-lifecycle-20261030/summary.json`).
 
-- [x] Media regressions0011: MP4/WebM EOF82кадра, AAC WebAudio PCM, точный MSE hdrezka1.176с/31кадр с MF Audio+D3D11Video, sandbox и exit0 прошли. Сохранены неуспешные startup попытки. Живой сайт/длительный просмотр, binary audit и расходы ресурсов не приняты. [Отчёт](reports/webaudio-media-regression-20261031/summary.json).
+- [x] Media regressions0011: MP4/WebM EOF82кадра, AAC WebAudio PCM, точный MSE hdrezka1.176с/31кадр с MF Audio+D3D11Video, sandbox и exit0 прошли. Сохранены неуспешные startup попытки. Живой сайт/длительный просмотр, binary audit и расходы ресурсов не приняты. Отчёт (локально в `docs/reports/webaudio-media-regression-20261031/summary.json`).
 
 - [x] Владелец подтвердил «работает» для живого hdrezka в новом WebAudio/system-codecs комплекте; снимок04:25 и D3D11VideoDecoder + MediaFoundationAudioDecoder. Отдельные fullscreen/seek/длительный просмотр инструментально не доказаны. [План](WEBAUDIO_PLATFORM_AAC_PLAN.md).
 
@@ -940,19 +940,19 @@
   interrupted и protocol19/19 прошли. Реальный архив проверен updater с тестовым
   ключом (install/trial/health/hash), без запуска браузера из установленного
   updater каталога. Первые два неповторившихся UI-сбоя сохранены как ограничения.
-  [Сводка](reports/platform-integrated-20261101/summary.json).
+  Сводка (локально в `docs/reports/platform-integrated-20261101/summary.json`).
 - [x] 2026-11-01: владелец сообщил «Да вроде всё нормально» после ручного
   запуска общего кандидата. Это общая приёмка, не полная DPI/сценарная матрица.
 - [x] 2026-11-01: актуальный launcher, отдельный seed baseline и оба новых setup
   собраны без замены старого alpha.8.33 updater tests и Clippy прошли.
   EN/RU TestInstall: миграция/hash/HTML/PDF/relaunch/sandbox/uninstall и сохранение
   пользовательского sentinel прошли, основная регистрация/UserChoice не менялись.
-  [Отчёт](reports/platform-integrated-installer-20261101/summary.json).
+  Отчёт (локально в `docs/reports/platform-integrated-installer-20261101/summary.json`).
 - [x] Installed media: EN полный TestInstall прошёл с extended-smoke; RU отдельная
   установка прошла после ручного вывода окна вперёд владельцем. MP4/WebM EOF,
   AAC PCM/MF, sandbox/hash/clean shutdown проверены; TestInstall удалён.
   Выявлен отдельный30с smoke watchdog, прерывавший длинный стенд; исправлен только
-  runner. [Диагностика](reports/installed-visibility-20261101/summary.json).
+  runner. Диагностика (локально в `docs/reports/installed-visibility-20261101/summary.json`).
 - [ ] Unattended visibility: RU может оставаться hidden при focused=true до
   вывода окна вперёд; точная occlusion/CEF причина не доказана. Полная unattended
   EN/RU media matrix не пройдена. Основной setup не устанавливался; публикация,
@@ -962,7 +962,7 @@
   TestInstall setup, установкой на E:, запуском с отдельным TestProfile и
   инструкцией удаления/возврата к рабочему браузеру. SHA256 копии совпал.
   Основная установка не менялась; ручная проверка мастера/поведения ожидается.
-  [Комплект](reports/platform-integrated-installer-20261101/manual-kit.json).
+  Комплект (локально в `docs/reports/platform-integrated-installer-20261101/manual-kit.json`).
 
 - [x] Владелец подтвердил ручной TestInstall: «Всё работает»; запросил только
   реакцию на скачивание. Согласовано штатное кольцо, dropdown после завершения
@@ -1006,7 +1006,7 @@
   лицензии/заметки/SHA256SUMS и source materials (237файлов snapshot + CEF/FFmpeg
   Git archives). Все хеши/ZIP CRC перепроверены; исходники оболочки повторно дают
   принятый adapter cb0558b0…. Сайт/GitHub не публиковались, Authenticode нет.
-  [Отчёт](reports/downloads-branding-20261101/summary.json).
+  Отчёт (локально в `docs/reports/downloads-branding-20261101/summary.json`).
 
 - [x] Alpha.8 опубликована в GitHub по разрешению владельца: полный setup, SHA256SUMS, лицензии и source materials. RU/EN описание сайта обновлено (website commit 194d8e4). [Публикация](RELEASE_PUBLICATION_20261101.md).
 

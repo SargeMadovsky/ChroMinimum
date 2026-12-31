@@ -37,7 +37,7 @@ Installer media-тест вызывает этот режим. Финальны�
 Наличие исходных материалов не объявляется полным выполнением LGPL/relinking.
 Manifest сохраняет public_distribution_ready=false и update_channel_published=false.
 
-[Итог и архив успешных/неуспешных проб](reports/alpha8-media-candidate-20261024/audit.json).
+Итог и архив успешных/неуспешных проб (локально в `docs/reports/alpha8-media-candidate-20261024/audit.json`).
 Полноценное видео здесь не означает поддержку всех кодеков/сайтов/DRM.
 
 ## Проверенный кандидат
@@ -91,9 +91,9 @@ Installed media в этом повторе не запускался: повто
 что [прежняя installed media приёмка](RELEASE_ALPHA8.md); флаг
 installed_media_checked=false сохранён, новое подтверждение не приписывается.
 
-[Аудит исходников и бинарников](reports/release-readiness-20261024/identity-audit.json),
-[результат установки](reports/release-readiness-20261024/install-result.json),
-[индекс артефактов](reports/release-readiness-20261024/release-assets.json),
+Аудит исходников и бинарников (локально в `docs/reports/release-readiness-20261024/identity-audit.json`),
+результат установки (локально в `docs/reports/release-readiness-20261024/install-result.json`),
+индекс артефактов (локально в `docs/reports/release-readiness-20261024/release-assets.json`),
 [черновик описания выпуска](RELEASE_NOTES_ALPHA8_DRAFT.md).
 
 ### До публичного выпуска

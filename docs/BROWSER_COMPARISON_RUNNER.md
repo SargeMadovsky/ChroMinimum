@@ -36,7 +36,7 @@ delta dropped=0, waiting/stalled=0, summary valid=true и штатный exit=0.
 сравнение браузеров: по одному проходу, muted synthetic 720p, viewport не
 выровнен, resource/backend не измерены. Версии UC/Chrome: 155.0.8059.79 /
 155.0.8059.85, CM engine: 154.0.8037.98. Профили и установки владельца
-не изменялись. [Входы, окружение и все три отчёта](reports/comparison-runner-20261024/).
+не изменялись. Входы, окружение и все три отчёта (локально в `docs/reports/comparison-runner-20261024/`).
 
 ## Проверка одинаковой измеряемой области
 
@@ -52,7 +52,7 @@ visualViewport.scale=1 и полная видимость iframe проверя�
 CM, UC, Chrome прошли: измеряемая область у всех 1000×600, DPR/scale=1,
 fullyVisible=true, около 60,04 с после прогрева, delta dropped=0,
 waiting/stalled=0, штатный exit=0. Остаточных процессов test executable нет.
-18 тестов и syntax check прошли. [Сырые данные](reports/comparison-fixed-viewport-20261024/).
+18 тестов и syntax check прошли. Сырые данные (локально в `docs/reports/comparison-fixed-viewport-20261024/`).
 
 Это выравнивает viewport измеряемого документа, **не внешние окна браузеров**.
 Same-origin frame добавлен одинаково всем; его отдельная цена не измерена.
@@ -160,7 +160,7 @@ Submission intervals не равны физическому presentation вре�
 У всех summary valid=true, ANGLE RX 580 / D3D11, glError=0, contextLost=0,
 script errors отсутствуют, штатный exit=0. Первичные GPU/render/camera данные,
 полный список loopback requests, screenshot и samples сохранены.
-[Доказательства](reports/game-pilot-20261024/).
+Доказательства (локально в `docs/reports/game-pilot-20261024/`).
 
 22 Node-теста и syntax checks прошли; 26 хешей CM runtime неизменны,
 процессов трёх test executable после закрытия нет. Ни приложения, ни личные
@@ -179,7 +179,7 @@ game-pilot подключён к CMD, preflight после этого прове
 весь круг CM/UC/Chrome прошёл, все summary valid=true и штатные exit=0,
 gamePilotComplete=true, общий exit=0. Это закрывает прежнее ограничение
 непроверенного маршрута CMD; не заменяет финальную серию чистого окружения.
-[Отчёты всех попыток](reports/game-cmd-20261024/).
+Отчёты всех попыток (локально в `docs/reports/game-cmd-20261024/`).
 
 ## Локальный WebRTC и восстановление после закрытия Codex
 
@@ -236,7 +236,7 @@ focus/visibility: summary valid=false, диагностический runner exi
 Повтор не подменяет исходный 03-Chrome и не принимается как чистый замер.
 Дальнейших одинаковых повторов без новых условий не выполняли.
 
-[Все исходные/отказавшие попытки и recovery.json](reports/webrtc-pilot-20261024/).
+Все исходные/отказавшие попытки и recovery.json (локально в `docs/reports/webrtc-pilot-20261024/`).
 После восстановления 25 Node-тестов и JS syntax прошли; все 26 runtime
 хешей CM совпали; тестовых browser executable процессов нет. Новых сборок,
 установок, изменения профилей владельца или защитных флагов не было.
@@ -285,7 +285,7 @@ Inherited ACL папки допускает чтение обычными Window
 
 SHA-256 финального kit-manifest.json:
 `91b2f03627cd2bc2afa3bad1bc0fccfa85bf308f306974511bd723b79f8af64b`.
-[Манифест и проверочные отчёты](reports/comparison-kit-20261024/).
+Манифест и проверочные отчёты (локально в `docs/reports/comparison-kit-20261024/`).
 
 28 Node-тестов прошли, включая streaming hash boundary, tamper/path escape
 и отказ копировать Login Data. Перенесённые браузеры проверены на запуск,

@@ -106,10 +106,10 @@ RC изменились только libcef.dll и chrominimum.dll, PAK/лока
 изменённый адаптер нельзя доставить обычным core update старого seed.
 Ядро остаётся на pinned Chromium154.0.8037.98. Пароли вынесены в отдельную задачу.
 
-[Сводка и границы](reports/native-security-20261103/summary.json),
-[сборка](reports/native-security-20261103/build.json),
-[EN](reports/native-security-20261103/ssl-matrix-repeat/result.json),
-[RU](reports/native-security-20261103/ssl-matrix-ru-repeat/result.json).
+Сводка и границы (локально в `docs/reports/native-security-20261103/summary.json`),
+сборка (локально в `docs/reports/native-security-20261103/build.json`),
+EN (локально в `docs/reports/native-security-20261103/ssl-matrix-repeat/result.json`),
+RU (локально в `docs/reports/native-security-20261103/ssl-matrix-ru-repeat/result.json`).
 
 ## Ручной отзыв владельца, 2026-11-03
 
@@ -287,7 +287,7 @@ RU SSL8cases прошли, плохой TLS дал0HTTP requests, shutdown_compl
 Каждый запуск создаёт отдельный TEMP-профиль; основная установка не менялась.
 Рекурсивный manifest проверен: набор runtime-файлов сохранён, изменён только
 libcef.dll. Адаптер и ресурсы прежние. Меню/оформление не менялись.
-Отчёт: [summary](reports/certificate-viewer-20261103/summary.json).
+Отчёт: summary (локально в `docs/reports/certificate-viewer-20261103/summary.json`).
 Артефакты: .local/native-security-tests-20261103/viewer-fixed-acl и
 ssl-viewer-fixed-ru. Остаются ручные physical/DPI/live theme и installer/installed
 regression; полная media/download/protocol матрица на0017 отдельно не повторялась.

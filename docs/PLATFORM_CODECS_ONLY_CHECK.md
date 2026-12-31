@@ -12,7 +12,7 @@
 Результаты последующих browser-проверок приведены ниже; универсальное
 отсутствие встроенных декодеров в итоговом бинарнике пока не доказано.
 SHA256 артефактов первичной сборки и статус:
-[отчёт сборки](reports/platform-codecs-build-20261027/summary.json).
+отчёт сборки (локально в `docs/reports/platform-codecs-build-20261027/summary.json`).
 Runtime-проверка2026-10-27: отдельный комплект
 `dist/ChroMinimum-platform-only-test-20261027`. MP4 H264 и WebM достигли EOF,
 но прямой MP4 потерял AAC дорожку: FFmpegDemuxer сообщает unknown sample_format.
@@ -29,7 +29,7 @@ archive не содержит AAC/H264 codec definitions; OpenH264 нет в п�
 MediaFoundationAudioDecoder. Перемотка/длительная стабильность отдельно
 не подтверждены. Обнаруженная тогда проблема AAC в прямом MP4 исправлена
 патчем0008 ниже; ограничение WebAudio остаётся.
-[Отчёт runtime](reports/platform-only-runtime-20261027/summary.json).
+Отчёт runtime (локально в `docs/reports/platform-only-runtime-20261027/summary.json`).
 Исправление прямого MP4 AAC в работе: patch0008 меняет только
 AVCodecContextToAudioDecoderConfig на Windows с proprietary registration:
 AAC с неизвестным sample_format получает номинальный S16 (как MP4 MSE),
@@ -47,7 +47,7 @@ DLL SHA2564047c4a120d42eca2dd08bfa239506ec38d18b5d376a5f21bc2368a7a9b38f31.
 Два runtime-прогона подтверждают восстановленную AAC дорожку прямого MP4,
 MF Audio+D3D11 Video и clean shutdown. Оба прерваны видимостью/паузой
 (visible→blur→hidden→pause); EOF не принят, не считать это decoder failure.
-Ожидаемый WebAudio EncodingError сохранён. [Итог](reports/platform-mp4-aac-fix-20261027/summary.json).
+Ожидаемый WebAudio EncodingError сохранён. Итог (локально в `docs/reports/platform-mp4-aac-fix-20261027/summary.json`).
 Повторный audible-прогон той же DLL прошёл: MP4 AAC/H264 и WebM/Opus
 видимо дошли до EOF(82кадра), muted=false, системный AAC/D3D11 выбран,
 Medium browser и restricted/AppContainer sandbox, clean shutdown подтверждены.
@@ -147,7 +147,7 @@ status-attempt10.json сохранён. Все четыре применимых
 48633 с clang-cl. Это размер полного графа, не замер времени и не точное число
 оставшихся incremental действий. Чистая сборка будет значительной;
 владелец отдельно разрешил её запуск после этой оценки.
-[Отчёт полного графа](reports/platform-codecs-full-graph-20261026/summary.json).
+Отчёт полного графа (локально в `docs/reports/platform-codecs-full-graph-20261026/summary.json`).
 Рабочий system-codecs комплект 20261026 и установленный браузер не менялись.
 Цель — проверить отсутствие встроенных реализаций H.264/AAC, сохранив
 регистрацию форматов/контейнеры и системное декодирование Windows. Это
@@ -268,6 +268,6 @@ report требует успешный WebAudio AAC и для этого экс�
 Подготовительные проверки: 4 unittest группы конфигурации, 8 GN policy cases,
 8 тестов checker (включая отказ fallback, admin, broken sandbox, старого
 конфига, неожиданного WebAudio PCM и отсутствующих данных). Все прошли.
-[Отчёт подготовки](reports/platform-codecs-plan-20261026/summary.json).
+Отчёт подготовки (локально в `docs/reports/platform-codecs-plan-20261026/summary.json`).
 
 ADTS этап 2026-10-27: [patch0009 и 13 native-проверок](ADTS_DEMUX_20261027.md); браузерное воспроизведение этого изменения ещё не принято.

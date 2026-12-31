@@ -37,7 +37,7 @@
 ## Что замерено
 
 Стенд: [scripts/measure-extra-pages.cjs](../scripts/measure-extra-pages.cjs),
-сырые данные: [reports/extra-pages-20261122](reports/extra-pages-20261122/).
+сырые данные: `docs/reports/extra-pages-20261122/` (локально).
 
 - Машина: Ryzen 7 3700X (16 логических CPU), 31,9 ГиБ, Windows 10 19045,
   монитор ~180 Гц. ПК не изолирован, рабочий стол пользователя открыт.
@@ -159,7 +159,7 @@
 Прототип: [src/tabs_prototype.rs](../src/tabs_prototype.rs), работает только с
 `--smoke-test --test-tabs-prototype`. Стенд — режим `cm-tabs` того же
 [measure-extra-pages.cjs](../scripts/measure-extra-pages.cjs), данные —
-`cm-tabs-run-{1,2}.json` в [reports/extra-pages-20261122](reports/extra-pages-20261122/).
+`cm-tabs-run-{1,2}.json` в `docs/reports/extra-pages-20261122/` (локально).
 
 **1. Несколько `BrowserView` в одном окне в CEF 154 Chrome style невозможны.**
 Предположение из раздела выше не подтвердилось.
@@ -222,7 +222,7 @@
 [src/tabs.rs](../src/tabs.rs)), режим `cm-hosted` в
 [measure-extra-pages.cjs](../scripts/measure-extra-pages.cjs), 3 прогона
 подряд, все завершились штатно (`clean_exit = true` 3/3), сырые данные —
-[reports/extra-pages-20261201/](reports/extra-pages-20261201/).
+`docs/reports/extra-pages-20261201/` (локально).
 
 **Медианы трёх прогонов (private bytes, 1 → 5 простых страниц):**
 

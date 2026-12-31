@@ -10,7 +10,7 @@
 до экспериментального системного AAC. Проверены размер 158397683 байта и SHA-256
 `ac427e0903fc71d03d3172436272b06981acd6211815d3f1861f1be203e1ec71`.
 Отдельная копия: `.local/product-validation-20261024/baseline/`.
-[Манифест](reports/product-validation-20261024/baseline.json).
+Манифест (локально в `docs/reports/product-validation-20261024/baseline.json`).
 
 Фиксация означает конкретный неизменяемый вход для сравнения, а не сертификат
 стабильности. Рабочая установка владельца не заменялась. Сборок и публикации
@@ -153,7 +153,7 @@ Android TV не включён в этот Windows-этап: мобильная 
 
 Владелец добавил SVG к сценариям. Runtime подготовлен из `core/seed` ранее
 принятого payload, каждый файл совпал с архивной ведомостью установщика:
-[манифест runtime](reports/product-validation-20261024/runtime-manifest.json).
+манифест runtime (локально в `docs/reports/product-validation-20261024/runtime-manifest.json`).
 26 файлов, 401498425 байт. Это прямой запуск bootstrap принятого core;
 полный installer/launcher в этом проходе не запускался. Извлечение самого
 frozen installer заново не выполнялось. Поздние экспериментальные DLL исключены.
@@ -170,9 +170,9 @@ AppContainer получил только RX на отдельный runtime, з�
 - SVG через loopback HTTP открылся отдельным документом. Проверены SVG root,
   viewBox, непустые границы кириллического текста; снимок просмотрен: фигуры,
   градиент и прозрачность отображаются. Локальный file://, масштаб и анимация
-  пока отдельно не проверены. [Снимок SVG](reports/product-validation-20261024/graphics-local/svg.png).
+  пока отдельно не проверены. Снимок SVG (локально в `docs/reports/product-validation-20261024/graphics-local/svg.png`).
 - Официальный three.js FPS example загрузил canvas и collision-world.glb;
-  снимок просмотрен, геометрия сцены видна. [Снимок игры](reports/product-validation-20261024/threejs-fps/game.png).
+  снимок просмотрен, геометрия сцены видна. Снимок игры (локально в `docs/reports/product-validation-20261024/threejs-fps/game.png`).
   Это проверка загрузки/отрисовки; мышь, WASD, pointer lock и длительная игровая
   сессия ещё не проверены. Подписка CDP не получила exception events после
   подключения; это не полное доказательство отсутствия всех ошибок страницы.
@@ -180,7 +180,7 @@ AppContainer получил только RX на отдельный runtime, з�
   совпали. Скрипт прошёл Node syntax check; CEF/оболочка не пересобирались.
 
 Источники: [FPS example](https://threejs.org/examples/games_fps.html),
-[локальные результаты](reports/product-validation-20261024/).
+локальные результаты (локально в `docs/reports/product-validation-20261024/`).
 Версия онлайн examples в этом smoke не закреплялась; перед сравнительными
 замерами нужен фиксированный revision/контент. Показание встроенного FPS
 счётчика на снимке не считается бенчмарком.
@@ -219,10 +219,10 @@ A/S/D отдельно не проверены. Снимок после ввод
 нужен ручной тест. Поведение браузера не исправлялось. Повторный scoped
 игровой прогон и SVG завершились exit=0 / shutdown_complete.
 
-[Числа и ограничения](reports/product-validation-20261024/extended-summary.json),
-[SVG](reports/product-validation-20261024/svg-extended/),
-[первая попытка ввода](reports/product-validation-20261024/threejs-controls/),
-[повторный scoped ввод](reports/product-validation-20261024/threejs-controls2/).
+Числа и ограничения (локально в `docs/reports/product-validation-20261024/extended-summary.json`),
+SVG (локально в `docs/reports/product-validation-20261024/svg-extended/`),
+первая попытка ввода (локально в `docs/reports/product-validation-20261024/threejs-controls/`),
+повторный scoped ввод (локально в `docs/reports/product-validation-20261024/threejs-controls2/`).
 
 Далее — ручной физический Escape, предварительный PDF и видео. Это проверка
 совместимости на одном ПК, а не сравнительные замеры или приёмка всех игр.
@@ -234,12 +234,12 @@ A/S/D отдельно не проверены. Снимок после ввод
 `tests/fixtures/smoke.pdf` по loopback HTTP и file://. Оба снимка просмотрены:
 видны штатная панель PDF, страница 1/1 и текст ChroMinimum PDF smoke.
 Навигация и закрытие прошли; поиск, масштабирование и многостраничный документ
-этим проходом не проверены. [Отчёт и снимки](reports/product-validation-20261024/pdf-basic/).
+этим проходом не проверены. Отчёт и снимки (локально в `docs/reports/product-validation-20261024/pdf-basic/`).
 
 Первый полный media-тест с muted=true не прошёл: MP4 остановился на 1,189 с,
 после blur → visibilitychange(hidden) → pause; WebM получил AbortError в
 скрытом окне. Событий клавиш управления/нажатий на видео не зарегистрировано.
-[Отказ сохранён](reports/product-validation-20261024/media-basic/).
+Отказ сохранён (локально в `docs/reports/product-validation-20261024/media-basic/`).
 
 Контроль с `--audible` на новом одноразовом SSD-профиле прошёл checker:
 MP4 2,763175 с и WebM 2,736 с дошли до ended, каждый декодировал 82 кадра,
@@ -248,7 +248,7 @@ MP4 2,763175 с и WebM 2,736 с дошли до ended, каждый декод�
 подтвердили D3D11VideoDecoder / FFmpegAudioDecoder для MP4; это исходное media
 ядро, не экспериментальный платформенный AAC. Renderer/GPU/audio restricted,
 network AppContainer/Low; exit=0 и shutdown_complete.
-[Контроль со звуком](reports/product-validation-20261024/media-audible/).
+Контроль со звуком (локально в `docs/reports/product-validation-20261024/media-audible/`).
 
 Локальный первичный исходник закреплённого Chromium M154
 `third_party/blink/renderer/platform/media/web_media_player_impl.cc`,
@@ -297,7 +297,7 @@ PDF extension frame и вызывает change-события настоящих
 Два прохода toolbar navigation/zoom (включая последний с попыткой поиска)
 завершились штатно. Node syntax и 7 lifecycle-тестов прошли, все 26 runtime
 SHA-256 совпали. Начальные диагностические попытки изучения PDF frame сохранены
-локально; [финальный отчёт, fixture и снимки](reports/product-validation-20261024/pdf-extended/).
+локально; финальный отчёт, fixture и снимки (локально в `docs/reports/product-validation-20261024/pdf-extended/`).
 Пересборки ядра и установки не выполнялись. HTTPS PDF, большие/сложные документы
 и формы этим коротким проходом не проверены.
 
@@ -326,7 +326,7 @@ dropped на коротком ролике не доказывает плавн�
 26 runtime хешей совпали. 5 новых тестов проверяют дельты, короткое окно,
 временную потерю фокуса, сброс счётчиков/шкалы, EOF против паузы и truncation;
 вместе с 7 lifecycle-тестами прошли все 12, JS syntax пройден.
-[Сырые данные и сводка](reports/product-validation-20261024/video-frame-pilot/).
+Сырые данные и сводка (локально в `docs/reports/product-validation-20261024/video-frame-pilot/`).
 Новых зависимостей приложения, пересборки и установки нет. Накладные расходы
 инструментирования не измерены; при длительном режиме нужно исключить
 повторную передачу всей накопленной выборки каждые 200 мс. Текущий native
@@ -356,8 +356,8 @@ HTML с title Isolated media probe, добавляет и удаляет video-�
 yuv420p и AAC 96k, sine 440Hz/48000Hz, faststart. Размер 27067013 bytes,
 SHA-256 `822b5adb5ba89c237a7d7299ea27f32513d79e865183b93920a7abc37be65f0d`.
 Кодирование завершилось до запуска измерений. Видео хранится локально;
-[параметры/журнал](reports/product-validation-20261024/sustained-fixture/),
-[входные хеши](reports/product-validation-20261024/sustained-inputs.json).
+параметры/журнал (локально в `docs/reports/product-validation-20261024/sustained-fixture/`),
+входные хеши (локально в `docs/reports/product-validation-20261024/sustained-inputs.json`).
 Новых зависимостей приложения и загрузки чужого контента нет.
 
 | Пилот | Окно, с | Callback samples | Delta total / dropped | Waiting / stalled |
@@ -384,8 +384,8 @@ decoder-backend observation. CSS video width=1000/max-width=100%; во втор�
 текст «no warmup»; она пересчитана из неизменного observation с исправленным
 описанием фактического 10-секундного прогрева. Сырые samples не редактировались.
 
-[Alpha.8](reports/product-validation-20261024/video-sustained-pilot/),
-[ungoogled](reports/product-validation-20261024/video-sustained-ungoogled-pilot/).
+Alpha.8 (локально в `docs/reports/product-validation-20261024/video-sustained-pilot/`),
+ungoogled (локально в `docs/reports/product-validation-20261024/video-sustained-ungoogled-pilot/`).
 Все 26 runtime SHA-256 снова совпали; процессов обеих тестовых копий после
 закрытия нет. JS syntax и 14 тестов (включая embedded page parse, timeout и
 resize invalidation) прошли. Дальше: одинаковые viewport и версия fixture-page,

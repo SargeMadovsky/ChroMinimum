@@ -58,9 +58,9 @@ runner на профиле E: подтвердил отказ сертифика
 Визуальная/DPI/live-theme приёмка владельцем ещё не выполнена; CDP screenshot
 страницы не считается проверкой native панели.
 
-[Машинная сводка](reports/connection-security-20261102/summary.json),
-[переходы](reports/connection-security-20261102/transitions-tls/result.json),
-[токены](reports/connection-security-20261102/tokens/result.json).
+Машинная сводка (локально в `docs/reports/connection-security-20261102/summary.json`),
+переходы (локально в `docs/reports/connection-security-20261102/transitions-tls/result.json`),
+токены (локально в `docs/reports/connection-security-20261102/tokens/result.json`).
 
 ## Расходы и кандидат
 
@@ -114,7 +114,7 @@ is_drawn=1, геометрия, callback закрытия и повторное 
 Два первых запуска не завершили начальную HTTP загрузку/подготовку CDP;
 последующие полный и финальный прогоны прошли. Причина стартовых задержек
 не доказана; увеличены только диагностические ожидания. Неуспехи сохранены.
-[Финальный отчёт панели](reports/connection-security-panel-20261102/transitions-final/result.json).
+Финальный отчёт панели (локально в `docs/reports/connection-security-panel-20261102/transitions-final/result.json`).
 
 ## Отзыв владельца и исправление закрытия
 
@@ -134,7 +134,7 @@ is_drawn=1, геометрия, callback закрытия и повторное 
 DLL879104байта, +1024 к предыдущей панели; startup/CPU/RAM не измерялись.
 
 Кандидат: .local/connection-security-panel-closefix-20261102/Launch.cmd.
-[Отчёт](reports/connection-security-panel-closefix-20261102/summary.json).
+Отчёт (локально в `docs/reports/connection-security-panel-closefix-20261102/summary.json`).
 Внешний вид в этом ограниченном исправлении не менялся. Для последующей замены
 самодельной панели изучены pinned PageInfoBubbleView/BubbleDialogDelegateView
 Chromium: это внутренние C++ компоненты, не готовый публичный Views API CEF.
@@ -154,7 +154,7 @@ close.has_focus=0; закрытие/повтор/навигация/TLS/shutdown
 startup/CPU/RAM не измерялись; сеть/процессы/зависимости не добавлены.
 
 Кандидат: .local/connection-security-panel-focusfix-20261102/Launch.cmd.
-[Сводка](reports/connection-security-panel-focusfix-20261102/summary.json).
+Сводка (локально в `docs/reports/connection-security-panel-focusfix-20261102/summary.json`).
 
 Владелец предложил оформление как у мини-панели загрузок. Проверен pinned
 download_toolbar_ui_controller.cc: контейнер — views::BubbleDialogDelegate,
