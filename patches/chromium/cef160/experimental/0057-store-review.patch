@@ -1,0 +1,153 @@
+--- a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
++++ b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+@@ -1037,9 +1037,36 @@
+     }
+   }
+
++  // A reminder only. Never use this pref to authorize an installation.
++  // It belongs to the installed extension and is removed on uninstall.
++  static constexpr char kReviewPref[] = "cm_store_review_version";
++
++  bool NeedsReview(const extensions::Extension& ext) const {
++    std::string version;
++    return ext.from_webstore() &&
++           extensions::ExtensionPrefs::Get(browser_->GetProfile())
++               ->ReadPrefAsString(ext.id(), kReviewPref, &version) &&
++           version == ext.VersionString();
++  }
++
++  void SetReview(const extensions::Extension& ext, bool pending) {
++    auto* prefs = extensions::ExtensionPrefs::Get(browser_->GetProfile());
++    std::string version;
++    const bool present = prefs->ReadPrefAsString(ext.id(), kReviewPref, &version);
++    if (pending ? (present && version == ext.VersionString()) : !present) {
++      return;
++    }
++    if (pending) {
++      prefs->UpdateExtensionPref(ext.id(), kReviewPref, base::Value(ext.VersionString()));
++    } else {
++      prefs->UpdateExtensionPref(ext.id(), kReviewPref, std::nullopt);
++    }
++    prefs->pref_service()->CommitPendingWrite();
++  }
++
+   void StoreCurrentVersion(const CmImport& job) {
+     const auto& ext = *job.previous;
+-    pending_review_.erase(ext.id());
++    SetReview(ext, false);
+     StoreDone(Russian() ? u"Обновлений нет" : u"No updates available",
+               Clean(ext.name()) + u"  " + Clean(ext.VersionString()));
+   }
+@@ -1126,8 +1153,8 @@
+             } else {
+               const auto* now = owner->registry_.GetSource()
+                                     ->GetInstalledExtension(job->signer);
+-              if (!error) {
+-                owner->pending_review_.erase(job->signer);
++              if (!error && now) {
++                owner->SetReview(*now, false);
+               }
+               owner->StoreDone(error || !now ? std::u16string() :
+                  (Russian() ? u"Расширение обновлено" : u"Extension updated"),
+@@ -1159,6 +1186,27 @@
+                                    job, true, decision, package));
+   }
+
++  // Compare declarations, not currently granted permissions. For instance,
++  // a previously withheld site does not become a new request on every update.
++  static std::u16string AddedPermissions(const extensions::PermissionSet& next,
++                                         const extensions::PermissionSet& old) {
++    if (old.Contains(next)) {
++      return {};
++    }
++    auto added = extensions::PermissionSet::CreateDifference(next, old);
++    std::vector<std::u16string> names;
++    for (const auto& api : added->GetAPIsAsStrings()) {
++      names.push_back(Clean(api));
++    }
++    for (const auto& host : added->effective_hosts().ToStringVector()) {
++      names.push_back(Clean(host));
++    }
++    if (names.empty() || !added->manifest_permissions().empty()) {
++      names.emplace_back(Russian() ? u"изменения в манифесте" : u"manifest changes");
++    }
++    return base::JoinString(names, u", ");
++  }
++
+   void Review(Import job, bool acknowledged, Decision decision, Package package) {
+     const bool ru = Russian();
+     const auto& ext = *package;
+@@ -1241,7 +1289,7 @@
+               Parser::GetRequiredPermissions(&ext)) ||
+           !Parser::GetOptionalPermissions(old).Contains(
+               Parser::GetOptionalPermissions(&ext))) {
+-        pending_review_[ext.id()] = old->VersionString();
++        SetReview(*old, true);
+         decision->Finish(false);
+         return;
+       }
+@@ -1257,6 +1305,23 @@
+             base::NumberToString16(ext.manifest_version());
+     name += u"\nID: " + Clean(job->signer);
+     std::u16string summary;
++    if (job->Store()) {
++      using Parser = extensions::PermissionsParser;
++      const auto* old = job->previous.get();
++      const auto required_delta = AddedPermissions(
++          Parser::GetRequiredPermissions(&ext), Parser::GetRequiredPermissions(old));
++      const auto optional_delta = AddedPermissions(
++          Parser::GetOptionalPermissions(&ext), Parser::GetOptionalPermissions(old));
++      if (!required_delta.empty()) {
++        summary += (ru ? u"Новые обязательные разрешения: " : u"New required permissions: ") +
++                   required_delta + u"\n";
++      }
++      if (!optional_delta.empty()) {
++        summary += (ru ? u"Новые необязательные разрешения (не выдаются): "
++                       : u"New optional permissions (not granted): ") +
++                   optional_delta + u"\n";
++      }
++    }
+     for (const auto& warning : ext.permissions_data()->GetPermissionMessages()) {
+       summary += u"• " + warning.message() + u"\n";
+     }
+@@ -1446,8 +1511,9 @@
+         sub->AddSeparator(ui::NORMAL_SEPARATOR);
+       }
+       if (ext.from_webstore()) {
+-        if (auto it = pending_review_.find(ext.id());
+-            it != pending_review_.end() && it->second == ext.VersionString()) {
++        if (NeedsReview(ext)) {
++          menu_->AddTitle((ru ? u"Новые права · " : u"New permissions · ") +
++                          Clean(ext.name()));
+           sub->AddTitle(ru ? u"Проверьте новые разрешения" : u"Review new permissions");
+         }
+         sub->AddItem(base_id + kStoreUpdate,
+@@ -1977,7 +2043,6 @@
+   PrefChangeRegistrar store_prefs_;
+   base::OneShotTimer store_timer_;
+   std::vector<Package> store_queue_;
+-  std::map<Id, std::string> pending_review_;
+   Import store_job_;
+   std::unique_ptr<network::SimpleURLLoader> store_loader_;
+   bool busy_ = false;
+--- a/extensions/browser/crx_installer.cc
++++ b/extensions/browser/crx_installer.cc
+@@ -892,6 +892,18 @@
+   // and if it is false, this function is called in response to
+   // ExtensionInstallPrompt::ShowDialog().
+
++  // A deferred CM store update is a declined install too. The unpacker
++  // transferred its private directory to us, and a decline does not take
++  // the normal success/failure cleanup path. Never delete the input CRX.
++  if (!update_from_settings_page_ && client_ &&
++      client_.get() == cm_ubo_lab::active_prompt && !temp_dir_.empty() &&
++      (payload.result == ExtensionInstallPromptClient::Result::USER_CANCELED ||
++       payload.result == ExtensionInstallPromptClient::Result::ABORTED)) {
++    // Don't retain the prompt while this file sequence handles deletion.
++    shared_file_task_runner_->PostTask(
++        FROM_HERE, base::GetDeletePathRecursivelyCallback(temp_dir_));
++  }
++
+   switch (payload.result) {
+     case ExtensionInstallPromptClient::Result::ACCEPTED:
+     case ExtensionInstallPromptClient::Result::
