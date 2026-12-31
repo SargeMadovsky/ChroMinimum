@@ -4,6 +4,8 @@
 
 Русский · [English](README.en.md) · [Сайт проекта](https://chrominimum.download/) · [Автор — Сардж Мадовски](https://madovsky.ru/)
 
+[Состояние проекта](progress.md) · [План разработки](roadmap.md)
+
 ChroMinimum открывает сайты и PDF в простой оболочке. В **Windows alpha.19** есть вкладки, поиск, ленивое восстановление сессии, установка расширений и локальная защита от опасных сайтов. Оболочка написана преимущественно на Rust. Все три сборки alpha.19 используют **CEF 160.1.0 beta / Chromium 160.0.8195.19**. В Windows применены патчи проекта.
 
 [Скачать alpha.19 для Windows, Linux и macOS](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.19) · [Все релизы и контрольные суммы](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Сборка из исходников](#собрать)

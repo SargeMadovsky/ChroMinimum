@@ -4,6 +4,8 @@
 
 [Русский](README.md) · English · [Project website](https://chrominimum.download/en/) · [Author — Sarge Madovsky](https://madovsky.com/)
 
+[Project status](progress.md) · [Roadmap](roadmap.md) (both in Russian)
+
 ChroMinimum opens websites and PDFs in a simple shell. **Windows alpha.19** includes tabs, search, lazy session restore, extension installation and local protection against unsafe sites. Most of the shell is written in Rust. All three alpha.19 builds use **CEF 160.1.0 beta / Chromium 160.0.8195.19**. The Windows build includes project patches.
 
 [Download alpha.19 for Windows, Linux and macOS](https://github.com/SargeMadovsky/ChroMinimum/releases/tag/v0.0.1-alpha.19) · [All releases and checksums](https://github.com/SargeMadovsky/ChroMinimum/releases) · [Build from source](#build)
