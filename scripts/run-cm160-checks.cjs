@@ -4,9 +4,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
+const {takeRuns} = require('./measurement.cjs');
 
 const root = path.resolve(__dirname, '..');
 const args = process.argv.slice(2);
+const runs = takeRuns(args, 3);
 const readOpt = (flag, fallback) => {
   const i = args.indexOf(flag);
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
@@ -15,7 +17,6 @@ const suite = args.find(a => ['all', 'recheck', 'measure', 'full'].includes(a)) 
 const runtime = readOpt('--exe', null);
 if (!runtime) throw new Error('Specify --exe PATH to an isolated build');
 const exe = path.resolve(runtime);
-const runs = Number(readOpt('--runs', '3'));
 
 if (!fs.existsSync(exe)) {
   console.error(`Browser executable not found: ${exe}`);

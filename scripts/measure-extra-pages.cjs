@@ -12,6 +12,7 @@ const http = require('node:http');
 const {spawn, spawnSync} = require('node:child_process');
 const assert = require('node:assert/strict');
 const {observeChild, requireRunning, waitForExit} = require('./diagnose-media.cjs');
+const {takeRuns, median, pageRates} = require('./measurement.cjs');
 const delay = ms => new Promise(r => setTimeout(r, ms));
 
 async function connect(url) {
@@ -172,12 +173,13 @@ async function trial(mode, exe, output, run) {
     // A busy page left in the background.
     const {target: at, cdp: anim} = await openAside('anim', `${urls.s}/anim`);
     await delay(2000);
+    const pageSample = () => anim.evaluate('({ms: performance.now(), frames: window.frames_, ticks: window.ticks_, visibility: document.visibilityState})');
     const cpuWindow = async label => {
-      const f0 = await anim.evaluate('[window.frames_, window.ticks_]');
+      const f0 = await pageSample();
       const t0 = processTree(child.pid), w0 = performance.now();
       await delay(5000);
       const t1 = processTree(child.pid), w1 = performance.now();
-      const f1 = await anim.evaluate('[window.frames_, window.ticks_, document.visibilityState]');
+      const f1 = await pageSample();
       const sec = (w1 - w0) / 1000, a = Object.fromEntries(t0.map(p => [p.pid, p]));
       const by = {}; let unreadable = 0;
       for (const p of t1) if (a[p.pid]) {
@@ -185,7 +187,7 @@ async function trial(mode, exe, output, run) {
         by[kind(p)] = (by[kind(p)] || 0) + (p.cpu100ns - a[p.pid].cpu100ns) / 1e7;
       }
       const pct = x => +(x / sec / os.cpus().length * 100).toFixed(3);
-      const r = {label, visibility: f1[2], fps: +((f1[0] - f0[0]) / sec).toFixed(1), timer_hz: +((f1[1] - f0[1]) / sec).toFixed(1),
+      const r = {label, visibility: f1.visibility, ...pageRates(f0, f1),
         cpu_pct_machine: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, pct(v)])),
         cpu_pct_machine_total: pct(Object.values(by).reduce((s, v) => s + v, 0)), unreadable};
       console.log(mode, run, 'cpu', JSON.stringify(r));
@@ -318,20 +320,19 @@ async function trial(mode, exe, output, run) {
 
 async function main() {
   const args = process.argv.slice(2);
-  const ri = args.indexOf('--runs'), runs = ri >= 0 ? Number(args[ri + 1]) : 3;
-  const [mode, exe, output] = args.filter((a, i) => !a.startsWith('--') && !(ri >= 0 && i === ri + 1));
+  const runs = takeRuns(args, 3);
+  const [mode, exe, output] = args.filter(a => !a.startsWith('--'));
   assert(['cm', 'cm-tabs', 'cm-hosted', 'tabs', 'windows'].includes(mode) && exe && output, 'Usage: <cm|cm-tabs|cm-hosted|tabs|windows> <exe> <new-output-dir> [--runs N]');
   fs.mkdirSync(output, {recursive: true});
   const all = [];
   for (let r = 1; r <= runs; r++) all.push(await trial(mode, path.resolve(exe), path.resolve(output), r));
-  const med = xs => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
   const summary = all[0].steps.map(({name}) => {
     const ss = all.map(r => r.steps.find(s => s.name === name)).filter(Boolean);
     const types = [...new Set(ss.flatMap(s => Object.keys(s.by)))];
-    return {name, processes: med(ss.map(s => s.processes)), renderers: med(ss.map(s => s.renderers)),
-      private_mib: med(ss.map(s => s.private_mib)), private_range: [Math.min(...ss.map(s => s.private_mib)), Math.max(...ss.map(s => s.private_mib))],
-      ws_sum_mib: med(ss.map(s => s.ws_sum_mib)),
-      private_by_type_mib: Object.fromEntries(types.map(t => [t, med(ss.map(s => s.by[t]?.private_mib ?? 0))])),
+    return {name, processes: median(ss.map(s => s.processes)), renderers: median(ss.map(s => s.renderers)),
+      private_mib: median(ss.map(s => s.private_mib)), private_range: [Math.min(...ss.map(s => s.private_mib)), Math.max(...ss.map(s => s.private_mib))],
+      ws_sum_mib: median(ss.map(s => s.ws_sum_mib)),
+      private_by_type_mib: Object.fromEntries(types.map(t => [t, median(ss.map(s => s.by[t]?.private_mib ?? 0))])),
       aside_visibility: ss[0].aside_visibility};
   });
   console.table(summary.map(s => ({name: s.name, p: s.processes, r: s.renderers, priv: s.private_mib, range: s.private_range.join('–'), ...Object.fromEntries(Object.entries(s.private_by_type_mib).map(([k, v]) => [k.slice(0, 14), v]))})));
