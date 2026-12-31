@@ -1,5 +1,9 @@
 # Полный uBlock Origin на CEF 160 для Windows x64
 
+## Ручные и автоматические обновления магазина (D104)
+
+Для Windows x64 к исходникам CEF 160 с патчами alpha.19 через 0055 примените [0056](0056-store-updates.patch) из корня Chromium. Пересоберите chrome_browser_host_impl.cc, crx_installer.cc и extension_prefs.cc, затем libcef.dll. Используйте отдельный комплект разработки с обычной оболочкой. Эталон alpha.19 оставьте без изменений. [Стенд и команды](../../../../docs/research/store-update160.md).
+
 Для сборки ядра Windows alpha.19 поверх alpha.18 последовательно примените [0052](#восстановление-локальных-расширений-d096), [0053 и 0054](#проверка-записи-и-загрузки-из-workers-d097-и-d098), затем [0055](#диалоги-при-отказе-записи-d099). Сборка r19 с оболочкой alpha.18 проверена с `--development`. [Результаты испытаний](../../../../docs/research/extension-writes160.md) относятся к ней. В [alpha.19](../../../../docs/WINDOWS_INSTALLER.md#windows-x64-alpha19) то же ядро и новая оболочка. Проверяйте комплект скриптом `verify-integrated160.py` и запускайте `regular-extensions160.cjs` с `--integrated` без `--development`. Для запуска с переносом профиля добавьте `--migrate-from=<путь к chrominimum.exe из alpha.18>`.
 
 ## Условия раннего эксперимента
