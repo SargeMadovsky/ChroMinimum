@@ -63,6 +63,10 @@ function exercise(file,sha) {
   return {cases,failures};
 }
 
+// Optional second input: compare the unmodified beta with the same matrix.
+// Neither file is executed until its pinned digest matches.
+assert(process.argv.length === 3 || process.argv.length === 4,
+  'Usage: test-ubo-trust.cjs <1.78.2 traffic.js> [1.78.3b5 traffic.js]');
 const patch = path.resolve(__dirname,'../patches/ubo/1.78.2-root-document-trust.patch');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(),'cm-ubo-source-'));
 const file = path.join(temp,'src/js/traffic.js');
@@ -72,7 +76,10 @@ try {
   const before = exercise(file,'9598d9a668dc1fe31bcff54521df3858e4cbbe6e0a2d486110963ee55f6d3c9d');
   execFileSync('git',['-c','core.autocrlf=false','apply','--no-index',patch],{cwd:temp,windowsHide:true});
   const after = exercise(file,'9b2590732e231942d2645d1f8e11e6b221577af08c2b24269b6e56cb5d34c02b');
-  console.log(JSON.stringify({before,after}));
+  const beta = process.argv[3] && exercise(process.argv[3],
+    'ded2155f6abcbd4f0d7cfe650c550027e3c0827ab82f60f5a9df5af22e9163ed');
+  console.log(JSON.stringify({before,after,beta}));
+  if (beta) assert.deepEqual(beta, before, 'Beta differs from the pinned 1.78.2 failure set');
   assert.equal(before.failures.length,4);
   assert(before.failures.every(f=>f.root && f.previous!==f.destination));
   assert.deepEqual(after,{cases:16,failures:[]});
