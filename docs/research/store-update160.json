@@ -1,0 +1,2117 @@
+{
+  "engine": "0a980a647205cc8c20a91d17ea2754623a0b0c7d2d4c1dac4d5dfa9476c76381",
+  "engine_size": 309197824,
+  "patch": "0056-store-updates.patch",
+  "shell": "c519efbe9e69ff95b8867a326e71c8bd75f6084857108e8b87cf7cce4b335908",
+  "fixture_shell": "9e4a1d9d8b8bb4fa1b102595db5bcfdc53d921305b8de191930ca98cc72893cc",
+  "source_files": {
+    "cef/libcef/browser/chrome/chrome_browser_host_impl.cc": [
+      "72c9c9c70ed51ede450c14cbe915389b1457814ff9a321ffada9f7ecd52407d2",
+      "16f45e5dbb1754bcc9f987341e2d6cfb3163504e5b7c1f6e5c055c4f14b56e4e"
+    ],
+    "extensions/browser/crx_installer.cc": [
+      "2f126ea92750ec6b0ad4bffb3fce51ce20b81ffb3451227005e5b3e8e67be20c",
+      "73ce2d003904af387c99f24de75ef91ed418dc7ea2fdf50ee780c89e3bc76b63"
+    ],
+    "extensions/browser/extension_prefs.cc": [
+      "c1479c8640fe7b31fbdb9045fd91899f49da18e904463752cdf897a6bc401be8",
+      "31f0a9e9876380ef65b8d3d7bf796f4cd936bc6a7a1b9d4f1ed909ce3d4478c0"
+    ]
+  },
+  "runs": {
+    "auto1": {
+      "complete": false,
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "fixtureDownloads": 1,
+          "network": {
+            "loopback": 4,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "restrict",
+          "exit": 0,
+          "shutdown": true,
+          "storageMarker": true,
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": []
+        }
+      ],
+      "raw_sha256": "2da103112f69370d7eb4393a0414bd550799bc6fe63a0b29b7b9d326cc1fdc0b"
+    },
+    "auto2": {
+      "complete": true,
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "fixtureDownloads": 1,
+          "network": {
+            "loopback": 4,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "restrict",
+          "exit": 0,
+          "shutdown": true,
+          "storageMarker": true,
+          "saved": [
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 5,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": [
+            "grant-scripts-dialog"
+          ]
+        },
+        {
+          "phase": "auto-cancel",
+          "exit": 0,
+          "shutdown": true,
+          "consent": [
+            {
+              "frame": "auto-cancel",
+              "before": false,
+              "after": false,
+              "atMs": 59761
+            },
+            {
+              "frame": "auto-allow-once",
+              "before": false,
+              "after": true,
+              "atMs": 62194
+            },
+            {
+              "frame": "auto-revoke-before-check",
+              "before": true,
+              "after": false,
+              "atMs": 62922
+            }
+          ],
+          "saved": [
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            },
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": [
+            "auto-cancel-opt-in",
+            "auto-allow-once-opt-in"
+          ]
+        },
+        {
+          "phase": "auto-update",
+          "exit": 0,
+          "shutdown": true,
+          "consent": [
+            {
+              "frame": "auto-allow",
+              "before": false,
+              "after": true,
+              "atMs": 79494
+            }
+          ],
+          "saved": [
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            },
+            {
+              "version": "5.5.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 1,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": [
+              {
+                "method": "GET",
+                "fields": [
+                  "acceptformat",
+                  "prodversion",
+                  "response",
+                  "x"
+                ],
+                "keys": [
+                  "id",
+                  "uc",
+                  "v"
+                ],
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "version": "5.4.1"
+              }
+            ]
+          },
+          "dialogs": [
+            "auto-allow-opt-in"
+          ]
+        },
+        {
+          "phase": "auto-restart",
+          "exit": 0,
+          "shutdown": true,
+          "consent": [
+            {
+              "frame": "auto-off",
+              "before": true,
+              "after": false,
+              "atMs": 102809
+            }
+          ],
+          "saved": [
+            {
+              "version": "5.5.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "auto-revoked",
+          "exit": 0,
+          "shutdown": true,
+          "consent": [
+            {
+              "frame": "auto-revoked",
+              "before": false,
+              "after": false,
+              "atMs": 106483
+            }
+          ],
+          "saved": [
+            {
+              "version": "5.5.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "restore",
+          "exit": 0,
+          "shutdown": true,
+          "storageMarker": true,
+          "saved": [
+            {
+              "version": "5.5.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": []
+        }
+      ],
+      "raw_sha256": "06e5fe77b6fc60c02ead664ca5971b5274b7701489439e4a2379cd452b70e4c1"
+    },
+    "auto3": {
+      "complete": true,
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "fixtureDownloads": 1,
+          "network": {
+            "loopback": 4,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "restrict",
+          "exit": 0,
+          "shutdown": true,
+          "storageMarker": true,
+          "saved": [
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 5,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": [
+            "grant-scripts-dialog"
+          ]
+        },
+        {
+          "phase": "auto-cancel",
+          "exit": 0,
+          "shutdown": true,
+          "consent": [
+            {
+              "frame": "auto-cancel",
+              "before": false,
+              "after": false,
+              "atMs": 42287
+            },
+            {
+              "frame": "auto-allow-once",
+              "before": false,
+              "after": true,
+              "atMs": 44946
+            },
+            {
+              "frame": "auto-revoke-before-check",
+              "before": true,
+              "after": false,
+              "atMs": 45456
+            }
+          ],
+          "saved": [
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            },
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": [
+            "auto-cancel-opt-in",
+            "auto-allow-once-opt-in"
+          ]
+        },
+        {
+          "phase": "auto-update",
+          "exit": 0,
+          "shutdown": true,
+          "consent": [
+            {
+              "frame": "auto-allow",
+              "before": false,
+              "after": true,
+              "atMs": 59344
+            }
+          ],
+          "saved": [
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            },
+            {
+              "version": "5.5.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 1,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": [
+              {
+                "method": "GET",
+                "fields": [
+                  "acceptformat",
+                  "prodversion",
+                  "response",
+                  "x"
+                ],
+                "keys": [
+                  "id",
+                  "uc",
+                  "v"
+                ],
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "version": "5.4.1"
+              }
+            ]
+          },
+          "dialogs": [
+            "auto-allow-opt-in"
+          ]
+        },
+        {
+          "phase": "auto-restart",
+          "exit": 0,
+          "shutdown": true,
+          "consent": [
+            {
+              "frame": "auto-saved",
+              "before": true,
+              "after": true,
+              "atMs": 78992
+            }
+          ],
+          "saved": [
+            {
+              "version": "5.5.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "auto-due",
+          "exit": 0,
+          "shutdown": true,
+          "consent": [
+            {
+              "frame": "auto-off",
+              "before": true,
+              "after": false,
+              "atMs": 99351
+            }
+          ],
+          "saved": [
+            {
+              "version": "5.5.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            },
+            {
+              "version": "5.5.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 1,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": [
+              {
+                "method": "GET",
+                "fields": [
+                  "acceptformat",
+                  "prodversion",
+                  "response",
+                  "x"
+                ],
+                "keys": [
+                  "id",
+                  "uc",
+                  "v"
+                ],
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "version": "5.5.1"
+              }
+            ]
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "auto-revoked",
+          "exit": 0,
+          "shutdown": true,
+          "consent": [
+            {
+              "frame": "auto-revoked",
+              "before": false,
+              "after": false,
+              "atMs": 102710
+            }
+          ],
+          "saved": [
+            {
+              "version": "5.5.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "restore",
+          "exit": 0,
+          "shutdown": true,
+          "storageMarker": true,
+          "saved": [
+            {
+              "version": "5.5.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": []
+        }
+      ],
+      "raw_sha256": "2629709edab5ac364b6192122fb9e20b76416a47beffb27f5216e914a61b148f"
+    },
+    "control-auto": {
+      "complete": false,
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "fixtureDownloads": 1,
+          "network": {
+            "loopback": 4,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "restrict",
+          "exit": 0,
+          "shutdown": true,
+          "storageMarker": true,
+          "saved": [
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 5,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": [
+            "grant-scripts-dialog"
+          ]
+        },
+        {
+          "phase": "auto-cancel",
+          "exit": 0,
+          "shutdown": true,
+          "saved": [
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": []
+        }
+      ],
+      "raw_sha256": "a9d1dfd58c2bc882d82fc2d0886a3675aa9c15a18d9b30f2a793d0147f39c65e"
+    },
+    "control1": {
+      "complete": false,
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "fixtureDownloads": 1,
+          "network": {
+            "loopback": 4,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "cancel",
+          "exit": 0,
+          "shutdown": true,
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": []
+        }
+      ],
+      "raw_sha256": "862ae5b77b75060dd44aae9ed2a3ec5493aeb9535585b53cfa042db713b56587"
+    },
+    "current1": {
+      "complete": true,
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 1,
+            "unknownUpdates": 0,
+            "signatureFetches": 0
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "cancel",
+          "exit": 0,
+          "shutdown": true,
+          "snapshots": [
+            {
+              "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+              "name": "Tab Session Manager",
+              "version": "7.4.0",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+              "name": "Tab Session Manager",
+              "version": "7.4.0",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": [
+            "cancel-check"
+          ]
+        },
+        {
+          "phase": "current",
+          "exit": 0,
+          "shutdown": true,
+          "snapshots": [
+            {
+              "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+              "name": "Tab Session Manager",
+              "version": "7.4.0",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+              "name": "Tab Session Manager",
+              "version": "7.4.0",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 1,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": [
+              {
+                "method": "GET",
+                "fields": [
+                  "acceptformat",
+                  "prodversion",
+                  "response",
+                  "x"
+                ],
+                "keys": [
+                  "id",
+                  "uc",
+                  "v"
+                ],
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "version": "7.4.0"
+              }
+            ]
+          },
+          "dialogs": [
+            "current-check",
+            "current-result"
+          ]
+        },
+        {
+          "phase": "restart",
+          "exit": 0,
+          "shutdown": true,
+          "removed": true,
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": [
+            "store-remove-dialog"
+          ]
+        }
+      ],
+      "raw_sha256": "e18df5eefda514c87683069019a535dd9e7d75306a6bc4c6af6429c6e3581982"
+    },
+    "fixture1": {
+      "complete": true,
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "fixtureDownloads": 1,
+          "network": {
+            "loopback": 4,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0
+          },
+          "dialogs": []
+        }
+      ],
+      "raw_sha256": "9e04455c1272c204a2ee26d1d0630012eabf2205f05976792fa2b68bc9547f56"
+    },
+    "local1": {
+      "complete": false,
+      "runs": [
+        {
+          "network": {},
+          "dialogs": [
+            "initial",
+            "other"
+          ]
+        }
+      ],
+      "raw_sha256": "96c03881617da25ff2b23c06e1a0c97ef28a54a2541e9621a3d7023e9405ab1f"
+    },
+    "local2": {
+      "complete": true,
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "network": {},
+          "dialogs": [
+            "initial",
+            "other",
+            "decline-rights",
+            "accept-rights",
+            "downgrade"
+          ]
+        },
+        {
+          "exit": 0,
+          "shutdown": true,
+          "network": {},
+          "dialogs": [
+            "reader",
+            "notes"
+          ]
+        }
+      ],
+      "raw_sha256": "1279af9b06f30ce44eb1838a7ed9d261743829a196501ba92e9ad3d469647bc4"
+    },
+    "reject1": {
+      "complete": true,
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "network": {},
+          "dialogs": [
+            "corrupt",
+            "modified"
+          ]
+        }
+      ],
+      "raw_sha256": "6e634379b53c257048dc84b990b3bf0945e020cf124af5da37ad1820d644f510"
+    },
+    "selected1": {
+      "complete": true,
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "fixtureDownloads": 1,
+          "network": {
+            "loopback": 4,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0
+          },
+          "dialogs": []
+        },
+        {
+          "exit": 0,
+          "shutdown": true,
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 1,
+            "unknownUpdates": 0,
+            "signatureFetches": 0
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "select-current",
+          "exit": 0,
+          "shutdown": true,
+          "snapshots": [
+            [
+              {
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "name": "Tampermonkey",
+                "version": "5.4.1",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              },
+              {
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "name": "Tab Session Manager",
+                "version": "7.4.0",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              }
+            ],
+            [
+              {
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "name": "Tampermonkey",
+                "version": "5.4.1",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              },
+              {
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "name": "Tab Session Manager",
+                "version": "7.4.0",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              }
+            ]
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 1,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": [
+              {
+                "method": "GET",
+                "fields": [
+                  "acceptformat",
+                  "prodversion",
+                  "response",
+                  "x"
+                ],
+                "keys": [
+                  "id",
+                  "uc",
+                  "v"
+                ],
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "version": "7.4.0"
+              }
+            ]
+          },
+          "dialogs": [
+            "select-current-check",
+            "select-current-result"
+          ]
+        },
+        {
+          "phase": "select-older",
+          "exit": 0,
+          "shutdown": true,
+          "snapshots": [
+            [
+              {
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "name": "Tampermonkey",
+                "version": "5.4.1",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              },
+              {
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "name": "Tab Session Manager",
+                "version": "7.4.0",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              }
+            ],
+            [
+              {
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "name": "Tampermonkey",
+                "version": "5.5.1",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              },
+              {
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "name": "Tab Session Manager",
+                "version": "7.4.0",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              }
+            ]
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 1,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": [
+              {
+                "method": "GET",
+                "fields": [
+                  "acceptformat",
+                  "prodversion",
+                  "response",
+                  "x"
+                ],
+                "keys": [
+                  "id",
+                  "uc",
+                  "v"
+                ],
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "version": "5.4.1"
+              }
+            ]
+          },
+          "dialogs": [
+            "select-older-check",
+            "select-older-result",
+            "select-updated"
+          ]
+        },
+        {
+          "phase": "pair-restart",
+          "exit": 0,
+          "shutdown": true,
+          "snapshots": [
+            [
+              {
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "name": "Tampermonkey",
+                "version": "5.5.1",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              },
+              {
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "name": "Tab Session Manager",
+                "version": "7.4.0",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              }
+            ]
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": []
+        }
+      ],
+      "raw_sha256": "7077832014a173f16863103045103406055091b9d9fdd5dc36aa4dbbcac4bfa8"
+    },
+    "selected2": {
+      "complete": true,
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "fixtureDownloads": 1,
+          "network": {
+            "loopback": 4,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0
+          },
+          "dialogs": []
+        },
+        {
+          "exit": 0,
+          "shutdown": true,
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 1,
+            "unknownUpdates": 0,
+            "signatureFetches": 0
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "select-current",
+          "exit": 0,
+          "shutdown": true,
+          "snapshots": [
+            [
+              {
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "name": "Tampermonkey",
+                "version": "5.4.1",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              },
+              {
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "name": "Tab Session Manager",
+                "version": "7.4.0",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              }
+            ],
+            [
+              {
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "name": "Tampermonkey",
+                "version": "5.4.1",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              },
+              {
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "name": "Tab Session Manager",
+                "version": "7.4.0",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              }
+            ]
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 1,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": [
+              {
+                "method": "GET",
+                "fields": [
+                  "acceptformat",
+                  "prodversion",
+                  "response",
+                  "x"
+                ],
+                "keys": [
+                  "id",
+                  "uc",
+                  "v"
+                ],
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "version": "7.4.0"
+              }
+            ]
+          },
+          "dialogs": [
+            "select-current-check",
+            "select-current-result"
+          ]
+        },
+        {
+          "phase": "select-older",
+          "exit": 0,
+          "shutdown": true,
+          "snapshots": [
+            [
+              {
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "name": "Tampermonkey",
+                "version": "5.4.1",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              },
+              {
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "name": "Tab Session Manager",
+                "version": "7.4.0",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              }
+            ],
+            [
+              {
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "name": "Tampermonkey",
+                "version": "5.5.1",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              },
+              {
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "name": "Tab Session Manager",
+                "version": "7.4.0",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              }
+            ]
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 1,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": [
+              {
+                "method": "GET",
+                "fields": [
+                  "acceptformat",
+                  "prodversion",
+                  "response",
+                  "x"
+                ],
+                "keys": [
+                  "id",
+                  "uc",
+                  "v"
+                ],
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "version": "5.4.1"
+              }
+            ]
+          },
+          "dialogs": [
+            "select-older-check",
+            "select-older-result",
+            "select-updated"
+          ]
+        },
+        {
+          "phase": "pair-restart",
+          "exit": 0,
+          "shutdown": true,
+          "snapshots": [
+            [
+              {
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "name": "Tampermonkey",
+                "version": "5.5.1",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              },
+              {
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "name": "Tab Session Manager",
+                "version": "7.4.0",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              }
+            ]
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "pair-opt-in",
+          "exit": 0,
+          "shutdown": true,
+          "consent": [
+            {
+              "frame": "pair-auto-on",
+              "before": false,
+              "after": true,
+              "atMs": 81259
+            },
+            {
+              "frame": "pair-auto-off",
+              "before": true,
+              "after": false,
+              "atMs": 94497
+            }
+          ],
+          "snapshots": [
+            [
+              {
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "name": "Tampermonkey",
+                "version": "5.5.1",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              },
+              {
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "name": "Tab Session Manager",
+                "version": "7.4.0",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              }
+            ],
+            [
+              {
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "name": "Tampermonkey",
+                "version": "5.5.1",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              },
+              {
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "name": "Tab Session Manager",
+                "version": "7.4.0",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              }
+            ]
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 2,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": [
+              {
+                "method": "GET",
+                "fields": [
+                  "acceptformat",
+                  "prodversion",
+                  "response",
+                  "x"
+                ],
+                "keys": [
+                  "id",
+                  "uc",
+                  "v"
+                ],
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "version": "7.4.0"
+              },
+              {
+                "method": "GET",
+                "fields": [
+                  "acceptformat",
+                  "prodversion",
+                  "response",
+                  "x"
+                ],
+                "keys": [
+                  "id",
+                  "uc",
+                  "v"
+                ],
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "version": "5.5.1"
+              }
+            ]
+          },
+          "dialogs": [
+            "pair-auto-on-opt-in"
+          ]
+        },
+        {
+          "phase": "pair-off",
+          "exit": 0,
+          "shutdown": true,
+          "snapshots": [
+            [
+              {
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "name": "Tampermonkey",
+                "version": "5.5.1",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              },
+              {
+                "id": "iaiomicjabeggjcfkbimgmglanimpnae",
+                "name": "Tab Session Manager",
+                "version": "7.4.0",
+                "state": "ENABLED",
+                "location": "FROM_STORE"
+              }
+            ]
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": []
+        }
+      ],
+      "raw_sha256": "6de705cb67d1b23c84f00748177b93328bc58f3040f140117c1adfc0816fda27"
+    },
+    "update1": {
+      "complete": false,
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "fixtureDownloads": 1,
+          "network": {
+            "loopback": 4,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "cancel",
+          "exit": 0,
+          "shutdown": true,
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": [
+            "cancel-check"
+          ]
+        }
+      ],
+      "raw_sha256": "b6e0572c3fe5056362aea6615d07a66c239c94ba7e36eee6ca47f05cd42a5f82"
+    },
+    "update2": {
+      "complete": false,
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "fixtureDownloads": 1,
+          "network": {
+            "loopback": 4,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "cancel",
+          "exit": 0,
+          "shutdown": true,
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": [
+            "cancel-check"
+          ]
+        }
+      ],
+      "raw_sha256": "c72b7528e8fd57df4859e03f2d68ae6feb78d1c3fa59562882f5063c7f518356"
+    },
+    "update3": {
+      "complete": true,
+      "runs": [
+        {
+          "exit": 0,
+          "shutdown": true,
+          "fixtureDownloads": 1,
+          "network": {
+            "loopback": 4,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "cancel",
+          "exit": 0,
+          "shutdown": true,
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": [
+            "cancel-check"
+          ]
+        },
+        {
+          "phase": "restrict",
+          "exit": 0,
+          "shutdown": true,
+          "storageMarker": true,
+          "saved": [
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 5,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": [
+            "grant-scripts-dialog"
+          ]
+        },
+        {
+          "phase": "decline",
+          "exit": 0,
+          "shutdown": true,
+          "saved": [
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            },
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            },
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 1,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": [
+              {
+                "method": "GET",
+                "fields": [
+                  "acceptformat",
+                  "prodversion",
+                  "response",
+                  "x"
+                ],
+                "keys": [
+                  "id",
+                  "uc",
+                  "v"
+                ],
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "version": "5.4.1"
+              }
+            ]
+          },
+          "dialogs": [
+            "decline-check",
+            "decline-result"
+          ]
+        },
+        {
+          "phase": "write-error",
+          "exit": 0,
+          "shutdown": true,
+          "writeFault": {
+            "kind": "store-update",
+            "before": {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            },
+            "elapsedMs": 2892,
+            "disk": {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            },
+            "backup": 0,
+            "unchanged": true
+          },
+          "saved": [
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            },
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            },
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            },
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 1,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": [
+              {
+                "method": "GET",
+                "fields": [
+                  "acceptformat",
+                  "prodversion",
+                  "response",
+                  "x"
+                ],
+                "keys": [
+                  "id",
+                  "uc",
+                  "v"
+                ],
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "version": "5.4.1"
+              }
+            ]
+          },
+          "dialogs": [
+            "write-error-check",
+            "write-error-result",
+            "update-failed"
+          ]
+        },
+        {
+          "phase": "accept",
+          "exit": 0,
+          "shutdown": true,
+          "saved": [
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            },
+            {
+              "version": "5.4.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            },
+            {
+              "version": "5.5.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.4.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 1,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": [
+              {
+                "method": "GET",
+                "fields": [
+                  "acceptformat",
+                  "prodversion",
+                  "response",
+                  "x"
+                ],
+                "keys": [
+                  "id",
+                  "uc",
+                  "v"
+                ],
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "version": "5.4.1"
+              }
+            ]
+          },
+          "dialogs": [
+            "accept-check",
+            "accept-result",
+            "updated"
+          ]
+        },
+        {
+          "phase": "restore",
+          "exit": 0,
+          "shutdown": true,
+          "storageMarker": true,
+          "saved": [
+            {
+              "version": "5.5.1",
+              "hosts": true,
+              "scripts": false,
+              "disabled": true
+            }
+          ],
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "DISABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": []
+        },
+        {
+          "phase": "current",
+          "exit": 0,
+          "shutdown": true,
+          "snapshots": [
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            },
+            {
+              "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+              "name": "Tampermonkey",
+              "version": "5.5.1",
+              "state": "ENABLED",
+              "location": "FROM_STORE"
+            }
+          ],
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 1,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": [
+              {
+                "method": "GET",
+                "fields": [
+                  "acceptformat",
+                  "prodversion",
+                  "response",
+                  "x"
+                ],
+                "keys": [
+                  "id",
+                  "uc",
+                  "v"
+                ],
+                "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+                "version": "5.5.1"
+              }
+            ]
+          },
+          "dialogs": [
+            "current-check",
+            "current-result"
+          ]
+        },
+        {
+          "phase": "restart",
+          "exit": 0,
+          "shutdown": true,
+          "removed": true,
+          "network": {
+            "loopback": 3,
+            "packageUpdates": 0,
+            "unknownUpdates": 0,
+            "signatureFetches": 0,
+            "queries": []
+          },
+          "dialogs": [
+            "store-remove-dialog"
+          ]
+        }
+      ],
+      "raw_sha256": "8e5933a426f31f3328edd99b24998c649c7af4aacf828e4959281b5b1f7bc968"
+    }
+  },
+  "patch_sha256": "ee8dea02e917bc919b9d22ea0536982618d572765405316bcf7d68f63bb7baaf"
+}

@@ -79,9 +79,11 @@ async function phase(launch,label,expected,step) {
   assert.equal(evidence.signatureFetches,0,'Unrequested signature fetch');
   assert.equal(evidence.unknownUpdates,0,'Unidentified update job');
   assert.equal(evidence.packageUpdates,expected.length,'Unexpected extension request');
-  assert.deepEqual(evidence.queries,expected.map(({id,version})=>({
+  // Registry order is not part of the automatic update contract.
+  const byId = (a,b)=>a.id.localeCompare(b.id);
+  assert.deepEqual([...evidence.queries].sort(byId),expected.map(({id,version})=>({
     method:'GET',fields:['acceptformat','prodversion','response','x'],keys:['id','uc','v'],id,version,
-  })));
+  })).sort(byId));
 }
 
 async function inspect(env,item,disabled=false) {
@@ -194,6 +196,14 @@ async function restore(launch,updated) {
   });
 }
 
+// A stationary pointer over the toolbar can keep its tooltip open after
+// dismissing a dialog. A menu, prompt or any other window still fails.
+function closed(state) {
+  return state.children.length===0 && state.menus.every(({items})=>
+    items.length===1 && items[0].type==='ControlType.ToolTip' &&
+    ['Расширения','Extensions'].includes(items[0].name));
+}
+
 async function manual(launch,item,current) {
   await phase(launch,'cancel',[],async env=>{
     const {ctx,out} = env;
@@ -201,7 +211,8 @@ async function manual(launch,item,current) {
     await withWindow(ctx,out,async native=>{
       await check(env,native,item,'cancel',false);
       await delay(1200);
-      assert.equal((await native('menus')).menus.length,0);
+      await env.waitFor(async()=>closed(await native('menus','cancel-closed')),
+        'all extension windows closed after cancellation',8000);
     });
     await inspect(env,item);
   });
@@ -258,7 +269,7 @@ async function automaticSetting(env,native,frame,enabled,choice) {
   } else {
     await native('key',undefined,27);
   }
-  await waitFor(async()=>!(await native('menus')).menus.length,'auto update menu closed');
+  await waitFor(async()=>closed(await native('menus')),'auto update menu closed');
   const expected = choice ? choice==='store-auto' : enabled;
   await waitFor(()=>saved()===expected,'saved automatic updates preference');
   (ctx.record.consent ||= []).push({frame,before:enabled,after:expected,atMs:Math.round(performance.now())});
@@ -286,13 +297,40 @@ async function automatic(launch,old) {
         'automatic store update',45000);
       await restricted(env,updated);
       await delay(1000);
-      assert.equal((await native('menus','auto-finished')).menus.length,0);
+      assert(closed(await native('menus','auto-finished')));
     });
   });
+  let profile;
   await phase(launch,'auto-restart',[],async env=>{
     await restricted(env,updated);
     await delay(6500);
+    await withWindow(env.ctx,env.out,native=>automaticSetting(env,native,'auto-saved',true));
+    profile = env.data;
+  });
+
+  // The browser is closed. Backdate only this disposable profile's last
+  // check to exercise the daily timer without changing the system clock.
+  assert(/^cm-ext160-[\w-]{6}$/.test(path.basename(profile)));
+  assert.equal(path.dirname(profile),fs.realpathSync.native(require('node:os').tmpdir()));
+  const prefs = path.join(profile,'profile-smoke','Default','Preferences');
+  assert.equal(fs.realpathSync.native(prefs),prefs);
+  const original = fs.readFileSync(prefs,'utf8');
+  const settings = JSON.parse(original).chrominimum;
+  assert.equal(settings.store_auto_update,true);
+  const stamp = settings.store_last_check;
+  assert.match(stamp,/^\d{16,18}$/);
+  const key = '"store_last_check":'+JSON.stringify(stamp);
+  assert.equal(original.split(key).length,2);
+  const previous = String(BigInt(stamp)-25n*3600n*1000000n);
+  fs.writeFileSync(prefs,original.replace(key,'"store_last_check":'+JSON.stringify(previous)));
+
+  await phase(launch,'auto-due',[updated],async env=>{
+    await restricted(env,updated);
+    await env.waitFor(()=>BigInt(JSON.parse(fs.readFileSync(prefs,'utf8'))
+      .chrominimum.store_last_check)>=BigInt(stamp),'new daily timestamp',30000);
+    await delay(6500);
     await withWindow(env.ctx,env.out,native=>automaticSetting(env,native,'auto-off',true,'off'));
+    await restricted(env,updated);
   });
   await phase(launch,'auto-revoked',[],async env=>{
     await withWindow(env.ctx,env.out,native=>automaticSetting(env,native,'auto-revoked',false));
@@ -348,6 +386,19 @@ async function selected(launch,old) {
     await pair(env,updated);
   });
   await phase(launch,'pair-restart',[],env=>pair(env,updated));
+  await phase(launch,'pair-opt-in',[updated,other],async env=>{
+    await pair(env,updated);
+    await withWindow(env.ctx,env.out,async native=>{
+      await automaticSetting(env,native,'pair-auto-on',false,'store-auto');
+      await delay(12000);
+      await automaticSetting(env,native,'pair-auto-off',true,'off');
+    });
+    await pair(env,updated);
+  });
+  await phase(launch,'pair-off',[],async env=>{
+    await delay(6500);
+    await pair(env,updated);
+  });
 }
 
 module.exports = async function checkStore(launch,mode) {

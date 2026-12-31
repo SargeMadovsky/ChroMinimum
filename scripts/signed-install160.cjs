@@ -135,6 +135,8 @@ async function open(env,native,options,retries=2) {
       return open(env,native,options,retries-1);
     }
     assert(sub,'Expected update command for '+update.name);
+    assert(!sub.items.some(i=>labels.storeCheck.includes(i.name)),
+      'Local CRX must not offer a store update');
     if (checkPosition) {
       // Keep a strict check of the entire native window. If only its outer
       // border crosses a monitor, collect all frames before failing the run.
