@@ -95,14 +95,38 @@ async function install(context,native,item,file) {
 }
 
 async function popup(native,item,phase,site='127.0.0.1') {
-  await native(item===ubo?'click':'tm-pinned');
-  await waitFor(async()=>(await native()).children.length===1,'popup');
+  const anchor = item===ubo?'click':'tm-pinned';
+  const click = await native(anchor);
+  const start = performance.now();
+  const timing = {phase,anchor,foreground:click.foreground};
+  (results.at(-1).popupTimings ||= []).push(timing);
+  const visible = async()=>{
+    const state = await native();
+    if (state.children.length!==1) return false;
+    timing.visibleMs = Math.round(performance.now()-start);
+    timing.popupForeground = state.popupForeground;
+    return true;
+  };
+  try {
+    await waitFor(visible,'popup');
+  } catch(error) {
+    // Observe late creation without a second click. The original timeout
+    // still fails the test, even if the window eventually appears.
+    if (error.message==='Timed out waiting for popup') {
+      timing.timedOut = true;
+      await waitFor(visible,'late popup',15000).catch(()=>{});
+      console.error(JSON.stringify(timing));
+    }
+    throw error;
+  }
   await waitFor(async()=>{
     const info=await native('menus');
     const names=info.menus.flatMap(m=>m.items.map(i=>i.name));
     return item===ubo ? names.includes(site) :
       names.some(n=>/^(Enabled|Disabled|Включ[её]н[оа]?|Отключ[её]н[оа]?|Выключ[её]н[оа]?)$/i.test(n));
   },'popup contents '+phase);
+  timing.readyMs = Math.round(performance.now()-start);
+  console.log(JSON.stringify(timing));
   await delay(500);
   const state = await native('menus',phase);
   const panel = state.menus.find(m=>state.children.some(b=>b.every((n,i)=>n===m.bounds[i])));
@@ -110,7 +134,13 @@ async function popup(native,item,phase,site='127.0.0.1') {
   return panel.items.map(i=>i.name);
 }
 async function dismiss(native) {
-  if((await native()).children.length) await native('escape');
+  // Pick one action from the current snapshot. Never send an additional
+  // click after an unsuccessful Escape (or vice versa).
+  const timing = results.at(-1).popupTimings.at(-1);
+  const state = await native('dismiss-popup',undefined,timing.anchor);
+  timing.dismissal = state.dismissal;
+  assert.equal(timing.dismissal,!state.children.length ? 'closed' :
+    state.popupForeground ? 'escape' : timing.anchor);
   await waitFor(async()=>(await native()).children.length===0,'popup closed');
 }
 async function checkUbo(native,record,installing) {

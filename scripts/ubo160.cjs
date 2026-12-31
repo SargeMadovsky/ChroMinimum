@@ -404,10 +404,13 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
   }
   let id;
   const base = () => 'chrome-extension://' + id + '/';
+  const cef = path.join(data,'cef.log');
+  let priorLog;
   const launch = (enabled,step,startup,preview,options={}) => run(origin,step,{
     startup,preview,...options,
     network:require('./extension-integrity160.cjs').network,
     beforeLaunch(env,record) {
+      priorLog = fs.existsSync(cef) ? fs.readFileSync(cef) : Buffer.alloc(0);
       if (localInstall && !signed && results.runs.length>1) prepare('--check-ubo',dir);
       if (!empty) prepare(diagnostic ? '--check-ubo-diagnostic' : '--check-ubo',dir);
       record.pinnedPackage = !empty && !diagnostic;
@@ -416,15 +419,18 @@ module.exports = async function ubo({run,waitFor,results,data,out,packages,log,m
       if (enabled) env.CHROMINIMUM_MV2_LAB_ROOT = root;
     },
     afterExit(record) {
-      // CEF truncates its log on restart. Preserve each process locally and
-      // export counts only. A timer releasing a parser is not a successful ACK.
-      const cef = path.join(data,'cef.log');
+      // CEF may append or replace its log across launches. Some child
+      // processes still hold it open on Windows. Strip only an exact prefix.
       const checkShell = process.argv.slice(6).includes('--check-shell');
       if (checkShell) assert(fs.existsSync(cef),'Missing per-process CEF log');
       if (!fs.existsSync(cef)) return;
-      const lines = fs.readFileSync(cef,'utf8').split(/\r?\n/);
+      const current = fs.readFileSync(cef);
+      const fresh = current.subarray(0,priorLog.length).equals(priorLog)
+        ? current.subarray(priorLog.length) : current;
+      if (checkShell) assert(fresh.length,'Missing new CEF log entries');
+      fs.writeFileSync(path.join(data,'cef-'+results.runs.length+'.log'),fresh,{flag:'wx'});
+      const lines = fresh.toString('utf8').split(/\r?\n/);
       record.earlyStyleErrors = lines.filter(l=>l.includes("Cannot read properties of null (reading 'style')")).length;
-      fs.copyFileSync(cef,path.join(data,'cef-'+results.runs.length+'.log'),fs.constants.COPYFILE_EXCL);
       const count = str=>lines.filter(l=>l.includes('[CM uBO lab] '+str)).length;
       const life = record.lifecycle = {
         deferred:count('navigation deferred'),resumed:count('navigation resumed'),

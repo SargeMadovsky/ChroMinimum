@@ -223,18 +223,23 @@ function Invoke-TestAction($request) {
             $owner = [Windows.Automation.AutomationElement]::FromHandle($main)
             $elements = $owner.FindAll([Windows.Automation.TreeScope]::Descendants, $match)
             $edits = $owner.FindAll([Windows.Automation.TreeScope]::Descendants, $editMatch)
+            $address = $null
+            foreach ($edit in $edits) {
+                $b = $edit.Current.BoundingRectangle
+                if (!$b.IsEmpty -and $b.Width -gt 150 -and $b.Y -lt $rect.Y + 90 * $dpi / 96) {
+                    $address = Get-TestBounds $b
+                    break
+                }
+            }
+            # A tab created by the extension can briefly leave UIA without
+            # the toolbar. Repeat only the read, on the same validated HWND.
+            if ($Regular -and $request.action -eq 'extension-tabs' -and !$address) {
+                throw 'Missing test address during tab inspection'
+            }
             break
         } catch {
             if ($attempt -ge 3 -or ![CmTestWindow]::Valid($main,$BrowserId)) { throw }
             Start-Sleep -Milliseconds 180
-        }
-    }
-    $address = $null
-    foreach ($edit in $edits) {
-        $b = $edit.Current.BoundingRectangle
-        if (!$b.IsEmpty -and $b.Width -gt 150 -and $b.Y -lt $rect.Y + 90 * $dpi / 96) {
-            $address = Get-TestBounds $b
-            break
         }
     }
     $controls = @()
@@ -280,6 +285,7 @@ function Invoke-TestAction($request) {
     $result = @{main=(Get-TestBounds $rect);dpi=$dpi;windowsDpi=$windowsDpi
         work=(Get-TestBounds ([CmTestWindow]::WorkArea($main)))
         address=$address;controls=$controls;children=$children;extensions=$extensions;mv3=$mv3;toolbar=$toolbar}
+    if ($Regular) { $result.foreground = [CmTestWindow]::GetForegroundWindow() -eq $main }
     if ($request.action -in 'menus','open-manager','panel-click') {
         $manager = @()
         $panelHits = @()
@@ -338,11 +344,20 @@ function Invoke-TestAction($request) {
                     if ($row.Contains($button)) { $panelHits += @{h=$w;rect=$button} }
                 }
             }
-            $result.menus += @{title=$root.Current.Name;items=$nodes;bounds=(Get-TestBounds ([CmTestWindow]::Bounds($w)))}
-            if ($request.frame -match '^[a-z0-9-]+$') {
-                $file = Join-Path $Output ($request.frame+'-'+$result.menus.Count)
-                [CmTestWindow]::Save($w,$BrowserId,$file,[IntPtr]::Zero)
+            try {
+                $menu = @{title=$root.Current.Name;items=$nodes;bounds=(Get-TestBounds ([CmTestWindow]::Bounds($w)))}
+                if ($request.frame -match '^[a-z0-9-]+$') {
+                    $file = Join-Path $Output ($request.frame+'-'+($result.menus.Count+1))
+                    [CmTestWindow]::Save($w,$BrowserId,$file,[IntPtr]::Zero)
+                }
+            } catch {
+                # Focus changes can dismiss the menu during enumeration. Let
+                # the caller see it as absent. Never retry an input action.
+                if ($request.action -ne 'menus' -or [CmTestWindow]::Valid($w,$BrowserId)) { throw }
+                $result.closedDuringRead = $true
+                continue
             }
+            $result.menus += $menu
         }
     }
     if ($owned.Count -eq 1) {
@@ -358,6 +373,19 @@ function Invoke-TestAction($request) {
         $base = Join-Path $Output $request.frame
         $popup = if ($owned.Count -eq 1) { $owned[0] } else { [IntPtr]::Zero }
         [CmTestWindow]::Save($main,$BrowserId,$base,$popup)
+    }
+    if ($request.action -eq 'dismiss-popup') {
+        if (!$Regular -or $request.point -notin 'click','tm-pinned' -or $owned.Count -gt 1) {
+            throw 'Expected one pinned test popup or an already dismissed popup'
+        }
+        if (!$owned.Count) {
+            $result.dismissal = 'closed'
+            return $result
+        }
+        # Escape is for the focused popup. If focus moved, toggle the same
+        # pinned button, without activating a window or sending global input.
+        $request.action = if ($result.popupForeground) { 'escape' } else { $request.point }
+        $result.dismissal = $request.action
     }
     switch ($request.action) {
         'probe' {
