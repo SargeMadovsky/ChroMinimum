@@ -106,7 +106,11 @@ async function main() {
   fs.mkdirSync(out);
   const data = fs.mkdtempSync(path.join(out, 'data-')), profile = path.join(data, 'profile-smoke');
   const report = {exe, control, profile, apiNames, passed: false};
-  const server = http.createServer(serve);
+  let pageServed = false;
+  const server = http.createServer((req, res) => {
+    if (req.url === '/') res.once('finish', () => { pageServed = true; });
+    serve(req, res);
+  });
   try {
     await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
     const origin = 'http://127.0.0.1:' + server.address().port;
@@ -117,6 +121,14 @@ async function main() {
     report.pid = child.pid;
     try {
       const port = await waitForTestPort(child, state, path.join(profile, 'DevToolsActivePort'), 30000);
+      // The debugging port is available before the network service. The
+      // worker's own deadline should start once its document was sent.
+      const deadline = Date.now() + 30000;
+      while (!pageServed && Date.now() < deadline) {
+        requireRunning(state);
+        await delay(100);
+      }
+      assert(pageServed, 'Loopback document was not served');
       report.contexts = await inspectPage(port, origin, state);
     } finally {
       // Normal smoke mode closes itself after 30 s, allowing component registration.

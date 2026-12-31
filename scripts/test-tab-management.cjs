@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const {connect, finishWindow, listenSafe} = require('./tab-test.cjs');
+const {connect, finishWindow, listenSafe, probeTab} = require('./tab-test.cjs');
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
 const {observeChild, requireRunning, waitForTestPort} = require('./diagnose-media.cjs');
@@ -68,13 +68,8 @@ async function launch(exe, data, output, name, extraArgs = []) {
     }
     return preferred;
   };
-  const probe = async (page, command) => {
-    const before = count('tabs_probe');
-    const target = await visiblePage(page);
-    await target.evaluate(`document.title=${JSON.stringify(`ChroMinimum test tabs ${command}#${++seq}`)}`);
-    await until(`probe ${command}`, async () => count('tabs_probe') > before, 5000);
-    return last('tabs_probe');
-  };
+  const probe = async (page, command) =>
+    probeTab(await visiblePage(page), command, ++seq, log, until);
   const middleClick = async (page, id) => {
     await page.evaluate("if (!window.__l) { window.__l = 1; window.__downs = 0; addEventListener('mousedown', () => window.__downs++, true); } true");
     const box = await page.evaluate(`(()=>{const r=document.getElementById('${id}').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);

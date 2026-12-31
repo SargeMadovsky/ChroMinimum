@@ -67,6 +67,25 @@ async function connect(url, retryNavigation = false) {
   return {call, evaluate, isOpen: () => socket.readyState === WebSocket.OPEN, close: () => socket.close()};
 }
 
+// Closing a tab can disconnect its socket before Runtime.evaluate replies.
+// Require a fresh log entry for this exact command and a native close event.
+async function probeTab(page, command, sequence, log, until) {
+  const records = () => log().filter(Boolean);
+  const offset = records().length;
+  const closing = /^close:\d+$/.test(command);
+  try {
+    await page.evaluate('document.title=' + JSON.stringify('ChroMinimum test tabs ' + command + '#' + sequence));
+  } catch (err) {
+    if (!closing || !(err instanceof Disconnected)) throw err;
+  }
+  return until('probe ' + command, async () => {
+    const lines = records().slice(offset);
+    const result = lines.find(s => s.startsWith('tabs_probe; ' + command + ';'));
+    if (closing && !lines.some(s => s.startsWith('tab_closed;'))) return;
+    return result;
+  }, 5000);
+}
+
 // The window can tear down its debugging socket before acknowledging the
 // title change. The native command, exit code and shutdown marker are required.
 async function finishWindow(page, sequence, state, log, name) {
@@ -82,4 +101,4 @@ async function finishWindow(page, sequence, state, log, name) {
   assert(log().includes('shutdown_complete'), `${name}: missing shutdown_complete`);
 }
 
-module.exports = {connect, finishWindow, listenSafe};
+module.exports = {connect, finishWindow, listenSafe, probeTab};

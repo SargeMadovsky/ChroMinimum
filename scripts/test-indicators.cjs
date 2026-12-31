@@ -1,6 +1,6 @@
 // Page indicators acceptance (D049) with a disposable profile and loopback
 // fixtures on two hosts (127.0.0.1 and localhost share a port but not a zoom
-// level): the zoom indicator follows menu, shortcut and Ctrl+wheel zoom and
+// level): the zoom indicator follows menu and keyboard zoom changes and
 // per-site levels, a click resets zoom; "Без звука" mutes the page, shows the
 // mute indicator, survives navigation and a click turns sound back on. The
 // audio check plays a -50 dB tone and reads Core Audio session peaks
@@ -148,11 +148,30 @@ async function main() {
     record('ctrl_minus', await shown('Ctrl+-', i => i.zoom.visible && i.zoom.text === '90%'));
     await key('0', 'Digit0', 48);
     record('ctrl_0', await shown('Ctrl+0', i => !i.zoom.visible));
+    await until('ratio reset before wheel', async () => near(await ratio(), 1), 5000);
+    // CDP may deliver Ctrl+wheel to the page without browser-level zoom.
+    // Record delivery independently so indicator checks cannot imply gesture support.
+    await main.evaluate(`window.wheelEvent = null;
+      addEventListener('wheel', e => { window.wheelEvent = {ctrl: e.ctrlKey, delta: e.deltaY}; }, {passive:true});
+      scrollTo(0, 0); true`);
+    const dispatchWheel = (deltaY, modifiers) => main.call('Input.dispatchMouseEvent',
+      {type: 'mouseWheel', x: 200, y: 200, deltaX: 0, deltaY, modifiers});
+    await dispatchWheel(120, 0);
+    const plain = await until('plain wheel scroll', () => main.evaluate(
+      'scrollY > 0 && window.wheelEvent && {scrollY, ...window.wheelEvent}'), 5000);
+    record('plain_wheel', plain);
+    assert(!plain.ctrl && plain.delta > 0);
+    await main.evaluate('scrollTo(0, 0); window.wheelEvent = null; true');
+    await until('reset scroll position', () => main.evaluate('scrollY === 0'), 5000);
     const before = count('zoom_indicator; percent=');
-    await main.call('Input.dispatchMouseEvent', {type: 'mouseWheel', x: 200, y: 200, deltaX: 0, deltaY: -120, modifiers: 2});
+    await dispatchWheel(-120, 2);
     const wheel = await until('Ctrl+wheel', async () => !near(await ratio(), 1), 3000).then(() => true, () => false);
     const afterWheel = await indicators();
-    record('ctrl_wheel', {zoomed: wheel, events: count('zoom_indicator; percent=') - before, indicator: afterWheel});
+    const received = await main.evaluate('window.wheelEvent');
+    record('ctrl_wheel', {transport: 'cdp', received, zoomed: wheel,
+      events: count('zoom_indicator; percent=') - before, indicator: afterWheel});
+    assert(wheel || received, 'Ctrl+wheel must either reach the page or change zoom');
+    if (received) assert(received.ctrl && received.delta < 0);
     // Whatever CDP's synthetic wheel does, the indicator must agree with the page.
     assert.equal(afterWheel.zoom.visible, wheel);
     if (wheel) assert.equal(afterWheel.zoom.text, `${afterWheel.level}%`);
