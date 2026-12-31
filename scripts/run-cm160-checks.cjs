@@ -46,6 +46,7 @@ const allTests = [
   ['menu', 'scripts/test-menu.cjs'],
   ['indicators', 'scripts/test-indicators.cjs'],
   ['address-input', 'scripts/test-address-input.cjs'],
+  ['background-nav', 'scripts/test-background-nav.cjs'],
   ['native-security-panel', 'scripts/test-native-security-panel.cjs'],
   ['fullscreen', 'scripts/test-fullscreen.cjs'],
   ['cookie-persistence', 'scripts/test-cookie-persistence.cjs'],

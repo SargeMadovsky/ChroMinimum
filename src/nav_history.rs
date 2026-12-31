@@ -182,12 +182,7 @@ wrap_navigation_entry_visitor! {
                 return 1;
             }
             let title = CefString::from(&entry.title()).to_string();
-            let display_url = CefString::from(&entry.display_url()).to_string();
-            let url = if display_url.is_empty() {
-                CefString::from(&entry.url()).to_string()
-            } else {
-                display_url
-            };
+            let url = entry_url(entry);
             let mut data = self.data.borrow_mut();
             if current != 0 {
                 data.current_index = index;
@@ -234,12 +229,103 @@ fn collect_entries(browser: &Browser, dir: Direction) -> Vec<Entry> {
     select_entries(&data.all, data.current_index, dir)
 }
 
-pub fn nearest_delta(browser: Option<&Browser>, dir: Direction) -> Option<i32> {
-    browser.and_then(|b| collect_entries(b, dir).first().map(|e| e.delta))
+fn entry_url(entry: &NavigationEntry) -> String {
+    let display = CefString::from(&entry.display_url()).to_string();
+    if display.is_empty() {
+        CefString::from(&entry.url()).to_string()
+    } else {
+        display
+    }
 }
 
-pub fn has_entries(browser: Option<&Browser>, dir: Direction) -> bool {
-    nearest_delta(browser, dir).is_some()
+// CEF enumerates entries in index order. The toolbar only needs the last
+// nonblank index before the current page and the first one after it.
+#[derive(Clone, Copy, Default)]
+struct Neighbours {
+    current: Option<i32>,
+    back: Option<i32>,
+    forward: Option<i32>,
+}
+
+impl Neighbours {
+    fn visit(
+        &mut self,
+        index: i32,
+        current: bool,
+        want_back: bool,
+        want_forward: bool,
+        nonblank: impl FnOnce() -> bool,
+    ) -> bool {
+        if current {
+            self.current = Some(index);
+            return want_forward;
+        }
+        if self.current.is_none() {
+            if want_back && nonblank() {
+                self.back = Some(index);
+            }
+        } else if want_forward && nonblank() {
+            self.forward = Some(index);
+            return false;
+        }
+        true
+    }
+
+    fn delta(self, dir: Direction) -> Option<i32> {
+        let target = match dir {
+            Direction::Back => self.back,
+            Direction::Forward => self.forward,
+        };
+        Some(target? - self.current?)
+    }
+}
+
+wrap_navigation_entry_visitor! {
+    struct NeighbourVisitor {
+        data: StdRc<RefCell<Neighbours>>,
+        back: bool,
+        forward: bool,
+    }
+    impl NavigationEntryVisitor {
+        fn visit(&self, entry: Option<&mut NavigationEntry>, current: i32, index: i32, _total: i32) -> i32 {
+            self.data.borrow_mut().visit(index, current != 0, self.back, self.forward, || {
+                entry.is_some_and(|e| e.is_valid() != 0 && !is_blank_entry(&entry_url(e)))
+            }).into()
+        }
+    }
+}
+
+fn neighbours(browser: Option<&Browser>, back: bool, forward: bool) -> Neighbours {
+    if (back || forward)
+        && let Some(host) = browser.and_then(|b| b.host())
+    {
+        let data = StdRc::new(RefCell::new(Neighbours::default()));
+        let mut visitor = NeighbourVisitor::new(data.clone(), back, forward);
+        host.navigation_entries(Some(&mut visitor), 0);
+        return *data.borrow();
+    }
+    Neighbours::default()
+}
+
+pub fn available(browser: Option<&Browser>, back: bool, forward: bool) -> (bool, bool) {
+    let n = neighbours(browser, back, forward);
+    (
+        n.delta(Direction::Back).is_some(),
+        n.delta(Direction::Forward).is_some(),
+    )
+}
+
+pub fn go_nearest(nav: &Nav, dir: Direction) {
+    let browser = nav.borrow().browser.clone();
+    if let Some(delta) = neighbours(
+        browser.as_ref(),
+        dir == Direction::Back,
+        dir == Direction::Forward,
+    )
+    .delta(dir)
+    {
+        go_to_delta(nav, delta);
+    }
 }
 
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
@@ -328,6 +414,46 @@ pub(crate) fn hit_test_dip(nav: &Nav, dip: &Point) -> Option<Direction> {
 #[cfg(test)]
 mod tests {
     use super::{Direction, Entry, allows_js_history_jump, format_entry_label, select_entries};
+
+    #[test]
+    fn neighbours_match_menu_through_blank_runs_in_both_directions() {
+        for mask in 0..256 {
+            let all: Vec<_> = (0..8)
+                .map(|i| {
+                    (
+                        i,
+                        String::new(),
+                        if mask & (1 << i) == 0 {
+                            "about:blank"
+                        } else {
+                            "https://a.test"
+                        }
+                        .to_owned(),
+                    )
+                })
+                .collect();
+            for position in 0..8 {
+                for (back, forward) in [(true, true), (true, false), (false, true)] {
+                    let mut n = super::Neighbours::default();
+                    for (index, _, url) in &all {
+                        if !n.visit(*index, *index == position, back, forward, || {
+                            !super::is_blank_entry(url)
+                        }) {
+                            break;
+                        }
+                    }
+                    for (dir, enabled) in [(Direction::Back, back), (Direction::Forward, forward)] {
+                        let expected = if enabled {
+                            select_entries(&all, position, dir).first().map(|e| e.delta)
+                        } else {
+                            None
+                        };
+                        assert_eq!(n.delta(dir), expected);
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn selects_and_orders_back_and_forward_entries() {

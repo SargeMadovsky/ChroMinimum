@@ -229,7 +229,8 @@ struct Navigation {
     start_blank: bool,
     // Created hidden for chrome.windows.create. Chromium owns presentation.
     extension_window: bool,
-    http_fallback: HttpFallback,
+    // Only tabs with an outstanding HTTPS guess own a retry.
+    http_fallback: std::collections::BTreeMap<i32, HttpFallback>,
     /// The settings window (D046): reduced toolbar, own size, no address field.
     settings: bool,
     /// Zoom and mute indicators beside the address field (D049).
@@ -325,13 +326,20 @@ fn registered_external_scheme(scheme: &str) -> bool {
 /// started by that navigation's OnBeforeBrowse, due after a connection-level
 /// failure and loaded once loading stops. Any redirect, other navigation or
 /// HTTP response clears it; there is only one retry.
-#[derive(Default)]
 enum HttpFallback {
-    #[default]
-    Idle,
     Armed(String),
-    Started(String),
+    Started { https: String, retry: String },
     Due(String),
+    Queued(String),
+}
+
+fn begin_guess(retry: String, target: &str) -> Option<HttpFallback> {
+    let guess = format!("https://{}", retry.strip_prefix("http://")?);
+    let https = url::Url::parse(&guess).ok()?;
+    (https.as_str() == target).then(|| HttpFallback::Started {
+        https: https.into(),
+        retry,
+    })
 }
 
 fn js_string_literal(value: &str) -> String {
@@ -360,9 +368,12 @@ fn load_typed_url(nav: &Nav, typed: address_input::Typed) {
     let url = typed.url;
     let browser = {
         let mut state = nav.borrow_mut();
-        state.http_fallback = typed
-            .http_fallback
-            .map_or(HttpFallback::Idle, HttpFallback::Armed);
+        if let Some(id) = state.browser.as_ref().map(|b| b.identifier()) {
+            state.http_fallback.remove(&id);
+            if let Some(retry) = typed.http_fallback {
+                state.http_fallback.insert(id, HttpFallback::Armed(retry));
+            }
+        }
         state.browser.clone()
     };
     if let Some(browser) = browser {
@@ -450,14 +461,8 @@ wrap_button_delegate! {
                 // so its focus is not stolen after it has been displayed.
                 if let Some(host) = browser.host() { host.set_focus(1); }
                 match self.action {
-                    1 => match nav_history::nearest_delta(Some(&browser), nav_history::Direction::Back) {
-                        Some(delta) => nav_history::go_to_delta(&self.nav, delta),
-                        None => browser.go_back(),
-                    },
-                    2 => match nav_history::nearest_delta(Some(&browser), nav_history::Direction::Forward) {
-                        Some(delta) => nav_history::go_to_delta(&self.nav, delta),
-                        None => browser.go_forward(),
-                    },
+                    1 => nav_history::go_nearest(&self.nav, nav_history::Direction::Back),
+                    2 => nav_history::go_nearest(&self.nav, nav_history::Direction::Forward),
                     4 => {
                         if let Some(host) = browser.host() {
                             let id = unsafe { sys::cef_id_for_command_id_name(c"IDC_SHOW_DOWNLOADS".as_ptr()) };
@@ -999,7 +1004,6 @@ fn show_active_tab(nav: &Nav) {
         state.pending_history_steps = None;
         state.security_failed = false;
         state.security_pending = false;
-        state.http_fallback = HttpFallback::Idle;
         state.pending_search_query = None;
         state.shown_address = shown.clone();
         let tab = state.tabs.iter().find(|t| t.id == browser.identifier());
@@ -3533,18 +3537,12 @@ wrap_window_delegate! {
                 navigate(&self.nav, "chrome://history/");
                 return 1;
             }
-            if command_id == 1011 {
-                let browser = self.nav.borrow().browser.clone();
-                if let Some(browser) = browser && browser.can_go_back() != 0 {
-                    browser.go_back();
-                }
-                return 1;
-            }
-            if command_id == 1012 {
-                let browser = self.nav.borrow().browser.clone();
-                if let Some(browser) = browser && browser.can_go_forward() != 0 {
-                    browser.go_forward();
-                }
+            if matches!(command_id, 1011 | 1012) {
+                nav_history::go_nearest(&self.nav, if command_id == 1011 {
+                    nav_history::Direction::Back
+                } else {
+                    nav_history::Direction::Forward
+                });
                 return 1;
             }
             0
@@ -3813,6 +3811,10 @@ wrap_task! {
                 "focus" => field.request_focus(),
                 "enter" => { key(13); }
                 "escape" => { key(27); }
+                "alt-back" | "alt-forward" => {
+                    let id = if command == "alt-back" { 1011 } else { 1012 };
+                    AppWindow::new(RefCell::new(None), self.nav.clone(), None, false).on_accelerator(None, id);
+                }
                 "report" => smoke_event(&format!(
                     "address_field; focused={}; text={}; selected={}",
                     field.has_focus(), CefString::from(&field.text()), CefString::from(&field.selected_text()),
@@ -4332,9 +4334,11 @@ wrap_request_handler! {
             let target = request.as_ref().map(|r| CefString::from(&r.url()).to_string()).unwrap_or_default();
             let settings = self.nav.borrow().settings;
             let main_frame = _frame.as_ref().is_some_and(|f| f.is_main() != 0);
-            if main_frame && let Some(browser) = _browser.as_deref() {
+            let guess = if main_frame && let Some(browser) = _browser.as_deref() {
                 local_protection::cancel(browser);
-            }
+                let id = browser.identifier();
+                self.nav.borrow_mut().http_fallback.remove(&id).map(|g| (id, g))
+            } else { None };
             if main_frame && target == local_protection::NOTICE { return 0; }
             // Only the settings window shows chrominimum://settings/ (D046); a typed
             // address is redirected there by navigate().
@@ -4356,7 +4360,6 @@ wrap_request_handler! {
                 if main_frame {
                     if tabs::is_active(&self.nav, _browser.as_deref()) {
                         let mut state = self.nav.borrow_mut();
-                        state.http_fallback = HttpFallback::Idle;
                         state.security_pending = false;
                     }
                     if let Some(browser) = _browser.as_deref() { local_protection::show(browser); }
@@ -4371,14 +4374,14 @@ wrap_request_handler! {
                 smoke_event("downloads_moved_to_tab");
                 return 1;
             }
-            if _frame.as_ref().is_some_and(|f| f.is_main() != 0) && tabs::is_active(&self.nav, _browser.as_deref()) {
+            if _is_redirect == 0 && let Some((id, HttpFallback::Armed(retry))) = guess
+                && let Some(started) = begin_guess(retry, &target) {
+                self.nav.borrow_mut().http_fallback.insert(id, started);
+            }
+            if main_frame && tabs::is_active(&self.nav, _browser.as_deref()) {
                 let mut state = self.nav.borrow_mut();
                 state.security_failed = false;
                 state.security_pending = true;
-                state.http_fallback = match std::mem::take(&mut state.http_fallback) {
-                    HttpFallback::Armed(url) if _is_redirect == 0 => HttpFallback::Started(url),
-                    _ => HttpFallback::Idle,
-                };
                 drop(state);
                 show_security(&self.nav, connection_security::State::Unknown);
             }
@@ -4461,6 +4464,7 @@ wrap_life_span_handler! {
             smoke_event("browser_closed");
             if let Some(browser) = _browser.as_deref() { local_protection::cancel(browser); }
             if let Some(closed) = _browser.as_deref().map(|b| b.identifier()) {
+                self.nav.borrow_mut().http_fallback.remove(&closed);
                 POPUP_BOUNDS.with_borrow_mut(|pending| pending.retain(|(id, _, _)| *id != closed));
             }
             if self.nav.borrow().tabs.len() == 1 {
@@ -4553,6 +4557,19 @@ wrap_load_handler! {
         }
 
         fn on_loading_state_change(&self, browser: Option<&mut Browser>, loading: i32, back: i32, forward: i32) {
+            // Wait for the error page to settle in the originating tab. An
+            // intervening navigation or close invalidates the queued retry.
+            if loading == 0 && let Some(browser) = browser.as_deref() {
+                let id = browser.identifier();
+                let mut state = self.nav.borrow_mut();
+                if matches!(state.http_fallback.get(&id), Some(HttpFallback::Due(_)))
+                    && let Some(HttpFallback::Due(url)) = state.http_fallback.remove(&id) {
+                    let mut task = LoadAddress::new(self.nav.clone(), browser.clone());
+                    if post_task(ThreadId::UI, Some(&mut task)) != 0 {
+                        state.http_fallback.insert(id, HttpFallback::Queued(url));
+                    }
+                }
+            }
             if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
             let (back_button, forward_button, reload_button) = {
                 let mut state = self.nav.borrow_mut();
@@ -4560,23 +4577,7 @@ wrap_load_handler! {
                 (state.back.clone(), state.forward.clone(), state.reload.clone())
             };
             refresh_security(&self.nav, browser.as_deref());
-            if loading == 0 {
-                // Retry only after the failed attempt's error page settles, so
-                // the new load cannot race that commit. HSTS still applies.
-                let due = {
-                    let mut state = self.nav.borrow_mut();
-                    match std::mem::take(&mut state.http_fallback) {
-                        HttpFallback::Due(url) => Some(url),
-                        other => { state.http_fallback = other; None }
-                    }
-                };
-                if let (Some(url), Some(browser)) = (due, browser.as_deref()) {
-                    let mut task = LoadAddress::new(browser.clone(), url);
-                    post_task(ThreadId::UI, Some(&mut task));
-                }
-            }
-            let has_back = back != 0 && nav_history::has_entries(browser.as_deref(), nav_history::Direction::Back);
-            let has_forward = forward != 0 && nav_history::has_entries(browser.as_deref(), nav_history::Direction::Forward);
+            let (has_back, has_forward) = nav_history::available(browser.as_deref(), back != 0, forward != 0);
             if let Some(button) = back_button { button.set_enabled(has_back.into()); }
             if let Some(button) = forward_button { button.set_enabled(has_forward.into()); }
             if let Some(button) = reload_button {
@@ -4597,6 +4598,13 @@ wrap_load_handler! {
                 page_indicators::restore_mute(&self.nav, browser.as_deref());
                 let url = CefString::from(&frame.url()).to_string();
                 settings_page::attach_controls(frame, &url);
+                if status > 0 && let Some(browser) = browser.as_deref() {
+                    let mut state = self.nav.borrow_mut();
+                    let id = browser.identifier();
+                    if matches!(state.http_fallback.get(&id), Some(HttpFallback::Started { .. })) {
+                        state.http_fallback.remove(&id);
+                    }
+                }
                 if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
                 refresh_security(&self.nav, browser.as_deref());
                 sync_blank_canvas(&self.nav, browser.as_deref());
@@ -4604,9 +4612,6 @@ wrap_load_handler! {
                 smoke_event(&format!("main_frame_url={url}"));
             }
             if frame.is_some_and(|f| f.is_main() != 0) {
-                if status > 0 && matches!(self.nav.borrow().http_fallback, HttpFallback::Started(_)) {
-                    self.nav.borrow_mut().http_fallback = HttpFallback::Idle;
-                }
                 #[cfg(target_os = "windows")]
                 if (0..400).contains(&status) {
                     core_updates::healthy();
@@ -4636,20 +4641,20 @@ wrap_load_handler! {
             &self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, code: Errorcode,
             _text: Option<&CefString>, url: Option<&CefString>,
         ) {
-            if !tabs::is_active(&self.nav, _browser.as_deref()) { return; }
             if frame.is_some_and(|f| f.is_main() != 0) {
+                if let Some(browser) = _browser.as_deref() {
+                    let id = browser.identifier();
+                    let mut state = self.nav.borrow_mut();
+                    if let Some(HttpFallback::Started { https, retry }) = state.http_fallback.remove(&id)
+                        && address_input::falls_back_to_http(code.get_raw())
+                        && url.is_some_and(|u| u.to_string() == https) {
+                        smoke_event(&format!("address_http_fallback; code={code:?}"));
+                        state.http_fallback.insert(id, HttpFallback::Due(retry));
+                    }
+                }
+                if !tabs::is_active(&self.nav, _browser.as_deref()) { return; }
                 #[cfg(target_os = "windows")]
                 core_updates::healthy(); // A network/TLS failure is not a failed engine startup.
-                {
-                    let mut state = self.nav.borrow_mut();
-                    state.http_fallback = match std::mem::take(&mut state.http_fallback) {
-                        HttpFallback::Started(url) if address_input::falls_back_to_http(code.get_raw()) => {
-                            smoke_event(&format!("address_http_fallback; code={code:?}"));
-                            HttpFallback::Due(url)
-                        }
-                        _ => HttpFallback::Idle,
-                    };
-                }
                 // CEF reports no address change for error pages; show the
                 // failed URL like Chrome, unless the user is editing.
                 if code != Errorcode::ABORTED && let Some(url) = url {
@@ -4672,11 +4677,17 @@ wrap_load_handler! {
 }
 
 wrap_task! {
-    struct LoadAddress { browser: Browser, url: String }
+    struct LoadAddress { nav: Nav, browser: Browser }
     impl Task {
         fn execute(&self) {
-            if let Some(frame) = self.browser.main_frame() {
-                frame.load_url(Some(&CefString::from(self.url.as_str())));
+            let id = self.browser.identifier();
+            let retry = {
+                let mut state = self.nav.borrow_mut();
+                if !matches!(state.http_fallback.get(&id), Some(HttpFallback::Queued(_))) { return; }
+                state.http_fallback.remove(&id)
+            };
+            if let Some(HttpFallback::Queued(url)) = retry && let Some(frame) = self.browser.main_frame() {
+                frame.load_url(Some(&CefString::from(url.as_str())));
             }
         }
     }
