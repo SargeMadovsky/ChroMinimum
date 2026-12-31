@@ -147,6 +147,12 @@ async function run(exe, output, name, initial, test) {
     };
     const log = () => fs.readFileSync(path.join(output, 'smoke.log'), 'utf8');
     try {
+      // DevTools can attach before the network service sends the very first
+      // loopback request. Start the navigation assertions after that load.
+      if (name === 'offline') {
+        await until('initial loopback commit', async () =>
+          log().split(/\r?\n/).includes('main_frame_url=' + initial), 60000);
+      }
       await test({call, evaluate, ready, visit, screenshot, until, info, log});
     } catch (error) {
       await screenshot(name + '-failure').catch(() => {});
