@@ -3468,6 +3468,7 @@ wrap_window_delegate! {
             nav.security_indicator = None; nav.search_switcher = None; nav.address = None; nav.address_frame = None;
             nav.address_top = None; nav.address_bottom = None; nav.address_left_cap = None; nav.address_right_cap = None; nav.address_slot_sep = None;
             nav.back = None; nav.forward = None; nav.reload = None; nav.menu = None;
+            nav.zoom_indicator = None; nav.mute_indicator = None;
             nav.downloads = None;
             nav.tab_strip = None;
             nav.tab_slots.clear();
