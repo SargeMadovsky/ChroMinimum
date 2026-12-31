@@ -20,6 +20,12 @@ $taskWork = Join-Path $taskRoot ('.local/installer-build-' + [guid]::NewGuid().T
 New-Item -ItemType Directory -Path $taskWork | Out-Null
 Push-Location $taskRoot
 try {
+    # The CI prototype does not contain the patched Windows runtime. Verify
+    # the complete release input locally before staging its smaller subset.
+    if (-not ($TestInstall -and ($Baseline -or $ExtensionsLab))) {
+        python -B "$PSScriptRoot/verify-integrated160.py" --runtime $Runtime
+        if ($LASTEXITCODE -ne 0) { throw 'Integrated Windows runtime verification failed' }
+    }
     $taskPayload = "$taskWork/payload"
     if (-not $Launcher) { $Launcher = "$taskRoot/updater/target/release/cm-update.exe" }
     if (-not $OutputDirectory) { $OutputDirectory = "$taskRoot/dist" }
