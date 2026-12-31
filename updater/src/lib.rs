@@ -133,9 +133,25 @@ pub fn verify(bytes: &[u8], key: &[u8; 32], timestamp: u64, highest: u64) -> Res
     Ok(m)
 }
 
+fn read_bounded(path: impl AsRef<Path>, limit: u64) -> std::io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    File::open(path)?.take(limit + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > limit {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "Metadata too large",
+        ));
+    }
+    Ok(bytes)
+}
+
+pub fn read_manifest(path: impl AsRef<Path>) -> std::io::Result<Vec<u8>> {
+    read_bounded(path, MAX_MANIFEST)
+}
+
 pub fn read_state(root: &Path) -> Result<State> {
-    match fs::read(root.join("core-state.json")) {
-        Ok(bytes) if bytes.len() <= 4096 => {
+    match read_bounded(root.join("core-state.json"), 4096) {
+        Ok(bytes) => {
             let state: State = serde_json::from_slice(&bytes)?;
             if state.active > state.highest
                 || state.min_safe > state.highest
@@ -145,7 +161,6 @@ pub fn read_state(root: &Path) -> Result<State> {
             }
             Ok(state)
         }
-        Ok(_) => Err("State too large".into()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(State::default()),
         Err(e) => Err(e.into()),
     }
@@ -320,7 +335,7 @@ fn hash_reader(mut input: impl Read) -> Result<(u64, String)> {
 }
 
 fn verify_existing(package: &Path, directory: &Path, envelope: &[u8]) -> Result<()> {
-    if fs::read(directory.join("core-update.json"))? != envelope {
+    if read_manifest(directory.join("core-update.json"))? != envelope {
         return Err("Existing core receipt differs".into());
     }
     let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(File::open(package)?));
@@ -435,7 +450,7 @@ pub fn select_locked(root: &Path, key: &[u8; 32]) -> Result<u64> {
     let had_pending = state.pending.is_some();
     let mut clear_health = false;
     if let Some(candidate) = state.pending {
-        let receipt = fs::read(version_dir(root, candidate).join("core-update.json"))?;
+        let receipt = read_manifest(version_dir(root, candidate).join("core-update.json"))?;
         // Installed receipt authenticates identity. Expiry governs new downloads,
         // not the ability to start an already authenticated local installation.
         let env: Envelope = serde_json::from_slice(&receipt)?;
@@ -446,12 +461,21 @@ pub fn select_locked(root: &Path, key: &[u8; 32]) -> Result<u64> {
             return Err("Installed identity mismatch".into());
         }
         if state.attempted {
-            if fs::read_to_string(root.join("core-health")).ok().as_deref()
-                == Some(&candidate.to_string())
+            // Another launcher or its child can still be starting this trial.
+            // Check the lease before reading health so a late confirmation
+            // cannot be mistaken for a crash between the two checks.
+            let running = lease_file(&version_dir(root, candidate))?;
+            let in_use = match running.try_lock() {
+                Ok(()) => false,
+                Err(fs::TryLockError::WouldBlock) => true,
+                Err(fs::TryLockError::Error(e)) => return Err(e.into()),
+            };
+            if read_bounded(root.join("core-health"), 20).ok().as_deref()
+                == Some(candidate.to_string().as_bytes())
             {
                 state.active = candidate;
                 state.pending = None;
-            } else {
+            } else if !in_use {
                 state.pending = None;
                 if installer_seed::effective_sequence(root, &state, state.active)? < state.min_safe
                 {
@@ -468,7 +492,7 @@ pub fn select_locked(root: &Path, key: &[u8; 32]) -> Result<u64> {
         return Err("Installed core is below the security floor".into());
     }
     if selected > 0 {
-        let bytes = fs::read(version_dir(root, selected).join("core-update.json"))?;
+        let bytes = read_manifest(version_dir(root, selected).join("core-update.json"))?;
         let envelope: Envelope = serde_json::from_slice(&bytes)?;
         let m: Manifest = serde_json::from_str(&envelope.payload)?;
         let verified = verify(&bytes, key, m.issued, 0)?;
@@ -479,21 +503,28 @@ pub fn select_locked(root: &Path, key: &[u8; 32]) -> Result<u64> {
         verify_adapter(root, &version_dir(root, selected))?;
     }
     if had_pending {
-        if clear_health {
-            let _ = fs::remove_file(root.join("core-health"));
+        if clear_health
+            && let Err(e) = fs::remove_file(root.join("core-health"))
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            return Err(e.into());
         }
         save_state(root, &state)?;
     }
     Ok(selected)
 }
 
-pub fn lease(directory: &Path) -> Result<File> {
-    let file = OpenOptions::new()
+fn lease_file(directory: &Path) -> std::io::Result<File> {
+    OpenOptions::new()
         .create(true)
         .truncate(false)
         .read(true)
         .write(true)
-        .open(directory.join("core-running.lock"))?;
+        .open(directory.join("core-running.lock"))
+}
+
+pub fn lease(directory: &Path) -> Result<File> {
+    let file = lease_file(directory)?;
     file.try_lock_shared()?;
     Ok(file)
 }
@@ -517,7 +548,7 @@ pub fn prune(root: &Path, key: &[u8; 32]) -> Result<()> {
         {
             continue;
         }
-        let Ok(receipt) = fs::read(entry.path().join("core-update.json")) else {
+        let Ok(receipt) = read_manifest(entry.path().join("core-update.json")) else {
             continue;
         };
         let Ok(envelope) = serde_json::from_slice::<Envelope>(&receipt) else {
@@ -532,12 +563,7 @@ pub fn prune(root: &Path, key: &[u8; 32]) -> Result<()> {
         {
             continue;
         }
-        let running = OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .read(true)
-            .write(true)
-            .open(entry.path().join("core-running.lock"))?;
+        let running = lease_file(&entry.path())?;
         if running.try_lock().is_err() {
             continue;
         }

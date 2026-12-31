@@ -2,13 +2,12 @@
 use crate::{
     Result, atomic_write, catalog,
     components::{InstallConfig, Locale},
-    hash_file, hex, lock, unhex,
+    hash_file, hex, lock, read_bounded, unhex,
 };
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     fs,
-    io::Read,
     path::{Path, PathBuf},
 };
 
@@ -41,16 +40,6 @@ pub struct Selection {
     pub trial_token: Option<String>,
 }
 
-fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    fs::File::open(path)?
-        .take(limit + 1)
-        .read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > limit {
-        return Err("Component metadata too large".into());
-    }
-    Ok(bytes)
-}
 fn read_state(root: &Path) -> Result<State> {
     crate::packages::plain_path(&std::path::absolute(root)?)?;
     let path = root.join("component-state.json");
@@ -59,14 +48,8 @@ fn read_state(root: &Path) -> Result<State> {
     }
     let state: State = match read_bounded(&path, 4096) {
         Ok(bytes) => serde_json::from_slice(&bytes)?,
-        Err(error)
-            if error
-                .downcast_ref::<std::io::Error>()
-                .is_some_and(|e| e.kind() == std::io::ErrorKind::NotFound) =>
-        {
-            State::default()
-        }
-        Err(error) => return Err(error),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => State::default(),
+        Err(error) => return Err(error.into()),
     };
     if state.min_safe > state.highest {
         return Err("Invalid component security floor".into());

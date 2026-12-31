@@ -619,6 +619,69 @@ fn installation_is_staged_and_health_confirmation_activates_it() {
     assert!(install(&temp.0, &signed(&m, &key), &package, &public(&key), 1500).is_err());
 }
 #[test]
+fn launcher_reports_early_child_exit_without_a_readiness_signal() {
+    let temp = Temp::new();
+    let launcher = temp.0.join("launcher.exe");
+    fs::copy(env!("CARGO_BIN_EXE_cm-update"), &launcher).unwrap();
+    // The second launcher has no seed of its own. It must fail before
+    // sending a ready signal. Smoke mode suppresses the error dialog.
+    fs::copy(&launcher, temp.0.join("core/seed/chrominimum.exe")).unwrap();
+    let status = std::process::Command::new(launcher)
+        .args(["--smoke-test", "--launcher-no-wait"])
+        .env("CHROMINIMUM_DATA_DIR", &temp.0)
+        .status()
+        .unwrap();
+    assert_eq!(status.code(), Some(1));
+    assert!(temp.0.join("core/seed/core-update.lock").exists());
+}
+
+#[test]
+fn local_metadata_limits_apply_before_parsing() {
+    let temp = Temp::new();
+    let path = temp.0.join("core-update.json");
+    fs::write(&path, vec![0; MAX_MANIFEST as usize]).unwrap();
+    assert_eq!(read_manifest(&path).unwrap().len() as u64, MAX_MANIFEST);
+    fs::write(&path, vec![0; MAX_MANIFEST as usize + 1]).unwrap();
+    assert_eq!(
+        read_manifest(&path).unwrap_err().kind(),
+        std::io::ErrorKind::InvalidData
+    );
+    let mut state = serde_json::to_vec(&State::default()).unwrap();
+    state.resize(4096, b' ');
+    fs::write(temp.0.join("core-state.json"), &state).unwrap();
+    assert!(read_state(&temp.0).is_ok());
+    state.push(b' ');
+    fs::write(temp.0.join("core-state.json"), state).unwrap();
+    assert!(read_state(&temp.0).is_err());
+}
+
+#[test]
+fn live_trial_survives_a_second_launch_until_health_or_exit() {
+    for confirmed in [false, true] {
+        let temp = Temp::new();
+        let key = key();
+        let package = temp.0.join("package.tar.gz");
+        archive(&package, false);
+        let mut m = manifest();
+        (m.size, m.sha256) = hash_file(&package).unwrap();
+        install(&temp.0, &signed(&m, &key), &package, &public(&key), 1500).unwrap();
+        let select_core = || select(&temp.0, &public(&key)).unwrap();
+        assert_eq!(select_core(), 1);
+        let running = lease(&version_dir(&temp.0, 1)).unwrap();
+        assert_eq!(select_core(), 1);
+        let state = read_state(&temp.0).unwrap();
+        assert_eq!((state.active, state.pending), (0, Some(1)));
+        if confirmed {
+            fs::write(temp.0.join("core-health"), "1").unwrap();
+            assert_eq!(select_core(), 1);
+        }
+        drop(running);
+        assert_eq!(select_core(), u64::from(confirmed));
+        assert!(read_state(&temp.0).unwrap().pending.is_none());
+    }
+}
+
+#[test]
 fn failed_candidate_rolls_back_only_when_security_floor_allows_it() {
     for floor in [0, 1] {
         let temp = Temp::new();

@@ -198,7 +198,7 @@ fn run() -> Result<()> {
         args.first().map(String::as_str),
         Some("--verify" | "--inspect")
     ) {
-        let bytes = fs::read(args.get(1).ok_or("Signed metadata path required")?)?;
+        let bytes = read_manifest(args.get(1).ok_or("Signed metadata path required")?)?;
         let timestamp = if args[0] == "--inspect" {
             let envelope: Envelope = serde_json::from_slice(&bytes)?;
             let m: Manifest = serde_json::from_str(&envelope.payload)?;
@@ -292,7 +292,11 @@ fn run() -> Result<()> {
         .spawn()?;
     // Hand off the shared lease before exiting: no deletion race during startup.
     while !started.exists() {
-        if child.try_wait()?.is_some() {
+        if let Some(status) = child.try_wait()? {
+            if !status.success() {
+                let _ = fs::remove_file(started);
+                return Err(format!("Browser exited during startup ({status})").into());
+            }
             break;
         }
         std::thread::sleep(Duration::from_millis(10));
