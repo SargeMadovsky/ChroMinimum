@@ -96,13 +96,41 @@ fn finish((epoch, i): Job, failed: bool) {
         }
     }
     s.updating = false;
-    // A single offline source must not multiply traffic for every other list.
-    if let Some(dir) = directory() {
-        write(&dir.join("checked"), &now().to_le_bytes());
-    }
     drop(s);
+    // finish() can run on the UI thread for network errors. Never write a
+    // timestamp on that thread or while blocking readers of the filter lists.
+    let mut marker = Checked::new(epoch, now());
+    post_task(ThreadId::FILE_BACKGROUND, Some(&mut marker));
     schedule(epoch, INTERVAL);
     crate::settings_page::notify_protection();
+}
+
+wrap_task! {
+    struct Checked { epoch: u64, stamp: u64 }
+    impl Task {
+        fn execute(&self) {
+            if let Some(dir) = directory() {
+                save_checked(&dir, self.epoch, self.stamp, &STATE);
+            }
+        }
+    }
+}
+
+fn save_checked(dir: &Path, epoch: u64, stamp: u64, lock: &std::sync::RwLock<State>) {
+    let valid = |s: &State| s.consent && s.epoch == epoch && !s.updating;
+    if !valid(&lock.read().unwrap()) {
+        return;
+    }
+    let tmp = dir.join(format!("checked-{epoch}.new"));
+    if std::fs::write(&tmp, stamp.to_le_bytes()).is_ok() {
+        // Only the atomic commit must be ordered against revocation. A read
+        // lock permits concurrent URL checks, unlike the former write lock.
+        let state = lock.read().unwrap();
+        if valid(&state) && std::fs::rename(&tmp, dir.join("checked")).is_ok() {
+            return;
+        }
+    }
+    let _ = std::fs::remove_file(tmp);
 }
 
 wrap_task! {
@@ -287,6 +315,25 @@ fn save((epoch, i): Job, file: Vec<u8>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn checked_marker_cannot_overwrite_a_newer_or_revoked_update() {
+        let dir = std::env::temp_dir().join(format!("cm-marker-{}-{}", std::process::id(), now()));
+        std::fs::create_dir(&dir).unwrap();
+        let lock = std::sync::RwLock::new(State {
+            epoch: 3,
+            consent: true,
+            ..State::default()
+        });
+        save_checked(&dir, 3, 100, &lock);
+        save_checked(&dir, 2, 101, &lock);
+        lock.write().unwrap().consent = false;
+        save_checked(&dir, 3, 102, &lock);
+        let file = dir.join("checked");
+        assert_eq!(std::fs::read(&file).unwrap(), 100u64.to_le_bytes());
+        std::fs::remove_file(file).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
 
     #[test]
     fn a_replica_with_older_metadata_must_never_roll_back_rules() {
