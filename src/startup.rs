@@ -126,6 +126,8 @@ pub struct Session {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LaunchPlan {
     pub active_url: String,
+    /// Only an actual session restore has a page to present before first commit.
+    pub restored_title: Option<String>,
     pub active_pinned: bool,
     pub before: Vec<SavedTab>,
     pub after: Vec<SavedTab>,
@@ -637,75 +639,48 @@ pub fn resolve_launch_from(
     settings: &ShellSettings,
     session: &Session,
 ) -> LaunchPlan {
+    let single = |url: &str, tracks_session| LaunchPlan {
+        active_url: url.to_owned(),
+        restored_title: None,
+        active_pinned: false,
+        before: Vec::new(),
+        after: Vec::new(),
+        tracks_session,
+    };
     if !cli_url.trim().is_empty() {
-        return LaunchPlan {
-            active_url: cli_url.to_owned(),
-            active_pinned: false,
-            before: Vec::new(),
-            after: Vec::new(),
-            tracks_session: false,
-        };
+        return single(cli_url, false);
     }
     match settings.mode {
-        StartupMode::Blank => LaunchPlan {
-            active_url: "about:blank".to_owned(),
-            active_pinned: false,
-            before: Vec::new(),
-            after: Vec::new(),
-            tracks_session: true,
+        StartupMode::LastSession if !session.tabs.is_empty() => {
+            let idx = session.active.min(session.tabs.len() - 1);
+            let active = &session.tabs[idx];
+            let title =
+                if active.title.is_empty() || active.title.eq_ignore_ascii_case("about:blank") {
+                    fallback_title(&active.url)
+                } else {
+                    active.title.clone()
+                };
+            LaunchPlan {
+                active_url: active.url.clone(),
+                restored_title: Some(title),
+                active_pinned: active.pinned,
+                before: session.tabs[..idx].to_vec(),
+                after: session.tabs[idx + 1..].to_vec(),
+                tracks_session: true,
+            }
+        }
+        StartupMode::Urls if !settings.urls.is_empty() => LaunchPlan {
+            after: settings.urls[1..]
+                .iter()
+                .map(|url| SavedTab {
+                    url: url.clone(),
+                    title: fallback_title(url),
+                    pinned: false,
+                })
+                .collect(),
+            ..single(&settings.urls[0], true)
         },
-        StartupMode::LastSession => {
-            if session.tabs.is_empty() {
-                LaunchPlan {
-                    active_url: "about:blank".to_owned(),
-                    active_pinned: false,
-                    before: Vec::new(),
-                    after: Vec::new(),
-                    tracks_session: true,
-                }
-            } else {
-                let idx = session.active.min(session.tabs.len() - 1);
-                let before = session.tabs[..idx].to_vec();
-                let active_url = session.tabs[idx].url.clone();
-                let active_pinned = session.tabs[idx].pinned;
-                let after = session.tabs[idx + 1..].to_vec();
-                LaunchPlan {
-                    active_url,
-                    active_pinned,
-                    before,
-                    after,
-                    tracks_session: true,
-                }
-            }
-        }
-        StartupMode::Urls => {
-            if settings.urls.is_empty() {
-                LaunchPlan {
-                    active_url: "about:blank".to_owned(),
-                    active_pinned: false,
-                    before: Vec::new(),
-                    after: Vec::new(),
-                    tracks_session: true,
-                }
-            } else {
-                let active_url = settings.urls[0].clone();
-                let after = settings.urls[1..]
-                    .iter()
-                    .map(|url| SavedTab {
-                        url: url.clone(),
-                        title: fallback_title(url),
-                        pinned: false,
-                    })
-                    .collect();
-                LaunchPlan {
-                    active_url,
-                    active_pinned: false,
-                    before: Vec::new(),
-                    after,
-                    tracks_session: true,
-                }
-            }
-        }
+        _ => single("about:blank", true),
     }
 }
 
@@ -984,6 +959,7 @@ mod tests {
         };
         let cli = resolve_launch_from("https://cli.test/", &settings_last, &session);
         assert_eq!(cli.active_url, "https://cli.test/");
+        assert_eq!(cli.restored_title, None);
         assert!(!cli.active_pinned);
         assert!(!cli.tracks_session);
         assert!(cli.before.is_empty() && cli.after.is_empty());
@@ -991,6 +967,7 @@ mod tests {
         let last = resolve_launch_from("", &settings_last, &session);
         assert!(last.tracks_session);
         assert_eq!(last.active_url, "https://b.test/");
+        assert_eq!(last.restored_title.as_deref(), Some("B"));
         assert!(last.active_pinned);
         assert_eq!(last.before.len(), 1);
         assert_eq!(last.after.len(), 1);
@@ -1001,6 +978,7 @@ mod tests {
 
         let empty_last = resolve_launch_from("", &settings_last, &Session::default());
         assert_eq!(empty_last.active_url, "about:blank");
+        assert_eq!(empty_last.restored_title, None);
         assert!(!empty_last.active_pinned);
         assert!(empty_last.tracks_session);
 
@@ -1012,6 +990,7 @@ mod tests {
         let urls = resolve_launch_from("", &settings_urls, &session);
         assert!(urls.tracks_session);
         assert_eq!(urls.active_url, "https://u1.test/");
+        assert_eq!(urls.restored_title, None);
         assert!(!urls.active_pinned);
         assert!(urls.before.is_empty());
         assert_eq!(urls.after.len(), 1);
@@ -1023,6 +1002,14 @@ mod tests {
         assert!(blank.tracks_session);
         assert!(!blank.active_pinned);
         assert_eq!(blank.active_url, "about:blank");
+        assert_eq!(blank.restored_title, None);
+
+        for title in ["", "about:blank"] {
+            let mut untitled = session.clone();
+            untitled.tabs[1].title = title.to_owned();
+            let plan = resolve_launch_from("", &settings_last, &untitled);
+            assert_eq!(plan.restored_title.as_deref(), Some("b.test"));
+        }
     }
 
     fn test_directory(name: &str) -> PathBuf {

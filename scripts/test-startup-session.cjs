@@ -6,7 +6,7 @@ const path = require('node:path');
 const os = require('node:os');
 const http = require('node:http');
 const assert = require('node:assert/strict');
-const {spawn} = require('node:child_process');
+const {execFileSync, spawn} = require('node:child_process');
 const {observeChild, requireRunning, waitForExit, waitForTestPort} = require('./diagnose-media.cjs');
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
@@ -130,7 +130,28 @@ async function launchPhase(exe, data, output, phaseName) {
       dispose();
     }
   };
-  return {pages, until, open, probe, menuSettings, middleClick, count, last, finish, dispose};
+  const firstStrip = (size, active, label, address) => {
+    const lines = log();
+    const strip = lines.filter(l => l.startsWith('first_strip;'));
+    assert.deepEqual(strip, [`first_strip; count=${size}; active=Some(${active}); slots=${size}; label=${label}; address=${address}`]);
+    const show = lines.filter(l => l.startsWith('startup; stage=window_show_call;'));
+    assert.equal(show.length, 1);
+    assert(lines.indexOf(strip[0]) < lines.indexOf(show[0]), 'restore the strip before showing the window');
+    return strip[0];
+  };
+  const closePending = async () => {
+    // Exercise the native window close without changing the initial document's title.
+    requireRunning(state);
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
+      $ErrorActionPreference = 'Stop'
+      $p = Get-Process -Id $env:CM_TEST_PID
+      if ($p.Path -ne $env:CM_TEST_EXE -or !$p.CloseMainWindow()) { throw 'Test window did not close' }
+    `], {windowsHide: true, timeout: 10000, env: {...env, CM_TEST_PID: String(child.pid), CM_TEST_EXE: exe}});
+    assert.equal(await waitForExit(state, 20000), 0, phaseName);
+    assert(log().includes('shutdown_complete'), `${phaseName}: missing shutdown_complete`);
+    dispose();
+  };
+  return {pages, until, open, probe, menuSettings, middleClick, count, last, finish, dispose, firstStrip, closePending};
 }
 
 // Closing a recovery window must not discard data the browser could not read.
@@ -192,6 +213,7 @@ async function main() {
   let requests = {};
   const server = http.createServer((req, res) => {
     requests[req.url] = (requests[req.url] || 0) + 1;
+    if (req.url === '/pending') return; // Hold headers until browser close or closeAllConnections in finally.
     res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
     if (req.url === '/a') {
       res.end(`<!doctype html><title>Page A</title><style>a{display:block;margin:12px;font:20px sans-serif;width:240px;height:36px}</style><a id="b" href="/b">B</a><a id="c" href="/c">C</a>`);
@@ -254,6 +276,11 @@ async function main() {
       assert(sessionFile.includes(`${base}/b`), sessionFile);
       assert(sessionFile.includes(`${base}/c`), sessionFile);
       assert(!sessionFile.includes('chrome://settings'), sessionFile);
+      // The close command used document.title. Give /b a stable saved title distinct from its live title.
+      const savedB = `tab=${base}/b`;
+      const record = sessionFile.split('\n').find(line => line.split('\t')[0] === savedB);
+      assert(record, sessionFile);
+      fs.writeFileSync(path.join(data, 'last-session'), sessionFile.replace(record, savedB + '\tSaved B'));
       results.phase1 = {mode0, sessionSaved: true};
     }
 
@@ -263,7 +290,8 @@ async function main() {
       const p = await launchPhase(exe, data, output, 'phase2');
       phases.push(p);
       const tabB = await p.open(`${base}/b`);
-      await p.until('/b loaded', async () => await tabB.evaluate("document.readyState==='complete'"));
+      await p.until('/b loaded', async () => await tabB.evaluate("document.readyState==='complete' && document.title==='Page /b'"));
+      const firstStrip = p.firstStrip(3, 1, 'Saved B', `${base}/b`);
       await delay(500);
       const initialPages = (await p.pages()).map(x => x.url);
       assert.deepEqual(initialPages, [`${base}/b`], 'only the active restored tab should spawn a renderer');
@@ -289,7 +317,7 @@ async function main() {
       assert(sessionAfter.includes(`${base}/a`), 'untouched deferred tab must remain saved');
       assert(sessionAfter.includes(`${base}/b`), sessionAfter);
       assert(sessionAfter.includes(`${base}/c`), sessionAfter);
-      results.phase2 = {listBefore, listAfter, untouchedA: requests['/a'] || 0};
+      results.phase2 = {firstStrip, listBefore, listAfter, untouchedA: requests['/a'] || 0};
     }
 
     // Phase 3: switch to 'urls' mode, add /u1 and /u2 via settings UI, verify last-session deleted.
@@ -394,6 +422,22 @@ async function main() {
       assert.deepEqual((await p.pages()).map(x => x.url), ['about:blank']);
       await p.finish(blank);
       results.phase5 = {blankRestored: true};
+    }
+
+    // Close the only restored tab before its first response can commit.
+    if (process.platform === 'win32') {
+      const url = `${base}/pending`;
+      const session = `version=1\nactive=0\ntab=${url}\tSaved tab\n`;
+      const sessionPath = path.join(data, 'last-session');
+      fs.writeFileSync(path.join(data, 'shell-settings'), 'version=1\nstartup_mode=last\n');
+      fs.writeFileSync(sessionPath, session);
+      const p = await launchPhase(exe, data, output, 'pending');
+      phases.push(p);
+      await p.until('pending navigation', async () => requests['/pending'] && p.count('startup; stage=window_shown;'));
+      const firstStrip = p.firstStrip(1, 0, 'Saved tab', url);
+      await p.closePending();
+      assert.equal(fs.readFileSync(sessionPath, 'utf8'), session);
+      results.pending = {firstStrip, sessionPreserved: true};
     }
 
     const recovery = path.join(output, 'recovery');

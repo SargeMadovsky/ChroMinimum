@@ -219,7 +219,7 @@ struct Navigation {
     title: String,
     exercise_navigation: bool,
     navigation_probe_started: bool,
-    /// Text last placed in the address field from the committed page URL.
+    /// Text last placed in the address field by the shell.
     shown_address: String,
     /// Query waiting for an inline default search engine choice.
     pending_search_query: Option<String>,
@@ -262,15 +262,30 @@ struct Navigation {
     fullscreen: bool,
     /// Tracks whether this window participates in startup session saving.
     tracks_session: bool,
-    /// Deferred tabs from startup plan placed before/after the active tab.
-    pending_session_before: Vec<startup::SavedTab>,
-    pending_session_after: Vec<startup::SavedTab>,
-    pending_session_active_pinned: bool,
+    /// Consumed when CEF creates the first browser, before the window is shown.
+    pending_session: Option<startup::LaunchPlan>,
+    /// Saved URL for display and early close until this browser's first commit.
+    restoring: Option<(i32, String)>,
     /// Snapshot taken when window closing starts before tabs are torn down.
     closing_session: Option<startup::Session>,
     session_saved: bool,
 }
 type Nav = UiRef<RefCell<Navigation>>;
+
+impl Navigation {
+    fn restoring_url(&self, id: i32) -> Option<&str> {
+        self.restoring
+            .as_ref()
+            .filter(|(browser_id, _)| *browser_id == id)
+            .map(|(_, url)| url.as_str())
+    }
+
+    fn finish_restore(&mut self, id: i32) {
+        if self.restoring_url(id).is_some() {
+            self.restoring = None;
+        }
+    }
+}
 
 fn registered_external_scheme(scheme: &str) -> bool {
     #[cfg(target_os = "windows")]
@@ -991,12 +1006,17 @@ fn show_active_tab(nav: &Nav) {
         .main_frame()
         .map(|f| CefString::from(&f.url()).to_string())
         .unwrap_or_default();
-    let shown = address_input::display(&url).to_owned();
+    let restored = nav
+        .borrow()
+        .restoring_url(browser.identifier())
+        .map(str::to_owned);
+    let restoring = restored.is_some();
+    let shown = restored.unwrap_or_else(|| address_input::display(&url).to_owned());
     let (field, title, draft) = {
         let mut state = nav.borrow_mut();
         state.pending_history_steps = None;
         state.security_failed = false;
-        state.security_pending = false;
+        state.security_pending = restoring;
         state.http_fallback = HttpFallback::Idle;
         state.pending_search_query = None;
         state.shown_address = shown.clone();
@@ -1007,6 +1027,9 @@ fn show_active_tab(nav: &Nav) {
             tab.and_then(|t| t.draft_address.clone()),
         )
     };
+    if restoring {
+        show_security(nav, connection_security::State::Unknown);
+    }
     if let Some(field) = field {
         if let Some(draft) = draft {
             field.set_text(Some(&CefString::from(draft.as_str())));
@@ -2960,14 +2983,13 @@ fn popup_bounds(opener: Option<&mut Browser>, features: Option<&PopupFeatures>) 
 fn open_initial_window(cli_url: &str, smoke: bool) {
     let plan = startup::resolve_launch(cli_url);
     let nav = UiRef::new(RefCell::new(Navigation::default()));
+    let active_url = plan.active_url.clone();
     {
         let mut state = nav.borrow_mut();
         state.tracks_session = plan.tracks_session;
-        state.pending_session_before = plan.before;
-        state.pending_session_after = plan.after;
-        state.pending_session_active_pinned = plan.active_pinned;
+        state.pending_session = Some(plan);
     }
-    open_window_with_nav(&plan.active_url, smoke, None, false, nav);
+    open_window_with_nav(&active_url, smoke, None, false, nav);
 }
 
 // Reuse the native single-page window for explicit shell relaunches.
@@ -3378,8 +3400,15 @@ wrap_window_delegate! {
             window.set_accelerator(1002, 116, 0, 0, 0, 1);
             if !settings { window.set_accelerator(1003, 74, 0, 1, 0, 1); }
             if !settings && tabs_prototype::enabled() { tabs_prototype::set_accelerators(window); }
+            // The first page may take arbitrarily long to commit. Present the
+            // saved tab immediately, without treating its URL as security state.
+            let restored = self.nav.borrow().restoring.clone();
+            if let Some((_, url)) = restored {
+                show_address(&self.nav, &url);
+            }
             window.layout();
-            window.set_title(Some(&CefString::from(application_title(None).as_str())));
+            let title = application_title(Some(&self.nav.borrow().title));
+            window.set_title(Some(&CefString::from(title.as_str())));
             // Let windows.create populate and size the view before Show or
             // ShowInactive. An eager Show here would steal focus and flash.
             if self.nav.borrow().extension_window {
@@ -3388,6 +3417,9 @@ wrap_window_delegate! {
             }
             // Measurement-only tab prototype (D047): a background tab is never shown.
             let tab = if tabs_prototype::enabled() { tabs_prototype::adopt(window) } else { tabs_prototype::Adopt::None };
+            if !settings && SMOKE_LOG.get().is_some() && std::env::args().any(|a| a == "--test-tabs") {
+                tabs::probe_first_strip(&self.nav);
+            }
             startup_mark("window_show_call");
             if !matches!(tab, tabs_prototype::Adopt::Background) { window.show(); }
             if let tabs_prototype::Adopt::Foreground(opener) = &tab { opener.hide(); }
@@ -3674,6 +3706,9 @@ wrap_display_handler! {
                 // navigation where it intentionally omits OnLoadStart.
                 let committed = url.map(CefString::to_string).unwrap_or_default();
                 settings_page::route_committed(frame, &committed);
+                if let Some(tab) = browser.as_deref() {
+                    self.nav.borrow_mut().finish_restore(tab.identifier());
+                }
                 if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
                 self.nav.borrow_mut().security_pending = false;
                 show_address(&self.nav, &committed);
@@ -4633,6 +4668,12 @@ wrap_load_handler! {
             &self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, code: Errorcode,
             _text: Option<&CefString>, url: Option<&CefString>,
         ) {
+            // Error pages can replace the pending navigation without an
+            // address callback. An aborted close still needs the saved URL.
+            if code != Errorcode::ABORTED && frame.as_ref().is_some_and(|f| f.is_main() != 0)
+                && let Some(tab) = _browser.as_deref() {
+                self.nav.borrow_mut().finish_restore(tab.identifier());
+            }
             if !tabs::is_active(&self.nav, _browser.as_deref()) { return; }
             if frame.is_some_and(|f| f.is_main() != 0) {
                 #[cfg(target_os = "windows")]

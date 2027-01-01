@@ -209,9 +209,15 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
         let mut state = nav.borrow_mut();
         let first = state.browser.is_none();
         if first {
-            let before = std::mem::take(&mut state.pending_session_before);
-            let after = std::mem::take(&mut state.pending_session_after);
-            let active_pinned = std::mem::take(&mut state.pending_session_active_pinned);
+            let (before, after, active_pinned) = if let Some(plan) = state.pending_session.take() {
+                if let Some(title) = plan.restored_title {
+                    state.title = title;
+                    state.restoring = Some((browser.identifier(), plan.active_url));
+                }
+                (plan.before, plan.after, plan.active_pinned)
+            } else {
+                Default::default()
+            };
             let has_deferred = !before.is_empty() || !after.is_empty();
             for saved in before {
                 let title = if saved.title.is_empty() {
@@ -230,10 +236,11 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                     search_override_id: None,
                 });
             }
+            let title = state.title.clone();
             state.tabs.push(Tab {
                 id: browser.identifier(),
                 kind: TabKind::Live(browser.clone()),
-                title: String::new(),
+                title,
                 favicon_url: None,
                 favicon: None,
                 pinned: active_pinned,
@@ -382,6 +389,7 @@ pub fn closed(nav: &Nav, browser: &Browser) -> bool {
             return !state.tabs.is_empty();
         };
         state.tabs.remove(index);
+        state.finish_restore(target);
         state.muted.retain(|id| *id != target);
         if state.tabs.is_empty() {
             return false;
@@ -3078,7 +3086,10 @@ pub(crate) fn snapshot_session_locked(state: &crate::Navigation) -> crate::start
     let mut active = 0usize;
     let mut tabs = Vec::new();
     for tab in &state.tabs {
-        let url = tab.url();
+        let url = state
+            .restoring_url(tab.id)
+            .map(str::to_owned)
+            .unwrap_or_else(|| tab.url());
         if !crate::startup::is_restorable_url(&url) {
             continue;
         }
@@ -3092,6 +3103,32 @@ pub(crate) fn snapshot_session_locked(state: &crate::Navigation) -> crate::start
         });
     }
     crate::startup::Session { active, tabs }
+}
+
+/// Sample the actual controls before Show, while the site may still be offline.
+pub fn probe_first_strip(nav: &Nav) {
+    let state = nav.borrow();
+    let active = state
+        .browser
+        .as_ref()
+        .and_then(|b| state.tabs.iter().position(|t| t.matches_browser(b)));
+    let label = state
+        .tab_slots
+        .iter()
+        .find(|s| Some(s.model_index) == active)
+        .and_then(|s| s.parts.as_ref())
+        .map(|p| CefString::from(&p.title.text()).to_string())
+        .unwrap_or_default();
+    let address = state
+        .address
+        .as_ref()
+        .map(|field| CefString::from(&field.text()).to_string())
+        .unwrap_or_default();
+    smoke_event(&format!(
+        "first_strip; count={}; active={active:?}; slots={}; label={label}; address={address}",
+        state.tabs.len(),
+        state.tab_slots.len()
+    ));
 }
 
 /// Smoke-only: presses a strip button through its delegate, as a click does.
