@@ -203,6 +203,7 @@ struct Navigation {
     address_left_cap: Option<LabelButton>,
     address_right_cap: Option<LabelButton>,
     address_slot_sep: Option<View>,
+    reserve_address_slot: bool,
     search_switcher: Option<MenuButton>,
     search_override_id: Option<String>,
     security_indicator: Option<LabelButton>,
@@ -533,7 +534,7 @@ wrap_textfield_delegate! {
             // The theme restores the field's own border; the frame around
             // [lock][field][indicators] (AddressFrame) replaces it.
             if let Some(view) = view {
-                view.set_insets(Some(&ADDRESS_INSETS));
+                view.set_insets(Some(&address_insets(self.nav.borrow().reserve_address_slot)));
                 view.set_background_color(theme::palette_for_view(view).bg_field);
             }
         }
@@ -649,6 +650,16 @@ const ADDRESS_INSETS: Insets = Insets {
     bottom: theme::SPACE_02,
     right: theme::SPACE_03,
 };
+
+fn address_insets(reserve_slot: bool) -> Insets {
+    let mut insets = ADDRESS_INSETS;
+    if reserve_slot {
+        // Match the indicator and its one-DIP separator without a clickable
+        // security control until the connection state is known.
+        insets.left += theme::ADDRESS_SLOT_WIDTH + 1;
+    }
+    insets
+}
 
 type AddressCapKey = (bool, bool, theme::Palette);
 thread_local! {
@@ -1515,6 +1526,16 @@ pub(crate) fn update_search_switcher_visibility(nav: &Nav) {
     let should_show_security =
         !should_show_switcher && connection_security::has_icon(security_state);
     let should_show_sep = should_show_switcher || should_show_security;
+    let reserve = !should_show_sep
+        && security_state == connection_security::State::Unknown
+        && is_web_url(&nav.borrow().shown_address);
+    let changed = {
+        let mut state = nav.borrow_mut();
+        std::mem::replace(&mut state.reserve_address_slot, reserve) != reserve
+    };
+    if changed && let Some(field) = address {
+        field.set_insets(Some(&address_insets(reserve)));
+    }
     let mut needs_layout = false;
     let mut row_parent: Option<Panel> = None;
     if let Some(switcher) = switcher {
