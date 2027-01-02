@@ -40,7 +40,7 @@ pub struct Tab {
     pub kind: TabKind,
     pub title: String,
     pub favicon_url: Option<String>,
-    pub favicon: Option<Image>,
+    pub favicon: Option<crate::session_icons::Favicon>,
     pub pinned: bool,
     pub draft_address: Option<String>,
     pub search_override_id: Option<String>,
@@ -209,8 +209,12 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
         let mut state = nav.borrow_mut();
         let first = state.browser.is_none();
         if first {
+            let mut icons = crate::session_icons::Cache::default();
+            let mut active_icon = None;
             let (before, after, active_pinned) = if let Some(plan) = state.pending_session.take() {
                 if let Some(title) = plan.restored_title {
+                    icons = crate::session_icons::Cache::load();
+                    active_icon = icons.get(&plan.active_url);
                     state.title = title;
                     state.restoring = Some((browser.identifier(), plan.active_url));
                 }
@@ -227,10 +231,10 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                 };
                 state.tabs.push(Tab {
                     id: next_deferred_id(),
+                    favicon: icons.get(&saved.url),
                     kind: TabKind::Deferred { url: saved.url },
                     title,
                     favicon_url: None,
-                    favicon: None,
                     pinned: saved.pinned,
                     draft_address: None,
                     search_override_id: None,
@@ -242,7 +246,7 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                 kind: TabKind::Live(browser.clone()),
                 title,
                 favicon_url: None,
-                favicon: None,
+                favicon: active_icon,
                 pinned: active_pinned,
                 draft_address: None,
                 search_override_id: None,
@@ -255,10 +259,10 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                 };
                 state.tabs.push(Tab {
                     id: next_deferred_id(),
+                    favicon: icons.get(&saved.url),
                     kind: TabKind::Deferred { url: saved.url },
                     title,
                     favicon_url: None,
-                    favicon: None,
                     pinned: saved.pinned,
                     draft_address: None,
                     search_override_id: None,
@@ -281,7 +285,7 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                 slot.id = browser.identifier();
                 slot.kind = TabKind::Live(browser.clone());
                 slot.favicon_url = None;
-                slot.favicon = None;
+                // Retain the restored icon while the deferred page starts.
                 slot.draft_address = None;
                 slot.search_override_id = None;
             } else {
@@ -651,7 +655,7 @@ fn normalize_favicon(raw: &Image) -> Option<Image> {
 }
 
 wrap_download_image_callback! {
-    struct FaviconDownload { nav: Nav, tab_id: i32, url: String }
+    struct FaviconDownload { nav: Nav, tab_id: i32, url: String, page: [u8;32] }
     impl DownloadImageCallback {
         fn on_download_image_finished(
             &self,
@@ -669,7 +673,8 @@ wrap_download_image_callback! {
                     .find(|t| t.id == self.tab_id)
                 {
                     Some(tab) if tab.favicon_url.as_deref() == Some(self.url.as_str()) => {
-                        tab.favicon = Some(icon);
+                        if crate::session_icons::key(&tab.url()) != self.page { tab.favicon_url = None; return; }
+                        tab.favicon = Some(crate::session_icons::Favicon {page:self.page, image:icon});
                         true
                     }
                     _ => false,
@@ -679,6 +684,19 @@ wrap_download_image_callback! {
                 rebuild(&self.nav);
             }
         }
+    }
+}
+
+pub fn clear_stale_icon(nav: &Nav, browser: &Browser, url: &str) {
+    let stale = nav
+        .borrow()
+        .tabs
+        .iter()
+        .find(|t| t.id == browser.identifier())
+        .and_then(|t| t.favicon.as_ref())
+        .is_some_and(|icon| icon.page != crate::session_icons::key(url));
+    if stale {
+        set_favicon_url(nav, browser, None);
     }
 }
 
@@ -702,17 +720,21 @@ pub fn set_favicon_url(nav: &Nav, browser: &Browser, url: Option<&str>) {
             }
             Some(url) if tab.favicon_url.as_deref() == Some(url) => (false, None),
             Some(url) => {
-                let had = tab.favicon.take().is_some();
+                let page = crate::session_icons::key(&tab.url());
+                let had = tab.favicon.as_ref().is_some_and(|icon| icon.page != page);
+                if had {
+                    tab.favicon = None;
+                }
                 tab.favicon_url = Some(url.to_owned());
-                (had, Some(url.to_owned()))
+                (had, Some((url.to_owned(), page)))
             }
         }
     };
     if cleared {
         rebuild(nav);
     }
-    if let (Some(url), Some(host)) = (fetch_url, browser.host()) {
-        let mut callback = FaviconDownload::new(nav.clone(), tab_id, url.clone());
+    if let (Some((url, page)), Some(host)) = (fetch_url, browser.host()) {
+        let mut callback = FaviconDownload::new(nav.clone(), tab_id, url.clone(), page);
         host.download_image(
             Some(&CefString::from(url.as_str())),
             1,
@@ -1251,7 +1273,7 @@ fn build_drag_ghost(
         (
             tab.pinned,
             tab.title.clone(),
-            tab.favicon.clone(),
+            tab.favicon.as_ref().map(|f| f.image.clone()),
             url,
             is_active,
         )
@@ -2619,7 +2641,13 @@ pub fn rebuild(nav: &Nav) {
                 } else {
                     String::new()
                 };
-                (t.id, t.title.clone(), t.favicon.clone(), index, url)
+                (
+                    t.id,
+                    t.title.clone(),
+                    t.favicon.as_ref().map(|f| f.image.clone()),
+                    index,
+                    url,
+                )
             })
             .collect();
         (active, pinned_count, normal_count, fit_res, tabs)
@@ -3081,7 +3109,10 @@ pub fn rebuild(nav: &Nav) {
     update_drag(nav);
 }
 
-pub(crate) fn snapshot_session_locked(state: &crate::Navigation) -> crate::startup::Session {
+pub(crate) fn snapshot_session_locked(
+    state: &crate::Navigation,
+) -> (crate::startup::Session, crate::session_icons::Cache) {
+    let mut icons = crate::session_icons::Cache::default();
     let active_id = state.browser.as_ref().map(|b| b.identifier());
     let mut active = 0usize;
     let mut tabs = Vec::new();
@@ -3096,18 +3127,27 @@ pub(crate) fn snapshot_session_locked(state: &crate::Navigation) -> crate::start
         if Some(tab.id) == active_id {
             active = tabs.len();
         }
+        if let Some(icon) = &tab.favicon
+            && icon.page == crate::session_icons::key(&url)
+        {
+            icons.remember(icon, Some(tab.id) == active_id);
+        }
         tabs.push(crate::startup::SavedTab {
             url,
             title: crate::startup::sanitize_title(&tab.title),
             pinned: tab.pinned,
         });
     }
-    crate::startup::Session { active, tabs }
+    (crate::startup::Session { active, tabs }, icons)
 }
 
 /// Sample the actual controls before Show, while the site may still be offline.
 pub fn probe_first_strip(nav: &Nav) {
     let state = nav.borrow();
+    smoke_event(&format!(
+        "first_icons; count={}",
+        state.tabs.iter().filter(|t| t.favicon.is_some()).count()
+    ));
     let active = state
         .browser
         .as_ref()

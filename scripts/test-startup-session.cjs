@@ -213,12 +213,16 @@ async function main() {
   let requests = {};
   const server = http.createServer((req, res) => {
     requests[req.url] = (requests[req.url] || 0) + 1;
+    if (req.url === '/icon.png') {
+      res.writeHead(200, {'Content-Type': 'image/png'});
+      return res.end(fs.readFileSync(path.join(__dirname, '../assets/chrominimum-16.png')));
+    }
     if (req.url === '/pending') return; // Hold headers until browser close or closeAllConnections in finally.
     res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
     if (req.url === '/a') {
-      res.end(`<!doctype html><title>Page A</title><style>a{display:block;margin:12px;font:20px sans-serif;width:240px;height:36px}</style><a id="b" href="/b">B</a><a id="c" href="/c">C</a>`);
+      res.end(`<!doctype html><link rel="icon" href="/icon.png"><title>Page A</title><style>a{display:block;margin:12px;font:20px sans-serif;width:240px;height:36px}</style><a id="b" href="/b">B</a><a id="c" href="/c">C</a>`);
     } else {
-      res.end(`<!doctype html><title>Page ${req.url}</title><h1>${req.url}</h1>`);
+      res.end(`<!doctype html><link rel="icon" href="/icon.png"><title>Page ${req.url}</title><h1>${req.url}</h1>`);
     }
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -269,6 +273,7 @@ async function main() {
       await p.finish(tabB);
 
       const settingsFile = fs.readFileSync(path.join(data, 'shell-settings'), 'utf8');
+      assert.equal(fs.statSync(path.join(data, 'last-session-icons')).size, 3 * 5152);
       const sessionFile = fs.readFileSync(path.join(data, 'last-session'), 'utf8');
       assert(settingsFile.includes('startup_mode=last'), settingsFile);
       assert(sessionFile.includes('active=1'), sessionFile);
@@ -291,6 +296,7 @@ async function main() {
       phases.push(p);
       const tabB = await p.open(`${base}/b`);
       await p.until('/b loaded', async () => await tabB.evaluate("document.readyState==='complete' && document.title==='Page /b'"));
+      assert.equal(p.count('first_icons; count=3'), 1);
       const firstStrip = p.firstStrip(3, 1, 'Saved B', `${base}/b`);
       await delay(500);
       const initialPages = (await p.pages()).map(x => x.url);
@@ -330,11 +336,13 @@ async function main() {
       await delay(400);
       await p.menuSettings(tabC);
       const settings = await p.open('chrome://settings/chrominimum');
+      assert.equal(p.count('first_icons; count=3'), 1);
       await p.until('saved last-session mode loaded', () => settings.evaluate(`(()=>{${DEEP}return deep('settings-chrominimum-page')?.shadowRoot?.querySelector('#startupMode')?.selected === 'last'})()`));
 
       let beforeApi = p.count('settings_api; call=startup');
       await settings.evaluate(`(()=>{${DEEP}deep('settings-chrominimum-page').shadowRoot.querySelector('cr-radio-button[name="urls"]').click()})()`);
       await p.until('startup=urls saved', async () => p.count('settings_api; call=startup') > beforeApi);
+      assert(!fs.existsSync(path.join(data, 'last-session-icons')));
       assert(!fs.existsSync(path.join(data, 'last-session')), 'last-session must be deleted when leaving LastSession');
       await p.until('startupUrlInput rendered', async () => await settings.evaluate(`(()=>{${DEEP}return !!deep('settings-chrominimum-page')?.shadowRoot?.querySelector('#startupUrlInput')})()`));
 

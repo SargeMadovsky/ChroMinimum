@@ -22,6 +22,7 @@ mod protection_privacy;
 mod release_check;
 mod search;
 mod security_panel;
+mod session_icons;
 mod settings_page;
 mod startup;
 mod tabs;
@@ -268,7 +269,7 @@ struct Navigation {
     /// Saved URL for display and early close until this browser's first commit.
     restoring: Option<(i32, String)>,
     /// Snapshot taken when window closing starts before tabs are torn down.
-    closing_session: Option<startup::Session>,
+    closing_session: Option<(startup::Session, session_icons::Cache)>,
     session_saved: bool,
 }
 type Nav = UiRef<RefCell<Navigation>>;
@@ -3082,7 +3083,7 @@ fn flush_closing_session(nav: &Nav) {
             .take()
             .unwrap_or_else(|| tabs::snapshot_session_locked(&state))
     };
-    startup::save_session(&session);
+    startup::save_session(&session.0, &session.1);
 }
 
 const SETTINGS_WINDOW_SIZE: Size = Size {
@@ -4588,11 +4589,15 @@ wrap_load_handler! {
     struct LoadObserver { nav: Nav }
     impl LoadHandler {
         fn on_load_start(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, _transition: TransitionType) {
-            if frame.as_ref().is_some_and(|f| {
-                f.is_main() != 0 && CefString::from(&f.url()).to_string() == "about:blank"
-            }) && let Some(tab) = browser.as_deref()
+            if let Some(main) = frame.as_deref().filter(|f| f.is_main() != 0)
+                && let Some(tab) = browser.as_deref()
             {
-                tabs::set_favicon_url(&self.nav, tab, None);
+                let url = CefString::from(&main.url()).to_string();
+                if url == "about:blank" {
+                    tabs::set_favicon_url(&self.nav, tab, None);
+                } else {
+                    tabs::clear_stale_icon(&self.nav, tab, &url);
+                }
             }
             if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
             if frame.is_some_and(|f| f.is_main() != 0) {

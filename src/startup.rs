@@ -411,6 +411,10 @@ pub fn format_session(session: &Session) -> String {
 }
 
 fn write_atomic(path: &Path, content: &str) -> bool {
+    write_bytes(path, content.as_bytes())
+}
+
+pub(crate) fn write_bytes(path: &Path, content: &[u8]) -> bool {
     let temporary = path.with_extension("tmp");
     if std::fs::write(&temporary, content).is_ok() && std::fs::rename(&temporary, path).is_ok() {
         return true;
@@ -459,7 +463,8 @@ fn set_mode_in(dir: &Path, mode: StartupMode, state: &mut SessionState) -> bool 
         return false;
     }
     if mode != StartupMode::LastSession {
-        if !clear_file(&dir.join(SESSION_FILE)) {
+        let cleared = crate::session_icons::clear(dir);
+        if !clear_file(&dir.join(SESSION_FILE)) || !cleared {
             return false;
         }
         state.restore_failed = false;
@@ -580,14 +585,19 @@ pub fn remove_custom_search_engine(id: &str) -> bool {
     write_atomic(&dir.join(SETTINGS_FILE), &format_settings(&settings))
 }
 
-pub fn save_session(session: &Session) {
+pub fn save_session(session: &Session, icons: &crate::session_icons::Cache) {
     let state = IO_LOCK.lock().unwrap();
     if let Some(dir) = DATA_DIR.get() {
-        save_session_in(dir, session, &state);
+        save_session_in(dir, session, &state, icons);
     }
 }
 
-fn save_session_in(dir: &Path, session: &Session, state: &SessionState) {
+fn save_session_in(
+    dir: &Path,
+    session: &Session,
+    state: &SessionState,
+    icons: &crate::session_icons::Cache,
+) {
     if state.restore_failed || read_settings(dir).is_none_or(|s| s.mode != StartupMode::LastSession)
     {
         return;
@@ -596,9 +606,12 @@ fn save_session_in(dir: &Path, session: &Session, state: &SessionState) {
     let formatted = format_session(session);
     if !formatted.contains("\ntab=") && !formatted.contains("\npin=") {
         clear_file(&path);
+        crate::session_icons::clear(dir);
         return;
     }
-    let _ = write_atomic(&path, &formatted);
+    if write_atomic(&path, &formatted) {
+        icons.save(dir);
+    }
 }
 
 fn remove_if_exists(path: &Path) -> bool {
@@ -609,14 +622,15 @@ fn remove_if_exists(path: &Path) -> bool {
     }
 }
 
-fn clear_file(path: &Path) -> bool {
+pub(crate) fn clear_file(path: &Path) -> bool {
     let removed = remove_if_exists(path);
     remove_if_exists(&path.with_extension("tmp")) && removed
 }
 
 fn reset_all_in(dir: &Path) -> bool {
     let ok_settings = clear_file(&dir.join(SETTINGS_FILE));
-    let ok_session = clear_file(&dir.join(SESSION_FILE));
+    let ok_icons = crate::session_icons::clear(dir);
+    let ok_session = clear_file(&dir.join(SESSION_FILE)) && ok_icons;
     cache_new_tab_position(NewTabPosition::End);
     ok_settings && ok_session
 }
@@ -1042,19 +1056,19 @@ mod tests {
             let plan = resolve_launch_in(&dir, "", &mut state);
             assert_eq!(plan.active_url, "about:blank");
             assert!(state.restore_failed);
-            save_session_in(&dir, &Session::default(), &state);
+            save_session_in(&dir, &Session::default(), &state, &Default::default());
             assert_eq!(std::fs::read_to_string(&settings).unwrap(), prefs);
             assert_eq!(std::fs::read_to_string(&session).unwrap(), tabs);
             std::fs::write(&settings, last).unwrap();
             std::fs::write(&session, original).unwrap();
-            save_session_in(&dir, &other, &state);
+            save_session_in(&dir, &other, &state, &Default::default());
             assert_eq!(std::fs::read_to_string(&session).unwrap(), original);
         }
         // An explicit clear releases protection for a fresh opt-in.
         assert!(set_mode_in(&dir, StartupMode::Blank, &mut state));
         assert!(!session.exists());
         assert!(set_mode_in(&dir, StartupMode::LastSession, &mut state));
-        save_session_in(&dir, &other, &state);
+        save_session_in(&dir, &other, &state, &Default::default());
         assert_eq!(
             std::fs::read_to_string(&session).unwrap(),
             format_session(&other)
@@ -1075,12 +1089,12 @@ mod tests {
         let empty = Session::default();
         std::fs::write(&session, format_session(&empty)).unwrap();
         std::fs::write(&settings, [0xff]).unwrap();
-        save_session_in(&dir, &empty, &state);
+        save_session_in(&dir, &empty, &state, &Default::default());
         assert!(session.is_file());
         assert!(!set_mode_in(&dir, StartupMode::Blank, &mut state));
         assert_eq!(std::fs::read(&settings).unwrap(), [0xff]);
         std::fs::write(&settings, "version=1\nstartup_mode=last\n").unwrap();
-        save_session_in(&dir, &empty, &state);
+        save_session_in(&dir, &empty, &state, &Default::default());
         assert!(!session.exists());
 
         // A directory is never a readable session or a deletable session file.
