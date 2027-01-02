@@ -1,0 +1,981 @@
+{
+  "visual01": {
+    "phase": "check",
+    "os": "10.0.19044.0",
+    "passed": false,
+    "systemDpi": 144,
+    "display": [
+      1920,
+      1200
+    ],
+    "shell": "10d096d463423f97f493cfab9f705e510690e112ea53f0d141c5b36679668b41",
+    "windows": [
+      {
+        "stage": "beforeLight",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      },
+      {
+        "stage": "afterLight",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      }
+    ],
+    "themes": [
+      {
+        "theme": "Light",
+        "firstPress": [
+          478,
+          32
+        ],
+        "moves": [
+          "-1/1/2",
+          "1/0/1",
+          "1/1/0"
+        ],
+        "order": [
+          "Maps.html",
+          "Calendar.html",
+          "Inbox.html"
+        ],
+        "exitCode": 0
+      }
+    ]
+  },
+  "visual02": {
+    "phase": "check",
+    "os": "10.0.19044.0",
+    "passed": false,
+    "systemDpi": 144,
+    "display": [
+      1920,
+      1200
+    ],
+    "shell": "7be5364065ec29ff3c4664582e1786e677cea137ae7e5d647300dfea9e3d2602",
+    "baselineShell": "10d096d463423f97f493cfab9f705e510690e112ea53f0d141c5b36679668b41",
+    "seed": "c73340ec9a41fec20dbd688573a62e6f0129a61c67df1652c54b377d1ec4eedf",
+    "windows": [
+      {
+        "stage": "beforeLight",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      },
+      {
+        "stage": "afterLight",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      }
+    ],
+    "themes": [
+      {
+        "theme": "Light",
+        "firstPress": [
+          478,
+          32
+        ],
+        "moves": [
+          "-1/1/2",
+          "-1/2/1",
+          "1/0/1",
+          "1/1/0"
+        ],
+        "order": [
+          "Maps.html",
+          "Inbox.html",
+          "Calendar.html"
+        ],
+        "exitCode": 0
+      }
+    ]
+  },
+  "visual03": {
+    "phase": "check",
+    "os": "10.0.19044.0",
+    "passed": false,
+    "systemDpi": 144,
+    "display": [
+      1920,
+      1200
+    ],
+    "shell": "10d096d463423f97f493cfab9f705e510690e112ea53f0d141c5b36679668b41",
+    "windows": [
+      {
+        "stage": "beforeLight",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      },
+      {
+        "stage": "afterLight",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      },
+      {
+        "stage": "beforeDark",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      },
+      {
+        "stage": "afterDark",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      }
+    ],
+    "themes": [
+      {
+        "theme": "Light",
+        "firstPress": [
+          478,
+          32
+        ],
+        "moves": [
+          "-1/1/2",
+          "-1/2/1",
+          "1/0/1",
+          "1/1/0"
+        ],
+        "order": [
+          "Maps.html",
+          "Inbox.html",
+          "Calendar.html"
+        ],
+        "exitCode": 0
+      },
+      {
+        "theme": "Dark",
+        "firstPress": [
+          478,
+          32
+        ],
+        "moves": [
+          "-1/1/2",
+          "-1/2/1",
+          "1/0/1",
+          "1/1/0"
+        ],
+        "order": [
+          "Maps.html",
+          "Inbox.html",
+          "Calendar.html"
+        ],
+        "exitCode": 0
+      }
+    ]
+  },
+  "visual04": {
+    "phase": "check",
+    "os": "10.0.19044.0",
+    "passed": true,
+    "systemDpi": 144,
+    "display": [
+      1920,
+      1200
+    ],
+    "shell": "7be5364065ec29ff3c4664582e1786e677cea137ae7e5d647300dfea9e3d2602",
+    "baselineShell": "10d096d463423f97f493cfab9f705e510690e112ea53f0d141c5b36679668b41",
+    "seed": "c73340ec9a41fec20dbd688573a62e6f0129a61c67df1652c54b377d1ec4eedf",
+    "windows": [
+      {
+        "stage": "beforeLight",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      },
+      {
+        "stage": "afterLight",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      },
+      {
+        "stage": "beforeDark",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      },
+      {
+        "stage": "afterDark",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      }
+    ],
+    "themes": [
+      {
+        "theme": "Light",
+        "firstPress": [
+          478,
+          32
+        ],
+        "moves": [
+          "-1/1/2",
+          "1/0/1",
+          "1/1/0"
+        ],
+        "order": [
+          "Maps.html",
+          "Calendar.html",
+          "Inbox.html"
+        ],
+        "exitCode": 0
+      },
+      {
+        "theme": "Dark",
+        "firstPress": [
+          478,
+          32
+        ],
+        "moves": [
+          "-1/1/2",
+          "1/0/1",
+          "1/1/0"
+        ],
+        "order": [
+          "Maps.html",
+          "Calendar.html",
+          "Inbox.html"
+        ],
+        "exitCode": 0
+      }
+    ],
+    "visualChecks": {
+      "shell": "7be5364065ec29ff3c4664582e1786e677cea137ae7e5d647300dfea9e3d2602",
+      "checks": [
+        {
+          "theme": "Dark",
+          "stage": "03-pressed",
+          "expected": "201f1d",
+          "samples": [
+            "201f1d",
+            "201f1d",
+            "201f1d",
+            "201f1d",
+            "201f1d",
+            "201f1d",
+            "201f1d",
+            "201f1d"
+          ],
+          "gapErrors": 0,
+          "passed": true
+        },
+        {
+          "theme": "Dark",
+          "stage": "03-lifted",
+          "expected": "32302d",
+          "samples": [
+            "32302d",
+            "32302d",
+            "32302d",
+            "32302d",
+            "32302d",
+            "32302d",
+            "32302d",
+            "32302d"
+          ],
+          "gapErrors": 0,
+          "passed": true
+        },
+        {
+          "theme": "Dark",
+          "stage": "04-overlap",
+          "expected": "32302d",
+          "samples": [
+            "32302d",
+            "32302d",
+            "32302d",
+            "32302d",
+            "32302d",
+            "32302d",
+            "32302d",
+            "32302d"
+          ],
+          "gapErrors": 0,
+          "passed": true
+        },
+        {
+          "theme": "Dark",
+          "stage": "08-active-pressed",
+          "expected": "272725",
+          "samples": [
+            "272725",
+            "272725",
+            "272725",
+            "272725",
+            "272725",
+            "272725",
+            "272725",
+            "272725"
+          ],
+          "gapErrors": 0,
+          "passed": true
+        },
+        {
+          "theme": "Dark",
+          "stage": "09-active-drag",
+          "expected": "272725",
+          "samples": [
+            "272725",
+            "272725",
+            "272725",
+            "272725",
+            "272725",
+            "272725",
+            "272725",
+            "272725"
+          ],
+          "gapErrors": 0,
+          "passed": true
+        },
+        {
+          "theme": "Light",
+          "stage": "03-pressed",
+          "expected": "eceae3",
+          "samples": [
+            "eceae3",
+            "eceae3",
+            "eceae3",
+            "eceae3",
+            "eceae3",
+            "eceae3",
+            "eceae3",
+            "eceae3"
+          ],
+          "gapErrors": 0,
+          "passed": true
+        },
+        {
+          "theme": "Light",
+          "stage": "03-lifted",
+          "expected": "e2dfd7",
+          "samples": [
+            "e2dfd7",
+            "e2dfd7",
+            "e2dfd7",
+            "e2dfd7",
+            "e2dfd7",
+            "e2dfd7",
+            "e2dfd7",
+            "e2dfd7"
+          ],
+          "gapErrors": 0,
+          "passed": true
+        },
+        {
+          "theme": "Light",
+          "stage": "04-overlap",
+          "expected": "e2dfd7",
+          "samples": [
+            "e2dfd7",
+            "e2dfd7",
+            "e2dfd7",
+            "e2dfd7",
+            "e2dfd7",
+            "e2dfd7",
+            "e2dfd7",
+            "e2dfd7"
+          ],
+          "gapErrors": 0,
+          "passed": true
+        },
+        {
+          "theme": "Light",
+          "stage": "08-active-pressed",
+          "expected": "f6f5f1",
+          "samples": [
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1"
+          ],
+          "gapErrors": 0,
+          "passed": true
+        },
+        {
+          "theme": "Light",
+          "stage": "09-active-drag",
+          "expected": "f6f5f1",
+          "samples": [
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1"
+          ],
+          "gapErrors": 0,
+          "passed": true
+        }
+      ],
+      "passed": true
+    }
+  },
+  "visual05": {
+    "phase": "check",
+    "os": "10.0.19044.0",
+    "passed": true,
+    "systemDpi": 144,
+    "display": [
+      1920,
+      1200
+    ],
+    "shell": "10d096d463423f97f493cfab9f705e510690e112ea53f0d141c5b36679668b41",
+    "windows": [
+      {
+        "stage": "beforeLight",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      },
+      {
+        "stage": "afterLight",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      },
+      {
+        "stage": "beforeDark",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      },
+      {
+        "stage": "afterDark",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      }
+    ],
+    "themes": [
+      {
+        "theme": "Light",
+        "firstPress": [
+          478,
+          32
+        ],
+        "moves": [
+          "-1/1/2",
+          "1/0/1",
+          "1/1/0"
+        ],
+        "order": [
+          "Maps.html",
+          "Calendar.html",
+          "Inbox.html"
+        ],
+        "exitCode": 0
+      },
+      {
+        "theme": "Dark",
+        "firstPress": [
+          478,
+          32
+        ],
+        "moves": [
+          "-1/1/2",
+          "1/0/1",
+          "1/1/0"
+        ],
+        "order": [
+          "Maps.html",
+          "Calendar.html",
+          "Inbox.html"
+        ],
+        "exitCode": 0
+      }
+    ],
+    "visualChecks": {
+      "shell": "10d096d463423f97f493cfab9f705e510690e112ea53f0d141c5b36679668b41",
+      "checks": [
+        {
+          "theme": "Dark",
+          "stage": "03-pressed",
+          "expected": "201f1d",
+          "samples": [
+            "201f1d",
+            "201f1d",
+            "201f1d",
+            "201f1d",
+            "201f1d",
+            "201f1d",
+            "201f1d",
+            "201f1d"
+          ],
+          "gapErrors": 0,
+          "passed": true
+        },
+        {
+          "theme": "Dark",
+          "stage": "03-lifted",
+          "expected": "32302d",
+          "samples": [
+            "32302d",
+            "d24238",
+            "161514",
+            "161514",
+            "161514",
+            "161514",
+            "161514",
+            "32302d"
+          ],
+          "gapErrors": 0,
+          "passed": false
+        },
+        {
+          "theme": "Dark",
+          "stage": "04-overlap",
+          "expected": "32302d",
+          "samples": [
+            "32302d",
+            "161514",
+            "161514",
+            "161514",
+            "201f1d",
+            "a39d94",
+            "201f1d",
+            "32302d"
+          ],
+          "gapErrors": 736,
+          "passed": false
+        },
+        {
+          "theme": "Dark",
+          "stage": "08-active-pressed",
+          "expected": "272725",
+          "samples": [
+            "272725",
+            "272725",
+            "272725",
+            "272725",
+            "272725",
+            "272725",
+            "272725",
+            "272725"
+          ],
+          "gapErrors": 0,
+          "passed": true
+        },
+        {
+          "theme": "Dark",
+          "stage": "09-active-drag",
+          "expected": "272725",
+          "samples": [
+            "272725",
+            "161514",
+            "161514",
+            "161514",
+            "161514",
+            "205276",
+            "201f1d",
+            "272725"
+          ],
+          "gapErrors": 764,
+          "passed": false
+        },
+        {
+          "theme": "Light",
+          "stage": "03-pressed",
+          "expected": "eceae3",
+          "samples": [
+            "eceae3",
+            "eceae3",
+            "eceae3",
+            "eceae3",
+            "eceae3",
+            "eceae3",
+            "eceae3",
+            "eceae3"
+          ],
+          "gapErrors": 0,
+          "passed": true
+        },
+        {
+          "theme": "Light",
+          "stage": "03-lifted",
+          "expected": "e2dfd7",
+          "samples": [
+            "e2dfd7",
+            "d24238",
+            "e3e0d8",
+            "e3e0d8",
+            "e3e0d8",
+            "e3e0d8",
+            "e3e0d8",
+            "e2dfd7"
+          ],
+          "gapErrors": 0,
+          "passed": false
+        },
+        {
+          "theme": "Light",
+          "stage": "04-overlap",
+          "expected": "e2dfd7",
+          "samples": [
+            "e2dfd7",
+            "e3e0d8",
+            "e3e0d8",
+            "e3e0d8",
+            "eceae3",
+            "5f5b53",
+            "eceae3",
+            "e2dfd7"
+          ],
+          "gapErrors": 736,
+          "passed": false
+        },
+        {
+          "theme": "Light",
+          "stage": "08-active-pressed",
+          "expected": "f6f5f1",
+          "samples": [
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1",
+            "f6f5f1"
+          ],
+          "gapErrors": 0,
+          "passed": true
+        },
+        {
+          "theme": "Light",
+          "stage": "09-active-drag",
+          "expected": "f6f5f1",
+          "samples": [
+            "f6f5f1",
+            "e3e0d8",
+            "e3e0d8",
+            "e3e0d8",
+            "e3e0d8",
+            "ecbd84",
+            "eceae3",
+            "f6f5f1"
+          ],
+          "gapErrors": 764,
+          "passed": false
+        }
+      ],
+      "passed": false
+    }
+  },
+  "visualEdge1": {
+    "phase": "check",
+    "os": "10.0.19044.0",
+    "passed": true,
+    "systemDpi": 144,
+    "display": [
+      1920,
+      1200
+    ],
+    "shell": "7be5364065ec29ff3c4664582e1786e677cea137ae7e5d647300dfea9e3d2602",
+    "baselineShell": "10d096d463423f97f493cfab9f705e510690e112ea53f0d141c5b36679668b41",
+    "seed": "c73340ec9a41fec20dbd688573a62e6f0129a61c67df1652c54b377d1ec4eedf",
+    "windows": [
+      {
+        "stage": "before",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      },
+      {
+        "stage": "after",
+        "dpi": 144,
+        "class": "Chrome_WidgetWin_1",
+        "bounds": [
+          0,
+          0,
+          1650,
+          1140
+        ],
+        "workArea": [
+          0,
+          0,
+          1920,
+          1140
+        ],
+        "inside": true
+      }
+    ],
+    "firstPress": [
+      1110,
+      32
+    ],
+    "exitCode": 0,
+    "moves": [
+      "1/43/42",
+      "1/42/41",
+      "1/41/40",
+      "1/40/41",
+      "1/41/42",
+      "1/42/43"
+    ],
+    "savedTabs": 44,
+    "order": [
+      "P1.html",
+      "P2.html",
+      "P3.html",
+      "P4.html",
+      "P5.html",
+      "P6.html",
+      "P7.html",
+      "P8.html",
+      "P9.html",
+      "P10.html",
+      "P11.html",
+      "P12.html",
+      "P13.html",
+      "P14.html",
+      "P15.html",
+      "P16.html",
+      "P17.html",
+      "P18.html",
+      "P19.html",
+      "P20.html",
+      "P21.html",
+      "P22.html",
+      "P23.html",
+      "P24.html",
+      "P25.html",
+      "P26.html",
+      "P27.html",
+      "P28.html",
+      "P29.html",
+      "P30.html",
+      "P31.html",
+      "P32.html",
+      "P33.html",
+      "P34.html",
+      "P35.html",
+      "P36.html",
+      "P37.html",
+      "P38.html",
+      "P39.html",
+      "P40.html",
+      "M1.html",
+      "M2.html",
+      "M3.html",
+      "M4.html"
+    ],
+    "sameOrder": true,
+    "pressDelayMs": 35
+  }
+}

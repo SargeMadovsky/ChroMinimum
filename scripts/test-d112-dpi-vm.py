@@ -54,6 +54,8 @@ def run(qemu, folder, press_ms):
                         if not name.isalnum():
                             raise ValueError("bad capture name")
                         qmp("screendump", filename=name + ".ppm")
+                    if line in {"VISUAL Light", "VISUAL Dark"}:
+                        runpy.run_path(str(HERE / "test-tab-visual-vm.py"))["capture"](qmp, folder, line.split()[1])
                     if line.startswith("KEY "):
                         key = line[4:]
                         if key in {"ctrl-2", "ctrl-tab", "ctrl-shift-tab", "ctrl-9"}:
@@ -132,6 +134,7 @@ def main():
     parser.add_argument("--prepared", help="previous successful prepare directory, required for check")
     parser.add_argument("--larger", action="store_true", help="select a larger supported display mode inside the guest")
     parser.add_argument("--drag", action="store_true", help="repeat the edge drag with the QEMU tablet")
+    parser.add_argument("--visual", action="store_true", help="capture light and dark tab states with favicons")
     delay = parser.add_mutually_exclusive_group()
     delay.add_argument("--fast", action="store_true", help="start moving immediately after pressing")
     delay.add_argument("--press-ms", type=int, help="delay before first movement in milliseconds, default 1000")
@@ -145,6 +148,8 @@ def main():
         parser.error("--larger requires check")
     if args.drag and not args.larger:
         parser.error("--drag requires --larger")
+    if args.visual and (not args.larger or args.drag):
+        parser.error("--visual requires --larger without --drag")
     if (args.fast or args.press_ms is not None) and not args.drag:
         parser.error("a press delay requires --drag")
     press_ms = 0 if args.fast else 1000 if args.press_ms is None else args.press_ms
@@ -166,12 +171,17 @@ def main():
     flags = " -Larger" if args.larger else ""
     if args.drag:
         flags += " -Drag"
+    if args.visual:
+        flags += " -Visual"
     if args.shell:
         flags += " -ShellSha256 " + args.shell_sha256.lower()
     kit = {"run.ps1": f"& 'D:\\test-d112-dpi-guest.ps1' -Phase {args.phase} -DisposableVM{flags}\n",
            "test-d112-dpi-guest.ps1": HERE / "test-d112-dpi-guest.ps1"}
     if args.shell:
         kit["candidate.dll"] = args.shell
+    if args.visual:
+        kit["test-tab-visual-guest.ps1"] = HERE / "test-tab-visual-guest.ps1"
+        kit.update(runpy.run_path(str(HERE / "test-tab-visual-vm.py"))["fixtures"](folder))
     if args.phase == "prepare":
         installer = lab / "inputs" / SETUP
         with installer.open("rb") as f:

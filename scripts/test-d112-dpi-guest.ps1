@@ -4,6 +4,7 @@ param(
     [switch]$DisposableVM,
     [switch]$Larger,
     [switch]$Drag,
+    [switch]$Visual,
     [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ShellSha256
 )
 $ErrorActionPreference = 'Stop'
@@ -290,6 +291,8 @@ public static class DisplayD112 {
         $result.logPixels = $settings.LogPixels
         $result.win8DpiScaling = $settings.Win8DpiScaling
         if ($result.logPixels -ne 144 -or $result.win8DpiScaling -ne 1) { throw 'guest settings' }
+    } elseif ($Visual) {
+        & "$PSScriptRoot\test-tab-visual-guest.ps1"
     } elseif ($Drag) {
         Test-EdgeDrag
     } else {
