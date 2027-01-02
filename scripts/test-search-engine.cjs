@@ -292,6 +292,9 @@ async function main() {
     results.phase1 = {searchUi, pickerMenu, draftPreserved: true, leakedQueries: hits.search.length};
 
     const fillAndAdd = async (name, keyword, template) => {
+      await p1.until('search form ready', async () => await settings.evaluate(`(()=>{${DEEP}
+        return deep('settings-chrominimum-page')?.shadowRoot?.querySelector('#searchAddButton')?.disabled === false;
+      })()`));
       const before = p1.count('settings_api; call=search_add');
       await settings.evaluate(`(()=>{${DEEP}
         const p=deep('settings-chrominimum-page')?.shadowRoot;
@@ -324,6 +327,23 @@ async function main() {
     await p1.until('custom-2 shown', async () => await settings.evaluate(`(()=>{${DEEP}
       return !!deep('settings-chrominimum-page')?.shadowRoot?.querySelector('cr-radio-button[name="custom-2"]');
     })()`));
+
+    // Exercise long fields and more than 32 engines without changing later fixtures.
+    const bulk = await settings.evaluate(`(async () => {
+      const post = (path, body) => fetch('chrominimum://settings/api/' + path, {method:'POST', body});
+      const name = 'Long'.repeat(24);
+      const template = ${JSON.stringify(base)} + '/search?' + 'x'.repeat(2300) + '&q={query}';
+      for (let i=3; i<=34; i++) {
+        const body = [name + i, 'longkeywordlongkeyword' + i, template].join(String.fromCharCode(10));
+        await post('search-add', body);
+      }
+      const rejected = await post('search-add', 'x'.repeat(8193));
+      const state = await (await post('state')).json();
+      const last = state.searchEngines.find(e => e.id === 'custom-34');
+      for (let i=34; i>=3; i--) await post('search-remove?id=custom-' + i);
+      return [last?.name === name + 34, rejected.status];
+    })()`);
+    assert.deepEqual(bulk, [true, 413]);
 
     // 4. Keyword alias works immediately even when default is still 'none'.
     await p1.probe(settings, 'activate:0');

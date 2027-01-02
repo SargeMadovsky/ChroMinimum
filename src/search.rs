@@ -3,11 +3,7 @@
 //! Pure configuration and query-building logic without network requests,
 //! suggestions, background threads, or extra dependencies.
 
-pub const MAX_CUSTOM_ENGINES: usize = 32;
 const MAX_ID_LEN: usize = 32;
-const MAX_NAME_LEN: usize = 64;
-const MAX_KEYWORD_LEN: usize = 16;
-const MAX_TEMPLATE_LEN: usize = 2048;
 
 pub const BUILTIN_ENGINES: [(&str, &str, &str, &str); 4] = [
     (
@@ -60,7 +56,6 @@ pub enum AddError {
     InvalidKeyword,
     DuplicateKeyword,
     InvalidUrl,
-    LimitReached,
 }
 
 impl AddError {
@@ -70,7 +65,6 @@ impl AddError {
             Self::InvalidKeyword => "invalid_keyword",
             Self::DuplicateKeyword => "duplicate_keyword",
             Self::InvalidUrl => "invalid_url",
-            Self::LimitReached => "limit_reached",
         }
     }
 }
@@ -89,10 +83,7 @@ pub fn is_builtin_id(id: &str) -> bool {
 
 pub fn normalize_name(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
-    if trimmed.is_empty()
-        || trimmed.chars().any(|c| c.is_ascii_control())
-        || trimmed.chars().count() > MAX_NAME_LEN
-    {
+    if trimmed.is_empty() || trimmed.chars().any(|c| c.is_ascii_control()) {
         return None;
     }
     Some(trimmed.to_owned())
@@ -103,10 +94,9 @@ pub fn normalize_keyword(raw: &str) -> Option<String> {
     if normalized.is_empty() {
         return Some(String::new());
     }
-    if normalized.len() > MAX_KEYWORD_LEN
-        || !normalized
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+    if !normalized
+        .bytes()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
     {
         return None;
     }
@@ -116,7 +106,6 @@ pub fn normalize_keyword(raw: &str) -> Option<String> {
 pub fn normalize_template(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty()
-        || trimmed.len() > MAX_TEMPLATE_LEN
         || trimmed
             .chars()
             .any(|c| c.is_ascii_control() || c.is_whitespace())
@@ -146,10 +135,7 @@ pub fn normalize_template(raw: &str) -> Option<String> {
     if !trimmed.contains("{query}") && !trimmed.contains("%s") {
         return None;
     }
-    // Validate the persisted form too. Expanding %s must not make a saved
-    // engine fail validation when shell-settings is read back.
-    let normalized = trimmed.replace("%s", "{query}");
-    (normalized.len() <= MAX_TEMPLATE_LEN).then_some(normalized)
+    Some(trimmed.replace("%s", "{query}"))
 }
 
 pub fn percent_encode(query: &str) -> String {
@@ -293,9 +279,6 @@ impl SearchConfig {
         keyword: &str,
         url: &str,
     ) -> Result<CustomEngine, AddError> {
-        if self.custom.len() >= MAX_CUSTOM_ENGINES {
-            return Err(AddError::LimitReached);
-        }
         let name = normalize_name(name).ok_or(AddError::InvalidName)?;
         let keyword = normalize_keyword(keyword).ok_or(AddError::InvalidKeyword)?;
         if self.has_keyword(&keyword) {
@@ -485,16 +468,16 @@ mod tests {
     }
 
     #[test]
-    fn template_limit_applies_after_expanding_placeholders() {
+    fn long_templates_roundtrip_after_expanding_placeholders() {
         let prefix = "https://example.test/?q=";
-        let padding = "x".repeat(MAX_TEMPLATE_LEN - prefix.len() - "{query}".len());
+        let padding = "x".repeat(4096 - prefix.len() - "{query}".len());
         let accepted = normalize_template(&format!("{prefix}{padding}%s")).unwrap();
-        assert_eq!(accepted.len(), MAX_TEMPLATE_LEN);
+        assert_eq!(accepted.len(), 4096);
         assert_eq!(
             normalize_template(&accepted).as_deref(),
             Some(accepted.as_str())
         );
-        assert_eq!(normalize_template(&format!("{prefix}{padding}x%s")), None);
+        assert!(normalize_template(&format!("{prefix}{padding}x%s")).is_some());
     }
 
     #[test]

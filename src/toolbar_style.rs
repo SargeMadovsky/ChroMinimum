@@ -189,11 +189,11 @@ fn base_background(icon: Icon, pal: &Palette) -> Option<u32> {
 // Keep CEF references on the UI thread, and drop them before CefShutdown.
 type ImageKey = (Icon, bool, Palette, usize);
 thread_local! {
-    static IMAGES: std::cell::RefCell<Vec<(ImageKey, Image)>> = const {std::cell::RefCell::new(Vec::new())};
+    static IMAGES: std::cell::RefCell<crate::image_cache::ImageCache<ImageKey, Image, 160>> = const {std::cell::RefCell::new(crate::image_cache::ImageCache::new())};
 }
 
 pub fn clear_images() {
-    IMAGES.with_borrow_mut(Vec::clear);
+    IMAGES.with_borrow_mut(|cache| cache.clear());
 }
 
 pub fn apply_with_palette(button: &LabelButton, icon: Icon, focused: bool, pal: &Palette) {
@@ -210,12 +210,7 @@ pub fn apply_with_palette(button: &LabelButton, icon: Icon, focused: bool, pal: 
             continue;
         };
         let key = (icon, focused, *pal, index);
-        let hit = IMAGES.with_borrow(|cache| {
-            cache
-                .iter()
-                .find(|(k, _)| k == &key)
-                .map(|(_, img)| img.clone())
-        });
+        let hit = IMAGES.with_borrow_mut(|cache| cache.get(&key));
         if let Some(mut image) = hit {
             button.set_image(state, Some(&mut image));
             continue;
@@ -253,10 +248,7 @@ pub fn apply_with_palette(button: &LabelButton, icon: Icon, focused: bool, pal: 
             );
         }
         IMAGES.with_borrow_mut(|cache| {
-            if cache.len() >= 160 {
-                cache.clear();
-            }
-            cache.push((key, image.clone()));
+            cache.insert(key, image.clone());
         });
         button.set_image(state, Some(&mut image));
     }

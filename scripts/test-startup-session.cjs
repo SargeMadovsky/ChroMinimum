@@ -354,8 +354,8 @@ async function main() {
         const api = 'chrominimum://settings/api/';
         const save = body => fetch(api + 'startup-urls', {method: 'POST', body});
         const mixed = await (await save(['https://', 'http://:8080/', ${JSON.stringify(base)}].join('\\n'))).json();
-        const urls = Array.from({length: 32}, (_, i) =>
-          ${JSON.stringify(base)} + '/long-' + i + '?' + 'x'.repeat(1000));
+        const urls = Array.from({length: 48}, (_, i) =>
+          ${JSON.stringify(base)} + '/long-' + i + '?' + 'x'.repeat(i === 0 ? 6000 : 1000));
         const saved = await (await save(urls.join('\\n'))).json();
         const oversized = await save('x'.repeat(132000));
         const malformed = await save(new Uint8Array([255]));

@@ -15,11 +15,8 @@ use std::{
 
 const SETTINGS_FILE: &str = "shell-settings";
 const SESSION_FILE: &str = "last-session";
-const MAX_URL_LEN: usize = 4096;
-const MAX_STARTUP_URLS: usize = 32;
-// The settings page submits the entire list, separated by LF or CRLF.
-pub const MAX_STARTUP_BODY_BYTES: usize = MAX_STARTUP_URLS * (MAX_URL_LEN + 2);
-const MAX_TITLE_CHARS: usize = 200;
+// Transport guard for one settings request, independent of saved list size.
+pub const MAX_STARTUP_BODY_BYTES: usize = 131_136;
 
 static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 // A fallback blank window is not evidence that the previous session was empty.
@@ -149,7 +146,7 @@ fn has_scheme_prefix(url: &str, scheme: &str) -> bool {
 
 pub fn is_restorable_url(url: &str) -> bool {
     let url = url.trim();
-    if url.is_empty() || url.len() > MAX_URL_LEN || url.chars().any(|c| c.is_ascii_control()) {
+    if url.is_empty() || url.chars().any(|c| c.is_ascii_control()) {
         return false;
     }
     has_scheme_prefix(url, "http://")
@@ -191,7 +188,7 @@ pub fn sanitize_title(title: &str) -> String {
         .chars()
         .map(|c| if c.is_ascii_control() { ' ' } else { c })
         .collect();
-    cleaned.trim().chars().take(MAX_TITLE_CHARS).collect()
+    cleaned.trim().to_owned()
 }
 
 pub fn fallback_title(url: &str) -> String {
@@ -236,7 +233,7 @@ fn parse_settings(text: &str) -> Option<ShellSettings> {
         if let Some(mode) = line.strip_prefix("startup_mode=") {
             settings.mode = StartupMode::parse(mode)?;
         } else if let Some(url) = line.strip_prefix("startup_url=") {
-            if is_restorable_url(url) && settings.urls.len() < MAX_STARTUP_URLS {
+            if is_restorable_url(url) {
                 settings.urls.push(url.trim().to_owned());
             }
         } else if let Some(id) = line.strip_prefix("search_default=") {
@@ -245,8 +242,7 @@ fn parse_settings(text: &str) -> Option<ShellSettings> {
                 settings.search.default_id = Some(id.to_owned());
             }
         } else if let Some(raw_engine) = line.strip_prefix("search_engine=") {
-            if settings.search.custom.len() < crate::search::MAX_CUSTOM_ENGINES
-                && let Some(engine) = crate::search::parse_custom_line(raw_engine)
+            if let Some(engine) = crate::search::parse_custom_line(raw_engine)
                 && !settings.search.has_engine(&engine.id)
                 && !settings.search.has_keyword(&engine.keyword)
             {
@@ -265,7 +261,7 @@ fn parse_settings(text: &str) -> Option<ShellSettings> {
 
 pub fn format_settings(settings: &ShellSettings) -> String {
     let mut out = format!("version=1\nstartup_mode={}\n", settings.mode.as_str());
-    for url in settings.urls.iter().take(MAX_STARTUP_URLS) {
+    for url in &settings.urls {
         if is_restorable_url(url) {
             out.push_str("startup_url=");
             out.push_str(url.trim());
@@ -279,12 +275,7 @@ pub fn format_settings(settings: &ShellSettings) -> String {
         out.push_str(id);
         out.push('\n');
     }
-    for engine in settings
-        .search
-        .custom
-        .iter()
-        .take(crate::search::MAX_CUSTOM_ENGINES)
-    {
+    for engine in &settings.search.custom {
         out.push_str("search_engine=");
         out.push_str(&crate::search::format_custom_line(engine));
         out.push('\n');
@@ -491,10 +482,6 @@ pub fn set_urls_from_lines(body: &str) -> (bool, usize, usize) {
     for line in body.lines() {
         let trimmed = line.trim();
         if trimmed.is_empty() {
-            continue;
-        }
-        if urls.len() >= MAX_STARTUP_URLS {
-            rejected += 1;
             continue;
         }
         match normalize_startup_url(trimmed) {
@@ -746,8 +733,8 @@ mod tests {
         assert!(!is_restorable_url("javascript:alert(1)"));
         assert!(!is_restorable_url("data:text/html,hi"));
         assert!(!is_restorable_url("https://example.com/\nbad"));
-        let overlong = format!("https://example.com/{}", "a".repeat(MAX_URL_LEN));
-        assert!(!is_restorable_url(&overlong));
+        let overlong = format!("https://example.com/{}", "a".repeat(8192));
+        assert!(is_restorable_url(&overlong));
     }
 
     #[test]
@@ -849,11 +836,38 @@ mod tests {
     }
 
     #[test]
+    fn long_session_and_large_settings_roundtrip() {
+        let url = format!("https://example.test/{}", "a".repeat(9000));
+        let title = "abc".repeat(300);
+        let session = parse_session(&format!("version=1\nactive=0\ntab={url}\t{title}\n")).unwrap();
+        assert_eq!(session.tabs[0].title, title);
+        assert_eq!(session.tabs[0].url, url);
+        assert_eq!(parse_session(&format_session(&session)), Some(session));
+        let mut settings = ShellSettings::default();
+        for i in 0..48 {
+            settings.urls.push(format!("{url}/{i}"));
+            settings
+                .search
+                .add_custom(
+                    &title,
+                    &format!("longkeywordlongkeyword{i}"),
+                    &format!("https://example.test/{}?q=%s", "a".repeat(3000)),
+                )
+                .unwrap();
+        }
+        let saved = format_settings(&settings);
+        let restored = parse_settings(&saved).unwrap();
+        assert_eq!(restored.urls, settings.urls);
+        assert_eq!(restored.search.custom.len(), 48);
+        assert_eq!(format_settings(&restored), saved);
+    }
+
+    #[test]
     fn active_record_survives_filtering_then_pinned_reordering() {
         let records = format!(
-            "tab=https://first.test/\npin=javascript:bad\ntab=https://large.test/{}\n\
+            "tab=https://first.test/\npin=javascript:bad\ntab=data:text/plain,{}\n\
              tab=https://active.test/\npin=https://pinned.test/\ntab=https://last.test/\n",
-            "a".repeat(MAX_URL_LEN)
+            "a".repeat(8192)
         );
         for (active, expected) in [(3, 2), (4, 0), (5, 3), (1, 1), (2, 1), (99, 1)] {
             let session = parse_session(&format!("version=1\n{records}active={active}\n")).unwrap();

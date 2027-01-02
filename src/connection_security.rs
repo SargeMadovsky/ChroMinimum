@@ -96,11 +96,11 @@ macro_rules! lock {
 // Keep CEF image handles on the UI thread and release them before CefShutdown.
 type LockImageKey = (u8, crate::theme::Palette, usize);
 thread_local! {
-    static LOCK_IMAGES: std::cell::RefCell<Vec<(LockImageKey, Image)>> = const { std::cell::RefCell::new(Vec::new()) };
+    static LOCK_IMAGES: std::cell::RefCell<crate::image_cache::ImageCache<LockImageKey, Image, 64>> = const { std::cell::RefCell::new(crate::image_cache::ImageCache::new()) };
 }
 
 pub fn clear_images() {
-    LOCK_IMAGES.with_borrow_mut(Vec::clear);
+    LOCK_IMAGES.with_borrow_mut(|cache| cache.clear());
 }
 
 fn state_color(state: State, pal: &crate::theme::Palette, hovered: bool) -> u32 {
@@ -169,12 +169,7 @@ pub fn paint(button: &LabelButton, state: State) {
         ];
         for (index, (btn_state, bg, fg)) in states.into_iter().enumerate() {
             let key = (kind, pal, index);
-            let hit = LOCK_IMAGES.with_borrow(|cache| {
-                cache
-                    .iter()
-                    .find(|(k, _)| k == &key)
-                    .map(|(_, img)| img.clone())
-            });
+            let hit = LOCK_IMAGES.with_borrow_mut(|cache| cache.get(&key));
             if let Some(mut image) = hit {
                 button.set_image(btn_state, Some(&mut image));
                 continue;
@@ -209,10 +204,7 @@ pub fn paint(button: &LabelButton, state: State) {
                 );
             }
             LOCK_IMAGES.with_borrow_mut(|cache| {
-                if cache.len() >= 64 {
-                    cache.clear();
-                }
-                cache.push((key, image.clone()));
+                cache.insert(key, image.clone());
             });
             button.set_image(btn_state, Some(&mut image));
         }

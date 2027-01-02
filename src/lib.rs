@@ -15,6 +15,7 @@ mod default_browser;
 mod dll_warmup;
 mod external_protocol;
 mod i18n;
+mod image_cache;
 mod local_protection;
 mod nav_history;
 mod page_indicators;
@@ -678,21 +679,16 @@ fn address_insets(reserve_slot: bool) -> Insets {
 
 type AddressCapKey = (bool, bool, theme::Palette);
 thread_local! {
-    static ADDRESS_CAP_IMAGES: RefCell<Vec<(AddressCapKey, Image)>> = const { RefCell::new(Vec::new()) };
+    static ADDRESS_CAP_IMAGES: RefCell<crate::image_cache::ImageCache<AddressCapKey, Image, 16>> = const { RefCell::new(crate::image_cache::ImageCache::new()) };
 }
 
 pub(crate) fn clear_address_cap_images() {
-    ADDRESS_CAP_IMAGES.with_borrow_mut(Vec::clear);
+    ADDRESS_CAP_IMAGES.with_borrow_mut(|cache| cache.clear());
 }
 
 fn apply_address_cap(button: &LabelButton, pal: &theme::Palette, focused: bool, right_side: bool) {
     let key = (focused, right_side, *pal);
-    let image = ADDRESS_CAP_IMAGES.with_borrow(|cache| {
-        cache
-            .iter()
-            .find(|(k, _)| k == &key)
-            .map(|(_, img)| img.clone())
-    });
+    let image = ADDRESS_CAP_IMAGES.with_borrow_mut(|cache| cache.get(&key));
     let mut image = match image {
         Some(img) => img,
         None => {
@@ -728,10 +724,7 @@ fn apply_address_cap(button: &LabelButton, pal: &theme::Palette, focused: bool, 
                 );
             }
             ADDRESS_CAP_IMAGES.with_borrow_mut(|cache| {
-                if cache.len() >= 16 {
-                    cache.clear();
-                }
-                cache.push((key, img.clone()));
+                cache.insert(key, img.clone());
             });
             img
         }

@@ -2226,11 +2226,11 @@ wrap_panel_delegate! {
 
 type TabCapKey = (usize, bool, u32, u32, u32, usize, Option<u32>);
 thread_local! {
-    static TAB_CAP_IMAGES: std::cell::RefCell<Vec<(TabCapKey, Image)>> = const { std::cell::RefCell::new(Vec::new()) };
+    static TAB_CAP_IMAGES: std::cell::RefCell<crate::image_cache::ImageCache<TabCapKey, Image, 64>> = const { std::cell::RefCell::new(crate::image_cache::ImageCache::new()) };
 }
 
 pub fn clear_images() {
-    TAB_CAP_IMAGES.with_borrow_mut(Vec::clear);
+    TAB_CAP_IMAGES.with_borrow_mut(|cache| cache.clear());
 }
 
 fn apply_tab_cap(
@@ -2251,12 +2251,7 @@ fn apply_tab_cap(
         top_h,
         look.bottom_border,
     );
-    let image = TAB_CAP_IMAGES.with_borrow(|cache| {
-        cache
-            .iter()
-            .find(|(k, _)| k == &key)
-            .map(|(_, img)| img.clone())
-    });
+    let image = TAB_CAP_IMAGES.with_borrow_mut(|cache| cache.get(&key));
     let mut image = match image {
         Some(img) => img,
         None => {
@@ -2288,10 +2283,7 @@ fn apply_tab_cap(
                 );
             }
             TAB_CAP_IMAGES.with_borrow_mut(|cache| {
-                if cache.len() >= 64 {
-                    cache.clear();
-                }
-                cache.push((key, img.clone()));
+                cache.insert(key, img.clone());
             });
             img
         }
