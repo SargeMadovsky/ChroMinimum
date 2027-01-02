@@ -2942,6 +2942,74 @@ fn work_area(near: &Rect) -> Rect {
         .unwrap_or_else(|| near.clone())
 }
 
+// A work area rounded to the nearest DIP can grow by a physical pixel
+// on the way back (1024 px at 150% becomes 683 DIP, then 1025 px).
+#[cfg(target_os = "windows")]
+fn primary_area_in_dip(px: &windows_sys::Win32::Foundation::RECT, scale: f64) -> Option<Rect> {
+    if !scale.is_finite() || scale <= 0.0 {
+        return None;
+    }
+    let x = (f64::from(px.left) / scale).ceil() as i32;
+    let y = (f64::from(px.top) / scale).ceil() as i32;
+    let width = ((f64::from(px.right) / scale).floor() as i32).checked_sub(x)?;
+    let height = ((f64::from(px.bottom) / scale).floor() as i32).checked_sub(y)?;
+    (width > 0 && height > 0).then_some(Rect {
+        x,
+        y,
+        width,
+        height,
+    })
+}
+
+fn first_window_bounds(size: Size) -> Rect {
+    let requested = Rect {
+        x: 0,
+        y: 0,
+        width: size.width,
+        height: size.height,
+    };
+    #[cfg(target_os = "windows")]
+    if let Some(display) = display_get_primary() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETWORKAREA, SystemParametersInfoW};
+        let scale = f64::from(display.device_scale_factor());
+        let area = display.work_area();
+        if scale.fract() != 0.0 && (size.width >= area.width || size.height >= area.height) {
+            let mut px = windows_sys::Win32::Foundation::RECT::default();
+            // SPI_GETWORKAREA writes one RECT for the primary monitor.
+            if unsafe {
+                SystemParametersInfoW(SPI_GETWORKAREA, 0, std::ptr::from_mut(&mut px).cast(), 0)
+            } != 0
+                && let Some(area) = primary_area_in_dip(&px, scale)
+            {
+                return inside(&area, 0, 0, size.width, size.height);
+            }
+        }
+    }
+    requested
+}
+
+#[cfg(all(test, target_os = "windows"))]
+#[test]
+fn primary_work_area_rounds_inward_at_fractional_scale() {
+    use windows_sys::Win32::Foundation::RECT;
+    let mut px = RECT {
+        left: 0,
+        top: 0,
+        right: 1024,
+        bottom: 708,
+    };
+    let area = primary_area_in_dip(&px, 1.5).unwrap();
+    assert_eq!((area.width, area.height), (682, 472));
+    px.right = 1920;
+    px.bottom = 1140;
+    let area = primary_area_in_dip(&px, 1.5).unwrap();
+    assert_eq!((area.width, area.height), (1280, 760));
+    px.left = 42;
+    let area = primary_area_in_dip(&px, 1.25).unwrap();
+    assert_eq!((area.x, area.width), (34, 1502));
+    assert!(primary_area_in_dip(&px, 0.0).is_none());
+}
+
 /// Frame for a script popup: the requested size kept on screen, centred on
 /// the opener unless the page asked for a position.
 fn popup_bounds(opener: Option<&mut Browser>, features: Option<&PopupFeatures>) -> Rect {
@@ -3289,7 +3357,7 @@ wrap_window_delegate! {
             match self.opener.as_ref().filter(|w| w.is_closed() == 0).map(|w| w.bounds()) {
                 // Cascade from the opener so the new window does not cover it exactly.
                 Some(o) => inside(&work_area(&o), o.x + 32, o.y + 32, size.width, size.height),
-                None => Rect { x: 0, y: 0, width: size.width, height: size.height },
+                None => first_window_bounds(size),
             }
         }
         fn initial_show_state(&self, _window: Option<&mut Window>) -> ShowState {
