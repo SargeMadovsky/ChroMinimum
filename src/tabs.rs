@@ -39,6 +39,7 @@ pub struct Tab {
     pub id: i32,
     pub kind: TabKind,
     pub title: String,
+    awaiting_document: bool,
     pub favicon_url: Option<String>,
     pub favicon: Option<crate::session_icons::Favicon>,
     pub pinned: bool,
@@ -234,6 +235,7 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                     favicon: icons.get(&saved.url),
                     kind: TabKind::Deferred { url: saved.url },
                     title,
+                    awaiting_document: false,
                     favicon_url: None,
                     pinned: saved.pinned,
                     draft_address: None,
@@ -245,6 +247,7 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                 id: browser.identifier(),
                 kind: TabKind::Live(browser.clone()),
                 title,
+                awaiting_document: false,
                 favicon_url: None,
                 favicon: active_icon,
                 pinned: active_pinned,
@@ -262,6 +265,7 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                     favicon: icons.get(&saved.url),
                     kind: TabKind::Deferred { url: saved.url },
                     title,
+                    awaiting_document: false,
                     favicon_url: None,
                     pinned: saved.pinned,
                     draft_address: None,
@@ -285,7 +289,8 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                 slot.id = browser.identifier();
                 slot.kind = TabKind::Live(browser.clone());
                 slot.favicon_url = None;
-                // Retain the restored icon while the deferred page starts.
+                // Chrome inserts about:blank before the requested document.
+                slot.awaiting_document = slot.favicon.is_some();
                 slot.draft_address = None;
                 slot.search_override_id = None;
             } else {
@@ -293,6 +298,7 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
                     id: browser.identifier(),
                     kind: TabKind::Live(browser.clone()),
                     title: String::new(),
+                    awaiting_document: false,
                     favicon_url: None,
                     favicon: None,
                     pinned: false,
@@ -689,11 +695,14 @@ wrap_download_image_callback! {
 
 pub fn clear_stale_icon(nav: &Nav, browser: &Browser, url: &str) {
     let stale = nav
-        .borrow()
+        .borrow_mut()
         .tabs
-        .iter()
+        .iter_mut()
         .find(|t| t.id == browser.identifier())
-        .and_then(|t| t.favicon.as_ref())
+        .and_then(|t| {
+            t.awaiting_document = false;
+            t.favicon.as_ref()
+        })
         .is_some_and(|icon| icon.page != crate::session_icons::key(url));
     if stale {
         set_favicon_url(nav, browser, None);
@@ -712,6 +721,7 @@ pub fn set_favicon_url(nav: &Nav, browser: &Browser, url: Option<&str>) {
             return;
         };
         match url {
+            None if tab.awaiting_document => return,
             None => {
                 let had = tab.favicon_url.is_some() || tab.favicon.is_some();
                 tab.favicon_url = None;
