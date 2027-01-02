@@ -956,6 +956,42 @@ fn command(name: &std::ffi::CStr) -> i32 {
     unsafe { sys::cef_id_for_command_id_name(name.as_ptr()) }
 }
 
+// Chromium can see just one native tab per BrowserView and disable its own
+// selection commands. Register these on the window that owns the actual strip.
+const NEXT_TAB: i32 = 1020;
+const PREVIOUS_TAB: i32 = 1021;
+const FIRST_NUMBERED_TAB: i32 = 1022;
+const LAST_TAB: i32 = FIRST_NUMBERED_TAB + 8;
+
+pub fn set_selection_accelerators(window: &Window) {
+    window.set_accelerator(NEXT_TAB, 9, 0, 1, 0, 1);
+    window.set_accelerator(PREVIOUS_TAB, 9, 1, 1, 0, 1);
+    for id in FIRST_NUMBERED_TAB..=LAST_TAB {
+        window.set_accelerator(id, i32::from(b'1') + id - FIRST_NUMBERED_TAB, 0, 1, 0, 1);
+    }
+}
+
+fn selection_action(id: i32) -> Option<(i32, i32)> {
+    match id {
+        NEXT_TAB => Some((3, 0)),
+        PREVIOUS_TAB => Some((4, 0)),
+        LAST_TAB => Some((5, 0)),
+        FIRST_NUMBERED_TAB..LAST_TAB => Some((6, id - FIRST_NUMBERED_TAB)),
+        _ => None,
+    }
+}
+
+pub fn selection_accelerator(nav: &Nav, id: i32) -> bool {
+    let Some((action, index)) = selection_action(id) else {
+        return false;
+    };
+    if !nav.borrow().tabs_enabled {
+        return false;
+    }
+    let mut task = TabAction::new(nav.clone(), action, index);
+    post_task(ThreadId::UI, Some(&mut task)) != 0
+}
+
 /// Chrome's tab commands (Ctrl+T, Ctrl+W, Ctrl+Tab, Ctrl+1…9) act on our
 /// tabs. Returns true when handled.
 pub fn chrome_command(nav: &Nav, id: i32) -> bool {
@@ -3303,6 +3339,22 @@ mod fit_tests {
         state.extension_window = false;
         state.settings = true;
         assert!(!super::is_regular_tab_window(&state));
+    }
+
+    #[test]
+    fn selection_keys_cover_eight_indices_and_the_last_tab() {
+        use super::{FIRST_NUMBERED_TAB, LAST_TAB, NEXT_TAB, PREVIOUS_TAB, selection_action};
+        assert_eq!(selection_action(NEXT_TAB), Some((3, 0)));
+        assert_eq!(selection_action(PREVIOUS_TAB), Some((4, 0)));
+        for index in 0..8 {
+            assert_eq!(
+                selection_action(FIRST_NUMBERED_TAB + index),
+                Some((6, index))
+            );
+        }
+        assert_eq!(selection_action(LAST_TAB), Some((5, 0)));
+        assert_eq!(selection_action(1008), None);
+        assert_eq!(selection_action(LAST_TAB + 1), None);
     }
 
     #[test]

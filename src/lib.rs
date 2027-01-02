@@ -3366,6 +3366,7 @@ wrap_window_delegate! {
                 let mut strip = View::from(&strip);
                 window.add_child_view_at(Some(&mut strip), 0);
                 self.nav.borrow_mut().tabs_enabled = true;
+                tabs::set_selection_accelerators(window);
                 tabs::register_window(&self.nav);
                 tabs::rebuild(&self.nav);
             }
@@ -3497,6 +3498,9 @@ wrap_window_delegate! {
             }
         }
         fn on_accelerator(&self, _window: Option<&mut Window>, command_id: i32) -> i32 {
+            if tabs::selection_accelerator(&self.nav, command_id) {
+                return 1;
+            }
             if tabs_prototype::enabled() && let Some(window) = _window.as_deref() {
                 match command_id {
                     tabs_prototype::NEXT => return tabs_prototype::switch(window, true).into(),
