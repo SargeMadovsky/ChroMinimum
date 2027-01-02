@@ -317,11 +317,13 @@ async function main() {
       const listAfter = await p.probe(tabC, 'list');
       assert.match(listAfter, /count=3; active=Some\(2\); strip_visible=true; live=2; deferred=1/);
 
+      // A history update changes the cache key without a new document or icon.
+      await tabB.evaluate("history.replaceState(null, '', '/b?changed')");
       await p.finish(tabC);
       const sessionAfter = fs.readFileSync(path.join(data, 'last-session'), 'utf8');
       assert(sessionAfter.includes('active=2'), sessionAfter);
       assert(sessionAfter.includes(`${base}/a`), 'untouched deferred tab must remain saved');
-      assert(sessionAfter.includes(`${base}/b`), sessionAfter);
+      assert(sessionAfter.includes(`${base}/b?changed`), sessionAfter);
       assert(sessionAfter.includes(`${base}/c`), sessionAfter);
       results.phase2 = {firstStrip, listBefore, listAfter, untouchedA: requests['/a'] || 0};
     }

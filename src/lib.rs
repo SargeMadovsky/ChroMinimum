@@ -280,10 +280,24 @@ impl Navigation {
             .as_ref()
             .filter(|(browser_id, _)| *browser_id == id)
             .map(|(_, url)| url.as_str())
+            .or_else(|| {
+                self.tabs
+                    .iter()
+                    .find(|t| t.id == id)?
+                    .pending_restore
+                    .as_deref()
+            })
     }
 
     fn finish_restore(&mut self, id: i32) {
-        if self.restoring_url(id).is_some() {
+        if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
+            tab.pending_restore = None;
+        }
+        if self
+            .restoring
+            .as_ref()
+            .is_some_and(|(target, _)| *target == id)
+        {
             self.restoring = None;
         }
     }
@@ -3729,6 +3743,10 @@ wrap_display_handler! {
                 let committed = url.map(CefString::to_string).unwrap_or_default();
                 settings_page::route_committed(frame, &committed);
                 if let Some(tab) = browser.as_deref() {
+                    if (committed.is_empty() || committed == "about:blank")
+                        && self.nav.borrow().tabs.iter().any(|t| t.id == tab.identifier() && t.pending_restore.is_some()) {
+                        return;
+                    }
                     self.nav.borrow_mut().finish_restore(tab.identifier());
                 }
                 if !tabs::is_active(&self.nav, browser.as_deref()) { return; }
