@@ -483,7 +483,7 @@ pub fn compose_address_cap_bitmap(
 
 /// Renders an anti-aliased top-rounded left or right cap for a tab
 /// (`RGBA_8888`, opaque over `outer_bg`) with flat bottom edge, curved top
-/// accent/bevel stroke, and optional 1 DIP bottom border matching the tab center.
+/// accent/bevel stroke. The parent panel paints the bottom border.
 #[allow(clippy::too_many_arguments)]
 pub fn compose_tab_cap_bitmap(
     width: usize,
@@ -494,7 +494,6 @@ pub fn compose_tab_cap_bitmap(
     fill_color: u32,
     top_color: u32,
     top_height: usize,
-    bottom_color: Option<u32>,
     scale: usize,
 ) -> Vec<u8> {
     let mut pixels = vec![0u8; width * height * 4];
@@ -502,7 +501,6 @@ pub fn compose_tab_cap_bitmap(
         .min(width as f32 - scale.max(1) as f32)
         .min(height as f32);
     let top_px = (top_height * scale.max(1)) as f32;
-    let bottom_start = height.saturating_sub(scale.max(1));
     for y in 0..height {
         let py = y as f32 + 0.5;
         let dy = r - py;
@@ -519,10 +517,6 @@ pub fn compose_tab_cap_bitmap(
             let cov = (0.5 - dist).clamp(0.0, 1.0);
             let inside_argb = if py < top_px || (py < r && dist >= -top_px) {
                 top_color
-            } else if y >= bottom_start
-                && let Some(bc) = bottom_color
-            {
-                bc
             } else {
                 fill_color
             };
@@ -673,7 +667,7 @@ mod tests {
             assert_eq!(rgb(&cap, w, w - 1, h - 1), 0xff57_524c);
 
             let tw = super::TAB_CAP_WIDTH * scale;
-            let th = super::INACTIVE_TAB_HEIGHT as usize * scale;
+            let th = (super::INACTIVE_TAB_HEIGHT as usize - 1) * scale;
             let tab = compose_tab_cap_bitmap(
                 tw,
                 th,
@@ -683,13 +677,16 @@ mod tests {
                 0xff20_1f1d,
                 0xff44_403b,
                 1,
-                Some(0xff36_3330),
                 scale,
             );
             assert_eq!(rgb(&tab, tw, tw - 1, 0), 0xff16_1514);
             assert_eq!(rgb(&tab, tw, 0, 0), 0xff44_403b);
             assert_eq!(rgb(&tab, tw, 0, th / 2), 0xff20_1f1d);
-            assert_eq!(rgb(&tab, tw, 0, th - 1), 0xff36_3330);
+            for y in th - 2 * scale..th {
+                for x in 0..tw {
+                    assert_eq!(rgb(&tab, tw, x, y), 0xff20_1f1d);
+                }
+            }
         }
     }
 

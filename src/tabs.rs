@@ -1345,7 +1345,7 @@ fn attach_drag_ghost(
     tab_panel.set_to_box_layout(Some(&BoxLayoutSettings {
         horizontal: 1,
         between_child_spacing: 0,
-        cross_axis_alignment: AxisAlignment::STRETCH,
+        cross_axis_alignment: AxisAlignment::START,
         ..Default::default()
     }));
     let mut left_delegate = TabButton::new(nav.clone(), id, false);
@@ -1456,7 +1456,7 @@ fn attach_drag_ghost(
     let overlay = window.add_overlay_view(Some(&mut tab_view), DockingMode::CUSTOM, 0)?;
     // CEF applies the window theme on attachment. Paint the entire surface
     // afterwards, including the transparent parts of the title and close icon.
-    tab_view.set_background_color(bg);
+    tab_view.set_background_color(look.bottom_border.unwrap_or(bg));
     center_view.set_background_color(bg);
     top.set_background_color(top_color);
     if let Some((bottom, _)) = bottom {
@@ -2323,7 +2323,7 @@ wrap_panel_delegate! {
     impl PanelDelegate {}
 }
 
-type TabCapKey = (usize, bool, u32, u32, u32, usize, Option<u32>);
+type TabCapKey = (usize, bool, u32, u32, u32, usize);
 thread_local! {
     static TAB_CAP_IMAGES: std::cell::RefCell<Vec<(TabCapKey, Image)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -2339,6 +2339,9 @@ fn apply_tab_cap(
     height: i32,
     right_side: bool,
 ) {
+    // Leave the last DIP to the panel background. A line inside the
+    // bitmap bleeds into the fill when CEF resamples it at fractional DPI.
+    let height = height - i32::from(look.bottom_border.is_some());
     let h_usize = height.max(1) as usize;
     let top_h = look.top_height.max(1) as usize;
     let key = (
@@ -2348,7 +2351,6 @@ fn apply_tab_cap(
         look.background,
         look.top_color,
         top_h,
-        look.bottom_border,
     );
     let image = TAB_CAP_IMAGES.with_borrow(|cache| {
         cache
@@ -2374,7 +2376,6 @@ fn apply_tab_cap(
                     look.background,
                     look.top_color,
                     top_h,
-                    look.bottom_border,
                     factor,
                 );
                 img.add_bitmap(
@@ -2702,7 +2703,7 @@ fn switch_visible(nav: &Nav, old: i32, new: i32) -> Option<()> {
             row.set_background_color(look.background);
         }
         tab.center.set_background_color(look.background);
-        cell.set_background_color(pal.bg_strip);
+        cell.set_background_color(look.bottom_border.unwrap_or(pal.bg_strip));
         apply_tab_cap(&tab.left_cap, &pal, &look, cap_h, false);
         apply_tab_cap(&tab.right_cap, &pal, &look, cap_h, true);
     }
@@ -2875,7 +2876,7 @@ pub fn rebuild(nav: &Nav) {
         tab_panel.set_to_box_layout(Some(&BoxLayoutSettings {
             horizontal: 1,
             between_child_spacing: 0,
-            cross_axis_alignment: AxisAlignment::STRETCH,
+            cross_axis_alignment: AxisAlignment::START,
             ..Default::default()
         }));
         let mut left_delegate = TabButton::new(nav.clone(), *id, false);
@@ -2966,7 +2967,7 @@ pub fn rebuild(nav: &Nav) {
         // Attach before painting so CEF's attach-time OnThemeChanged cannot
         // overwrite our active/inactive tab colours back to theme defaults.
         panel.add_child_view(Some(&mut tab_view));
-        tab_view.set_background_color(pal.bg_strip);
+        tab_view.set_background_color(look.bottom_border.unwrap_or(pal.bg_strip));
         center_view.set_background_color(look.background);
         view.set_background_color(look.background);
         if let Some((top_v, _)) = &top {
@@ -3066,7 +3067,7 @@ pub fn rebuild(nav: &Nav) {
         tab_panel.set_to_box_layout(Some(&BoxLayoutSettings {
             horizontal: 1,
             between_child_spacing: 0,
-            cross_axis_alignment: AxisAlignment::STRETCH,
+            cross_axis_alignment: AxisAlignment::START,
             ..Default::default()
         }));
         let mut left_delegate = TabButton::new(nav.clone(), *id, false);
@@ -3198,7 +3199,7 @@ pub fn rebuild(nav: &Nav) {
         // Attach before painting so CEF's attach-time OnThemeChanged cannot
         // overwrite our active/inactive tab colours back to theme defaults.
         panel.add_child_view(Some(&mut tab_view));
-        tab_view.set_background_color(pal.bg_strip);
+        tab_view.set_background_color(look.bottom_border.unwrap_or(pal.bg_strip));
         center_view.set_background_color(look.background);
         row_view.set_background_color(look.background);
         view.set_background_color(look.background);
