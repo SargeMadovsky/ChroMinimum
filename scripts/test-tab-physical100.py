@@ -14,6 +14,7 @@ import time
 from PIL import Image
 
 UI_DLL = "7be5364065ec29ff3c4664582e1786e677cea137ae7e5d647300dfea9e3d2602"
+BASELINE_FIX_DLL = "0de6ae1f989f3e09650b279262f766b86bef18aa4d1dbeff4c68619a161b4183"
 U = c.windll.user32
 G = c.windll.gdi32
 for func in (U.GetForegroundWindow, U.GetWindowDC, G.CreateCompatibleDC,
@@ -109,10 +110,14 @@ def main():
     root = Path(__file__).resolve().parents[1]
     manifest = json.loads((root / "docs/research/d112-files.json").read_bytes())
     for name in ("chrominimum.dll", "chrominimum.exe", "libcef.dll"):
-        expected = UI_DLL if name == "chrominimum.dll" else manifest["core/seed/" + name]
         with (core / name).open("rb") as stream:
-            if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if name == "chrominimum.dll":
+            if digest not in (UI_DLL, BASELINE_FIX_DLL):
                 raise ValueError(name)
+            shell_digest = digest
+        elif digest != manifest["core/seed/" + name]:
+            raise ValueError(name)
     out = args.output.resolve()
     out.mkdir()
     data = out / "disposable"
@@ -184,7 +189,7 @@ def main():
     }
     labels = dict(zip(records, names))
     report = dict(
-        shell=UI_DLL, dpi=dpi, checks=checks, moves=moves, frames=samples,
+        shell=shell_digest, dpi=dpi, checks=checks, moves=moves, frames=samples,
         saved=[labels.get(x, "unknown") for x in saved],
         activated=activated, exit=proc.returncode, cycles=args.cycles,
     )

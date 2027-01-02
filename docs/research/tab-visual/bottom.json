@@ -1,0 +1,858 @@
+{
+  "before-light-100d": {
+    "dll": "7be5364065ec29ff3c4664582e1786e677cea137ae7e5d647300dfea9e3d2602",
+    "theme": "light",
+    "scale": 100,
+    "results": {
+      "normal": {
+        "spans": [
+          {
+            "left": 177,
+            "width": 165,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 346,
+            "width": 165,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 515,
+            "width": 165,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 684,
+            "width": 165,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "passed": true
+      },
+      "pinned": {
+        "spans": [
+          {
+            "left": 8,
+            "width": 36,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 48,
+            "width": 36,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 247,
+            "width": 147,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 398,
+            "width": 147,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 549,
+            "width": 147,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 700,
+            "width": 147,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "passed": true
+      }
+    }
+  },
+  "next-light-100d": {
+    "dll": "0de6ae1f989f3e09650b279262f766b86bef18aa4d1dbeff4c68619a161b4183",
+    "theme": "light",
+    "scale": 100,
+    "results": {
+      "normal": {
+        "spans": [
+          {
+            "left": 177,
+            "width": 165,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 346,
+            "width": 165,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 515,
+            "width": 165,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 684,
+            "width": 165,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "passed": true
+      },
+      "pinned": {
+        "spans": [
+          {
+            "left": 8,
+            "width": 36,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 48,
+            "width": 36,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 247,
+            "width": 147,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 398,
+            "width": 147,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 549,
+            "width": 147,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 700,
+            "width": 147,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "passed": true
+      }
+    }
+  },
+  "before-dark-100d": {
+    "dll": "7be5364065ec29ff3c4664582e1786e677cea137ae7e5d647300dfea9e3d2602",
+    "theme": "dark",
+    "scale": 100,
+    "results": {
+      "normal": {
+        "spans": [
+          {
+            "left": 177,
+            "width": 165,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 346,
+            "width": 165,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 515,
+            "width": 165,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 684,
+            "width": 165,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "passed": true
+      },
+      "pinned": {
+        "spans": [
+          {
+            "left": 8,
+            "width": 36,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 48,
+            "width": 36,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 247,
+            "width": 147,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 398,
+            "width": 147,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 549,
+            "width": 147,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 700,
+            "width": 147,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "passed": true
+      }
+    }
+  },
+  "next-dark-100d": {
+    "dll": "0de6ae1f989f3e09650b279262f766b86bef18aa4d1dbeff4c68619a161b4183",
+    "theme": "dark",
+    "scale": 100,
+    "results": {
+      "normal": {
+        "spans": [
+          {
+            "left": 177,
+            "width": 165,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 346,
+            "width": 165,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 515,
+            "width": 165,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 684,
+            "width": 165,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "passed": true
+      },
+      "pinned": {
+        "spans": [
+          {
+            "left": 8,
+            "width": 36,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 48,
+            "width": 36,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 247,
+            "width": 147,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 398,
+            "width": 147,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 549,
+            "width": 147,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 700,
+            "width": 147,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "passed": true
+      }
+    }
+  },
+  "before-light-150d": {
+    "dll": "7be5364065ec29ff3c4664582e1786e677cea137ae7e5d647300dfea9e3d2602",
+    "theme": "light",
+    "scale": 150,
+    "results": {
+      "normal": {
+        "spans": [
+          {
+            "left": 266,
+            "width": 247,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          },
+          {
+            "left": 519,
+            "width": 248,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          },
+          {
+            "left": 773,
+            "width": 247,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          },
+          {
+            "left": 1026,
+            "width": 248,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          }
+        ],
+        "passed": false
+      },
+      "pinned": {
+        "spans": [
+          {
+            "left": 12,
+            "width": 54,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          },
+          {
+            "left": 72,
+            "width": 54,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          },
+          {
+            "left": 371,
+            "width": 220,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          },
+          {
+            "left": 597,
+            "width": 221,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          },
+          {
+            "left": 824,
+            "width": 220,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          },
+          {
+            "left": 1050,
+            "width": 221,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          }
+        ],
+        "passed": false
+      }
+    }
+  },
+  "next-light-150d": {
+    "dll": "0de6ae1f989f3e09650b279262f766b86bef18aa4d1dbeff4c68619a161b4183",
+    "theme": "light",
+    "scale": 150,
+    "results": {
+      "normal": {
+        "spans": [
+          {
+            "left": 266,
+            "width": 247,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 519,
+            "width": 248,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 773,
+            "width": 247,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 1026,
+            "width": 248,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "passed": true
+      },
+      "pinned": {
+        "spans": [
+          {
+            "left": 12,
+            "width": 54,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 72,
+            "width": 54,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 371,
+            "width": 220,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 597,
+            "width": 221,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 824,
+            "width": 220,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 1050,
+            "width": 221,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "passed": true
+      }
+    }
+  },
+  "before-dark-150d": {
+    "dll": "7be5364065ec29ff3c4664582e1786e677cea137ae7e5d647300dfea9e3d2602",
+    "theme": "dark",
+    "scale": 150,
+    "results": {
+      "normal": {
+        "spans": [
+          {
+            "left": 266,
+            "width": 247,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          },
+          {
+            "left": 519,
+            "width": 248,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          },
+          {
+            "left": 773,
+            "width": 247,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          },
+          {
+            "left": 1026,
+            "width": 248,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          }
+        ],
+        "passed": false
+      },
+      "pinned": {
+        "spans": [
+          {
+            "left": 12,
+            "width": 54,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          },
+          {
+            "left": 72,
+            "width": 54,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          },
+          {
+            "left": 371,
+            "width": 220,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          },
+          {
+            "left": 597,
+            "width": 221,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          },
+          {
+            "left": 824,
+            "width": 220,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          },
+          {
+            "left": 1050,
+            "width": 221,
+            "mismatches": [
+              18,
+              18,
+              18
+            ]
+          }
+        ],
+        "passed": false
+      }
+    }
+  },
+  "next-dark-150d": {
+    "dll": "0de6ae1f989f3e09650b279262f766b86bef18aa4d1dbeff4c68619a161b4183",
+    "theme": "dark",
+    "scale": 150,
+    "results": {
+      "normal": {
+        "spans": [
+          {
+            "left": 266,
+            "width": 247,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 519,
+            "width": 248,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 773,
+            "width": 247,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 1026,
+            "width": 248,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "passed": true
+      },
+      "pinned": {
+        "spans": [
+          {
+            "left": 12,
+            "width": 54,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 72,
+            "width": 54,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 371,
+            "width": 220,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 597,
+            "width": 221,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 824,
+            "width": 220,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "left": 1050,
+            "width": 221,
+            "mismatches": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "passed": true
+      }
+    }
+  }
+}
