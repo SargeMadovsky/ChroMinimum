@@ -91,6 +91,11 @@ pub struct TabSlot {
     parts: Option<TabParts>,
 }
 
+fn lone_regular(slots: &[TabSlot], id: i32) -> Option<&TabSlot> {
+    let (last, rest) = slots.split_last()?;
+    (last.id == id && !last.pinned && rest.last().is_none_or(|s| s.pinned)).then_some(last)
+}
+
 #[derive(Clone)]
 struct TabParts {
     title: LabelButton,
@@ -535,6 +540,12 @@ pub fn set_title(nav: &Nav, browser: &Browser, title: &str) {
             let Some(slot) = state.tab_slots.iter().find(|s| s.id == target) else {
                 return;
             };
+            // Keep the position visible. end_drag rebuilds from the updated model.
+            if state.dragging_tab_id == Some(target)
+                && lone_regular(&state.tab_slots, target).is_some()
+            {
+                return;
+            }
             let has_favicon = state
                 .tabs
                 .iter()
@@ -1102,13 +1113,31 @@ pub(crate) fn compute_drop_slot(
     best
 }
 
+fn next_scroll(offset: usize, delta: i32, hidden_pins: usize, total: usize) -> usize {
+    // During a regular drag, skip the pinned part of the combined offset
+    // so the first step to the right already reveals a regular neighbour.
+    let start = if delta > 0 {
+        offset.max(hidden_pins)
+    } else {
+        offset
+    };
+    start
+        .saturating_add_signed(delta as isize)
+        .min(total.saturating_sub(1))
+}
+
 pub fn scroll_step(nav: &Nav, delta: i32) {
     {
         let mut state = nav.borrow_mut();
-        state.tab_scroll = state
-            .tab_scroll
-            .saturating_add_signed(delta as isize)
-            .min(state.tabs.len().saturating_sub(1));
+        let hidden_pins = if let Some(id) = state.dragging_tab_id
+            && lone_regular(&state.tab_slots, id).is_some()
+        {
+            let pins = state.tabs.partition_point(|t| t.pinned);
+            pins.saturating_sub(state.tab_slots.len() - 1)
+        } else {
+            0
+        };
+        state.tab_scroll = next_scroll(state.tab_scroll, delta, hidden_pins, state.tabs.len());
     }
     rebuild(nav);
 }
@@ -1455,34 +1484,46 @@ pub fn begin_drag(nav: &Nav, id: i32, grab_offset_x: i32, cursor_x_dip: i32) {
 }
 
 pub fn update_drag_overlay(nav: &Nav, id: i32, grab_offset_x: i32, cursor_x_dip: i32) {
-    let (overlay, (ghost_w, ghost_h), window, group_bounds) = {
+    let (overlay, (ghost_w, ghost_h), window, strip_bounds) = {
         let state = nav.borrow();
         let Some(overlay) = state.drag_overlay.clone() else {
             return;
         };
+        if state.dragging_tab_id != Some(id) {
+            return;
+        }
+        // Only the floating copy crosses the separator. With one visible
+        // regular slot, clamping it to the group would freeze it in place.
         let Some(tab) = state.tabs.iter().find(|t| t.id == id) else {
             return;
         };
-        let mut min_x = i32::MAX;
-        let mut max_right = i32::MIN;
-        for s in state.tab_slots.iter().filter(|s| s.pinned == tab.pinned) {
-            let b = s.tab_view.bounds_in_screen();
-            if b.width > 0 {
-                min_x = min_x.min(b.x);
-                max_right = max_right.max(b.x + b.width);
-            }
-        }
+        let free = lone_regular(&state.tab_slots, id).is_some();
+        let mut slots = state
+            .tab_slots
+            .iter()
+            .filter(|s| free || s.pinned == tab.pinned);
+        let Some(first) = slots.next() else {
+            return;
+        };
+        let last = slots.next_back().unwrap_or(first);
+        let left = first.tab_view.bounds_in_screen();
+        let right = last.tab_view.bounds_in_screen();
         let window = state
             .tab_strip
             .as_ref()
             .and_then(|p| View::from(p).window());
-        (overlay, state.drag_overlay_size, window, (min_x, max_right))
+        (
+            overlay,
+            state.drag_overlay_size,
+            window,
+            (left.x, right.x + right.width),
+        )
     };
     if overlay.is_valid() == 0 || ghost_w <= 0 || ghost_h <= 0 {
         return;
     }
     let Some(window) = window else { return };
-    let (min_x, max_right) = group_bounds;
+    let (min_x, max_right) = strip_bounds;
     if min_x > max_right {
         return;
     }
@@ -1542,6 +1583,21 @@ pub fn hit_test_tab(nav: &Nav, dip: &Point) -> Option<TabHit> {
 }
 
 pub fn drag_scroll_direction(nav: &Nav, dip: &Point) -> i32 {
+    {
+        let state = nav.borrow();
+        if let Some(id) = state.dragging_tab_id
+            && let Some(slot) = lone_regular(&state.tab_slots, id)
+        {
+            let b = slot.tab_view.bounds_in_screen();
+            let pins = state.tabs.partition_point(|t| t.pinned);
+            return single_slot_scroll(
+                slot.model_index.saturating_sub(pins),
+                state.tabs.len() - pins,
+                dip.x - b.x,
+                b.width,
+            );
+        }
+    }
     let (left, right) = nav.borrow().tab_strip_arrows.clone();
     if let Some(view) = left
         && view.is_visible() != 0
@@ -1562,6 +1618,16 @@ pub fn drag_scroll_direction(nav: &Nav, dip: &Point) -> i32 {
         }
     }
     0
+}
+
+fn single_slot_scroll(index: usize, count: usize, x: i32, width: i32) -> i32 {
+    if x <= 0 && index > 0 {
+        -1
+    } else if x >= width && index + 1 < count {
+        1
+    } else {
+        0
+    }
 }
 
 wrap_task! {
@@ -2929,12 +2995,15 @@ pub fn rebuild(nav: &Nav) {
         }));
 
         let mut delegate = TabButton::new(nav.clone(), *id, false);
-        let Some(button) = label_button_create(
-            Some(&mut delegate),
-            Some(&CefString::from(
-                label_for_width(title, fit_res.label_width, favicon.is_some()).as_str(),
-            )),
-        ) else {
+        let show_position = is_dragging && fit_res.normal_shown == 1;
+        let text = if show_position {
+            format!("{}/{}", *model_index - pinned_count + 1, normal_count)
+        } else {
+            label_for_width(title, fit_res.label_width, favicon.is_some())
+        };
+        let Some(button) =
+            label_button_create(Some(&mut delegate), Some(&CefString::from(text.as_str())))
+        else {
             continue;
         };
         let full = CefString::from(if is_blank_title(title) {
@@ -2964,7 +3033,9 @@ pub fn rebuild(nav: &Nav) {
         row.add_child_view(Some(&mut view));
         button.set_text_color(
             ButtonState::NORMAL,
-            if is_dragging {
+            if show_position {
+                pal.fg_primary
+            } else if is_dragging {
                 pal.fg_disabled
             } else if is_active {
                 pal.fg_primary
@@ -2974,7 +3045,7 @@ pub fn rebuild(nav: &Nav) {
         );
         button.set_text_color(ButtonState::HOVERED, pal.fg_primary);
         button.set_text_color(ButtonState::PRESSED, pal.fg_primary);
-        if let Some(mut icon) = favicon.clone() {
+        if !show_position && let Some(mut icon) = favicon.clone() {
             for state in [
                 ButtonState::NORMAL,
                 ButtonState::HOVERED,
@@ -3232,6 +3303,49 @@ mod fit_tests {
         state.extension_window = false;
         state.settings = true;
         assert!(!super::is_regular_tab_window(&state));
+    }
+
+    #[test]
+    fn one_slot_drag_skips_hidden_pins_only_while_dragging_a_regular_tab() {
+        let initial = fit_strip(40, 4, 600, 0, Some(40), true);
+        assert_eq!((initial.pinned_shown, initial.normal_shown), (11, 1));
+        let mut offset = initial.pinned_first + initial.normal_first;
+        assert_eq!(offset, 0);
+        assert_eq!(super::next_scroll(offset, 1, 0, 44), 1);
+        let mut index = 0;
+        for (x, expected) in [
+            (120, 1),
+            (120, 2),
+            (120, 3),
+            (120, 3),
+            (-1, 2),
+            (-1, 1),
+            (-1, 0),
+            (-1, 0),
+            (120, 1),
+        ] {
+            let delta = super::single_slot_scroll(index, 4, x, 100);
+            offset = super::next_scroll(offset, delta, 40 - initial.pinned_shown, 44);
+            let fit = fit_strip(40, 4, 600, offset, None, false);
+            index = fit.normal_first;
+            assert_eq!(index, expected);
+            assert_eq!(offset, 29 + expected);
+        }
+    }
+
+    #[test]
+    fn one_slot_drag_stops_at_group_edges_and_reverses_immediately() {
+        for (i, x, step) in [
+            (3, -300, -1),
+            (1, 0, -1),
+            (0, -300, 0),
+            (0, 100, 1),
+            (2, 120, 1),
+            (3, 120, 0),
+            (1, 50, 0),
+        ] {
+            assert_eq!(super::single_slot_scroll(i, 4, x, 100), step);
+        }
     }
 
     #[test]
