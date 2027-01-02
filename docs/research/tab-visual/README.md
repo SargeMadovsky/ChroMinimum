@@ -44,3 +44,26 @@ python -B scripts/test-d112-dpi-vm.py $lab check afterTabs --prepared prepNew --
 python -B scripts/test-tab-visual-vm.py "$lab\afterTabs"
 python -B scripts/test-d112-dpi-vm.py $lab check edgeTabs --prepared prepNew --larger --drag --press-ms 35 --shell $dll --shell-sha256 $sha
 ```
+
+## Физическая мышь при 150 процентах
+
+2 января 2027 года. После [проверки при 100 %](physical100.md) на том же мониторе 2560 × 1440 и той же DLL 7be53640 временно выставили 150 % Windows. Оба окна показали 144 DPI. Пользователь подтвердил ровный фон в тёмной теме и отсутствие просвечивания. В обоих одноразовых профилях пройдены все шесть проверок. Система вернулась к 96 DPI. [Журналы перемещений и координаты замеров](physical150.json).
+
+**Inbox над Calendar**. На Y=45 от X=429 до 676 все 248 пикселей имеют цвет #32302D.
+
+![Перенос Inbox](150-inbox.png)
+
+При [переносе Maps](150-maps.png) в сценарии с Esc журнал подтвердил возврат на первое место. Сама клавиша отдельно не записывалась. После закрытия порядок Maps, Calendar, Inbox, Notes, Video.
+
+**M4 у обеих стрелок**. На каждом из 24 кадров фон M4 на Y=45 однородный по всей ширине 159 пикселей, цвет #272725. [После отпускания](150-drop.png) сохранены активная M4 и порядок всех 44 вкладок.
+
+![M4 у левой стрелки](150-left.png)
+
+![M4 у правой стрелки](150-right.png)
+
+Для повтора выберите 150 % в параметрах дисплея Windows. Используйте [те же условия](physical100.md#сверка-и-повтор) и свободные каталоги. Выполните по одному циклу по подсказкам в окнах. После проверки верните исходный масштаб.
+
+```powershell
+python -B scripts/test-tab-physical100.py $core "$env:TEMP\cm-normal-150" --scale 150
+python -B scripts/test-tab-physical100.py $core "$env:TEMP\cm-edge-150" --scale 150 --edge
+```

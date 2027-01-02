@@ -1,4 +1,4 @@
-"""Windows 100% physical drag check. No synthetic input, hooks or server."""
+"""Windows physical drag check at 100% or 150%. No synthetic input, hooks or server."""
 import argparse
 import ctypes as c
 from ctypes import wintypes as w
@@ -21,9 +21,8 @@ for func in (U.GetForegroundWindow, U.GetWindowDC, G.CreateCompatibleDC,
     func.restype = c.c_void_p
 
 
-def capture(hwnd):
+def capture(hwnd, width, height):
     # The destination bitmap only has room for the test strip.
-    width, height = 1100, 36
     dc = w.HDC(U.GetWindowDC(hwnd))
     mem = w.HDC(G.CreateCompatibleDC(dc))
     bitmap = w.HBITMAP(G.CreateCompatibleBitmap(dc, width, height))
@@ -44,7 +43,7 @@ def capture(hwnd):
         U.ReleaseDC(hwnd, dc)
 
 
-def watch(proc, out, active):
+def watch(proc, out, active, target):
     samples = []
     stamp = time.monotonic()
     dpi = set()
@@ -66,11 +65,12 @@ def watch(proc, out, active):
             (out / "dpi").write_text(str(value))
         bounds = w.RECT()
         U.GetWindowRect(h, c.byref(bounds))
-        if value != 96 or bounds.right - bounds.left < 920:
+        width = bounds.right - bounds.left
+        if value != target or width < 920:
             continue
         if len(samples) >= 180 or time.monotonic() - stamp < 1:
             continue
-        image = capture(h)
+        image = capture(h, width, 36 * target // 96)
         if image is None or image.getbbox() is None:
             continue
         pixels = image.tobytes()
@@ -95,12 +95,16 @@ def main():
     p.add_argument("core", type=Path)
     p.add_argument("output", type=Path)
     p.add_argument("--edge", action="store_true")
+    p.add_argument("--scale", type=int, choices=(100, 150), default=100)
     p.add_argument("--cycles", type=int, choices=(1, 2), default=1,
                    help="Exact number of Maps cancellations or M4 round trips")
     args = p.parse_args()
     U.SetProcessDpiAwarenessContext(c.c_void_p(-4))
-    if U.GetDpiForSystem() != 96:
-        raise RuntimeError("Expected Windows 100%")
+    target = 96 * args.scale // 100
+    x, y = w.UINT(), w.UINT()
+    monitor = U.MonitorFromWindow(None, 1)
+    if c.windll.shcore.GetDpiForMonitor(w.HANDLE(monitor), 0, c.byref(x), c.byref(y)) or x.value != target:
+        raise RuntimeError(f"Expected {target} DPI on primary display, found {x.value}")
     core = args.core.resolve(strict=True)
     root = Path(__file__).resolve().parents[1]
     manifest = json.loads((root / "docs/research/d112-files.json").read_bytes())
@@ -140,7 +144,7 @@ def main():
         page = fixtures.get(file.name, f"<!doctype html><title>{name}</title>").split("<style>")[0]
         file.write_text(page + """<meta charset="utf-8"><style>body{font:21px/1.55 Segoe UI;color:#e7ebef;background:#15191f;margin:64px auto;max-width:850px}
         b{color:#93c9ff}small{color:#9db7c9;letter-spacing:2px}p{margin:28px 0}h1{font-size:32px}</style>
-        <small>CHROMINIMUM　 /　 100 %　 /　 ТЕСТ МЫШИ</small>""" + steps, encoding="utf8")
+        <small>CHROMINIMUM　 /　 SCALE %　 /　 ТЕСТ МЫШИ</small>""".replace("SCALE", str(args.scale)) + steps, encoding="utf8")
         uri = file.as_uri()
         if file.name in fixtures:
             cache = cache.replace(hashlib.sha256(f"file:///D:/{file.name}".encode()).digest(),
@@ -160,7 +164,7 @@ def main():
         env=env, cwd=core, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     (out / "pid").write_text(str(proc.pid))
-    dpi, samples = watch(proc, out, names[active])
+    dpi, samples = watch(proc, out, names[active], target)
     log = (data / "smoke.log").read_text(encoding="utf8", errors="replace")
     events = re.findall(r"tab_moved; id=(-?\d+); from=(\d+); to=(\d+)", log)
     moves = [list(map(int, row)) for row in events]
@@ -171,7 +175,7 @@ def main():
         expected[1:3] = reversed(expected[1:3])
     activated = re.findall(r"tab_activated; id=(-?\d+)", log)
     checks = {
-        "dpi": dpi == [96],
+        "dpi": dpi == [target],
         "order": saved == expected,
         "active": f"active={active}" in lines,
         "path": moves == expected_moves(args.edge, args.cycles),
