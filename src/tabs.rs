@@ -1508,6 +1508,9 @@ pub fn begin_drag(nav: &Nav, id: i32, grab_offset_x: i32, cursor_x_dip: i32) {
             && let Some(overlay) =
                 window.add_overlay_view(Some(&mut ghost_view), DockingMode::CUSTOM, 0)
         {
+            // Attaching the overlay applies its theme. Restore an opaque
+            // background so underlying labels do not show through the copy.
+            ghost_view.set_background_color(pal.bg_toolbar);
             overlay.set_visible(1);
             {
                 let mut state = nav.borrow_mut();
@@ -1552,7 +1555,11 @@ pub fn update_drag_overlay(nav: &Nav, id: i32, grab_offset_x: i32, cursor_x_dip:
             overlay,
             state.drag_overlay_size,
             window,
-            (left.x, right.x + right.width),
+            // Leave the position counter visible at the right arrow.
+            (
+                left.x,
+                right.x + right.width + if free { right.width } else { 0 },
+            ),
         )
     };
     if overlay.is_valid() == 0 || ghost_w <= 0 || ghost_h <= 0 {
