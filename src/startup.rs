@@ -411,12 +411,21 @@ pub fn format_session(session: &Session) -> String {
 }
 
 fn write_atomic(path: &Path, content: &str) -> bool {
-    write_bytes(path, content.as_bytes())
+    write_stream(path, |file| {
+        std::io::Write::write_all(file, content.as_bytes())
+    })
 }
 
-pub(crate) fn write_bytes(path: &Path, content: &[u8]) -> bool {
+pub(crate) fn write_stream(
+    path: &Path,
+    write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
+) -> bool {
     let temporary = path.with_extension("tmp");
-    if std::fs::write(&temporary, content).is_ok() && std::fs::rename(&temporary, path).is_ok() {
+    if std::fs::File::create(&temporary)
+        .and_then(|mut f| write(&mut f))
+        .is_ok()
+        && std::fs::rename(&temporary, path).is_ok()
+    {
         return true;
     }
     let _ = std::fs::remove_file(temporary);

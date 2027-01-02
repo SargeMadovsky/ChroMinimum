@@ -214,7 +214,14 @@ pub fn created(nav: &Nav, browser: &Browser) -> bool {
             let mut active_icon = None;
             let (before, after, active_pinned) = if let Some(plan) = state.pending_session.take() {
                 if let Some(title) = plan.restored_title {
-                    icons = crate::session_icons::Cache::load();
+                    icons = crate::session_icons::Cache::load(
+                        std::iter::once(plan.active_url.as_str()).chain(
+                            plan.before
+                                .iter()
+                                .chain(&plan.after)
+                                .map(|t| t.url.as_str()),
+                        ),
+                    );
                     active_icon = icons.get(&plan.active_url);
                     state.title = title;
                     state.restoring = Some((browser.identifier(), plan.active_url));
@@ -3147,7 +3154,7 @@ pub(crate) fn snapshot_session_locked(
             // updates keep the live image but change the session lookup key.
             let mut saved = icon.clone();
             saved.page = crate::session_icons::key(&url);
-            icons.remember(&saved, Some(tab.id) == active_id);
+            icons.remember(&saved);
         }
         tabs.push(crate::startup::SavedTab {
             url,
