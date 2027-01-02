@@ -1,0 +1,136 @@
+{
+  "trial01": {
+    "guest": {
+      "passed": true,
+      "os": "10.0.19044.0",
+      "pins": {
+        "ChroMinimum-0.0.1-alpha.19-setup-x64.exe": "d2be2e17a219f62c2ffcce578d2a9bfb6ef0d01aa8d08cbfd43971f3c740ebdd",
+        "ChroMinimum-0.0.1-alpha.18-test-setup-x64.exe": "cd271cadfe184acce25a04cc7b9bc40cd1d2e27c1e8ea86067ffeb6ec7c57017",
+        "ChroMinimum-alpha19-D112-test-setup-x64.exe": "1a6b67d3bdf911bc6ddb9fb7231eaa58869e454f5f27c84794165281d5fab882",
+        "limits-files.json": "2e6441fb9dece939a9f5ca4c225ac504aac3b67391dfe6dfd5b90c7e449f0089"
+      },
+      "checks": [
+        "offline VM, clean HKCU, all four SHA256 pins",
+        "alpha.19 installed, synthetic profile, login prewarm enabled, defaults unchanged",
+        "D112 ru, 33 hashes, registration, owner intact",
+        "clean Start menu, JS, close, URL 9035 chars and title 900, owner intact",
+        "ru html loaded, sandbox requested, shutdown, owner intact",
+        "ru pdf loaded, sandbox requested, shutdown, owner intact",
+        "remove-clean registration and test prewarm removed, both profiles and owner intact",
+        "regular Run retained, enabled StartupApproved marker seeded for upgrade",
+        "legacy alpha.18 TestInstall installed without launch, owner intact",
+        "D112 en-US, 29 hashes, registration, owner intact",
+        "upgrade Start menu, JS, close, URL 9037 chars and title 900, owner intact",
+        "en-US html loaded, sandbox requested, shutdown, owner intact",
+        "en-US pdf loaded, sandbox requested, shutdown, owner intact",
+        "remove-upgrade registration and test prewarm removed, both profiles and owner intact",
+        "regular prewarm command succeeded after both removals"
+      ],
+      "owner": {
+        "launcher": "7220e1f8d852acb2f073bcc575ca6b245919b5c57ecae1ee0bc840c488c778dc",
+        "shell": "9a368f6a7f7be8792a561c9a75bbe91a6250fe543b3f96169c71ce3ffb5b859a",
+        "profile": [
+          "9bc5d5a6086fc30c760afc7196d98aa7e9b9e51a503376da42d960a310e24a39",
+          "c5f7e38d94c69efdd7962a0b8e6e96556908f2338d9b5f2650ffda0b1305222a",
+          "9d78cddaf2a622e201ef4b90b69e46bdeb844ed3eed57798a9dee867fc04e3b6"
+        ],
+        "openWith": [
+          "-",
+          "-",
+          "-"
+        ]
+      }
+    },
+    "controller_exit_code": 1,
+    "accepted": false
+  },
+  "trial02": {
+    "guest": {
+      "passed": true,
+      "os": "10.0.19044.0",
+      "wizard": false,
+      "pins": {
+        "ChroMinimum-0.0.1-alpha.19-setup-x64.exe": "d2be2e17a219f62c2ffcce578d2a9bfb6ef0d01aa8d08cbfd43971f3c740ebdd",
+        "ChroMinimum-0.0.1-alpha.18-test-setup-x64.exe": "cd271cadfe184acce25a04cc7b9bc40cd1d2e27c1e8ea86067ffeb6ec7c57017",
+        "ChroMinimum-alpha19-D112-test-setup-x64.exe": "1a6b67d3bdf911bc6ddb9fb7231eaa58869e454f5f27c84794165281d5fab882",
+        "limits-files.json": "2e6441fb9dece939a9f5ca4c225ac504aac3b67391dfe6dfd5b90c7e449f0089"
+      },
+      "checks": [
+        "offline VM, clean HKCU, all four SHA256 pins",
+        "alpha.19 installed, synthetic profile, login prewarm enabled, defaults unchanged",
+        "D112 ru, 33 hashes, registration, owner intact",
+        "clean Start menu, JS, close, URL 9035 chars and title 900, owner intact",
+        "ru html loaded, sandbox requested, shutdown, owner intact",
+        "ru pdf loaded, sandbox requested, shutdown, owner intact",
+        "remove-clean registration and test prewarm removed, both profiles and owner intact",
+        "regular Run retained, enabled StartupApproved marker seeded for upgrade",
+        "legacy alpha.18 TestInstall installed without launch, owner intact",
+        "D112 en-US, 29 hashes, registration, owner intact",
+        "upgrade Start menu, JS, close, URL 9037 chars and title 900, owner intact",
+        "en-US html loaded, sandbox requested, shutdown, owner intact",
+        "en-US pdf loaded, sandbox requested, shutdown, owner intact",
+        "remove-upgrade registration and test prewarm removed, both profiles and owner intact",
+        "regular prewarm command succeeded after both removals"
+      ],
+      "owner": {
+        "launcher": "7220e1f8d852acb2f073bcc575ca6b245919b5c57ecae1ee0bc840c488c778dc",
+        "shell": "9a368f6a7f7be8792a561c9a75bbe91a6250fe543b3f96169c71ce3ffb5b859a",
+        "profile": [
+          "9bc5d5a6086fc30c760afc7196d98aa7e9b9e51a503376da42d960a310e24a39",
+          "c5f7e38d94c69efdd7962a0b8e6e96556908f2338d9b5f2650ffda0b1305222a",
+          "9d78cddaf2a622e201ef4b90b69e46bdeb844ed3eed57798a9dee867fc04e3b6"
+        ],
+        "openWith": [
+          "-",
+          "-",
+          "-"
+        ]
+      }
+    },
+    "controller_exit_code": 0,
+    "accepted": true
+  },
+  "wizard01": {
+    "guest": {
+      "passed": true,
+      "os": "10.0.19044.0",
+      "wizard": true,
+      "pins": {
+        "ChroMinimum-0.0.1-alpha.19-setup-x64.exe": "d2be2e17a219f62c2ffcce578d2a9bfb6ef0d01aa8d08cbfd43971f3c740ebdd",
+        "ChroMinimum-0.0.1-alpha.18-test-setup-x64.exe": "cd271cadfe184acce25a04cc7b9bc40cd1d2e27c1e8ea86067ffeb6ec7c57017",
+        "ChroMinimum-alpha19-D112-test-setup-x64.exe": "1a6b67d3bdf911bc6ddb9fb7231eaa58869e454f5f27c84794165281d5fab882",
+        "limits-files.json": "2e6441fb9dece939a9f5ca4c225ac504aac3b67391dfe6dfd5b90c7e449f0089"
+      },
+      "checks": [
+        "offline VM, clean HKCU, all four SHA256 pins",
+        "alpha.19 installed, synthetic profile, login prewarm enabled, defaults unchanged",
+        "D112 ru, 33 hashes, registration, owner intact",
+        "clean Start menu, JS, close, URL 9035 chars and title 900, owner intact",
+        "remove-clean registration and test prewarm removed, both profiles and owner intact",
+        "interactive wizard, shortcut and removal completed"
+      ],
+      "owner": {
+        "launcher": "7220e1f8d852acb2f073bcc575ca6b245919b5c57ecae1ee0bc840c488c778dc",
+        "shell": "9a368f6a7f7be8792a561c9a75bbe91a6250fe543b3f96169c71ce3ffb5b859a",
+        "profile": [
+          "9bc5d5a6086fc30c760afc7196d98aa7e9b9e51a503376da42d960a310e24a39",
+          "c5f7e38d94c69efdd7962a0b8e6e96556908f2338d9b5f2650ffda0b1305222a",
+          "9d78cddaf2a622e201ef4b90b69e46bdeb844ed3eed57798a9dee867fc04e3b6"
+        ],
+        "openWith": [
+          "-",
+          "-",
+          "-"
+        ]
+      }
+    },
+    "controller_exit_code": 0,
+    "accepted": true
+  },
+  "after_uninstall_bytes": {
+    "core-state.json": 187,
+    "core-health": 1,
+    "core-update.lock": 0,
+    "core/seed/core-running.lock": 0
+  }
+}
