@@ -540,10 +540,8 @@ pub fn set_title(nav: &Nav, browser: &Browser, title: &str) {
             let Some(slot) = state.tab_slots.iter().find(|s| s.id == target) else {
                 return;
             };
-            // Keep the position visible. end_drag rebuilds from the updated model.
-            if state.dragging_tab_id == Some(target)
-                && lone_regular(&state.tab_slots, target).is_some()
-            {
+            // Keep the gap or counter intact. end_drag rebuilds from the updated model.
+            if state.dragging_tab_id == Some(target) && state.drag_overlay.is_some() {
                 return;
             }
             let has_favicon = state
@@ -1314,13 +1312,14 @@ fn destroy_drag_overlay(nav: &Nav) {
     }
 }
 
-fn build_drag_ghost(
+fn attach_drag_ghost(
     nav: &Nav,
+    window: &Window,
     id: i32,
     width: i32,
     height: i32,
     pal: &theme::Palette,
-) -> Option<View> {
+) -> Option<OverlayController> {
     let (pinned, title, favicon, url, is_active) = {
         let state = nav.borrow();
         let tab = state.tabs.iter().find(|t| t.id == id)?;
@@ -1338,21 +1337,7 @@ fn build_drag_ghost(
             is_active,
         )
     };
-    let look = TabAppearance {
-        background: if is_active {
-            pal.bg_toolbar
-        } else {
-            pal.bg_hover
-        },
-        top_height: if is_active { 2 } else { 1 },
-        top_color: if is_active {
-            pal.accent
-        } else {
-            pal.bevel_highlight
-        },
-        row_height: (height - if is_active { 2 } else { 1 } - i32::from(!is_active)).max(1),
-        bottom_border: (!is_active).then_some(pal.border_subtle),
-    };
+    let look = TabAppearance::floating(is_active, pal);
     let cap_w = theme::TAB_CAP_WIDTH as i32;
     let center_w = (width - 2 * cap_w).max(1);
     let bg = look.background;
@@ -1367,7 +1352,6 @@ fn build_drag_ghost(
     let left_cap = label_button_create(Some(&mut left_delegate), Some(&CefString::from("")))?;
     let mut left_cap_view = View::from(&left_cap);
     tab_panel.add_child_view(Some(&mut left_cap_view));
-    apply_tab_cap(&left_cap, pal, &look, height, false);
     let center_panel = panel_create(None)?;
     center_panel.set_to_box_layout(Some(&BoxLayoutSettings {
         horizontal: 0,
@@ -1379,8 +1363,8 @@ fn build_drag_ghost(
     let bottom_h = i32::from(look.bottom_border.is_some());
     let row_h = look.row_height;
     let top_color = look.top_color;
-    let _ = tab_edge(&center_panel, center_w, top_h, top_color);
-    if pinned {
+    let (top, _) = tab_edge(&center_panel, center_w, top_h, top_color)?;
+    let (label, row, close) = if pinned {
         let text = if favicon.is_some() {
             String::new()
         } else {
@@ -1402,11 +1386,7 @@ fn build_drag_ghost(
         button.set_maximum_size(Some(&size));
         let mut view = View::from(&button);
         center_panel.add_child_view(Some(&mut view));
-        view.set_background_color(bg);
-        button.set_text_color(ButtonState::NORMAL, pal.fg_primary);
-        if let Some(mut icon) = favicon {
-            button.set_image(ButtonState::NORMAL, Some(&mut icon));
-        }
+        (button, None, None)
     } else {
         let row = panel_create(None)?;
         row.set_to_box_layout(Some(&BoxLayoutSettings {
@@ -1443,15 +1423,9 @@ fn build_drag_ghost(
         button.set_maximum_size(Some(&size));
         let mut view = View::from(&button);
         row.add_child_view(Some(&mut view));
-        view.set_background_color(bg);
-        button.set_text_color(ButtonState::NORMAL, pal.fg_primary);
-        if let Some(mut icon) = favicon {
-            button.set_image(ButtonState::NORMAL, Some(&mut icon));
-        }
         let mut close_delegate = TabButton::new(nav.clone(), id, true);
-        if let Some(close) =
-            label_button_create(Some(&mut close_delegate), Some(&CefString::from("")))
-        {
+        let close = label_button_create(Some(&mut close_delegate), Some(&CefString::from("")));
+        if let Some(close) = &close {
             let size = Size {
                 width: CLOSE_W,
                 height: row_h,
@@ -1460,18 +1434,16 @@ fn build_drag_ghost(
             close.set_maximum_size(Some(&size));
             close.set_focusable(0);
             close.set_ink_drop_enabled(0);
-            let mut view = View::from(&close);
+            let mut view = View::from(close);
             row.add_child_view(Some(&mut view));
-            toolbar_style::apply_with_palette(&close, Icon::CloseTab, false, pal);
-            view.set_background_color(bg);
         }
         let mut row_view = View::from(&row);
         center_panel.add_child_view(Some(&mut row_view));
-        row_view.set_background_color(bg);
-    }
-    if bottom_h > 0 {
-        let _ = tab_edge(&center_panel, center_w, bottom_h, pal.border_subtle);
-    }
+        (button, Some(row_view), close)
+    };
+    let bottom = look
+        .bottom_border
+        .and_then(|color| tab_edge(&center_panel, center_w, bottom_h, color));
     let mut center_view = View::from(&center_panel);
     tab_panel.add_child_view(Some(&mut center_view));
     center_view.set_background_color(bg);
@@ -1479,17 +1451,44 @@ fn build_drag_ghost(
     let right_cap = label_button_create(Some(&mut right_delegate), Some(&CefString::from("")))?;
     let mut right_cap_view = View::from(&right_cap);
     tab_panel.add_child_view(Some(&mut right_cap_view));
-    apply_tab_cap(&right_cap, pal, &look, height, true);
-    let tab_view = View::from(&tab_panel);
+    let mut tab_view = View::from(&tab_panel);
     tab_view.set_size(Some(&Size { width, height }));
+    let overlay = window.add_overlay_view(Some(&mut tab_view), DockingMode::CUSTOM, 0)?;
+    // CEF applies the window theme on attachment. Paint the entire surface
+    // afterwards, including the transparent parts of the title and close icon.
     tab_view.set_background_color(bg);
-    Some(tab_view)
+    center_view.set_background_color(bg);
+    top.set_background_color(top_color);
+    if let Some((bottom, _)) = bottom {
+        bottom.set_background_color(pal.border_subtle);
+    }
+    if let Some(row) = row {
+        row.set_background_color(bg);
+    }
+    View::from(&label).set_background_color(bg);
+    let mut favicon = favicon;
+    for state in [
+        ButtonState::NORMAL,
+        ButtonState::HOVERED,
+        ButtonState::PRESSED,
+    ] {
+        label.set_text_color(state, pal.fg_primary);
+        if let Some(icon) = &mut favicon {
+            label.set_image(state, Some(icon));
+        }
+    }
+    if let Some(close) = close {
+        toolbar_style::apply_with_palette(&close, Icon::CloseTab, false, pal);
+        View::from(&close).set_background_color(bg);
+    }
+    apply_tab_cap(&left_cap, pal, &look, height, false);
+    apply_tab_cap(&right_cap, pal, &look, height, true);
+    Some(overlay)
 }
 
 pub fn begin_drag(nav: &Nav, id: i32, grab_offset_x: i32, cursor_x_dip: i32) {
     destroy_drag_overlay(nav);
     nav.borrow_mut().dragging_tab_id = Some(id);
-    rebuild(nav);
     let (window, slot_size) = {
         let state = nav.borrow();
         let window = state
@@ -1504,20 +1503,15 @@ pub fn begin_drag(nav: &Nav, id: i32, grab_offset_x: i32, cursor_x_dip: i32) {
     };
     if let (Some(window), Some((w, h))) = (window, slot_size) {
         let pal = theme::palette_for_window(Some(&window));
-        if let Some(mut ghost_view) = build_drag_ghost(nav, id, w, h, &pal)
-            && let Some(overlay) =
-                window.add_overlay_view(Some(&mut ghost_view), DockingMode::CUSTOM, 0)
-        {
-            // Attaching the overlay applies its theme. Restore an opaque
-            // background so underlying labels do not show through the copy.
-            ghost_view.set_background_color(pal.bg_toolbar);
-            overlay.set_visible(1);
+        if let Some(overlay) = attach_drag_ghost(nav, &window, id, w, h, &pal) {
             {
                 let mut state = nav.borrow_mut();
-                state.drag_overlay = Some(overlay);
+                state.drag_overlay = Some(overlay.clone());
                 state.drag_overlay_size = (w, h);
             }
+            rebuild(nav);
             update_drag_overlay(nav, id, grab_offset_x, cursor_x_dip);
+            overlay.set_visible(1);
         }
     }
 }
@@ -2268,6 +2262,14 @@ struct TabAppearance {
 }
 
 impl TabAppearance {
+    fn floating(active: bool, pal: &theme::Palette) -> Self {
+        let mut look = Self::for_tab(active, false, pal);
+        if !active {
+            look.background = pal.bg_hover;
+        }
+        look
+    }
+
     fn for_tab(is_active: bool, is_dragging: bool, pal: &theme::Palette) -> Self {
         if is_dragging {
             return Self {
@@ -2426,6 +2428,27 @@ fn tab_edge(
     parent.add_child_view(Some(&mut v));
     v.set_background_color(color);
     Some((v, h_cell))
+}
+
+// Reserve the original hit-test geometry without drawing a second favicon,
+// title or close button underneath the moving tab.
+fn drag_gap(
+    panel: &Panel,
+    pal: &theme::Palette,
+    id: i32,
+    model_index: usize,
+    pinned: bool,
+    size: Size,
+) -> Option<TabSlot> {
+    let (tab_view, _) = tab_edge(panel, size.width, size.height, pal.bg_strip)?;
+    Some(TabSlot {
+        id,
+        pinned,
+        tab_view,
+        close_view: None,
+        model_index,
+        parts: None,
+    })
 }
 
 fn caption_icon(id: i32, window: Option<&Window>) -> Icon {
@@ -2699,7 +2722,9 @@ pub fn rebuild(nav: &Nav) {
             state.fullscreen,
             state.tab_scroll,
             reveal,
-            state.dragging_tab_id,
+            state
+                .dragging_tab_id
+                .filter(|_| state.drag_overlay.is_some()),
         )
     };
     let Some(panel) = panel else { return };
@@ -2826,6 +2851,23 @@ pub fn rebuild(nav: &Nav) {
         } else {
             INACTIVE_HEIGHT
         };
+        if is_dragging
+            && let Some(gap) = drag_gap(
+                &panel,
+                &pal,
+                *id,
+                *model_index,
+                true,
+                Size {
+                    width: PINNED_W,
+                    height: cap_h,
+                },
+            )
+        {
+            slots.push(gap);
+            add_gap();
+            continue;
+        }
         let center_w = (PINNED_W - 2 * cap_w).max(1);
         let Some(tab_panel) = panel_create(None) else {
             continue;
@@ -2998,6 +3040,24 @@ pub fn rebuild(nav: &Nav) {
         } else {
             INACTIVE_HEIGHT
         };
+        if is_dragging
+            && fit_res.normal_shown > 1
+            && let Some(gap) = drag_gap(
+                &panel,
+                &pal,
+                *id,
+                *model_index,
+                false,
+                Size {
+                    width: fit_res.label_width + CLOSE_W,
+                    height: cap_h,
+                },
+            )
+        {
+            slots.push(gap);
+            add_gap();
+            continue;
+        }
         let label_w_inner = (fit_res.label_width - 2 * cap_w).max(1);
         let center_w = label_w_inner + CLOSE_W;
         let Some(tab_panel) = panel_create(None) else {
@@ -3334,6 +3394,32 @@ pub fn probe(nav: &Nav, command: &str) {
 
 #[cfg(test)]
 mod fit_tests {
+    #[test]
+    fn floating_tabs_use_one_opaque_fill_and_keep_their_height() {
+        for base in [0xff161514, 0xffe3e0d8] {
+            let pal = crate::theme::palette(base);
+            for active in [false, true] {
+                let look = super::TabAppearance::floating(active, &pal);
+                let height =
+                    look.top_height + look.row_height + i32::from(look.bottom_border.is_some());
+                assert_eq!(
+                    height,
+                    if active {
+                        super::TAB_HEIGHT
+                    } else {
+                        super::INACTIVE_HEIGHT
+                    }
+                );
+                assert_eq!(
+                    look.background,
+                    if active { pal.bg_toolbar } else { pal.bg_hover }
+                );
+                assert_eq!(look.background >> 24, 255);
+                assert_ne!(look.background, pal.bg_strip);
+            }
+        }
+    }
+
     #[test]
     fn shell_relaunch_skips_extension_and_settings_windows() {
         let mut state = crate::Navigation {
